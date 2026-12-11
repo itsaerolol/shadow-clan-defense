@@ -9,7 +9,7 @@ Checked 2026-12-11 on Studio with `places/dev.rbxlx` open and Rojo syncing.
 | Question | Answer |
 |---|---|
 | Start and stop Play | Yes. `start_stop_play` (`is_start` true/false). Solo Play only: 1 server + 1 client. |
-| Multi-client test (1 server + 2 clients) | **No.** `start_stop_play` has no player count, and `get_studio_state` lists one `Client` and one `Server` DataModel. A real 2-player test needs the owner (`waiting-on-you.md`). |
+| Multi-client test (1 server + 2 clients) | **Yes, through `StudioTestService`** (checked 2026-12-11). `start_stop_play` is solo only, but `execute_luau` on the `Edit` DataModel may call `StudioTestService:ExecuteMultiplayerTestAsync(n, args)` (1 to 8 clients). Each server and client opens as its own Studio instance with its own MCP `studio_id`. See 2.1. |
 | `execute_luau` on `Server` during Play | Yes. Runs with full access to the server DataModel. |
 | Does it share the `require` cache with running scripts? | **No.** Each call gets a fresh module copy. A value written to `Match.Towers` in one call is gone in the next, and `Towers.onPlaced` is the module default, not the function Main set. So a test cannot call `Match.Towers` directly. Use the `DevChecks` bridge below. |
 | Does `print` come back? | Not in the tool result. It does reach the Output log, so `get_console_output` shows it. Return a string to get it back in the result. |
@@ -56,6 +56,24 @@ Tables come back as JSON text. Errors come back as `error: ...`.
 Test hooks live in `src/server/Match/Debug.luau` (m2-spec 15.1). Each returns at once outside Studio. `Debug.call` runs the same `Guard`-wrapped handler a remote would, so forged calls made this way are refused and logged like real ones. Studio bots (`Debug.addBot`) are roster entries with `Coins`, `Earned`, `Voted` and a `Position` attribute.
 
 Client side (Studio only): `PlayerScripts.Client.Deploy.DevDeploy` (BindableFunction) with `open towerId`, `close`, `preview slot`, `hide`. It opens the manage panel and the range preview without a mouse.
+
+### 2.1 Multi-client tests (StudioTestService)
+
+1. Launch from the edit DataModel without blocking (the call yields until the test ends):
+
+```lua
+_G.__mpResult = "pending"
+task.spawn(function()
+	local ok, r = pcall(function() return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "label") end)
+	_G.__mpResult = tostring(ok) .. " " .. tostring(r)
+end)
+```
+
+2. About 20 s later `list_roblox_studios` shows new instances with no name. `get_studio_state` on each: the one whose focused DataModel is `Server` is the server; the others are clients. Run server code there with `datamodel_type = "Server"` (`DevChecks` works as usual) and client code on each client instance with `datamodel_type = "Client"`.
+3. Players are `Player1`, `Player2`, ... with UserIds -1, -2, ... They are real `Player` objects, so `Roster.isBot` is false for them.
+4. From a client: `StudioTestService:CanLeaveTest()` then `LeaveTest()` is a real disconnect. From the server: `AddPlayers(n)` adds a late joiner. End with `StudioTestService:EndTest(value)` on the server; the edit call returns `value` and the extra instances close.
+
+Limits: one multiplayer session at a time. The client viewports read 1 x 1 while windows are not shown, so screenshots still need the owner. Real network latency is not simulated.
 
 ## 3. Scripted checks (M2 acceptance)
 
@@ -164,7 +182,23 @@ Output: only `[refuse]` lines from the checks and the Assistant plugin's version
 
 Bug found and fixed during acceptance: a player who joined while the start vote was open saw no READY UP card until a vote attribute changed (no first `refreshVote` call in `Hud.client.luau`). Fixed and checked: card visible 3 s after Play starts.
 
-Waiting on the owner: visual pass with the Studio window restored, and the real 2-client checks in m2-spec 15.4 (`waiting-on-you.md`).
+Waiting on the owner: visual pass with the Studio window restored, and a feel check with real latency (`waiting-on-you.md`).
+
+### 2026-12-11, M2 real 2-client checks (m2-spec 15.4 "must wait for the owner" list), via StudioTestService
+
+| Check | Result |
+|---|---|
+| Both clients see the same vote pips, wave counter, timer, shrine bar | pass. Player1 voted: both showed 1 of 2 pips lit; Player1's button read WAITING, Player2's READY. Wave line, shrine `32 / 32`, timer matched |
+| Both see the same boss banner | pass. `gotoWave 6`: both showed BOSS INCOMING, WEAK TO, Gan at 2,800 HP (team of 2) |
+| Both see the same gate bars | pass. After `damageGate outer 200` both read `600 / 800`, same pad labels and prices |
+| A teammate's coin arc to a pad shows on the other screen | pass. Player2's client got all 73 `Pay` events from Player1 on the Outer fortify pad |
+| The bank list shows the teammate's coins | pass. Player2's list read Player1 270 right after the payment |
+| Each results screen shows that player's own units and coins | pass. Player1: Coins 3788, Gate coins paid 730, Kaen Lv. 1 +1552 damage. Player3: Coins 3576, Gate coins paid 0, No units deployed |
+| A real disconnect behaves like M10 | pass. Player2 `LeaveTest()` mid wave 6: both of Player2's units kept dealing damage, TeamSize stayed 2, Player1 got the team toast "Player2 left. Their ninjas stay", bank list hid at 1 player |
+| Late join (extra) | `AddPlayers(1)` mid match: Player3 joined with 500 coins, TeamSize stayed 2 (locked for the match) |
+| Feel with real latency | not testable here; owner |
+
+Units placed from each real client through the real `PlaceUnit` remote showed on the other client with unit marks.
 
 Per-slice runs (S1 to S11): each slice ran its own checks plus the earlier ones before its commit. Latest per check before acceptance: boot 2/2, units 5/5, types 4/4, waves 3/3, votes 10/10, gates 5/5, boss 4/4, coop 12/12, forged 24+, won and lost pass.
 
