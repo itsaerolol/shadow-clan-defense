@@ -1,158 +1,354 @@
--- M1 HUD: gate HP, wave status, coin pill, win or loss panel. Native Roblox UI built in code.
+-- Top HUD (gate HP, wave line, timer) and the results screen.
+-- Results follow Aether's beat: a tilted white card pops in, turns black, holds,
+-- then two diagonal stripes wipe across (lime on a win, red on a loss) and reveal the content.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+
+local Ui = require(script.Parent.Ui)
+local Placement = require(ReplicatedStorage.Shared.Placement)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
-local FONT = Enum.Font.FredokaOne
-local WHITE = Color3.new(1, 1, 1)
-local INK = Color3.fromRGB(20, 20, 24)
-
-local gui = Instance.new("ScreenGui")
-gui.Name = "Hud"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = player:WaitForChild("PlayerGui")
-
-local function text(parent, size, pos, anchor, str, px)
-	local t = Instance.new("TextLabel")
-	t.Size = size
-	t.Position = pos
-	t.AnchorPoint = anchor
-	t.BackgroundTransparency = 1
-	t.Font = FONT
-	t.TextSize = px
-	t.TextColor3 = WHITE
-	t.TextStrokeColor3 = INK
-	t.TextStrokeTransparency = 0
-	t.Text = str
-	t.Parent = parent
-	return t
-end
-
-local function corner(parent, r)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, r)
-	c.Parent = parent
-end
-
--- Gate HP bar, top centre.
-local bar = Instance.new("Frame")
-bar.Size = UDim2.fromOffset(360, 26)
-bar.Position = UDim2.new(0.5, 0, 0, 12)
-bar.AnchorPoint = Vector2.new(0.5, 0)
-bar.BackgroundColor3 = INK
-bar.BackgroundTransparency = 0.25
-bar.Parent = gui
-corner(bar, 8)
-local fill = Instance.new("Frame")
-fill.Size = UDim2.fromScale(1, 1)
-fill.BackgroundColor3 = Color3.fromRGB(96, 200, 80)
-fill.Parent = bar
-corner(fill, 8)
-local hpText = text(bar, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), "", 18)
-hpText.ZIndex = 2
-local status = text(gui, UDim2.fromOffset(360, 30), UDim2.new(0.5, 0, 0, 42), Vector2.new(0.5, 0), "", 22)
-
--- Coin pill, top right.
-local pill = Instance.new("Frame")
-pill.Size = UDim2.fromOffset(150, 48)
-pill.Position = UDim2.new(1, -16, 0, 12)
-pill.AnchorPoint = Vector2.new(1, 0)
-pill.BackgroundColor3 = INK
-pill.BackgroundTransparency = 0.25
-pill.Parent = gui
-corner(pill, 24)
-local coinIcon = Instance.new("Frame")
-coinIcon.Size = UDim2.fromOffset(30, 30)
-coinIcon.Position = UDim2.fromOffset(10, 9)
-coinIcon.BackgroundColor3 = Color3.fromRGB(240, 196, 70)
-coinIcon.Parent = pill
-corner(coinIcon, 15)
-local coinText = text(pill, UDim2.new(1, -52, 1, 0), UDim2.fromOffset(48, 0), Vector2.zero, "0", 28)
-coinText.TextXAlignment = Enum.TextXAlignment.Left
-
--- Result panel, centre.
-local panel = Instance.new("Frame")
-panel.Size = UDim2.fromOffset(380, 220)
-panel.Position = UDim2.fromScale(0.5, 0.45)
-panel.AnchorPoint = Vector2.new(0.5, 0.5)
-panel.BackgroundColor3 = INK
-panel.BackgroundTransparency = 0.1
-panel.Visible = false
-panel.Parent = gui
-corner(panel, 16)
-local title = text(panel, UDim2.new(1, 0, 0, 70), UDim2.new(0.5, 0, 0, 18), Vector2.new(0.5, 0), "", 56)
-local sub = text(panel, UDim2.new(1, -40, 0, 30), UDim2.new(0.5, 0, 0, 92), Vector2.new(0.5, 0), "", 20)
-local again = Instance.new("TextButton")
-again.Size = UDim2.fromOffset(220, 56)
-again.Position = UDim2.new(0.5, 0, 1, -20)
-again.AnchorPoint = Vector2.new(0.5, 1)
-again.BackgroundColor3 = Color3.fromRGB(90, 200, 70)
-again.Font = FONT
-again.TextSize = 26
-again.TextColor3 = WHITE
-again.TextStrokeColor3 = INK
-again.TextStrokeTransparency = 0
-again.Text = "Play again"
-again.Parent = panel
-corner(again, 12)
-again.Activated:Connect(function()
-	remotes.PlayAgain:FireServer()
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) -- keys 1-5 belong to the hotbar
 end)
 
-local function refresh()
-	local hp = workspace:GetAttribute("BaseHP") or 0
-	local max = workspace:GetAttribute("BaseMax") or 1
-	fill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
-	hpText.Text = `Gate {hp}/{max}`
+local function attr(name: string, default: any): any
+	local v = workspace:GetAttribute(name)
+	return if v == nil then default else v
+end
 
-	local state = workspace:GetAttribute("MatchState")
+local function clock(seconds: number): string
+	return string.format("%02d:%02d", seconds // 60, seconds % 60)
+end
+
+-- ── Top: gate HP bar, wave line, timer ─────────────────────────────────────
+local top = Ui.new("Frame", {
+	Size = UDim2.fromOffset(480, 60),
+	Position = UDim2.new(0.5, 0, 0, 6),
+	AnchorPoint = Vector2.new(0.5, 0),
+	BackgroundTransparency = 1,
+	Parent = Ui.gui,
+})
+Ui.fit(top, 520, 200)
+local bar = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
+Ui.corner(bar, 13)
+Ui.stroke(bar, Ui.INK, 2.5, true)
+local fill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = bar })
+Ui.corner(fill, 13)
+Ui.gradient(fill, Color3.fromRGB(120, 240, 60), Color3.fromRGB(40, 170, 30))
+local hpText = Ui.text(bar, { Size = UDim2.fromScale(1, 1), TextSize = 17, ZIndex = 2 })
+local waveText = Ui.text(top, { Size = UDim2.fromOffset(240, 24), Position = UDim2.fromOffset(16, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
+local timerText = Ui.text(top, { Size = UDim2.fromOffset(120, 24), Position = UDim2.new(1, -136, 0, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
+
+local replayPill = Ui.button(Ui.gui, "REPLAY", Ui.LIME, Color3.fromRGB(60, 160, 20), {
+	Size = UDim2.fromOffset(150, 44),
+	Position = UDim2.new(0.5, 0, 0, 74),
+	AnchorPoint = Vector2.new(0.5, 0),
+	TextSize = 22,
+	Visible = false,
+})
+replayPill.Activated:Connect(function()
+	remotes.Replay:FireServer()
+end)
+
+local waveStart = 0
+local function refreshTop()
+	local hp, max = attr("BaseHP", 0), attr("BaseMax", 1)
+	TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1) }):Play()
+	fill.Visible = hp > 0
+	hpText.Text = `{hp}/{max}`
+	local state = attr("MatchState", "Build")
 	if state == "Build" then
-		status.Text = `Oni arrive in {workspace:GetAttribute("Countdown") or 0}`
+		waveText.Text = "Wave: 0/1"
+		timerText.Text = clock(attr("Countdown", 0))
 	elseif state == "Wave" then
-		status.Text = `Oni left: {workspace:GetAttribute("EnemiesLeft") or 0}`
-	else
-		status.Text = ""
-	end
-
-	local ended = state == "Won" or state == "Lost"
-	if ended and not panel.Visible then
-		title.Text = if state == "Won" then "Victory" else "Defeat"
-		title.TextColor3 = if state == "Won" then Color3.fromRGB(150, 235, 120) else Color3.fromRGB(240, 90, 80)
-		sub.Text = if state == "Won" then `The gate held with {hp} HP` else "The oni broke the gate"
-		panel.Size = UDim2.fromOffset(330, 190)
-		panel.Visible = true
-		TweenService:Create(panel, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(380, 220) }):Play()
-	elseif not ended then
-		panel.Visible = false
+		waveText.Text = `Wave: 1/1  ·  {attr("EnemiesLeft", 0)} oni`
 	end
 end
-
 for _, a in { "BaseHP", "BaseMax", "MatchState", "Countdown", "EnemiesLeft" } do
-	workspace:GetAttributeChangedSignal(a):Connect(refresh)
+	workspace:GetAttributeChangedSignal(a):Connect(refreshTop)
 end
-refresh()
-
--- Coin counter: value changes per coin, tints green on gain and red on spend for ~200 ms.
-local lastCoins = player:GetAttribute("Coins") or 0
-local tintToken = 0
-local function coins()
-	local n = player:GetAttribute("Coins") or 0
-	coinText.Text = tostring(n)
-	if n ~= lastCoins then
-		coinText.TextColor3 = if n > lastCoins then Color3.fromRGB(140, 240, 110) else Color3.fromRGB(255, 110, 100)
-		tintToken += 1
-		local mine = tintToken
-		task.delay(0.2, function()
-			if mine == tintToken then
-				coinText.TextColor3 = WHITE
-			end
-		end)
+refreshTop()
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		if attr("MatchState", "") == "Wave" then
+			timerText.Text = clock(math.floor(os.clock() - waveStart))
+		end
 	end
-	lastCoins = n
+end)
+
+-- ── Results ────────────────────────────────────────────────────────────────
+local W, H = 760, 420
+local holder = Ui.new("Frame", {
+	Name = "Results",
+	Size = UDim2.fromOffset(W, H),
+	Position = UDim2.fromScale(0.5, 0.47),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = Ui.gui,
+})
+Ui.fit(holder, W + 40, H + 200)
+local popScale = Ui.new("UIScale", { Parent = holder })
+
+local card = Ui.new("CanvasGroup", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Ui.WHITE,
+	Parent = holder,
+})
+Ui.corner(card, 14)
+local border = Ui.stroke(holder, Ui.RED, 4, true)
+local holderCorner = Ui.corner(holder, 14)
+holderCorner.Parent = holder
+
+local content = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = card })
+
+local function box(x, y, w, h)
+	local b = Ui.new("Frame", { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(8, 8, 10), Parent = content })
+	Ui.corner(b, 10)
+	Ui.stroke(b, Color3.fromRGB(60, 60, 66), 2, true)
+	return b
 end
-player:GetAttributeChangedSignal("Coins"):Connect(coins)
-coins()
+
+-- Top-left: map, result, playtime.
+local info = box(24, 24, 456, 150)
+local mapText = Ui.text(info, { Size = UDim2.fromOffset(420, 26), Position = UDim2.fromOffset(16, 12), TextSize = 22, TextColor3 = Color3.fromRGB(150, 255, 70), TextXAlignment = Enum.TextXAlignment.Left })
+local resultText = Ui.text(info, { Size = UDim2.fromOffset(420, 18), Position = UDim2.fromOffset(16, 36), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
+local playText = Ui.text(info, { Size = UDim2.fromOffset(420, 34), Position = UDim2.fromOffset(16, 72), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left })
+local gateText = Ui.text(info, { Size = UDim2.fromOffset(420, 20), Position = UDim2.fromOffset(16, 112), TextSize = 17, TextColor3 = Color3.fromRGB(200, 200, 210), TextXAlignment = Enum.TextXAlignment.Left })
+
+-- Reward tiles.
+local reward = box(24, 186, 456, 130)
+Ui.text(reward, { Size = UDim2.fromOffset(200, 22), Position = UDim2.fromOffset(16, 10), Text = "REWARD", TextSize = 18, TextColor3 = Color3.fromRGB(200, 200, 210), TextXAlignment = Enum.TextXAlignment.Left })
+local function tile(x, label, top, bottom)
+	local t = Ui.new("Frame", { Size = UDim2.fromOffset(80, 80), Position = UDim2.fromOffset(x, 40), BackgroundColor3 = Ui.WHITE, Parent = reward })
+	Ui.corner(t, 8)
+	Ui.gradient(t, top, bottom, 45)
+	Ui.stroke(t, Ui.INK, 2, true)
+	Ui.text(t, { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.new(0, 5, 1, -18), Text = label, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
+	local count = Ui.text(reward, { Size = UDim2.fromOffset(80, 16), Position = UDim2.fromOffset(x + 2, 24), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
+	return t, count
+end
+local coinTile, coinCount = tile(16, "Coins", Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
+Ui.coin(coinTile, 40, UDim2.fromOffset(20, 12))
+local oniTile, oniCount = tile(108, "Oni", Color3.fromRGB(230, 90, 80), Color3.fromRGB(120, 20, 30))
+Ui.text(oniTile, { Size = UDim2.fromOffset(80, 50), Text = "鬼", Font = Enum.Font.GothamBlack, TextSize = 38 })
+
+-- Buttons.
+local replayBtn = Ui.button(content, "REPLAY", Color3.fromRGB(150, 245, 40), Color3.fromRGB(60, 190, 20), { Size = UDim2.fromOffset(200, 52), Position = UDim2.fromOffset(36, 340), TextSize = 28 })
+local exitBtn = Ui.button(content, "EXIT", Color3.fromRGB(230, 40, 70), Color3.fromRGB(220, 40, 150), { Size = UDim2.fromOffset(200, 52), Position = UDim2.fromOffset(268, 340), TextSize = 28 })
+
+-- Right: one row per unit with its share of the damage.
+local unitsBox = box(500, 24, 236, 372)
+local unitList = Ui.new("ScrollingFrame", {
+	Size = UDim2.new(1, -16, 1, -16),
+	Position = UDim2.fromOffset(8, 8),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 4,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = unitsBox,
+})
+Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = unitList })
+
+local function unitRow(model: Model, maxDamage: number, order: number)
+	local unit = Placement.unit(model:GetAttribute("UnitId"))
+	local dmg = model:GetAttribute("Damage") or 0
+	local r = Ui.new("Frame", { Size = UDim2.new(1, -6, 0, 58), BackgroundTransparency = 1, LayoutOrder = order, Parent = unitList })
+	Ui.portrait(r, unit.id, { Size = UDim2.fromOffset(52, 58) })
+	Ui.text(r, { Size = UDim2.new(1, -60, 0, 16), Position = UDim2.fromOffset(58, 2), Text = unit.name, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 18), Text = `Lv. {model:GetAttribute("Level") or 1}`, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 32), Text = `+{dmg} damage`, TextSize = 12, TextColor3 = Color3.fromRGB(255, 220, 60), TextXAlignment = Enum.TextXAlignment.Left })
+	local track = Ui.new("Frame", { Size = UDim2.new(1, -62, 0, 8), Position = UDim2.fromOffset(58, 48), BackgroundColor3 = Color3.fromRGB(50, 50, 56), Parent = r })
+	Ui.corner(track, 4)
+	local f = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 214, 40), Parent = track })
+	Ui.corner(f, 4)
+	return f, if maxDamage > 0 then dmg / maxDamage else 0
+end
+
+local closeX = Ui.button(holder, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
+	Size = UDim2.fromOffset(44, 44),
+	Position = UDim2.new(1, -8, 0, 8),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	TextSize = 24,
+	ZIndex = 5,
+	Visible = false,
+})
+closeX:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+
+-- Two diagonal stripes for the wipe.
+local stripes = {}
+for i = 1, 2 do
+	stripes[i] = Ui.new("Frame", {
+		Size = UDim2.new(0, 190, 1.6, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Rotation = 18,
+		BackgroundColor3 = Ui.RED,
+		Visible = false,
+		ZIndex = 4,
+		Parent = card,
+	})
+end
+
+local showing = false
+local runToken = 0
+
+local function fill_(state: string)
+	local won = state == "Won"
+	mapText.Text = attr("MapName", "Graybox lane")
+	resultText.Text = if won then "VICTORY" else "DEFEAT"
+	resultText.TextColor3 = if won then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(255, 70, 80)
+	playText.Text = `Playtime: {clock(attr("Playtime", 0))}`
+	gateText.Text = if won then `The gate held with {attr("BaseHP", 0)}/{attr("BaseMax", 0)} HP` else "The oni broke the gate"
+	coinCount.Text = `{player:GetAttribute("Earned") or 0}x`
+	oniCount.Text = `{attr("Kills", 0)}x`
+
+	for _, c in unitList:GetChildren() do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	local towers = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Towers")
+	local models = {}
+	local maxDamage = 0
+	for _, m in (if towers then towers:GetChildren() else {}) do
+		if m:GetAttribute("Owner") == player.UserId then
+			table.insert(models, m)
+			maxDamage = math.max(maxDamage, m:GetAttribute("Damage") or 0)
+		end
+	end
+	table.sort(models, function(a, b)
+		return (a:GetAttribute("Damage") or 0) > (b:GetAttribute("Damage") or 0)
+	end)
+	local bars = {}
+	for i, m in models do
+		local f, frac = unitRow(m, maxDamage, i)
+		table.insert(bars, { f, frac })
+	end
+	if #models == 0 then
+		Ui.text(unitList, { Size = UDim2.new(1, 0, 0, 40), Text = "No units deployed", TextSize = 16, TextColor3 = Color3.fromRGB(160, 160, 170) })
+	end
+	return bars
+end
+
+local function hide(instant: boolean?)
+	runToken += 1
+	showing = false
+	closeX.Visible = false
+	if instant then
+		holder.Visible = false
+		return
+	end
+	local token = runToken
+	local color = border.Color
+	for i, s in stripes do
+		s.BackgroundColor3 = color
+		s.Visible = true
+		s.Position = UDim2.new(-0.3 - (i - 1) * 0.28, 0, 0.5, 0)
+		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5 + (i - 1) * 0.2, 0, 0.5, 0) }):Play()
+	end
+	TweenService:Create(holder, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Rotation = -4, Position = UDim2.fromScale(0.5, 0.62) }):Play()
+	TweenService:Create(popScale, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
+	TweenService:Create(card, TweenInfo.new(0.4), { GroupTransparency = 1 }):Play()
+	TweenService:Create(border, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+	task.delay(0.4, function()
+		if token == runToken then
+			holder.Visible = false
+		end
+	end)
+end
+
+local function show(state: string)
+	runToken += 1
+	local token = runToken
+	showing = true
+	local won = state == "Won"
+	local accent = if won then Color3.fromRGB(150, 245, 40) else Ui.RED
+	local bars = fill_(state)
+
+	-- 1. Pop in: translucent white card, tilted, scale 0.94 to 1 in 170 ms.
+	holder.Visible = true
+	holder.Rotation = -3
+	holder.Position = UDim2.fromScale(0.5, 0.47)
+	popScale.Scale = 0.94
+	card.GroupTransparency = 0.35
+	card.BackgroundColor3 = Ui.WHITE
+	border.Color = accent
+	border.Transparency = 1
+	content.Visible = false
+	closeX.Visible = false
+	for _, s in stripes do
+		s.Visible = false
+	end
+	TweenService:Create(popScale, TweenInfo.new(0.17, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(holder, TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+
+	task.delay(0.17, function()
+		if token ~= runToken then
+			return
+		end
+		-- 2. Turns black and holds empty for a beat.
+		card.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
+		card.GroupTransparency = 0
+		border.Transparency = 0
+		task.wait(0.6)
+		if token ~= runToken then
+			return
+		end
+		-- 3. Two diagonal stripes wipe across and reveal the content.
+		for i, s in stripes do
+			s.BackgroundColor3 = accent
+			s.Visible = true
+			s.Position = UDim2.new(-0.3 - (i - 1) * 0.28, 0, 0.5, 0)
+			TweenService:Create(s, TweenInfo.new(0.29, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Position = UDim2.new(1.3 + (1 - (i - 1)) * 0.28, 0, 0.5, 0) }):Play()
+		end
+		task.wait(0.13)
+		content.Visible = true
+		task.wait(0.16)
+		for _, s in stripes do
+			s.Visible = false
+		end
+		closeX.Visible = true
+		for _, b in bars do
+			TweenService:Create(b[1], TweenInfo.new(0.6, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.fromScale(b[2], 1) }):Play()
+		end
+	end)
+end
+
+replayBtn.Activated:Connect(function()
+	remotes.Replay:FireServer()
+end)
+exitBtn.Activated:Connect(function()
+	hide()
+end)
+closeX.Activated:Connect(function()
+	hide()
+end)
+
+local function onState()
+	local state = attr("MatchState", "Build")
+	local ended = state == "Won" or state == "Lost"
+	if state == "Wave" then
+		waveStart = os.clock()
+	end
+	replayPill.Visible = ended and not showing
+	if ended and not showing and not holder.Visible then
+		show(state)
+	elseif not ended and holder.Visible then
+		hide(true)
+	end
+	if not ended then
+		replayPill.Visible = false
+	end
+end
+workspace:GetAttributeChangedSignal("MatchState"):Connect(onState)
+holder:GetPropertyChangedSignal("Visible"):Connect(function()
+	local state = attr("MatchState", "")
+	replayPill.Visible = (state == "Won" or state == "Lost") and not holder.Visible
+end)
+onState()

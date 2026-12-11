@@ -1,4 +1,4 @@
--- M1 effects: damage numbers, thrown shuriken, coins flying to the stack and to pads, gate hits.
+-- Effects: damage numbers, thrown shuriken, coins paid into the gate pad, place flash, gate hits.
 -- All client-side; the server only says what happened.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,15 +61,10 @@ local function coinPart(pos: Vector3): Part
 	return c
 end
 
-local function stackTop(p: Player): Vector3?
+local function rootPos(p: Player): Vector3?
 	local char = p.Character
-	local torso = char and char:FindFirstChild("UpperTorso") :: BasePart?
-	if not torso then
-		return nil
-	end
-	local n = (p:GetAttribute("Coins") or 0)
-	n = math.min(n, 60)
-	return (torso.CFrame * CFrame.new(0, -0.55 + n * 0.17, torso.Size.Z / 2 + 0.55)).Position
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root and root.Position + Vector3.new(0, 1.5, 0)
 end
 
 -- Damage number: pops in over ~130 ms, floats up, fades, gone at ~0.9 s.
@@ -128,19 +123,9 @@ remotes.Shot.OnClientEvent:Connect(function(from: Vector3, target: Model)
 	end, 1.0, 0.15)
 end)
 
--- Coin from the ground to the top of a player's stack.
-remotes.CoinFly.OnClientEvent:Connect(function(p: Player, from: Vector3)
-	local c = coinPart(from)
-	local last = from
-	arc(c, from, function()
-		last = stackTop(p) or last
-		return last
-	end, 4, 0.22)
-end)
-
--- Coin from a player's stack to the pad they stand on.
+-- Coin from a player to the gate pad they stand on.
 remotes.Pay.OnClientEvent:Connect(function(p: Player, to: Vector3)
-	local from = stackTop(p)
+	local from = rootPos(p)
 	if not from then
 		return
 	end
@@ -164,6 +149,59 @@ remotes.BaseHit.OnClientEvent:Connect(function(_pos: Vector3)
 	h.Parent = gate
 	TweenService:Create(h, TweenInfo.new(0.35), { FillTransparency = 1 }):Play()
 	task.delay(0.4, function()
+		h:Destroy()
+	end)
+end)
+
+-- Place flash: a white beam drops in, then a thin ring spreads (about 400 ms).
+remotes.Placed.OnClientEvent:Connect(function(pos: Vector3)
+	local beam = Instance.new("Part")
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.Material = Enum.Material.Neon
+	beam.Color = Color3.new(1, 1, 1)
+	beam.Shape = Enum.PartType.Cylinder
+	beam.Size = Vector3.new(14, 1.6, 1.6)
+	beam.CFrame = CFrame.new(pos + Vector3.new(0, 7, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	beam.Transparency = 0.1
+	beam.Parent = fx
+	TweenService:Create(beam, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(14, 0.1, 0.1), Transparency = 1 }):Play()
+
+	local ring = Instance.new("Part")
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(200, 250, 255)
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.1, 1, 1)
+	ring.CFrame = CFrame.new(pos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.Transparency = 0.2
+	ring.Parent = fx
+	TweenService:Create(ring, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.1, 9, 9), Transparency = 1 }):Play()
+	task.delay(0.45, function()
+		beam:Destroy()
+		ring:Destroy()
+	end)
+end)
+
+-- Gate fortified: green flash on the gate.
+remotes.Fortified.OnClientEvent:Connect(function()
+	local gate = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Gate")
+	if not gate then
+		return
+	end
+	local h = Instance.new("Highlight")
+	h.FillColor = Color3.fromRGB(110, 255, 120)
+	h.FillTransparency = 0.2
+	h.OutlineColor = Color3.new(1, 1, 1)
+	h.Adornee = gate
+	h.Parent = gate
+	TweenService:Create(h, TweenInfo.new(0.6), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
+	task.delay(0.65, function()
 		h:Destroy()
 	end)
 end)

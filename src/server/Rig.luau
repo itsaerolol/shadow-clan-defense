@@ -66,10 +66,10 @@ local function label(model: Model, text: string)
 	gui.Parent = head
 end
 
-export type Options = { label: boolean?, anim: string?, animSpeed: number? }
+export type Options = { label: boolean?, anim: string?, animSpeed: number?, still: boolean? }
 
 -- Builds the look, stands it on the ground at `ground` facing `facing` (radians about Y).
--- Yields one frame. Options: label (default true), anim id (default idle), animSpeed.
+-- Yields one frame. Options: label (default true), anim id (default idle), animSpeed, still (no animation).
 function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: Instance, opts: Options?): Model
 	local o: Options = opts or {}
 	local desc = Instance.new("HumanoidDescription")
@@ -117,18 +117,25 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 		label(model, look.label)
 	end
 
+	if not o.still then
+		Rig.animate(model, o.anim, o.animSpeed)
+	end
+	return model
+end
+
+-- Plays a looped animation (default idle) on a rig.
+function Rig.animate(model: Model, animId: string?, speed: number?)
+	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 	animator.Parent = hum
 	local anim = Instance.new("Animation")
-	anim.AnimationId = o.anim or IDLE_ANIM
+	anim.AnimationId = animId or IDLE_ANIM
 	local track = (animator :: Animator):LoadAnimation(anim)
 	track.Looped = true
 	track:Play()
-	if o.animSpeed then
-		track:AdjustSpeed(o.animSpeed)
+	if speed then
+		track:AdjustSpeed(speed)
 	end
-
-	return model
 end
 
 return Rig

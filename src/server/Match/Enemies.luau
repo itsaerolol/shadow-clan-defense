@@ -89,10 +89,12 @@ function Enemies.position(e): Vector3
 	return (sample(e.d))
 end
 
-function Enemies.damage(e, amount: number)
+-- Returns the damage actually dealt (0 if it was already dead).
+function Enemies.damage(e, amount: number): number
 	if not e.alive then
-		return
+		return 0
 	end
+	local dealt = math.min(amount, e.hp)
 	e.hp -= amount
 	local pos = Enemies.position(e)
 	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount)
@@ -102,6 +104,7 @@ function Enemies.damage(e, amount: number)
 		remove(e)
 		Enemies.onDeath(pos)
 	end
+	return dealt
 end
 
 function Enemies.update(dt: number)
