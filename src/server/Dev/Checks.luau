@@ -99,12 +99,7 @@ local function newest()
 end
 
 local function unitDef(id: string)
-	for _, u in Config.UNITS do
-		if u.id == id then
-			return u
-		end
-	end
-	return nil
+	return require(ReplicatedStorage.Shared.Units).get(id)
 end
 
 ---------------------------------------------------------------------------

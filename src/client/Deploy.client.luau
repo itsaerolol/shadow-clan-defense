@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Units = require(ReplicatedStorage.Shared.Units)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
@@ -90,7 +91,7 @@ local cards = {}
 local startPlacing -- forward
 
 for i = 1, Config.HOTBAR_SLOTS do
-	local unit = Config.UNITS[i]
+	local unit = Units.get(Config.HOTBAR[i])
 	local card = Ui.new("TextButton", {
 		Name = `Slot{i}`,
 		Size = UDim2.fromOffset(CARD, CARD),
@@ -229,7 +230,7 @@ local function confirm()
 		return
 	end
 	if not placing.valid then
-		local _, reason = Placement.check(placing.pos, otherPositions())
+		local _, _, reason = Placement.check(placing.pos, otherPositions())
 		Ui.toast(reason or "Can't place here")
 		return
 	end
@@ -583,8 +584,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
 		local slot = table.find(KEYS, input.KeyCode)
-		if slot and Config.UNITS[slot] then
-			startPlacing(Config.UNITS[slot])
+		if slot and Units.get(Config.HOTBAR[slot]) then
+			startPlacing(Units.get(Config.HOTBAR[slot]))
 		elseif placing then
 			if input.KeyCode == Enum.KeyCode.R then
 				rotate()

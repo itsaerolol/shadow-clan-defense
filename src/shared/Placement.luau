@@ -2,6 +2,7 @@
 -- Works on X and Z only.
 local Config = require(script.Parent.Config)
 local MapData = require(script.Parent.MapData)
+local Units = require(script.Parent.Units)
 
 local Placement = {}
 
@@ -15,39 +16,58 @@ local function xz(v: Vector3): Vector2
 	return Vector2.new(v.X, v.Z)
 end
 
+-- Every pad position on the map (fortify and rebuild pads of each gate).
+function Placement.pads(): { Vector3 }
+	local out = {}
+	for _, g in MapData.gates do
+		table.insert(out, g.fortifyPad)
+		table.insert(out, g.rebuildPad)
+	end
+	return out
+end
+
+Placement.TEXT = {
+	OUT_OF_BOUNDS = "Out of bounds",
+	ON_PATH = "Can't place on the path",
+	ON_PAD = "Can't place on a pad",
+	TOO_CLOSE = "Too close to another unit",
+}
+
 -- others: list of Vector3 positions of units already placed.
--- Returns true, or false and a short reason for the player.
-function Placement.check(pos: Vector3, others: { Vector3 }): (boolean, string?)
+-- Returns true, or false, a refusal code and a short line for the player.
+function Placement.check(pos: Vector3, others: { Vector3 }): (boolean, string?, string?)
 	local p = xz(pos)
 	local b = Config.PLACE.bounds
 	if p.X < b.minX or p.X > b.maxX or p.Y < b.minZ or p.Y > b.maxZ then
-		return false, "Out of bounds"
+		return false, "OUT_OF_BOUNDS", Placement.TEXT.OUT_OF_BOUNDS
 	end
 	local lane = MapData.lane
 	local clear = MapData.laneWidth / 2 + Config.PLACE.laneClearance
 	for i = 2, #lane do
 		if distToSegment(p, xz(lane[i - 1]), xz(lane[i])) < clear then
-			return false, "Can't place on the path"
+			return false, "ON_PATH", Placement.TEXT.ON_PATH
 		end
 	end
-	if (p - xz(MapData.gatePad)).Magnitude < Config.PAD_SIZE then
-		return false, "Can't place on the gate pad"
+	for _, pad in Placement.pads() do
+		if (p - xz(pad)).Magnitude < Config.PAD_SIZE then
+			return false, "ON_PAD", Placement.TEXT.ON_PAD
+		end
+	end
+	for _, g in MapData.gates do
+		if (p - xz(g.pos)).Magnitude < Config.GATE_CLEAR then
+			return false, "ON_PATH", Placement.TEXT.ON_PATH
+		end
 	end
 	for _, o in others do
 		if (p - xz(o)).Magnitude < Config.PLACE.unitSpacing then
-			return false, "Too close to another unit"
+			return false, "TOO_CLOSE", Placement.TEXT.TOO_CLOSE
 		end
 	end
-	return true, nil
+	return true, nil, nil
 end
 
-function Placement.unit(id: string)
-	for _, u in Config.UNITS do
-		if u.id == id then
-			return u
-		end
-	end
-	return nil
+function Placement.unit(id: any)
+	return Units.get(id)
 end
 
 return Placement

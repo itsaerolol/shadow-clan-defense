@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Units = require(ReplicatedStorage.Shared.Units)
 local Rig = require(script.Parent.Parent.Rig)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
@@ -22,6 +23,9 @@ local templates: Folder
 
 local LOOKS = {
 	kaen = Looks.ninja("Kaen", Looks.Element.Fire),
+	soyo = Looks.ninja("Soyo", Looks.Element.Wind),
+	iwao = Looks.ninja("Iwao", Looks.Element.Earth),
+	shizuku = Looks.ninja("Shizuku", Looks.Element.Water),
 }
 
 -- Builds one still template per unit in ReplicatedStorage.UnitTemplates.
@@ -31,7 +35,7 @@ function Towers.setup(towerFolder: Instance, groundY: number)
 	ground = groundY
 	templates = Instance.new("Folder")
 	templates.Name = "UnitTemplates"
-	for _, u in Config.UNITS do
+	for _, u in Units.list do
 		local model = Rig.spawn(LOOKS[u.id], Vector3.zero, 0, templates, { label = false, still = true })
 		model.Name = u.id
 		model:SetAttribute("StandY", model:GetPivot().Y)
@@ -101,7 +105,7 @@ function Towers.place(p: Player, unitId: string, pos: Vector3, facing: number): 
 		return false, "Bad request"
 	end
 	pos = Vector3.new(pos.X, ground, pos.Z)
-	local ok, reason = Placement.check(pos, positions())
+	local ok, _, reason = Placement.check(pos, positions())
 	if not ok then
 		return false, reason
 	end

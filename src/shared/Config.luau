@@ -1,45 +1,49 @@
--- Match tunables. Every gameplay number lives here.
+-- Match tunables (scalars). Unit, oni, wave and map data live beside this file:
+-- Units.luau, Oni.luau, Waves.luau, Elements.luau, MapData.luau. See docs/design/m2-spec.md §10.
 return {
-	START_COINS = 400,
-	BASE_HP = 10,
-	BUILD_SECONDS = 15,
-
-	WAVE = { count = 12, gap = 1.8 },
-	ENEMY = { hp = 50, speed = 7, reward = 25, leak = 1 },
-
-	-- Units deployed from the hotbar. Level 1 is bought with `cost`;
-	-- each later level lists its own upgrade cost.
-	UNITS = {
-		{
-			id = "kaen",
-			name = "Kaen",
-			element = "Fire",
-			rarity = "Common",
-			cost = 250,
-			cap = 8,
-			levels = {
-				{ damage = 20, range = 16, cooldown = 0.9 },
-				{ damage = 30, range = 18, cooldown = 0.8, cost = 200 },
-				{ damage = 45, range = 20, cooldown = 0.7, cost = 350 },
-			},
-		},
-	},
-	HOTBAR_SLOTS = 5,
+	START_COINS = 500,
+	BASE_HP = 20, -- Clan Shrine, solo. Scales with the oni count factor.
 	SELL_REFUND = 0.5, -- share of everything spent on the unit
-	SHOT_TIME = 0.15,
+	SELL_REFUND_PREWAVE = 1.0, -- during the start vote (before wave 1)
+	SHOT_TIME = 0.15, -- seconds from throw to hit
 	TARGET_MODES = { "First", "Last", "Strongest" },
+	HOTBAR = { "kaen", "soyo", "iwao", "shizuku" }, -- slot 5 stays empty until M5
+	HOTBAR_SLOTS = 5,
 
-	-- Placement rules.
-	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
+	START_VOTE_SECONDS = 30,
+	BREAK_SECONDS = 8,
+	BOSS_WARN_SECONDS = 10,
+	EARLY_CALL = { perSecond = 1, max = 40, minWaveSeconds = 10 },
+	VOTE = { need = { 1, 2, 2, 3 } }, -- by players in the match (1 to 4)
 
-	-- Gate pad: stand on it to pay from your bank. Partial payment stays.
-	-- Each completion adds max HP, heals the gate to full, and raises the price.
-	GATE_PAD = { cost = 300, addHp = 5, priceGrowth = 1.5 },
+	-- Co-op. Index is the team size.
+	COOP = {
+		countPer = 0.6, -- oni count x (1 + 0.6 per extra player)
+		bossPer = 0.75, -- boss HP x (1 + 0.75 per extra player)
+		killShare = { 1, 0.5, 0.34, 0.26 },
+		bonusShare = { 1, 0.8, 0.75, 0.7 },
+	},
+	CAPS = { total = { 14, 10, 8, 7 } }, -- units per player, by team size
+
 	-- One chunk per tick; the tick starts at `first` and shrinks by `accel` down to `min`.
 	PAY = { first = 0.09, min = 0.03, accel = 0.85, stepOnDelay = 0.15, chunk = 10 },
-	PAD_SIZE = 8,
+	PAD_SIZE = 8, -- pad square side; placement keeps this far from a pad centre
+	GATE_CLEAR = 5, -- placement keeps this far from a gate
+
+	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
+	GATE_STOP = { distance = 2.5, rowDepth = 2.5, perRow = 3, rows = 4 },
+	SIDE_OFFSET = 2, -- oni walk -2..+2 studs across the lane (visual only)
+	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together
+	BOSS = { slowFactor = 0.5 },
+	HITS_PER_SECOND = 10, -- Hits batches sent to clients
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
-	-- ignores it outside Studio. Scales match time: countdown, wave gaps, movement, cooldowns, pad ticks.
+	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
 	DEV = { timeScale = 1 },
+
+	-- Temporary M1 keys, still read by the M1 match loop. Removed in S5 (waves) and S7 (gates).
+	BUILD_SECONDS = 15,
+	WAVE = { count = 12, gap = 1.8 },
+	ENEMY = { hp = 50, speed = 7, reward = 25, leak = 1 },
+	GATE_PAD = { cost = 300, addHp = 5, priceGrowth = 1.5 },
 }
