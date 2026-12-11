@@ -166,9 +166,9 @@ remotes.Pay.OnClientEvent:Connect(function(p: Player, to: Vector3)
 	end, 3, 0.2)
 end)
 
--- Gate hit: quick red flash on the gate.
+-- Shrine hit (an oni leaked): quick red flash on the Clan Shrine.
 remotes.BaseHit.OnClientEvent:Connect(function(_pos: Vector3)
-	local gate = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Gate")
+	local gate = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Shrine")
 	if not gate then
 		return
 	end
