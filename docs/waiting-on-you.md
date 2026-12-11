@@ -5,7 +5,6 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | Added | Item | Needed for | How |
 |---|---|---|---|
 | 2026-12-11 | Create the private GitHub repo and add it as `origin` (or say the word and give `gh` access) | backups, D6 | `gh repo create shadow-clan-defense --private --source . --push` |
-| 2026-12-11 | Publish the dev place to Roblox (can stay private) | DataStore saves and teleports in M4 | Studio: File > Publish to Roblox. Then Game Settings > Security > Enable Studio Access to API Services |
 | 2026-12-11 | Real multi-client test (1 server + 2 clients) | M2 acceptance | Studio: Test tab > Clients and Servers > 2 players. Studio MCP may only drive one client |
 | 2026-12-11 | Test on a real phone | M3 acceptance | Roblox app, once the place is published |
 | 2026-12-11 | Upload clothing images or create an Open Cloud key, if custom 2D clothing is wanted | M3 art | Asset Manager in Studio |
@@ -14,3 +13,4 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-11 | Set Lighting `LightingStyle` = Realistic and `PrioritizeLightingQuality` on, if the builder can't script it | M3 art | two clicks in Studio, Lighting properties |
 | 2026-12-11 | Optional: 3 to 5 screenshots of other bright Roblox games (TDS, Anime Defenders, Bee Swarm, Grow a Garden) for art references | M3 art refs | drop them in `docs/ref-sheets/roblox/`, or say Aether is enough |
 | 2026-12-11 | Fifth element "Shade": in or out | roster | default is out (A3) |
+| 2026-12-11 | M4 publishing, 7 steps: publish lobby and match places (can stay private), send the two place ids, enable Studio API access, set place access to secure-within-universe, server sizes 20/4, then a real two-account test | real saves and teleports (M4 works in Studio with mocks until then) | `design/m4-spec.md` §11.2 |

@@ -30,3 +30,19 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Endless mode after wave 12 with HP x1.15 per wave (cheap extra content from the same wave director) | M2 spec §18 | new |
 | 2026-12-11 | Wave preview strip: the next wave's element marks beside the wave counter during the break (lets players prepare without a wiki) | M2 spec §18 | new |
 | 2026-12-11 | Early call bonus that grows with a streak (rewards confident teams, speeds up skilled runs) | M2 spec §18 | new |
+| 2026-12-11 | Rejoin a match after a disconnect: store the reserved server id and ticket in the profile, offer "Return to mission" in the lobby for 5 minutes (the most common complaint in co-op games on phones) | M4 spec §16 | new |
+| 2026-12-11 | Cross-server party finder: open parties in a MemoryStore sorted map, a "Join a party" list in the lobby, teleport to that lobby server (fills parties when the lobby you landed in is quiet [R20]) | M4 spec §16 | new |
+| 2026-12-11 | Quick match: a MemoryStore queue per map and difficulty that groups solo players into fours (no waiting at a gate) | M4 spec §16 | new |
+| 2026-12-11 | Private server support: keep parties inside the owner's VIP server (friend groups already pay for these [R12]) | M4 spec §16 | new |
+| 2026-12-11 | Matchmaking by clan level, or a soft power cap per difficulty (the interview's open fairness item [R8]) | M4 spec §16 | new |
+| 2026-12-11 | Soft shutdown: on a new release, teleport lobby players to a fresh server with the curtain up (updates without kicking anyone) | M4 spec §16 | new |
+| 2026-12-11 | Lobby practice dummy that shows a unit's damage at its level and the element wheel (teaches the wheel before the first match) | M4 spec §16 | new |
+| 2026-12-11 | Squad showcase: your four ninjas stand behind you on the gate marks while the party forms (party members see each other's units, like Aether's avatar row [R3], but with our units) | M4 spec §16 | new |
+| 2026-12-11 | Gate banners show the party's element cover (which of the four the squads bring) (nudges mixed teams before departure) | M4 spec §16 | new |
+| 2026-12-11 | Daily first-win bonus (double koban on the first win each day) (return reason before M7 quests. `quests.gift` already has the fields) | M4 spec §16 | new |
+| 2026-12-11 | Per-unit mastery tracks past Level 25 with cosmetic rewards (long tail without more power) | M4 spec §16 | new |
+| 2026-12-11 | Spectate a friend's match from the lobby (social pull, needs cross-server state) | M4 spec §16 | new |
+| 2026-12-11 | Data dashboard checks: alert on `SaveState` failing counts and load kicks (finds data trouble before players report it [R17]) | M4 spec §16 | new |
+| 2026-12-11 | Export and delete tooling for player data requests (the key pattern already supports it [R17]) | M4 spec §16 | new |
+| 2026-12-11 | Welcome back gift after 7 days away, through `inbox` (cheap re-engagement, field exists) | M4 spec §16 | new |
+| 2026-12-11 | Ready-check sound and haptic when the leader presses START (members on phones look away during forming) | M4 spec §16 | new |
