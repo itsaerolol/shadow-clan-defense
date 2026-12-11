@@ -17,9 +17,9 @@ Checked 2026-12-11 on Studio with `places/dev.rbxlx` open and Rojo syncing.
 | `execute_luau` on `Client` | Yes. It runs as the local player, so it can fire real remotes (`InvokeServer`) like an exploiter would. |
 | `get_console_output` | Yes. The whole Output log of the session, server and client. |
 | `screen_capture` during Play | Yes. Captures the client viewport with the HUD. |
-| `user_mouse_input`, `user_keyboard_input`, `character_navigation` | Not used yet. Planned for M3 touch tests. |
+| `user_mouse_input`, `user_keyboard_input`, `character_navigation` | Tried in M2. Both `screen_capture` and `user_mouse_input` timed out on every call while the Studio window was minimized, and the client viewport read about 0 px (tweens do not advance). M2 UI was checked structurally instead (see 4). Restore the Studio window before visual checks. |
 
-Known Output noise: `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` (3 lines at start). It is not from our code (not in `src/`). Treat it as clean.
+Known Output noise: in M1, `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` (3 lines at start). It is not in `src/` or in `places/dev.rbxlx`, and it did not appear in any M2 Play run, so it was not silenced (nothing of ours to change). The Assistant plugin's "version changed" line is Studio noise too. Treat both as clean.
 
 ## 2. The DevChecks bridge
 
@@ -37,38 +37,55 @@ Tables come back as JSON text. Errors come back as `error: ...`.
 
 | Command | Does |
 |---|---|
-| `snapshot` | State, countdown, wave, timeScale, base HP and max, enemies alive and left, kills, gate pad paid/cost, each player's coins, each unit (id, unit, level, damage, spent, owner, target, x, z) |
-| `timeScale n` | Sets `Config.DEV.timeScale` (0 to 20). Scales the build countdown, wave gaps, oni movement, unit cooldowns and pad ticks |
-| `hold true/false` | Freezes the build countdown |
-| `skipBuild` | Ends the build phase now |
-| `newMatch` | Ends the current match and starts a fresh one, held in Build. Coins, units, pad and base reset |
+| `snapshot` | State, wave, timeScale, hold, shrine HP and max, oni alive, team size, vote, gates, each bank, each unit (id, unit, level, damage, spent, owner, target, x, z) |
+| `timeScale n` | Sets `Config.DEV.timeScale` (0 to 20). Scales the director, oni, unit cooldowns, shot delay and pad ticks |
+| `hold true/false` | Freezes the director (start vote never times out) |
+| `skipBuild` | Passes the start vote now |
+| `newMatch` | Ends the current match and starts a fresh one, held in `Vote`. Banks, units, gates and shrine reset |
 | `coins n [player]` | Sets a player's bank |
-| `place x z [facing unit player]` | Places a unit through the same handler the `PlaceUnit` remote uses (guard + `Towers.place`) |
+| `place x z [facing unit player]` | Places a unit through the guarded `PlaceUnit` handler (`Debug.call`) |
 | `upgrade id`, `sell id`, `target id` | Same handlers as the remotes |
-| `standOnPad true/false` | Moves the character onto the gate pad, or back to spawn |
+| `moveTo x z` | Moves the character (onto a pad, or back to spawn with no args) |
+| `debug name ...` | Any `Debug` hook by name: `addBot`, `removeBot`, `gotoWave`, `spawn`, `killAll`, `damageGate`, `state`, ... |
 | `run [names] [timeScale]` | Runs checks and returns PASS/FAIL lines. Names: `all` or a comma list |
 | `start [names] [timeScale]` | Same, in the background. Poll with `report` |
 | `report` | `{ running, text }` |
 
 `run` restores the previous timeScale and leaves a normal match running when it ends.
 
-Hooks this needed outside `Dev/`: `Config.DEV = { timeScale = 1 }`; in `Main.server.luau` the remote handlers sit in a `handlers` table (same functions), Heartbeat `dt` is scaled, the countdown loop reads the dev flags, and a match generation stops an old spawner after a dev abort. At timeScale 1 with no flags set, the match plays exactly as before.
+Test hooks live in `src/server/Match/Debug.luau` (m2-spec 15.1). Each returns at once outside Studio. `Debug.call` runs the same `Guard`-wrapped handler a remote would, so forged calls made this way are refused and logged like real ones. Studio bots (`Debug.addBot`) are roster entries with `Coins`, `Earned`, `Voted` and a `Position` attribute.
 
-Not scaled: `Config.SHOT_TIME` (the 0.15 s delay before a hit lands) and animations. The win check gives the same result at 1x and 5x, so this does not matter yet.
+Client side (Studio only): `PlayerScripts.Client.Deploy.DevDeploy` (BindableFunction) with `open towerId`, `close`, `preview slot`, `hide`. It opens the manage panel and the range preview without a mouse.
 
-## 3. Scripted checks (M1 acceptance)
+## 3. Scripted checks (M2 acceptance)
+
+`ORDER` (what `all` runs, about 3 real minutes at 5x):
+
+| Check | Proves (m2-spec 15) |
+|---|---|
+| `boot` | A1 boot state, A2 start vote by timer |
+| `unaffordable` | a buy you cannot afford is refused and costs nothing |
+| `onPath` | lane and clearance refused, just outside allowed, only the allowed one charged |
+| `upgradeSell` | place, L2 to L4, max refused, target cycles, sell refunds half (after the start vote) |
+| `prewave` | A25 sell in `Vote` refunds 100% |
+| `forged` | F1 to F13, F18, F19. Forged lines `warn`, info lines `print`, `Forged` counts only forged |
+| `rate` | F17: 40 calls in one frame, at least 28 `RATE`, at most 2 `RATE` lines |
+| `units` | A4 to A8: four units, element wheel, splash, slow, boss slow |
+| `types` | A9: HP, speed, `Type`, Kakeri first to the Outer Gate |
+| `waves` | A15, A16: clear to break to next wave with bonus, timer advance |
+| `votes` | F14 to F16, A17 skip with early call, A22 replay, no skip on wave 12 |
+| `gates` | A10 to A14: gate stops, breaks, rebuild, partial payment stays, leak |
+| `boss` | A18 no skip on boss, A19 banner 10 s before spawn, boss reward |
+| `coop` | M1 to M10 with Studio bots |
+| `won` | A20 god units at speed 10, state `Won` |
+| `lost` | A21 no units, state `Lost` |
+
+Long, not in `all` (8 to 10 real minutes each at timeScale 1):
 
 | Check | Proves |
 |---|---|
-| `win` | (a) One Kaen at (8, -22), inside the lane bend, wins the wave |
-| `lose` | (b) No units: the match is lost at base 0. A placement after the end is refused |
-| `unaffordable` | (c) 249 coins for a 250 unit is refused and costs nothing. Exactly 250 works |
-| `onPath` | (d) Lane centre and inside the clearance are refused; 0.5 studs outside is allowed. Only the allowed one is charged |
-| `upgradeSell` | (e) Place, L2, L3, max refused, target cycles, sell refunds half of everything spent, selling twice is refused |
-| `gatePad` | (f) 100 of 300 paid stays on the pad after stepping off. Paying the rest raises max HP by 5, heals to full, price 300 to 450 |
-| `forged` | Bad unit, bad types, NaN, out of bounds, on the pad, unknown ids, someone else's unit, the 8-unit cap. All refused, no coins taken |
-
-The `forged` check fakes another owner by swapping a unit's `owner` for a moment, because Studio Play has one player.
+| `reference` | A23: the reference build (m2-spec 13.1) played solo through `Debug.call`. Units go on the legal spots with the best weighted lane coverage. Gates: rebuild when broken, fortify in a break under half HP |
+| `coopReference` | M11: the same with the player and 3 bots |
 
 ### Run them
 
@@ -86,17 +103,19 @@ until not r.running or os.clock() - t0 > 50
 return (r.running and "still running\n" or "") .. r.text
 ```
 
-Quick ones only (no waves, about 3 s):
+Quick ones only (no full waves):
 
 ```lua
-return game.ServerStorage.DevChecks:Invoke("run", "unaffordable,onPath,upgradeSell,gatePad,forged", 5)
+return game.ServerStorage.DevChecks:Invoke("run", "unaffordable,onPath,upgradeSell,prewave,forged,rate", 5)
 ```
 
 One check:
 
 ```lua
-return game.ServerStorage.DevChecks:Invoke("run", "win", 5)
+return game.ServerStorage.DevChecks:Invoke("run", "gates", 5)
 ```
+
+Each MCP call must return within about 60 s. For `all`, `reference` and `coopReference`, call `start` once and then poll `report` in calls that wait up to 55 s each.
 
 Forged requests from the real client (`datamodel_type = "Client"`):
 
@@ -124,6 +143,31 @@ return table.concat(out, "\n")
 5. `start_stop_play` false.
 
 ## 4. Results
+
+### 2026-12-11, M2 acceptance (m2-spec 15), after S12
+
+Summary: 54 of 55 test ids pass. A24 is partial: checked on the client UI tree, not by screenshot. Screenshot parts of A3, A11, A19, A20, A21 and A24 are not done (Studio window minimized, see 1). No balance change was needed: the reference build lands inside 8 to 10 minutes solo and with 4.
+
+| Group | Ids | Result | How |
+|---|---|---|---|
+| Solo | A1, A2, A4 to A22, A25 | pass | `all` at 5x, 86 of 86 lines, 111 s real |
+| Solo | A3 | pass | client fired `Vote("Start")` in `Vote`: state `Wave` after 0.07 s, vote card hidden |
+| Solo | A23 | pass | `reference` at timeScale 1: Won, 8.01 min of waves, shrine 20/20, no gate breaks, 0 gate coins, 19 of 19 build steps, 481 s real |
+| Solo | A24 | partial | client tree: hotbar cards carry Fire, Wind, Earth, Water discs and element borders; unit marks on all 4 placed units (MaxDistance 60); manage panel opens (DevDeploy) with the name disc and "strong vs EARTH . weak vs FIRE" for Soyo; range preview ring shows and hides; hit numbers capped at 12, two hits on one oni in one batch showed one "42". No screenshots |
+| Forged | F1 to F19 | pass | `forged`, `rate`, `votes` checks; also from the real client: on path, unknown unit, string pos, NaN, unknown tower, extra huge string arg, `Vote("Nuke")` all refused, coins unchanged, `Forged` 5 |
+| Co-op | M1 to M10 | pass | `coop` with Studio bots |
+| Co-op | M11 | pass | `coopReference` at timeScale 1, player + 3 bots: Won, 8.79 min of waves, shrine 56/56, no gate breaks, 630 gate coins, each at 15 of 19 steps (total cap 7, decision A20), 528 s real |
+
+Dry runs at timeScale 5 gave the same picture: solo Won 8.12 min, shrine 20/20; team of 4 Won 9.60 min, shrine 56/56, Outer Gate broken once, 4,324 gate coins (all four emptied their banks into the rebuild). Spec 13 predicts 7.7 to 7.9 min solo and 8.8 to 8.9 min for 4, plus about half a minute for the 8 s break.
+
+Output: only `[refuse]` lines from the checks and the Assistant plugin's version line. The asset `203785492` warning did not appear.
+
+Bug found and fixed during acceptance: a player who joined while the start vote was open saw no READY UP card until a vote attribute changed (no first `refreshVote` call in `Hud.client.luau`). Fixed and checked: card visible 3 s after Play starts.
+
+Waiting on the owner: visual pass with the Studio window restored, and the real 2-client checks in m2-spec 15.4 (`waiting-on-you.md`).
+
+Per-slice runs (S1 to S11): each slice ran its own checks plus the earlier ones before its commit. Latest per check before acceptance: boot 2/2, units 5/5, types 4/4, waves 3/3, votes 10/10, gates 5/5, boss 4/4, coop 12/12, forged 24+, won and lost pass.
+
 
 ### 2026-12-11, M1, harness first run
 

@@ -26,6 +26,7 @@ local Guard = require(Match.Guard)
 local Debug = require(Match.Debug)
 local Roster = require(Match.Roster)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Gates = require(Match.Gates)
 
 local ENABLED = RunService:IsStudio()
 
@@ -214,6 +215,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
+local clearBots -- defined with the co-op checks
 local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "coop", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
@@ -311,6 +313,253 @@ function checks.lost()
 	local ended, secs = fullRun(false, 10)
 	local st = Debug.state()
 	return { line(ended and st.state == "Lost", "lost/A21", `{st.state} at wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, {string.format("%.0f", secs)} s real`) }
+end
+
+---------------------------------------------------------------------------
+-- A23 / M11: the reference build (m2-spec §13.1) played through Debug.call at real speed.
+-- Not in ORDER: each run takes 8 to 10 real minutes. Use `start reference 1` and poll `report`.
+
+local REF = {
+	{ "place", "kaen" }, { "place", "kaen" }, { "place", "soyo" }, { "up", "kaen", 1 }, { "place", "iwao" },
+	{ "up", "kaen", 2 }, { "place", "shizuku" }, { "up", "kaen", 1 }, { "place", "kaen" }, { "up", "kaen", 2 },
+	{ "up", "iwao", 1 }, { "up", "soyo", 1 }, { "place", "soyo" }, { "up", "kaen", 3 }, { "up", "kaen", 1 },
+	{ "up", "kaen", 2 }, { "place", "iwao" }, { "up", "kaen", 3 }, { "up", "shizuku", 1 },
+}
+local PARK = Vector3.new(-30, 0, 5) -- off every pad, for the real player between pad visits
+
+-- Lane samples every 2 studs with a weight: the Outer Gate approach and stop rows count 3,
+-- the Inner Gate approach 2, the rest 1.
+local laneSamples: { { any } }? = nil
+local function lanePoints()
+	if laneSamples then
+		return laneSamples
+	end
+	local out = {}
+	local pts = MapData.lane
+	local d = 0
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		local len = (b - a).Magnitude
+		for step = 0, len - 0.01, 2 do
+			local dd = d + step
+			local w = if dd >= 60 and dd <= 86 then 3 elseif dd >= 125 and dd <= 151 then 2 else 1
+			table.insert(out, { a + (b - a).Unit * step, w })
+		end
+		d += len
+	end
+	laneSamples = out
+	return out
+end
+
+-- Every legal spot on a 2 stud grid, best lane coverage for `range` first ("best legal spots near the gates").
+local spotCache = {}
+local function rankedSpots(range: number)
+	if spotCache[range] then
+		return spotCache[range]
+	end
+	local out = {}
+	local b = Config.PLACE.bounds
+	for x = b.minX + 1, b.maxX - 1, 2 do
+		for z = b.minZ + 1, b.maxZ - 1, 2 do
+			local v = Vector3.new(x, 0, z)
+			if Placement.check(v, {}) then
+				local score = 0
+				for _, sm in lanePoints() do
+					if (sm[1] - v).Magnitude <= range then
+						score += sm[2]
+					end
+				end
+				table.insert(out, { v, score })
+			end
+		end
+		task.wait()
+	end
+	table.sort(out, function(a, c)
+		return a[2] > c[2]
+	end)
+	spotCache[range] = out
+	return out
+end
+
+local function unitSpots(): { Vector3 }
+	local o = {}
+	for _, t in Towers.list do
+		table.insert(o, t.pos)
+	end
+	return o
+end
+
+-- Buys the runner's next step if it can. Returns true when a step was taken.
+local function refStep(r): boolean
+	local s = REF[r.step]
+	if not s then
+		return false
+	end
+	local def = Units.get(s[2])
+	if s[1] == "place" then
+		if coins(r.e) < def.cost then
+			return false
+		end
+		local others = unitSpots()
+		for _, c in rankedSpots(def.levels[1].range) do
+			if Placement.check(c[1], others) then
+				local ok, code = Debug.call(r.e, "PlaceUnit", s[2], c[1], 0)
+				if ok then
+					table.insert(r.units[s[2]], newest().id)
+					r.step += 1
+					return true
+				end
+				r.refused[code] = (r.refused[code] or 0) + 1
+				return false
+			end
+		end
+		r.refused.NO_SPOT = (r.refused.NO_SPOT or 0) + 1
+		return false
+	end
+	local id = r.units[s[2]][s[3]]
+	local t = id and towerFor(id)
+	local nxt = t and def.levels[t.level + 1]
+	if not nxt then
+		r.step += 1 -- nothing to upgrade (should not happen)
+		return true
+	end
+	if coins(r.e) < nxt.cost then
+		return false
+	end
+	local ok, code = Debug.call(r.e, "UpgradeUnit", id)
+	if ok then
+		r.step += 1
+	else
+		r.refused[code] = (r.refused[code] or 0) + 1
+	end
+	return ok
+end
+
+-- Which pad the runner should stand on now: a broken gate's rebuild pad at any time,
+-- a fortify pad between waves when a gate is under half HP.
+local function gateJob(): Vector3?
+	for _, g in Gates.list do
+		if g.broken then
+			return g.rebuild.pos
+		end
+	end
+	if state() == "Break" then
+		for _, g in Gates.list do
+			if g.hp < g.max * 0.5 then
+				return g.fortify.pos
+			end
+		end
+	end
+	return nil
+end
+
+local function moveRunner(r, pos: Vector3?)
+	if Roster.isBot(r.e) then
+		Debug.moveBot(r.e, pos)
+	else
+		local char = r.e.Character
+		if char then
+			local to = pos or PARK
+			char:PivotTo(CFrame.new(to.X, (workspace:GetAttribute("GroundY") or 0) + 3, to.Z))
+		end
+	end
+end
+
+local function referenceRun(size: number)
+	clearBots()
+	api.newMatch()
+	local p = assert(player(), "no player")
+	local entries = { p }
+	for i = 1, size - 1 do
+		table.insert(entries, Debug.addBot(`Ref{i}`))
+	end
+	local runners = {}
+	for _, e in entries do
+		local r = { e = e, step = 1, units = { kaen = {}, soyo = {}, iwao = {}, shizuku = {} }, refused = {}, at = nil }
+		table.insert(runners, r)
+		moveRunner(r, nil)
+	end
+	ctx.waves.hold = false
+	local W = ctx.waves
+	local startClock, endClock
+	local breaks, wasBroken = { outer = 0, inner = 0 }, {}
+	local gatePaid = 0
+	local deadline = os.clock() + 20 * 60 / Checks.timeScale()
+	while os.clock() < deadline do
+		local st = state()
+		if st == "Won" or st == "Lost" then
+			break
+		end
+		if st == "Wave" and not startClock then
+			startClock = W.clock()
+		end
+		local job = gateJob()
+		for _, r in runners do
+			if job then
+				if r.at ~= job then
+					moveRunner(r, job)
+					r.at = job
+				end
+			else
+				if r.at then
+					moveRunner(r, nil)
+					r.at = nil
+				end
+				for _ = 1, 3 do
+					if not refStep(r) then
+						break
+					end
+				end
+			end
+			if st == "Vote" and r.step > 2 and not r.e:GetAttribute("Voted") and workspace:GetAttribute("VoteKind") == "Start" then
+				Debug.call(r.e, "Vote", "Start")
+			end
+		end
+		for _, g in Gates.list do
+			if g.broken and not wasBroken[g.id] then
+				breaks[g.id] += 1
+			end
+			wasBroken[g.id] = g.broken
+		end
+		task.wait(0.2)
+	end
+	endClock = W.clock()
+	for _, e in entries do
+		gatePaid += e:GetAttribute("GatePaid") or 0
+	end
+	local st = Debug.state()
+	local minutes = if startClock then (endClock - startClock) / 60 else 0
+	local steps, refused = {}, {}
+	for i, r in runners do
+		table.insert(steps, `{Roster.name(r.e)} {r.step - 1}/{#REF}`)
+		for code, n in r.refused do
+			table.insert(refused, `{code} x{n}`)
+		end
+	end
+	for _, e in entries do
+		if Roster.isBot(e) then
+			Debug.removeBot(e)
+		end
+	end
+	moveRunner(runners[1], nil)
+	return st, minutes, breaks, gatePaid, steps, refused
+end
+
+local function refLine(name: string, size: number)
+	local st, minutes, breaks, gatePaid, steps, refused = referenceRun(size)
+	local ok = st.state == "Won" and minutes >= 8 and minutes <= 10
+	return line(ok, name,
+		`{st.state} at wave {st.wave}, team {size}, {string.format("%.2f", minutes)} min of waves, shrine {st.shrine.hp}/{st.shrine.max},`
+			.. ` gate breaks outer {breaks.outer} inner {breaks.inner}, gate coins {gatePaid}, build steps {table.concat(steps, ", ")}`
+			.. (if #refused > 0 then `, refused {table.concat(refused, " ")}` else ""))
+end
+
+function checks.reference()
+	return { refLine("reference/A23 solo", 1) }
+end
+
+function checks.coopReference()
+	return { refLine("coopReference/M11 team of 4", 4) }
 end
 
 -- (c) A placement the player can't afford is refused and costs nothing.
@@ -904,7 +1153,7 @@ function checks.boss()
 end
 
 -- Removes every Studio bot from the roster.
-local function clearBots()
+function clearBots()
 	for i = #Roster.list, 1, -1 do
 		local e = Roster.list[i]
 		if Roster.isBot(e) then
@@ -1186,6 +1435,7 @@ function api.help()
 		.. " | upgrade id | sell id | target id | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
+		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1)"
 end
 
 ---------------------------------------------------------------------------

@@ -70,7 +70,7 @@ Re-scoped 2026-12-11 to the owner's latest direction: Aether-style bank income, 
 | Milestone | Design | Build | Accept | Review |
 |---|---|---|---|---|
 | M1 | done | done | done | n/a |
-| M2 | done (`design/m2-spec.md`, `design/ui-system.md`) | in progress | | |
+| M2 | done (`design/m2-spec.md`, `design/ui-system.md`) | done (S1 to S12) | 54 of 55 pass, A24 partial (no screenshots); 2-client checks wait for owner (`testing.md` 4) | |
 | M3 | done (`design/m3-spec.md`, `design/art-direction.md`) | | | |
 | M4 | done (`design/m4-spec.md`) | | | |
 | M5 | done (`design/m5-spec.md`) | | | |

@@ -491,3 +491,4 @@ holder:GetPropertyChangedSignal("Visible"):Connect(function()
 	refreshVote()
 end)
 onState()
+refreshVote() -- a player who joins during a vote sees the card at once
