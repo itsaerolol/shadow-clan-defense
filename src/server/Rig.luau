@@ -7,9 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Looks = require(ReplicatedStorage.Shared.Looks)
 
-local IDLE_ANIM = "rbxassetid://507766388" -- Roblox's default R15 idle
-
 local Rig = {}
+
+local IDLE_ANIM = "rbxassetid://507766388" -- Roblox's default R15 idle
+Rig.WALK_ANIM = "rbxassetid://507777826" -- Roblox's default R15 walk
 
 local function addPiece(model: Model, spec: Looks.Piece, made: { [string]: BasePart })
 	local parent = made[spec.on] or model:FindFirstChild(spec.on)
@@ -65,8 +66,12 @@ local function label(model: Model, text: string)
 	gui.Parent = head
 end
 
+export type Options = { label: boolean?, anim: string?, animSpeed: number? }
+
 -- Builds the look, stands it on the ground at `ground` facing `facing` (radians about Y).
-function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: Instance): Model
+-- Yields one frame. Options: label (default true), anim id (default idle), animSpeed.
+function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: Instance, opts: Options?): Model
+	local o: Options = opts or {}
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = look.body.head
 	desc.TorsoColor = look.body.torso
@@ -108,15 +113,20 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 		model:ScaleTo(look.scale)
 		place()
 	end
-	label(model, look.label)
+	if o.label ~= false then
+		label(model, look.label)
+	end
 
 	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 	animator.Parent = hum
 	local anim = Instance.new("Animation")
-	anim.AnimationId = IDLE_ANIM
+	anim.AnimationId = o.anim or IDLE_ANIM
 	local track = (animator :: Animator):LoadAnimation(anim)
 	track.Looped = true
 	track:Play()
+	if o.animSpeed then
+		track:AdjustSpeed(o.animSpeed)
+	end
 
 	return model
 end

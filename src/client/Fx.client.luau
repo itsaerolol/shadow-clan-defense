@@ -1,0 +1,169 @@
+-- M1 effects: damage numbers, thrown shuriken, coins flying to the stack and to pads, gate hits.
+-- All client-side; the server only says what happened.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local fx = Instance.new("Folder")
+fx.Name = "Fx"
+fx.Parent = workspace
+
+local GOLD = Color3.fromRGB(245, 196, 64)
+
+local function anchor(pos: Vector3): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.2, 0.2, 0.2)
+	p.CFrame = CFrame.new(pos)
+	p.Parent = fx
+	return p
+end
+
+-- Arc a part from a to b over `time` seconds, easing in, then call done.
+local function arc(part: BasePart, a: Vector3, getB: () -> Vector3, height: number, time: number, done: (() -> ())?)
+	local t0 = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local k = math.min(1, (os.clock() - t0) / time)
+		local e = k * k
+		local b = getB()
+		local pos = a:Lerp(b, e) + Vector3.new(0, math.sin(e * math.pi) * height, 0)
+		part.CFrame = CFrame.new(pos) * CFrame.Angles(0, k * 12, math.pi / 2)
+		if k >= 1 then
+			conn:Disconnect()
+			part:Destroy()
+			if done then
+				done()
+			end
+		end
+	end)
+end
+
+local function coinPart(pos: Vector3): Part
+	local c = Instance.new("Part")
+	c.Shape = Enum.PartType.Cylinder
+	c.Size = Vector3.new(0.2, 1.0, 1.0)
+	c.Color = GOLD
+	c.Material = Enum.Material.SmoothPlastic
+	c.Anchored = true
+	c.CanCollide = false
+	c.CanQuery = false
+	c.CanTouch = false
+	c.CFrame = CFrame.new(pos)
+	c.Parent = fx
+	return c
+end
+
+local function stackTop(p: Player): Vector3?
+	local char = p.Character
+	local torso = char and char:FindFirstChild("UpperTorso") :: BasePart?
+	if not torso then
+		return nil
+	end
+	local n = (p:GetAttribute("Coins") or 0)
+	n = math.min(n, 60)
+	return (torso.CFrame * CFrame.new(0, -0.55 + n * 0.17, torso.Size.Z / 2 + 0.55)).Position
+end
+
+-- Damage number: pops in over ~130 ms, floats up, fades, gone at ~0.9 s.
+remotes.Hit.OnClientEvent:Connect(function(pos: Vector3, amount: number)
+	local a = anchor(pos + Vector3.new(math.random(-6, 6) / 10, 0, 0))
+	local g = Instance.new("BillboardGui")
+	g.Size = UDim2.fromOffset(90, 44)
+	g.AlwaysOnTop = true
+	g.LightInfluence = 0
+	g.Adornee = a
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextStrokeColor3 = Color3.fromRGB(150, 20, 20)
+	t.TextStrokeTransparency = 0
+	t.Text = `-{amount}`
+	t.Parent = g
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.5
+	scale.Parent = t
+	g.Parent = a
+	TweenService:Create(scale, TweenInfo.new(0.13, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(a, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = a.CFrame + Vector3.new(0, 2, 0) }):Play()
+	task.delay(0.6, function()
+		TweenService:Create(t, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end)
+	task.delay(0.95, function()
+		a:Destroy()
+	end)
+end)
+
+-- Shuriken from a ninja post to its target.
+remotes.Shot.OnClientEvent:Connect(function(from: Vector3, target: Model)
+	if not target or not target.Parent then
+		return
+	end
+	local s = Instance.new("Part")
+	s.Size = Vector3.new(0.6, 0.08, 0.6)
+	s.Color = Color3.fromRGB(60, 62, 70)
+	s.Material = Enum.Material.Metal
+	s.Anchored = true
+	s.CanCollide = false
+	s.CanQuery = false
+	s.CanTouch = false
+	s.Parent = fx
+	local last = from
+	arc(s, from, function()
+		local root = target.Parent and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			last = root.Position + Vector3.new(0, 0.8, 0)
+		end
+		return last
+	end, 1.0, 0.15)
+end)
+
+-- Coin from the ground to the top of a player's stack.
+remotes.CoinFly.OnClientEvent:Connect(function(p: Player, from: Vector3)
+	local c = coinPart(from)
+	local last = from
+	arc(c, from, function()
+		last = stackTop(p) or last
+		return last
+	end, 4, 0.22)
+end)
+
+-- Coin from a player's stack to the pad they stand on.
+remotes.Pay.OnClientEvent:Connect(function(p: Player, to: Vector3)
+	local from = stackTop(p)
+	if not from then
+		return
+	end
+	local c = coinPart(from)
+	arc(c, from, function()
+		return to + Vector3.new(0, 0.5, 0)
+	end, 3, 0.2)
+end)
+
+-- Gate hit: quick red flash on the gate.
+remotes.BaseHit.OnClientEvent:Connect(function(_pos: Vector3)
+	local gate = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Gate")
+	if not gate then
+		return
+	end
+	local h = Instance.new("Highlight")
+	h.FillColor = Color3.fromRGB(255, 60, 60)
+	h.FillTransparency = 0.3
+	h.OutlineTransparency = 1
+	h.Adornee = gate
+	h.Parent = gate
+	TweenService:Create(h, TweenInfo.new(0.35), { FillTransparency = 1 }):Play()
+	task.delay(0.4, function()
+		h:Destroy()
+	end)
+end)
