@@ -68,3 +68,25 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | M4-19 | RETURN has no confirm. Auto return after 90 s | Auto | `design/m4-spec.md` §14: one tap, reversible |
 | 2026-12-11 | M4-20 | Belt shows one tile in M4: NINJAS, as a read-only squad view | Auto | `design/m4-spec.md` §14: "a tile not built yet is not shown" [R6]. Players need to see their levels |
 | 2026-12-11 | M4-21 | MessagingService only for lock release. No MemoryStore in M4 | Auto | `design/m4-spec.md` §14: parties are per server [R20, R21] |
+| 2026-12-11 | M5-1 | 16 ninjas: one per element per rarity (Common, Rare, Epic, Legendary) | Auto | `design/m5-spec.md`: readable 4 by 4 collection. Every element has a job at every rarity [R18, R19] |
+| 2026-12-11 | M5-2 | Five new traits: burn, chain, stun, soak, rally. Effects apply to every oni a hit touches | Auto | `design/m5-spec.md`: jobs M2's four cannot do. One code path [R7] |
+| 2026-12-11 | M5-3 | Rarer means narrower and denser, not flatly stronger. Field limits Legendary 1, Epic 2 (Rally 1), Rare 3 to 4 | Auto | `design/m5-spec.md`: co-op fairness, Commons stay useful [R18, R19, R8] |
+| 2026-12-11 | M5-4 | Recruit costs koban only: 100 for one, 450 for five. No second currency, no paid path | Auto | `design/m5-spec.md`: [R9 A2], Aether's prices [R1] |
+| 2026-12-11 | M5-5 | Odds 60 / 28 / 9 / 3. Always shown per ninja as percentages that total 100%, before spending | Auto | `design/m5-spec.md`: genre range [R15 to R17]. Policy shape [R13] |
+| 2026-12-11 | M5-6 | Four Calling Scrolls rotate daily by element. The featured Epic and Legendary take half of their rarity | Auto | `design/m5-spec.md`: lets players aim [R15, R17] |
+| 2026-12-11 | M5-7 | Oath Card: Epic or better within 10 calls. Legend Oath: Legendary within 50. Counters are shared across scrolls and never expire | Auto | `design/m5-spec.md`: [R15, R16]. Changes `ui-system.md` 4.7's draft "RARE or better" |
+| 2026-12-11 | M5-8 | The first call ever is Rare or better | Auto | `design/m5-spec.md`: the first session ends with a new ninja on the hotbar [R9 accept line] |
+| 2026-12-11 | M5-9 | One instance per ninja. Duplicates fold in as copies, then stars (0 to 5, +4% damage each). Copies past 5 stars pay koban | Auto | `design/m5-spec.md`: no inventory work on touch [R20, R21]. Uses `stars` from schema v1, adds `copies` and `recruit.log` with no version bump [R8] |
+| 2026-12-11 | M5-10 | No selling, releasing, locking or trading of ninjas | Auto | `design/m5-spec.md`: nothing to clear with one instance each. Trading has policy weight [R13] |
+| 2026-12-11 | M5-11 | Squad slot 5 is open to everyone | Auto | `design/m5-spec.md`: the accept line needs it. A lock can come with clan perks in M7 |
+| 2026-12-11 | M5-12 | A squad needs one ninja that costs 500 coins or less | Auto | `design/m5-spec.md`: a squad that cannot act on wave 1 loses solo |
+| 2026-12-11 | M5-13 | `LoadoutSet` sends the whole array. No changes during departure or in a match | Auto | `design/m5-spec.md`: simple to validate. Teammates see a stable squad [R8] |
+| 2026-12-11 | M5-14 | The match server re-checks and repairs the squad from the profile | Auto | `design/m5-spec.md`: never trust saved data blindly [R8 9.3] |
+| 2026-12-11 | M5-15 | The reveal is 3.2 s, in place, skippable by a tap, and plays after the server has saved the result | Auto | `design/m5-spec.md`: Aether's is 7.4 s [R1]. Nothing can be lost by skipping |
+| 2026-12-11 | M5-16 | The Ninjas panel shows all 16, unowned as locked silhouettes with full stats | Auto | `design/m5-spec.md`: collection pattern [R6]. Players can plan |
+| 2026-12-11 | M5-17 | Each ninja has its own weapon and headgear as Part pieces. Epic and Legendary may exceed the 14 Part rule | Auto | `design/m5-spec.md`: readable silhouettes [R12]. Field limits keep counts low. No catalog ids [R9 A4] |
+| 2026-12-11 | M5-18 | `PolicyService` is read and cached but not acted on | Auto | `design/m5-spec.md`: nothing is paid. The hook is ready for the owner's call [R13, R14] |
+| 2026-12-11 | M5-19 | Squad presets are not built | Auto | `design/m5-spec.md`: scope. The schema field stays empty [R8] |
+| 2026-12-11 | M5-20 | `recruit.pity` is keyed by guarantee track (`oath`, `legend`), not by scroll | Auto | `design/m5-spec.md`: progress cannot be lost at rotation [R16] |
+| 2026-12-11 | A7 | Epic and Legendary looks may use up to 20 Parts (art-direction says 14); the M3 performance budget decides if that holds | Auto | M5 spec flagged the conflict; rarity should read at a glance |
+| 2026-12-11 | A8 | Mechanics specs win over ui-system drafts on rules (e.g. Oath Card guarantees Epic, not Rare); ui-system wins on look | Auto | one source per concern |

@@ -73,6 +73,6 @@ Re-scoped 2026-12-11 to the owner's latest direction: Aether-style bank income, 
 | M2 | done (`design/m2-spec.md`, `design/ui-system.md`) | in progress | | |
 | M3 | done (`design/m3-spec.md`, `design/art-direction.md`) | | | |
 | M4 | done (`design/m4-spec.md`) | | | |
-| M5 | | | | |
+| M5 | done (`design/m5-spec.md`) | | | |
 | M6 | | | | |
 | M7 | | | | |

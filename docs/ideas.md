@@ -46,3 +46,20 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Export and delete tooling for player data requests (the key pattern already supports it [R17]) | M4 spec §16 | new |
 | 2026-12-11 | Welcome back gift after 7 days away, through `inbox` (cheap re-engagement, field exists) | M4 spec §16 | new |
 | 2026-12-11 | Ready-check sound and haptic when the leader presses START (members on phones look away during forming) | M4 spec §16 | new |
+| 2026-12-11 | Squad presets (the schema field exists, cap 5) with a name each (one tap between a solo squad and a co-op support squad) | M5 spec | new |
+| 2026-12-11 | A wish: pick one Legendary, and the Legend Oath always gives that one (ends bad luck on a single ninja without touching the odds) | M5 spec | new |
+| 2026-12-11 | Koban shop for copies of ninjas you already own, at a high fixed price (a sure path to stars for players who dislike chance. Also the policy's "direct path" if a paid route ever exists [R13]) | M5 spec | new |
+| 2026-12-11 | Recruit milestones: a fixed gift at 10, 50, 100 calls (`recruit.pulls` is saved) (every call moves a second bar) | M5 spec | new |
+| 2026-12-11 | First clear of Hard and Nightfall on each map grants a fixed Epic copy (ties collection to skill, not only to calls) | M5 spec | new |
+| 2026-12-11 | Element duo bonus: two ninjas of one element in a squad give +5% to both (a reason to break "one of each") | M5 spec | new |
+| 2026-12-11 | Squad power number on the Mission screen, with a soft suggestion per difficulty (answers "am I ready for Hard" before a lost match) | M5 spec | new |
+| 2026-12-11 | Party cover line: "Your team has no Water" on the Mission screen (co-op squads plan together. Pairs with M4's gate banner idea) | M5 spec | new |
+| 2026-12-11 | Tier 5 for Legendaries only, a late coin sink (gives the last waves of long modes something to buy) | M5 spec | new |
+| 2026-12-11 | A sixth trait: pierce (a shot that passes through a line of oni) (rewards placing along straights. Needs line tests on the server) | M5 spec | new |
+| 2026-12-11 | Gate support ninja: slows the damage a nearby gate takes (gates are our own feature. No reference game has one) | M5 spec | new |
+| 2026-12-11 | Training dummy in the lobby that shows a ninja's traits live (teaches burn, chain and soak before a match. Pairs with M4's dummy idea) | M5 spec | new |
+| 2026-12-11 | Ninja mastery: cosmetic trim earned at Level 25 with 5 stars (a long goal with no more power) | M5 spec | new |
+| 2026-12-11 | Collection log rewards: koban for owning all of an element or all of a rarity (small goals inside the big one) | M5 spec | new |
+| 2026-12-11 | Reveal history sheet from `recruit.log` (transparency. The data is already saved) | M5 spec | new |
+| 2026-12-11 | Limited event scrolls with their own ninja (only with the shared counters kept, so nothing expires [R16]) | M5 spec | new |
+| 2026-12-11 | Balance script in `scripts/` that prints 3.4 and 10.1 from the data files (retune in seconds. Same idea as M2's [R7]) | M5 spec | new |
