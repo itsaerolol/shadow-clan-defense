@@ -160,6 +160,47 @@ return table.concat(out, "\n")
 4. `screen_capture` of the UI the slice changed.
 5. `start_stop_play` false.
 
+## 3b. M3 client bridge and probes
+
+`src/client/Dev/Client.client.luau` (Studio only) creates `PlayerScripts.Client.Dev.DevClient`:
+
+| Command | Does |
+|---|---|
+| `audit` | `UiAudit.run`: JSON lists `small`, `inReserve`, `offSafe`, `tinyText`, `clipped`, `overlap`, `tooMany`, plus `rects` of every tappable (m3-spec 8.2) |
+| `input Touch \| Mouse \| auto` | forces `Ui.input()` for layout checks |
+| `tapWorld x z` | calls the same handler `TouchTapInWorld` calls (hook set by `Deploy`) |
+| `tapScreen x y` | a world tap at a screen point |
+| `counts` | parts, shadow parts, emitters, beams, highlights, lights, billboards, sounds playing, `Stats` |
+| `touch` | `TouchEnabled`, `PreferredInput`, `TouchGui` stick and jump rects, insets, reserves |
+
+Devices (custom devices are saved by Studio): `SCD Phone-S` 667 x 375 @ 326, `SCD Desk-HD` 1920 x 1080 @ 96 Desktop, `SCD Tablet` 1024 x 768 @ 132. Phone-N = built-in `iphone_14` (844 x 390). Entry = built-in `samsung_galaxy_a06` (800 x 360). Switch from `execute_luau` on Edit: `game:GetService("StudioDeviceSimulatorService"):SetDeviceAsync("SCD Phone-S")`.
+
+### Probes (m3-spec 8.3), 2026-12-11
+
+| Id | Result |
+|---|---|
+| P1 | **yes.** `StudioDeviceSimulatorService` works from `execute_luau` on Edit: `GetDeviceListAsync` (43 presets), `CreateDeviceAsync`, `SetDeviceAsync`, `GetResolutionAsync` 667 x 375 |
+| P2 | **yes.** On Phone-S in Play: `TouchEnabled` true, `PlayerGui.TouchGui` exists. `MouseEnabled` is also true |
+| P3 | `PreferredInput` reads `Touch` and `GetLastInputType` `Touch`. Whether `user_mouse_input` arrives as a touch is **untested**: mouse input times out while the Studio window is minimized |
+| P4 | Partial. Stock controls by default: `DynamicThumbstickFrame` (dynamic stick) and `JumpButton` 70 x 70 at x 572 to 642, y 207 to 277 (AbsolutePosition space, Phone-S). Fixed stick rect to read after S1 sets `Thumbstick`. Tablet and Desk-HD touch: owed |
+| P5 | **untested** (needs real touch input). Placement guards reserve taps in code anyway |
+| P6 | **yes** for read and for `PrioritizeLightingQuality` write from `execute_luau` (current: `LightingStyle` Soft, `PrioritizeLightingQuality` true). `LightingStyle` write is tried in S5 |
+| P7 | owed to S8 (needs a capture) |
+| P8 | **yes.** `Stats` (`InstanceCount`, `GetTotalMemoryUsageMb`, draw call fields) reads from a LocalScript. Render fields read 0 while the window is minimized |
+| P9 | `GuiService.TopbarInset` on Phone-S: 0 to 1 wide, 58 tall (not meaningful while minimized). Owed |
+| P10 | **yes.** `Humanoid.EvaluateStateMachine = false` on a live oni: its walk track keeps playing |
+
+**Minimized Studio breaks GUI geometry**, not only screenshots: with the window minimized the camera viewport reads 1 x 1, our ScreenGuis report 800 x 580 while the stock `TouchGui` reports 667 x 355, and `Ui.fit` (which reads the camera) shrinks the M2 HUD to near 0 px. `Ui.viewport()` now measures a no-inset ScreenGui instead of the camera. Audits that depend on real pixel sizes (T1, T2 and the layout parts of S1 to S4) are owed until the window is restored.
+
+### Visual and geometry checks still owed (M3)
+
+Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
+
+| Check | From | Why owed |
+|---|---|---|
+| M2 A3, A11, A19, A20, A21, A24 screenshots | M2 | window minimized |
+| P3, P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | need real geometry or mouse input |
+
 ## 4. Results
 
 ### 2026-12-11, M2 acceptance (m2-spec 15), after S12

@@ -1,0 +1,166 @@
+-- Studio-only client bridge for MCP checks (m3-spec S0). Creates
+-- PlayerScripts.Client.Dev.DevClient (a BindableFunction). execute_luau on the Client
+-- runs in a fresh VM, so it calls this to reach the live UI modules:
+--
+--   local D = game.Players.LocalPlayer.PlayerScripts.Client.Dev.DevClient
+--   return D:Invoke("audit")            -- JSON lists from UiAudit
+--   D:Invoke("input", "Touch")           -- force Ui.input(): "Touch" | "Mouse" | "auto"
+--   D:Invoke("tapWorld", x, z)           -- same handler TouchTapInWorld calls
+--   D:Invoke("tapScreen", x, y)          -- a world tap at a screen point
+--   D:Invoke("counts")                   -- instance and effect counts (performance)
+--   D:Invoke("touch")                    -- probe facts: TouchEnabled, PreferredInput, TouchGui rects
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local Stats = game:GetService("Stats")
+
+if not RunService:IsStudio() then
+	return
+end
+
+local Ui = require(script.Parent.Parent.Ui)
+local Audit = require(script.Parent.UiAudit)
+local player = Players.LocalPlayer
+
+local function rectOf(g: GuiObject?)
+	if not g then
+		return nil
+	end
+	local p, s = g.AbsolutePosition, g.AbsoluteSize
+	return { x0 = p.X, y0 = p.Y, x1 = p.X + s.X, y1 = p.Y + s.Y }
+end
+
+local api = {}
+
+function api.audit()
+	local reserves = nil
+	if Ui.input() == "Touch" then
+		reserves = { Left = Ui.reserve("Left"), Right = Ui.reserve("Right") }
+	end
+	local r = Audit.run(reserves)
+	r.input = Ui.input()
+	r.compact = Ui.compact()
+	r.scale = Ui.scale()
+	r.viewport = { Ui.viewport().X, Ui.viewport().Y }
+	return r
+end
+
+function api.input(mode: string)
+	Ui.forceInput(if mode == "auto" then nil else mode)
+	return Ui.input()
+end
+
+function api.tapWorld(x: number, z: number)
+	local fn = Ui.hooks.tapWorld
+	if not fn then
+		return "no tapWorld hook yet"
+	end
+	return fn(Vector3.new(x, workspace:GetAttribute("GroundY") or 0, z))
+end
+
+function api.tapScreen(x: number, y: number)
+	local fn = Ui.hooks.tapScreen
+	if not fn then
+		return "no tapScreen hook yet"
+	end
+	return fn(Vector2.new(x, y))
+end
+
+function api.touch()
+	local pg = player:WaitForChild("PlayerGui")
+	local tg = pg:FindFirstChild("TouchGui")
+	local frame = tg and tg:FindFirstChild("TouchControlFrame")
+	local stick = frame and (frame:FindFirstChild("ThumbstickFrame") or frame:FindFirstChild("DynamicThumbstickFrame"))
+	local jump = frame and frame:FindFirstChild("JumpButton")
+	local inset = GuiService:GetGuiInset()
+	return {
+		touchEnabled = UserInputService.TouchEnabled,
+		mouseEnabled = UserInputService.MouseEnabled,
+		preferred = tostring(UserInputService.PreferredInput),
+		lastInput = tostring(UserInputService:GetLastInputType()),
+		touchGui = tg ~= nil,
+		stick = stick and { name = stick.Name, rect = rectOf(stick) },
+		jump = jump and rectOf(jump),
+		inset = { inset.X, inset.Y },
+		topbarInset = { GuiService.TopbarInset.Min.X, GuiService.TopbarInset.Min.Y, GuiService.TopbarInset.Max.X, GuiService.TopbarInset.Max.Y },
+		viewport = { Ui.viewport().X, Ui.viewport().Y },
+		camera = { workspace.CurrentCamera.ViewportSize.X, workspace.CurrentCamera.ViewportSize.Y },
+		compact = Ui.compact(),
+		scale = Ui.scale(),
+		reserves = { Left = Ui.reserve("Left"), Right = Ui.reserve("Right") },
+		reducedMotion = (pcall(function()
+			return GuiService.ReducedMotionEnabled
+		end)),
+	}
+end
+
+-- Counts for the performance budget (m3-spec 7.2). More rows arrive with S8 to S11.
+function api.counts()
+	local c = { particles = 0, emittersOn = 0, beams = 0, highlights = 0, lights = 0, billboards = 0, soundsPlaying = 0, parts = 0, shadowParts = 0 }
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BasePart") then
+			c.parts += 1
+			if d.CastShadow and d.Transparency < 1 then
+				c.shadowParts += 1
+			end
+		elseif d:IsA("ParticleEmitter") then
+			c.particles += 1
+			if d.Enabled then
+				c.emittersOn += 1
+			end
+		elseif d:IsA("Beam") then
+			c.beams += 1
+		elseif d:IsA("Highlight") then
+			c.highlights += 1
+		elseif d:IsA("Light") then
+			c.lights += 1
+		elseif d:IsA("Sound") and d.Playing then
+			c.soundsPlaying += 1
+		end
+	end
+	for _, d in player.PlayerGui:GetDescendants() do
+		if d:IsA("BillboardGui") then
+			c.billboards += 1
+		elseif d:IsA("Highlight") then
+			c.highlights += 1
+		end
+	end
+	for _, d in game:GetService("SoundService"):GetDescendants() do
+		if d:IsA("Sound") and d.Playing then
+			c.soundsPlaying += 1
+		end
+	end
+	local ok, stats = pcall(function()
+		return {
+			frameTime = Stats.FrameTime,
+			drawcalls = Stats.SceneDrawcallCount,
+			triangles = Stats.SceneTriangleCount,
+			shadowDrawcalls = Stats.ShadowsDrawcallCount,
+			instances = Stats.InstanceCount,
+			memoryMb = Stats:GetTotalMemoryUsageMb(),
+		}
+	end)
+	c.stats = if ok then stats else tostring(stats)
+	return c
+end
+
+local bf = Instance.new("BindableFunction")
+bf.Name = "DevClient"
+-- Tables come back as JSON text so the MCP result is readable.
+bf.OnInvoke = function(cmd: string, ...)
+	local fn = api[cmd]
+	if not fn then
+		return `unknown command {tostring(cmd)}`
+	end
+	local ok, r = pcall(fn, ...)
+	if not ok then
+		return `error: {r}`
+	end
+	if type(r) == "table" then
+		return HttpService:JSONEncode(r)
+	end
+	return r
+end
+bf.Parent = script.Parent

@@ -7,7 +7,22 @@ local Ui = {}
 local UIFolder = script.Parent.Parent:WaitForChild("UI")
 local Tokens = require(UIFolder:WaitForChild("Tokens"))
 local Marks = require(UIFolder:WaitForChild("Marks"))
+local Layout = require(UIFolder:WaitForChild("Layout"))
 Ui.T = Tokens
+
+-- Layout state (src/ui/Layout.luau).
+Ui.viewport = Layout.viewport
+Ui.input = Layout.input
+Ui.forceInput = Layout.forceInput
+Ui.onInput = Layout.onInput
+Ui.onLayout = Layout.onLayout
+Ui.compact = Layout.compact
+Ui.scale = Layout.scale
+Ui.reserve = Layout.reserve
+Ui.inReserve = Layout.inReserve
+
+-- Handlers scripts expose for Studio checks (DevClient): tapWorld(pos), tapScreen(pt).
+Ui.hooks = {}
 
 Ui.DISPLAY = Enum.Font.LuckiestGuy
 Ui.BODY = Enum.Font.FredokaOne
