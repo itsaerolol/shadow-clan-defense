@@ -4,6 +4,11 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = {}
 
+local UIFolder = script.Parent.Parent:WaitForChild("UI")
+local Tokens = require(UIFolder:WaitForChild("Tokens"))
+local Marks = require(UIFolder:WaitForChild("Marks"))
+Ui.T = Tokens
+
 Ui.DISPLAY = Enum.Font.LuckiestGuy
 Ui.BODY = Enum.Font.FredokaOne
 Ui.WHITE = Color3.new(1, 1, 1)
@@ -157,56 +162,138 @@ function Ui.portrait(parent: Instance, unitId: string, props: { [string]: any })
 	return vp
 end
 
--- Toasts: translucent red strips under the gate bar, ~2.9 s, stacking.
+-- Toasts (ui-system 2.5): strips 420 x 32 under the top bar, hard left edge with a 4 du spine,
+-- right 30% fades to clear. Newest on top, at most 4, 2.9 s each. Kinds: error, info, reward, team.
 local toastList = Ui.new("Frame", {
 	Name = "Toasts",
 	Size = UDim2.fromOffset(420, 200),
-	Position = UDim2.new(0.5, 0, 0, 78),
+	Position = UDim2.new(0.5, 0, 0, 74),
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
+	ZIndex = 20,
 	Parent = gui,
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = toastList })
 local toastOrder = 0
 
-function Ui.toast(message: string)
+-- Moves the toast stack down while the vote card or boss bar shows (y 134), back to y 74.
+function Ui.setToastOffset(y: number)
+	TweenService:Create(toastList, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, y) }):Play()
+end
+
+function Ui.toast(message: string, kind: string?)
 	toastOrder += 1
+	local color = Tokens.toast[kind or "error"] or Tokens.toast.error
 	local strip = Ui.new("Frame", {
-		Size = UDim2.fromOffset(420, 30),
-		BackgroundColor3 = Color3.fromRGB(200, 30, 40),
-		BackgroundTransparency = 0.35,
+		Name = kind or "error",
+		Size = UDim2.fromOffset(420, 32),
+		BackgroundColor3 = color,
+		BackgroundTransparency = 0.3,
 		LayoutOrder = -toastOrder,
 		Parent = toastList,
 	})
+	Ui.corner(strip, 6)
 	Ui.new("UIGradient", {
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.2, 0),
-			NumberSequenceKeypoint.new(0.8, 0),
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.7, 0),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 		Parent = strip,
 	})
-	local t = Ui.text(strip, { Size = UDim2.fromScale(1, 1), Text = message, TextSize = 20 })
+	Ui.new("Frame", { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35), Parent = strip })
+	local t = Ui.text(strip, { Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(16, 0), Text = message, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+	-- In: slide down 8 du plus fade, 0.12 s.
+	local pad = Ui.new("UIPadding", { PaddingTop = UDim.new(0, -8), Parent = strip })
+	strip.BackgroundTransparency = 1
+	t.TextTransparency = 1
+	TweenService:Create(pad, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { PaddingTop = UDim.new(0, 0) }):Play()
+	TweenService:Create(strip, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.3 }):Play()
+	TweenService:Create(t, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
 	task.delay(2.6, function()
+		if not strip.Parent then
+			return
+		end
 		TweenService:Create(strip, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 		TweenService:Create(t, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-		local s = t:FindFirstChildOfClass("UIStroke")
-		if s then
-			TweenService:Create(s, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		for _, d in strip:GetDescendants() do
+			if d:IsA("UIStroke") then
+				TweenService:Create(d, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+			elseif d:IsA("Frame") then
+				TweenService:Create(d, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+			end
 		end
 		task.wait(0.3)
 		strip:Destroy()
 	end)
-	local children = 0
+	local frames = {}
 	for _, c in toastList:GetChildren() do
 		if c:IsA("Frame") then
-			children += 1
-			if children > 4 then
-				c:Destroy()
-			end
+			table.insert(frames, c)
 		end
 	end
+	table.sort(frames, function(x, y)
+		return x.LayoutOrder < y.LayoutOrder
+	end)
+	for i = 5, #frames do
+		frames[i]:Destroy()
+	end
+end
+
+-- Draws a mark from src/ui/Marks.luau: a Frame `size` du square holding the shapes.
+-- bg is the colour used for cut-outs (holes, slits). Default INK.
+function Ui.mark(parent: Instance, name: string, size: number, color: Color3, props: { [string]: any }?, bg: Color3?)
+	local holder = Ui.new("Frame", { Name = name .. "Mark", Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Parent = parent })
+	for k, v in props or {} do
+		(holder :: any)[k] = v
+	end
+	local k = 1 / 24
+	for i, sh in Marks.shapes[name] or {} do
+		local f = Ui.new("Frame", {
+			Name = tostring(i),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromScale(sh.w * k, sh.h * k),
+			Position = UDim2.fromScale((sh.x + sh.w / 2) * k, (sh.y + sh.h / 2) * k),
+			Rotation = sh.rot or 0,
+			BackgroundColor3 = if sh.cut then (bg or Tokens.color.INK) else color,
+			ZIndex = if sh.cut then 2 else 1,
+			Parent = holder,
+		})
+		f:SetAttribute("Cut", sh.cut == true)
+		if sh.kind == "circle" or sh.r == "full" then
+			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = f })
+		elseif sh.r and sh.r > 0 then
+			Ui.new("UICorner", { CornerRadius = UDim.new(sh.r / math.min(sh.w, sh.h), 0), Parent = f })
+		end
+	end
+	return holder
+end
+
+-- Recolours a mark made by Ui.mark (cut-outs keep their colour).
+function Ui.tintMark(holder: Instance, color: Color3)
+	for _, f in holder:GetChildren() do
+		if f:IsA("Frame") and not f:GetAttribute("Cut") then
+			f.BackgroundColor3 = color
+		end
+	end
+end
+
+-- Element disc: INK circle holding the element mark in its bright colour.
+function Ui.elementDisc(parent: Instance, element: string, size: number, props: { [string]: any }?)
+	local disc = Ui.new("Frame", { Name = "ElementDisc", Size = UDim2.fromOffset(size, size), BackgroundColor3 = Tokens.color.INK, Parent = parent })
+	for k, v in props or {} do
+		(disc :: any)[k] = v
+	end
+	Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = disc })
+	local e = Tokens.element[element]
+	if e then
+		Ui.new("UIStroke", { Color = e.bright, Thickness = 1, Parent = disc })
+		local m = Ui.mark(disc, element, math.floor(size * 0.72), e.bright, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+		})
+	end
+	return disc
 end
 
 -- Dashed white ring on the ground (range preview). Returns the model; move it with PivotTo.

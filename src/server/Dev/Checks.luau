@@ -247,7 +247,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "win", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged", "rate", "units" }
+local ORDER = { "win", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged", "rate", "units", "types" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -701,6 +701,34 @@ function checks.units()
 	return out
 end
 
+-- A9: one of each type. HP, speed and Type match the data; Kakeri reaches the Outer Gate first.
+function checks.types()
+	api.newMatch()
+	local Oni = require(ReplicatedStorage.Shared.Oni)
+	local out = {}
+	local list = {}
+	for _, id in { "gaki", "kakeri", "dozan" } do
+		local e = Debug.spawn(id, "Fire", 1)
+		list[id] = e
+		local def = Oni.types[id]
+		local m = e.model
+		local ok = e.hp == def.hp and m:GetAttribute("MaxHp") == def.hp and m:GetAttribute("Type") == id and Enemies.speed(e) == def.speed
+		table.insert(out, line(ok, `types/A9 {id}`, `hp {e.hp}, speed {Enemies.speed(e)}, Type {m:GetAttribute("Type")}`))
+	end
+	local first
+	waitFor(function()
+		for id, e in list do
+			if e.d >= MapData.gates[1].d and not first then
+				first = id
+			end
+		end
+		return first ~= nil
+	end, realTime(20))
+	table.insert(out, line(first == "kakeri", "types/A9 first to the Outer Gate", tostring(first)))
+	Debug.killAll()
+	return out
+end
+
 -- Runs the named checks (or all of them) and returns their lines.
 -- scale: optional timeScale for this run; the previous one comes back afterwards.
 function api.run(which: string?, scale: number?): string
@@ -762,6 +790,17 @@ end
 
 function api.report()
 	return { running = job.running, text = job.text }
+end
+
+-- Any Debug hook by name, for MCP calls: debug("addBot", "Aki").
+function api.debug(name: string, ...)
+	local fn = Debug[name]
+	assert(type(fn) == "function", `no Debug.{name}`)
+	local r = fn(...)
+	if typeof(r) == "Instance" then
+		return r:GetFullName()
+	end
+	return r
 end
 
 function api.help()

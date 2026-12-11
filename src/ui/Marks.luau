@@ -1,0 +1,37 @@
+-- Code-drawn marks (icons) on a 24 du grid, from ui-system 1.7. One colour per mark.
+-- Shape fields: kind "bar" | "circle", x, y (top left of the unrotated box), w, h,
+-- rot (degrees), r (corner radius in grid units, or "full"), cut (true: drawn in the
+-- background colour, for holes and slits).
+local Marks = {}
+
+local function bar(x, y, w, h, rot, r)
+	return { kind = "bar", x = x, y = y, w = w, h = h, rot = rot or 0, r = r or 2 }
+end
+-- A square of side s rotated 45, centred at (cx, cy).
+local function diamond(cx, cy, s)
+	return { kind = "bar", x = cx - s / 2, y = cy - s / 2, w = s, h = s, rot = 45, r = 2 }
+end
+local function circle(x, y, d)
+	return { kind = "circle", x = x, y = y, w = d, h = d }
+end
+
+Marks.shapes = {
+	Fire = { bar(9, 3, 6, 18, 0, 3), bar(4, 10, 5, 12, -20, 3), bar(15, 10, 5, 12, 20, 3) },
+	Wind = { bar(3, 3, 18, 4, 0, "full"), bar(7, 10, 14, 4, 0, "full"), bar(2, 17, 10, 4, 0, "full") },
+	Earth = { diamond(12, 10, 13), bar(2, 18, 20, 5, 0, 2) },
+	Water = { circle(5, 9, 14), diamond(12, 8, 9) },
+	Oni = {
+		bar(4, 8, 16, 14, 0, 5),
+		bar(6, 2, 3, 8, -20, 1),
+		bar(15, 2, 3, 8, 20, 1),
+		{ kind = "bar", x = 6, y = 13, w = 4, h = 2, rot = 0, r = 0, cut = true },
+		{ kind = "bar", x = 14, y = 13, w = 4, h = 2, rot = 0, r = 0, cut = true },
+	},
+	Close = { bar(3, 10, 18, 4, 45, 2), bar(3, 10, 18, 4, -45, 2) },
+	Check = { bar(5, 12, 4, 8, -45, 2), bar(12, 6, 4, 14, 40, 2) },
+	Gate = { bar(6, 7, 3, 16, 0, 1), bar(15, 7, 3, 16, 0, 1), bar(2, 3, 20, 3, 0, 1), bar(5, 9, 14, 3, 0, 1) },
+	Slow = { bar(10, 2, 4, 20, 0, 2), bar(10, 2, 4, 20, 60, 2), bar(10, 2, 4, 20, -60, 2) },
+	Pip = { diamond(12, 12, 14) },
+}
+
+return Marks
