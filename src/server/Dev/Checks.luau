@@ -214,7 +214,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "forged", "rate", "units", "types", "waves", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "forged", "rate", "units", "types", "waves", "votes", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -688,6 +688,62 @@ function checks.types()
 	end, realTime(20))
 	table.insert(out, line(first == "kakeri", "types/A9 first to the Outer Gate", tostring(first)))
 	Debug.killAll()
+	return out
+end
+
+-- F14 to F16, A17 (skip with early call), A22 (replay resets everything).
+function checks.votes()
+	local p = assert(player(), "no player")
+	local out = {}
+	api.newMatch()
+	local call = Debug.call
+	local function refused(id: string, want: string, ok: boolean, code: string?)
+		table.insert(out, line(not ok and code == want, `votes/{id}`, `-> {code or "ACCEPTED"}`))
+	end
+	refused("F14 skip in Vote", "VOTE_CLOSED", call(p, "Vote", "Skip"))
+	refused("F16 bad kind", "BAD_KIND", call(p, "Vote", "Nuke"))
+	local bot = Debug.addBot("Ren")
+	call(p, "Vote", "Start")
+	refused("F15 twice", "ALREADY_VOTED", call(p, "Vote", "Start"))
+	table.insert(out, line(workspace:GetAttribute("VoteYes") == 1 and workspace:GetAttribute("VoteNeed") == 2 and state() == "Vote", "votes/F15 counted once", `yes {workspace:GetAttribute("VoteYes")}/{workspace:GetAttribute("VoteNeed")}, {state()}`))
+	Debug.removeBot(bot)
+	table.insert(out, line(state() == "Wave", "votes/leaver passes the vote", `need drops to 1 -> {state()}`))
+
+	-- A17: wave 2, wait for the skip window, vote.
+	api.newMatch()
+	api.skipBuild()
+	Debug.gotoWave(2)
+	local opened = waitFor(function()
+		return workspace:GetAttribute("VoteKind") == "Skip"
+	end, realTime(40))
+	local left = math.floor(ctx.waves.timeLeft() or 0)
+	local alive = Enemies.count()
+	local before = coins(p)
+	local ok = call(p, "Vote", "Skip")
+	local gained = coins(p) - before
+	local want = if alive > 0 then math.min(40, left) else 0
+	-- the skipped wave's bonus (70) is paid too
+	table.insert(out, line(opened and ok and workspace:GetAttribute("Wave") == 3 and gained == want + 70, "votes/A17 skip",
+		`opened {opened}, wave {workspace:GetAttribute("Wave")}, +{gained} (early call {want} for {left} s left, plus wave bonus 70)`))
+
+	-- No skip during wave 12.
+	Debug.gotoWave(12)
+	gameWait(1)
+	table.insert(out, line(workspace:GetAttribute("VoteKind") == "", "votes/no skip on the last wave", `VoteKind "{workspace:GetAttribute("VoteKind")}"`))
+
+	-- A22: lose, then replay.
+	api.coins(1000)
+	api.place(27, -30, 0, "kaen")
+	Debug.killAll()
+	workspace:SetAttribute("BaseHP", 0)
+	waitFor(function()
+		return state() == "Lost"
+	end, realTime(2))
+	local unitsBefore = #Towers.list
+	local r = call(p, "Vote", "Replay")
+	local st = Debug.state()
+	table.insert(out, line(r and st.state == "Vote" and st.wave == 0 and coins(p) == Config.START_COINS and st.shrine.hp == st.shrine.max and st.units == 0 and st.oni == 0,
+		"votes/A22 replay", `{st.state}, wave {st.wave}, bank {coins(p)}, shrine {st.shrine.hp}/{st.shrine.max}, units {unitsBefore} -> {st.units}, oni {st.oni}`))
 	return out
 end
 

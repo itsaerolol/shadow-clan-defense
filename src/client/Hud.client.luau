@@ -53,7 +53,96 @@ local replayPill = Ui.button(Ui.gui, "REPLAY", Ui.LIME, Color3.fromRGB(60, 160, 
 	Visible = false,
 })
 replayPill.Activated:Connect(function()
-	remotes.Replay:FireServer()
+	remotes.Vote:FireServer("Replay")
+end)
+
+-- ── Vote card (ui-system 2.6): 330 x 58 at top centre y 70. One pip per player, lit when voted.
+local T = Ui.T
+local holder: Frame -- results card, built below
+local VOTE_TEXT = {
+	Start = { title = "READY UP", button = "READY" },
+	Skip = { title = "NEXT WAVE EARLY", button = "SEND IT" },
+	Replay = { title = "PLAY AGAIN", button = "AGAIN" },
+}
+local voteCard = Ui.new("Frame", {
+	Name = "VoteCard",
+	Size = UDim2.fromOffset(330, 58),
+	Position = UDim2.new(0.5, 0, 0, 70),
+	AnchorPoint = Vector2.new(0.5, 0),
+	BackgroundColor3 = T.color.INK,
+	BackgroundTransparency = 0.2,
+	Visible = false,
+	Parent = Ui.gui,
+})
+Ui.corner(voteCard, 14)
+Ui.stroke(voteCard, T.color.LINE, 2, true)
+Ui.fit(voteCard, 400, 300)
+local voteTitle = Ui.text(voteCard, { Font = T.font.display, TextSize = 20, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(170, 24), Position = UDim2.fromOffset(16, 6), TextXAlignment = Enum.TextXAlignment.Left })
+local voteBonus = Ui.text(voteCard, { TextSize = 16, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(60, 20), Position = UDim2.fromOffset(16, 32), TextXAlignment = Enum.TextXAlignment.Left, Visible = false })
+local pipRow = Ui.new("Frame", { Size = UDim2.fromOffset(150, 12), Position = UDim2.fromOffset(16, 36), BackgroundTransparency = 1, Parent = voteCard })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, Parent = pipRow })
+local voteBtn = Ui.button(voteCard, "READY", T.button.go[1], T.button.go[2], {
+	Name = "Button",
+	Size = UDim2.fromOffset(120, 50),
+	Position = UDim2.new(1, -4, 0.5, 0),
+	AnchorPoint = Vector2.new(1, 0.5),
+	TextSize = 20,
+})
+voteBtn.Activated:Connect(function()
+	local k = attr("VoteKind", "")
+	if k ~= "" and not player:GetAttribute("Voted") then
+		remotes.Vote:FireServer(k)
+	end
+end)
+
+local function earlyCall(): number
+	if attr("MatchState", "") ~= "Wave" or attr("EnemiesLeft", 0) <= 0 then
+		return 0
+	end
+	local left = math.floor(math.max(0, attr("TimerEnds", 0) - workspace:GetServerTimeNow()))
+	return math.min(40, left)
+end
+
+local function refreshVote()
+	local k = attr("VoteKind", "")
+	local text = VOTE_TEXT[k]
+	local show = text ~= nil and not (k == "Replay" and holder and holder.Visible)
+	voteCard.Visible = show
+	Ui.setToastOffset(if show or attr("BossName", "") ~= "" then 134 else 74)
+	if not text then
+		return
+	end
+	voteTitle.Text = text.title
+	local voted = player:GetAttribute("Voted") == true
+	voteBtn.Text = if voted then "WAITING" else text.button
+	local fillKind = if voted then T.button.steel else T.button.go
+	Ui.setButtonColors(voteBtn, fillKind[1], fillKind[2])
+	local players, yes = attr("VotePlayers", 1), attr("VoteYes", 0)
+	for _, c in pipRow:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	for i = 1, players do
+		local pip = Ui.new("Frame", { Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = if i <= yes then T.color.LIME else T.color.STEEL_DK, Parent = pipRow })
+		Ui.corner(pip, 1)
+	end
+	local bonus = if k == "Skip" then earlyCall() else 0
+	voteBonus.Visible = bonus > 0
+	voteBonus.Text = `+{bonus}`
+	pipRow.Position = UDim2.fromOffset(if bonus > 0 then 64 else 16, 36)
+end
+for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers", "MatchState", "BossName" } do
+	workspace:GetAttributeChangedSignal(a):Connect(refreshVote)
+end
+player:GetAttributeChangedSignal("Voted"):Connect(refreshVote)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if attr("VoteKind", "") == "Skip" then
+			refreshVote()
+		end
+	end
 end)
 
 -- Wave line: "WAVE 3/12 . 9 oni". Timer counts down to TimerEnds (server time); warning colour under 10 s.
@@ -89,7 +178,7 @@ end)
 
 -- ── Results ────────────────────────────────────────────────────────────────
 local W, H = 760, 420
-local holder = Ui.new("Frame", {
+holder = Ui.new("Frame", {
 	Name = "Results",
 	Size = UDim2.fromOffset(W, H),
 	Position = UDim2.fromScale(0.5, 0.47),
@@ -326,7 +415,7 @@ local function show(state: string)
 end
 
 replayBtn.Activated:Connect(function()
-	remotes.Replay:FireServer()
+	remotes.Vote:FireServer("Replay")
 end)
 exitBtn.Activated:Connect(function()
 	hide()
@@ -338,7 +427,7 @@ end)
 local function onState()
 	local state = attr("MatchState", "Vote")
 	local ended = state == "Won" or state == "Lost"
-	replayPill.Visible = ended and not showing
+	replayPill.Visible = false
 	if ended and not showing and not holder.Visible then
 		show(state)
 	elseif not ended and holder.Visible then
@@ -351,6 +440,7 @@ end
 workspace:GetAttributeChangedSignal("MatchState"):Connect(onState)
 holder:GetPropertyChangedSignal("Visible"):Connect(function()
 	local state = attr("MatchState", "")
-	replayPill.Visible = (state == "Won" or state == "Lost") and not holder.Visible
+	replayPill.Visible = false
+	refreshVote()
 end)
 onState()

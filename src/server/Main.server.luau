@@ -13,6 +13,7 @@ local Roster = require(Match.Roster)
 local Guard = require(Match.Guard)
 local Debug = require(Match.Debug)
 local Waves = require(Match.Waves)
+local Votes = require(Match.Votes)
 local Dev = require(script.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
@@ -37,7 +38,7 @@ local BaseHit = event("BaseHit") -- (pos, amount)
 local Placed = event("Placed") -- (pos)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt)
 local Toast = event("Toast") -- (kind, text)
-local Replay = event("Replay") -- client asks to restart after a result (becomes Vote("Replay") in S6)
+local Vote = event("Vote") -- (kind) Start, Skip or Replay
 for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit" } do
 	func(name)
 end
@@ -141,22 +142,63 @@ for name, h in handlers do
 	end
 end
 
-Replay.OnServerEvent:Connect(function()
-	local s = Waves.state()
-	if s == "Won" or s == "Lost" then
+handlers.Vote = Guard.wrap("Vote", { args = { "string" } }, Votes.cast)
+Vote.OnServerEvent:Connect(function(p, ...)
+	handlers.Vote(p, ...)
+end)
+
+-- Which vote is open follows the match state and the skip window.
+Waves.onStateChanged = function(s)
+	if s == "Vote" then
+		Votes.open("Start")
+	elseif s == "Won" or s == "Lost" then
+		Votes.open("Replay")
+	elseif s == "Wave" then
+		Votes.close()
+	end
+end
+Waves.onSkipWindow = function(open)
+	if open then
+		if Votes.current() ~= "Skip" then
+			Votes.open("Skip")
+			toastAll("info", "Next wave can be called early")
+		end
+	else
+		Votes.close("Skip")
+	end
+end
+Votes.onPass = function(kind)
+	if kind == "Start" then
+		Waves.startWave(1)
+	elseif kind == "Skip" then
+		-- Early call: only when called during a wave with oni alive. 1 coin per full second left, capped.
+		if Waves.state() == "Wave" and Enemies.count() > 0 then
+			local left = math.floor(Waves.timeLeft() or 0)
+			local amount = math.min(Config.EARLY_CALL.max, left * Config.EARLY_CALL.perSecond)
+			if amount > 0 then
+				local paid = Economy.award("bonus", amount)
+				for who, n in paid do
+					toastTo(who, "reward", `Early call  +{n}`)
+				end
+			end
+		end
+		Waves.advance()
+	elseif kind == "Replay" then
 		Waves.reset()
 	end
-end)
+end
 
 Roster.onAdded = function(e)
 	Economy.setup(e)
 	e:SetAttribute("UnitCount", 0)
 	e:SetAttribute("Forged", 0)
 	Waves.applyTeam()
+	Votes.recount()
 end
 Roster.onRemoved = function(e)
 	Economy.forget(e)
 	Waves.applyTeam()
+	Votes.recount()
 end
 Roster.start()
 
@@ -190,7 +232,8 @@ Debug.hooks.killAll = function()
 end
 Debug.hooks.startMatch = function()
 	if Waves.state() == "Vote" then
-		Waves.startWave(1)
+		Votes.close()
+		Votes.onPass("Start")
 	end
 end
 Debug.hooks.gotoWave = Waves.gotoWave
