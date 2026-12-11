@@ -67,36 +67,67 @@ local function rootPos(p: Player): Vector3?
 	return root and root.Position + Vector3.new(0, 1.5, 0)
 end
 
--- Damage number: pops in over ~130 ms, floats up, fades, gone at ~0.9 s.
-remotes.Hit.OnClientEvent:Connect(function(pos: Vector3, amount: number)
+-- Damage numbers (ui-system 2.9): size and colour by matchup. Pop in ~130 ms, float up, fade, gone at ~0.9 s.
+-- Strong hits are large and gold, normal white, weak small and muted. At most MAX_NUMBERS on screen.
+local MAX_NUMBERS = 12
+local STYLE = {
+	strong = { size = 26, color = Color3.fromRGB(255, 196, 48), font = Enum.Font.LuckiestGuy, w = 110 },
+	normal = { size = 20, color = Color3.new(1, 1, 1), font = Enum.Font.LuckiestGuy, w = 90 },
+	weak = { size = 15, color = Color3.fromRGB(200, 200, 210), font = Enum.Font.LuckiestGuy, w = 70 },
+}
+local live = {}
+
+local function number(pos: Vector3, amount: number, matchup: string)
+	if #live >= MAX_NUMBERS then
+		local old = table.remove(live, 1)
+		if old then
+			old:Destroy()
+		end
+	end
+	local st = STYLE[matchup] or STYLE.normal
 	local a = anchor(pos + Vector3.new(math.random(-6, 6) / 10, 0, 0))
+	table.insert(live, a)
 	local g = Instance.new("BillboardGui")
-	g.Size = UDim2.fromOffset(90, 44)
+	g.Size = UDim2.fromOffset(st.w, st.size * 1.6)
 	g.AlwaysOnTop = true
 	g.LightInfluence = 0
 	g.Adornee = a
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.FredokaOne
-	t.TextScaled = true
-	t.TextColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeColor3 = Color3.fromRGB(150, 20, 20)
-	t.TextStrokeTransparency = 0
-	t.Text = `-{amount}`
+	t.Font = st.font
+	t.TextSize = st.size
+	t.TextColor3 = st.color
+	t.Text = tostring(amount)
 	t.Parent = g
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(12, 12, 16)
+	stroke.Thickness = if st.size >= 26 then 3 elseif st.size >= 18 then 2.5 else 1.6
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Parent = t
 	local scale = Instance.new("UIScale")
-	scale.Scale = 0.5
+	scale.Scale = 0
 	scale.Parent = t
 	g.Parent = a
 	TweenService:Create(scale, TweenInfo.new(0.13, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	TweenService:Create(a, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = a.CFrame + Vector3.new(0, 2, 0) }):Play()
 	task.delay(0.6, function()
-		TweenService:Create(t, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(t, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
 	end)
 	task.delay(0.95, function()
+		local i = table.find(live, a)
+		if i then
+			table.remove(live, i)
+		end
 		a:Destroy()
 	end)
+end
+
+remotes.Hits.OnClientEvent:Connect(function(batch)
+	for _, h in batch do
+		number(h[1], h[2], h[3])
+	end
 end)
 
 -- Shuriken from a ninja post to its target.

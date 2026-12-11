@@ -247,7 +247,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "win", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged", "rate" }
+local ORDER = { "win", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged", "rate", "units" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -590,6 +590,115 @@ function checks.rate()
 		line(refused >= 28 and (Guard.counts.RATE or 0) - before == refused, "rate/F17 refused", `{refused} of 40 refused`),
 		line(logged <= 2, "rate/F17 log lines", `{logged} RATE lines`),
 	}
+end
+
+-- Reads hits on the server as they are batched for clients: { amount, matchup, oni }.
+local function watchHits(fn)
+	local old = Enemies.onHit
+	local hits = {}
+	Enemies.onHit = function(pos, amount, matchup)
+		table.insert(hits, { amount = amount, matchup = matchup })
+		old(pos, amount, matchup)
+	end
+	local ok, err = pcall(fn, hits)
+	Enemies.onHit = old
+	if not ok then
+		error(err)
+	end
+	return hits
+end
+
+-- A spot beside the lane's third leg (x = 20, d 100 to 140). Units here reach d about 105 to 135.
+local LANE3 = Vector3.new(27, 0, -30)
+
+-- A4 to A8: four units, the wheel, splash, slow, boss slow.
+function checks.units()
+	local p = assert(player(), "no player")
+	api.newMatch()
+	local out = {}
+	-- A4: place all four.
+	api.coins(5000)
+	local spotsList = spots(Vector3.new(-25, 0, -70))
+	local placed = {}
+	for i, id in Config.HOTBAR do
+		local r = api.place(spotsList[i * 3].X, spotsList[i * 3].Z, 0, id)
+		placed[id] = r
+	end
+	local elementsOk = true
+	for id, r in placed do
+		local t = r.ok and towerFor(r.id)
+		if not t or t.model:GetAttribute("Element") ~= Units.get(id).element then
+			elementsOk = false
+		end
+	end
+	table.insert(out, line(#Towers.list == 4 and coins(p) == 5000 - 1300 and elementsOk, "units/A4 place four", `{#Towers.list} units, bank {coins(p)}, elements {elementsOk}`))
+
+	-- A5: one Kaen L1, a Gaki of each element held still in range.
+	api.newMatch()
+	api.coins(5000)
+	Enemies.frozen = true
+	local k = api.place(LANE3.X, LANE3.Z, 0, "kaen")
+	local got = {}
+	for _, el in { "Wind", "Fire", "Earth", "Water" } do
+		local e = Debug.spawn("gaki", el, 10000, 120)
+		local hits = watchHits(function(h)
+			waitFor(function()
+				return #h > 0
+			end, realTime(3))
+		end)
+		got[el] = hits[1] and hits[1].amount
+		Enemies.remove(e)
+	end
+	table.insert(out, line(got.Wind == 30 and got.Fire == 20 and got.Earth == 20 and got.Water == 15, "units/A5 wheel", `Wind {got.Wind}, Fire {got.Fire}, Earth {got.Earth}, Water {got.Water}`))
+	api.sell(k.id)
+
+	-- A6: five Gaki piled at one spot inside one Iwao's range; one hit lowers all five.
+	local iw = api.place(LANE3.X, LANE3.Z, 0, "iwao")
+	local pile = {}
+	for i = 1, 5 do
+		table.insert(pile, Debug.spawn("gaki", "Fire", 100, 118 + i * 0.5))
+	end
+	waitFor(function()
+		return towerFor(iw.id).damage > 0
+	end, realTime(4))
+	gameWait(0.3)
+	local hurt = 0
+	for _, e in pile do
+		if e.hp < e.maxHp then
+			hurt += 1
+		end
+	end
+	table.insert(out, line(hurt == 5, "units/A6 splash", `{hurt} of 5 hurt by one Iwao`))
+	Debug.killAll()
+	api.sell(iw.id)
+	Enemies.frozen = false
+
+	-- A7 and A8: slow. Measure speed before the first hit, while slowed, and 3.5 s after the last hit.
+	local function slowCase(typeId: string, name: string, want: number)
+		local sz = api.place(LANE3.X, LANE3.Z, 0, "shizuku")
+		local e = Debug.spawn(typeId, "Fire", 1000, 70)
+		local base = e.def.speed
+		local function speedOver(sec: number): number
+			local d0, t0 = e.d, Enemies.time
+			gameWait(sec)
+			return (e.d - d0) / (Enemies.time - t0)
+		end
+		local before = speedOver(1)
+		local hit = waitFor(function()
+			return Enemies.slowed(e)
+		end, realTime(10))
+		api.sell(sz.id) -- no more hits
+		local during = speedOver(1)
+		gameWait(2.6)
+		local after = speedOver(1)
+		local expect = base * (1 - want)
+		local ok = hit and math.abs(before - base) / base < 0.05 and math.abs(during - expect) / expect < 0.05 and math.abs(after - base) / base < 0.05
+		table.insert(out, line(ok, name, `{string.format("%.2f", before)} -> {string.format("%.2f", during)} (want {string.format("%.2f", expect)}) -> {string.format("%.2f", after)}`))
+		Enemies.remove(e)
+	end
+	slowCase("gaki", "units/A7 slow", 0.35)
+	slowCase("boss", "units/A8 boss slow", 0.175)
+	return out
 end
 
 -- Runs the named checks (or all of them) and returns their lines.

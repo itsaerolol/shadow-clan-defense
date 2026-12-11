@@ -461,7 +461,8 @@ local function refreshPanel()
 		Ui.setButtonColors(upgradeBtn, Color3.fromRGB(150, 150, 156), Color3.fromRGB(96, 96, 104))
 	end
 	targetBtn.Text = `TARGET\n{string.upper(selected:GetAttribute("Target") or "First")}`
-	sellBtn.Text = `SELL  {math.floor((selected:GetAttribute("Spent") or 0) * Config.SELL_REFUND)}`
+	local share = if workspace:GetAttribute("MatchState") == "Vote" then Config.SELL_REFUND_PREWAVE else Config.SELL_REFUND
+	sellBtn.Text = `SELL  {math.floor((selected:GetAttribute("Spent") or 0) * share)}`
 	upgradeBtn.Visible, targetBtn.Visible, sellBtn.Visible = mine, mine, mine
 
 	if cur.range ~= selRange then

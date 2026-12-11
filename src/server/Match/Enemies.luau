@@ -1,18 +1,34 @@
--- Oni that walk the lane. Server moves them along the path (no physics).
+-- Oni that walk the lane. The server moves them along the path by distance `d` (no physics).
+-- Each oni model in workspace.Match.Oni carries attributes the client reads for bars and marks:
+-- Type, Element, Hp, MaxHp, Slowed, Boss.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
+local Oni = require(ReplicatedStorage.Shared.Oni)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rig = require(script.Parent.Parent.Rig)
 
 local Enemies = {}
 Enemies.list = {}
-Enemies.onDeath = function(_pos: Vector3) end
-Enemies.onLeak = function() end
-Enemies.onHit = function(_pos: Vector3, _amount: number) end
+Enemies.time = 0 -- match time (scaled), for slows and gate hits
+Enemies.frozen = false -- Studio tests only: oni hold still
+Enemies.onDeath = function(_e) end
+Enemies.onLeak = function(_e) end
+Enemies.onHit = function(_pos: Vector3, _amount: number, _matchup: string) end
+-- Gates: returns the stop distance ahead of an oni about to move by `step`, and a callback
+-- for when it gets there; or nil. Set by the gate module. Default: no gates.
+Enemies.stopAt = function(_e, _step: number): (number?, ((any) -> ())?)
+	return nil, nil
+end
+Enemies.onGateHit = function(_e) end
 
 local path, cum, total = {}, {}, 0
-local gen = 0
+local folder: Instance
+local templates: Folder
+local ready = false
+local nextId = 0
 
 function Enemies.setPath(p)
 	path = p
@@ -21,6 +37,10 @@ function Enemies.setPath(p)
 		cum[i] = cum[i - 1] + (p[i] - p[i - 1]).Magnitude
 	end
 	total = cum[#p]
+end
+
+function Enemies.length(): number
+	return total
 end
 
 local function sample(d: number): (Vector3, Vector3)
@@ -33,44 +53,91 @@ local function sample(d: number): (Vector3, Vector3)
 	end
 	return path[#path], (path[#path] - path[#path - 1]).Unit
 end
+Enemies.sample = sample
 
-local function hpBar(model: Model)
-	local head = model:FindFirstChild("Head") :: BasePart
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "HP"
-	gui.Size = UDim2.fromOffset(56, 8)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, head.Size.Y + 1.4, 0)
-	gui.Enabled = false -- shown once hit
-	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(30, 20, 20)
-	bg.BorderSizePixel = 0
-	bg.Parent = gui
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
-	fill.BorderSizePixel = 0
-	fill.Parent = bg
-	gui.Parent = head
-	return gui, fill
+local function templateName(typeId: string, element: string): string
+	return typeId .. "_" .. element
 end
 
-local LOOK = Looks.oni("Oni", Color3.fromRGB(176, 52, 46), Looks.Element.Fire)
+-- Builds one still template per type and element (yields a frame each).
+function Enemies.setup(oniFolder: Instance)
+	folder = oniFolder
+	templates = Instance.new("Folder")
+	templates.Name = "OniTemplates"
+	templates.Parent = ServerStorage
+	task.spawn(function()
+		for _, typeId in { "gaki", "kakeri", "dozan", "boss" } do
+			local def = Oni.types[typeId]
+			for _, element in Elements.LIST do
+				local look = Looks.oni(def.name, Oni.skin[typeId], Looks.Element[element], def.brute)
+				look.scale = def.scale
+				local model = Rig.spawn(look, Vector3.new(0, 0, 0), 0, templates, { label = false, still = true })
+				model.Name = templateName(typeId, element)
+				model:SetAttribute("StandY", model:GetPivot().Y)
+			end
+		end
+		ready = true
+	end)
+end
 
-function Enemies.spawn(folder: Instance)
-	local myGen = gen
-	local e = { hp = Config.ENEMY.hp, maxHp = Config.ENEMY.hp, d = 0, alive = false, dead = false }
-	table.insert(Enemies.list, e)
-	local model = Rig.spawn(LOOK, path[1], 0, folder, { label = false, anim = Rig.WALK_ANIM, animSpeed = 1.1 })
-	if myGen ~= gen or e.dead then
-		model:Destroy()
-		return
+function Enemies.ready(): boolean
+	return ready
+end
+
+local function attr(e)
+	local m = e.model
+	m:SetAttribute("Hp", math.max(0, e.hp))
+	m:SetAttribute("MaxHp", e.maxHp)
+end
+
+-- spec: { type, element, hp (whole, after scaling), reward?, leak?, boss?, name?, wave? }
+-- Returns the oni record at once.
+function Enemies.spawn(spec)
+	local def = Oni.types[spec.type]
+	assert(def, `unknown oni type {spec.type}`)
+	while not ready do
+		task.wait()
 	end
+	nextId += 1
+	local e = {
+		id = nextId,
+		def = def,
+		type = spec.type,
+		element = spec.element,
+		hp = spec.hp,
+		maxHp = spec.hp,
+		reward = spec.reward or def.reward,
+		leak = spec.leak or def.leak,
+		boss = def.boss == true,
+		name = spec.name or def.name,
+		wave = spec.wave,
+		d = 0,
+		side = (math.random() * 2 - 1) * Config.SIDE_OFFSET,
+		slow = 0,
+		slowUntil = 0,
+		stopped = nil, -- gate id while stopped
+		gateTimer = 0,
+		alive = true,
+		dead = false,
+	}
+	local model = templates:FindFirstChild(templateName(spec.type, spec.element)):Clone()
+	e.standY = model:GetAttribute("StandY")
+	model.Name = e.name
+	model:SetAttribute("OniId", e.id)
+	model:SetAttribute("Type", spec.type)
+	model:SetAttribute("Element", spec.element)
+	model:SetAttribute("Boss", e.boss)
+	model:SetAttribute("Slowed", false)
 	e.model = model
-	e.standY = model:GetPivot().Y - path[1].Y
-	e.gui, e.fill = hpBar(model)
-	e.alive = true
+	attr(e)
+	local pos, dir = sample(0)
+	local right = dir:Cross(Vector3.yAxis)
+	local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
+	model:PivotTo(CFrame.lookAt(at, at + dir))
+	model.Parent = folder
+	Rig.animate(model, Rig.WALK_ANIM, def.animSpeed or (if def.brute then 0.8 else 1.1))
+	table.insert(Enemies.list, e)
+	return e
 end
 
 local function remove(e)
@@ -84,53 +151,117 @@ local function remove(e)
 		table.remove(Enemies.list, i)
 	end
 end
+Enemies.remove = remove
 
+-- Flat world position on the lane centre line (rules use this; the side offset is visual).
 function Enemies.position(e): Vector3
 	return (sample(e.d))
 end
 
 -- Returns the damage actually dealt (0 if it was already dead).
-function Enemies.damage(e, amount: number): number
+function Enemies.damage(e, amount: number, matchup: string?): number
 	if not e.alive then
 		return 0
 	end
 	local dealt = math.min(amount, e.hp)
 	e.hp -= amount
 	local pos = Enemies.position(e)
-	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount)
-	e.gui.Enabled = true
-	e.fill.Size = UDim2.fromScale(math.max(0, e.hp / e.maxHp), 1)
+	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount, matchup or "normal")
+	attr(e)
 	if e.hp <= 0 then
 		remove(e)
-		Enemies.onDeath(pos)
+		Enemies.onDeath(e)
 	end
 	return dealt
 end
 
+-- A slow replaces the current one only if it is as strong or stronger; then the time resets.
+-- Bosses take half the strength.
+function Enemies.applySlow(e, strength: number, seconds: number)
+	if not e.alive then
+		return
+	end
+	if e.boss then
+		strength *= Config.BOSS.slowFactor
+	end
+	local active = e.slowUntil > Enemies.time
+	if active and strength < e.slow then
+		return
+	end
+	e.slow = strength
+	e.slowUntil = Enemies.time + seconds
+	e.model:SetAttribute("Slowed", true)
+end
+
+function Enemies.slowed(e): boolean
+	return e.slowUntil > Enemies.time
+end
+
+function Enemies.speed(e): number
+	local s = e.def.speed
+	if e.slowUntil > Enemies.time then
+		return s * (1 - e.slow)
+	end
+	return s
+end
+
 function Enemies.update(dt: number)
+	Enemies.time += dt
 	for i = #Enemies.list, 1, -1 do
 		local e = Enemies.list[i]
-		if e.alive then
-			e.d += Config.ENEMY.speed * dt
-			if e.d >= total then
-				remove(e)
-				Enemies.onLeak()
-			else
-				local pos, dir = sample(e.d)
-				local at = pos + Vector3.new(0, e.standY, 0)
-				e.model:PivotTo(CFrame.lookAt(at, at + dir))
+		if not e.alive then
+			continue
+		end
+		if e.slow > 0 and e.slowUntil <= Enemies.time then
+			e.slow = 0
+			e.model:SetAttribute("Slowed", false)
+		end
+		if e.stopped then
+			-- Stopped at a gate: hit it on its own timer. The gate module clears `stopped` when it breaks.
+			e.gateTimer -= dt
+			while e.gateTimer <= 0 and e.stopped do
+				e.gateTimer += e.def.gateEvery
+				Enemies.onGateHit(e)
 			end
+			continue
+		end
+		local step = if Enemies.frozen then 0 else Enemies.speed(e) * dt
+		local stop, arrive = Enemies.stopAt(e, step)
+		if stop and e.d + step >= stop then
+			e.d = math.max(e.d, stop)
+			if arrive then
+				arrive(e)
+			end
+		else
+			e.d += step
+		end
+		if e.d >= total then
+			remove(e)
+			Enemies.onLeak(e)
+		else
+			local pos, dir = sample(e.d)
+			local right = dir:Cross(Vector3.yAxis)
+			local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
+			e.model:PivotTo(CFrame.lookAt(at, at + dir))
 		end
 	end
 end
 
--- Enemies still on the field, including ones still being built.
+-- Enemies still on the field.
 function Enemies.count(): number
 	return #Enemies.list
 end
 
+function Enemies.bossAlive(): boolean
+	for _, e in Enemies.list do
+		if e.boss and e.alive then
+			return true
+		end
+	end
+	return false
+end
+
 function Enemies.clear()
-	gen += 1
 	for i = #Enemies.list, 1, -1 do
 		remove(Enemies.list[i])
 	end

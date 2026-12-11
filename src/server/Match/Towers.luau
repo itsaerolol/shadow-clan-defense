@@ -7,14 +7,16 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rig = require(script.Parent.Parent.Rig)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
+local Debug = require(script.Parent.Debug)
 
 local Towers = {}
 Towers.list = {} -- { model, id, unit, level, owner, pos, cd, target, spent, damage }
-Towers.onShot = function(_from: Vector3, _target: Model) end
+Towers.onShot = function(_from: Vector3, _target: Model, _element: string) end
 Towers.onPlaced = function(_pos: Vector3) end
 
 local folder: Instance
@@ -228,12 +230,20 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+local function inRange(t, e, range: number): boolean
+	return (flat(Enemies.position(e)) - flat(t.pos)).Magnitude <= range
+end
+
+-- Target by mode. Shizuku (a slow unit) prefers oni that are not slowed, then applies her mode.
 local function pick(t, stats)
 	local mode = Config.TARGET_MODES[t.target]
 	local best, bestScore = nil, -math.huge
 	for _, e in Enemies.list do
-		if e.alive and (flat(Enemies.position(e)) - flat(t.pos)).Magnitude <= stats.range then
+		if e.alive and inRange(t, e, stats.range) then
 			local score = if mode == "First" then e.d elseif mode == "Last" then -e.d else e.hp
+			if stats.slow and not Enemies.slowed(e) then
+				score += 1e7
+			end
 			if score > bestScore then
 				best, bestScore = e, score
 			end
@@ -242,30 +252,82 @@ local function pick(t, stats)
 	return best
 end
 
+local pending = {} -- hits in flight: { at, t, target, stats, aim }
+local clock = 0
+
+local function hitOne(t, e, stats): number
+	local amount = Elements.damage(stats.damage, t.unit.element, e.element)
+	if Debug.god then
+		amount *= 100
+	end
+	local dealt = Enemies.damage(e, amount, Elements.matchup(t.unit.element, e.element))
+	if stats.slow then
+		Enemies.applySlow(e, stats.slow, stats.slowTime)
+	end
+	return dealt
+end
+
+local function land(h)
+	local t = h.t
+	if not t.model.Parent then
+		return
+	end
+	local stats = h.stats
+	local dealt = 0
+	if stats.splash then
+		-- Every oni within the splash radius of the target (flat distance) takes the full hit.
+		local centre = if h.target.alive then flat(Enemies.position(h.target)) else h.aim
+		local hit = {}
+		for _, e in Enemies.list do
+			if e.alive and (flat(Enemies.position(e)) - centre).Magnitude <= stats.splash then
+				table.insert(hit, e)
+			end
+		end
+		for _, e in hit do
+			dealt += hitOne(t, e, stats)
+		end
+	elseif h.target.alive then
+		dealt = hitOne(t, h.target, stats)
+	end
+	t.damage += dealt
+	t.model:SetAttribute("Damage", t.damage)
+end
+
 function Towers.update(dt: number)
+	clock += dt
 	for _, t in Towers.list do
 		t.cd -= dt
-		if t.cd <= 0 then
+		local shots = 0
+		while t.cd <= 0 and shots < 3 do
 			local stats = t.unit.levels[t.level]
 			local target = pick(t, stats)
-			if target then
-				t.cd = stats.cooldown
-				local pivot = t.model:GetPivot()
-				local aim = Enemies.position(target)
-				t.model:PivotTo(CFrame.lookAt(pivot.Position, Vector3.new(aim.X, pivot.Y, aim.Z)))
-				Towers.onShot(pivot.Position + Vector3.new(0, 1.5, 0), target.model)
-				task.delay(Config.SHOT_TIME, function()
-					if t.model.Parent then
-						t.damage += Enemies.damage(target, stats.damage)
-						t.model:SetAttribute("Damage", t.damage)
-					end
-				end)
+			if not target then
+				t.cd = 0
+				break
 			end
+			shots += 1
+			t.cd += stats.cooldown -- add, never set: short cooldowns must not round up to frames
+			local pivot = t.model:GetPivot()
+			local aim = Enemies.position(target)
+			t.model:PivotTo(CFrame.lookAt(pivot.Position, Vector3.new(aim.X, pivot.Y, aim.Z)))
+			Towers.onShot(pivot.Position + Vector3.new(0, 1.5, 0), target.model, t.unit.element)
+			table.insert(pending, { at = clock + Config.SHOT_TIME, t = t, target = target, stats = stats, aim = flat(aim) })
+		end
+	end
+	local i = 1
+	while i <= #pending do
+		local h = pending[i]
+		if h.at <= clock then
+			table.remove(pending, i)
+			land(h)
+		else
+			i += 1
 		end
 	end
 end
 
 function Towers.clear()
+	table.clear(pending)
 	for _, t in Towers.list do
 		t.model:Destroy()
 	end

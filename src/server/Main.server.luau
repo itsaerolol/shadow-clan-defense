@@ -30,8 +30,8 @@ local function func(name: string): RemoteFunction
 	r.Parent = remotes
 	return r
 end
-local Hit = event("Hit") -- (pos, amount)
-local Shot = event("Shot") -- (from, targetModel)
+local Hits = event("Hits") -- ({ { pos, amount, matchup } }), at most 10 per second
+local Shot = event("Shot") -- (from, targetModel, element)
 local Pay = event("Pay") -- (player, padPos)
 local BaseHit = event("BaseHit") -- (gatePos)
 local Placed = event("Placed") -- (pos)
@@ -44,6 +44,10 @@ local TargetUnit = func("TargetUnit") -- (towerId) -> ok, reason
 
 local map = Map.build()
 Enemies.setPath(map.path)
+local oniFolder = Instance.new("Folder")
+oniFolder.Name = "Oni"
+oniFolder.Parent = map.folder
+Enemies.setup(oniFolder)
 map.gatePad.active = true
 Economy.setPads({ map.gatePad })
 workspace:SetAttribute("GroundY", map.ground)
@@ -60,21 +64,33 @@ local function live(): boolean
 	return state() == "Build" or state() == "Wave"
 end
 
-Enemies.onHit = function(pos, amount)
-	Hit:FireAllClients(pos, amount)
+-- Damage numbers go out in batches, at most HITS_PER_SECOND times a second.
+local hitBatch = {}
+Enemies.onHit = function(pos, amount, matchup)
+	table.insert(hitBatch, { pos, amount, matchup })
 end
-Enemies.onDeath = function(_pos)
-	Economy.award("kill", Config.ENEMY.reward)
+task.spawn(function()
+	while true do
+		task.wait(1 / Config.HITS_PER_SECOND)
+		if #hitBatch > 0 then
+			local batch = hitBatch
+			hitBatch = {}
+			Hits:FireAllClients(batch)
+		end
+	end
+end)
+Enemies.onDeath = function(e)
+	Economy.award("kill", e.reward)
 	workspace:SetAttribute("Kills", (workspace:GetAttribute("Kills") or 0) + 1)
 end
-Enemies.onLeak = function()
+Enemies.onLeak = function(e)
 	if baseHP() > 0 then
-		workspace:SetAttribute("BaseHP", math.max(0, baseHP() - Config.ENEMY.leak))
+		workspace:SetAttribute("BaseHP", math.max(0, baseHP() - e.leak))
 		BaseHit:FireAllClients(map.gate.Position)
 	end
 end
-Towers.onShot = function(from, target)
-	Shot:FireAllClients(from, target)
+Towers.onShot = function(from, target, element)
+	Shot:FireAllClients(from, target, element)
 end
 Towers.onPlaced = function(pos)
 	Placed:FireAllClients(pos)
@@ -185,7 +201,7 @@ local function runMatch(): boolean
 	task.spawn(function()
 		while spawned < Config.WAVE.count and state() == "Wave" and gen == matchGen do
 			spawned += 1
-			task.spawn(Enemies.spawn, map.folder)
+			task.spawn(Enemies.spawn, { type = "gaki", element = "Wind", hp = 50 })
 			task.wait(Config.WAVE.gap / Dev.timeScale())
 		end
 	end)
@@ -208,6 +224,23 @@ local function runMatch(): boolean
 	workspace:SetAttribute("MatchState", result)
 	Enemies.clear()
 	return true
+end
+
+local Oni = require(ReplicatedStorage.Shared.Oni)
+Debug.hooks.spawn = function(typeId: string, element: string, hpScale: number?, d: number?)
+	local def = Oni.types[typeId]
+	local base = if def.boss then 1600 else def.hp
+	local e = Enemies.spawn({ type = typeId, element = element, hp = math.floor(base * (hpScale or 1) + 0.5), name = if def.boss then "Gan" else nil })
+	if d then
+		e.d = d
+	end
+	return e
+end
+Debug.hooks.killAll = function()
+	for i = #Enemies.list, 1, -1 do
+		local e = Enemies.list[i]
+		Enemies.damage(e, e.hp)
+	end
 end
 
 Dev.attach({
