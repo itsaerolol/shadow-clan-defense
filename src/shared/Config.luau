@@ -38,4 +38,8 @@ return {
 	-- One chunk per tick; the tick starts at `first` and shrinks by `accel` down to `min`.
 	PAY = { first = 0.09, min = 0.03, accel = 0.85, stepOnDelay = 0.15, chunk = 10 },
 	PAD_SIZE = 8,
+
+	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
+	-- ignores it outside Studio. Scales match time: countdown, wave gaps, movement, cooldowns, pad ticks.
+	DEV = { timeScale = 1 },
 }

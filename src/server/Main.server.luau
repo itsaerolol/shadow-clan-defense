@@ -10,6 +10,7 @@ local Map = require(Match.Map)
 local Enemies = require(Match.Enemies)
 local Economy = require(Match.Economy)
 local Towers = require(Match.Towers)
+local Dev = require(script.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects, functions for requests that answer ok or a reason.
 local remotes = Instance.new("Folder")
@@ -96,10 +97,16 @@ local function guard(fn)
 		return fn(p, ...)
 	end
 end
-PlaceUnit.OnServerInvoke = guard(Towers.place)
-UpgradeUnit.OnServerInvoke = guard(Towers.upgrade)
-SellUnit.OnServerInvoke = guard(Towers.sell)
-TargetUnit.OnServerInvoke = guard(Towers.cycleTarget)
+local handlers = {
+	PlaceUnit = guard(Towers.place),
+	UpgradeUnit = guard(Towers.upgrade),
+	SellUnit = guard(Towers.sell),
+	TargetUnit = guard(Towers.cycleTarget),
+}
+PlaceUnit.OnServerInvoke = handlers.PlaceUnit
+UpgradeUnit.OnServerInvoke = handlers.UpgradeUnit
+SellUnit.OnServerInvoke = handlers.SellUnit
+TargetUnit.OnServerInvoke = handlers.TargetUnit
 
 Players.PlayerAdded:Connect(function(p)
 	p:SetAttribute("Coins", Config.START_COINS)
@@ -107,6 +114,7 @@ Players.PlayerAdded:Connect(function(p)
 end)
 
 RunService.Heartbeat:Connect(function(dt)
+	dt *= Dev.timeScale()
 	if live() then
 		Economy.update(dt)
 		Enemies.update(dt)
@@ -137,23 +145,38 @@ local function reset()
 	workspace:SetAttribute("MapName", "Graybox lane")
 end
 
-local function runMatch()
+local matchGen = 0
+local dev = Dev.flags -- skipBuild, holdBuild, abort: only ever set by Dev in Studio
+
+-- Returns false if a dev abort ended the match early (no result, start again at once).
+local function runMatch(): boolean
 	reset()
+	matchGen += 1
+	local gen = matchGen
 	local started = os.clock()
 	workspace:SetAttribute("MatchState", "Build")
-	for t = Config.BUILD_SECONDS, 1, -1 do
+	local t = Config.BUILD_SECONDS
+	while t > 0 and not dev.skipBuild and not dev.abort do
 		workspace:SetAttribute("Countdown", t)
-		task.wait(1)
+		task.wait(1 / Dev.timeScale())
+		if not dev.holdBuild then
+			t -= 1
+		end
 	end
+	dev.skipBuild = false
 	workspace:SetAttribute("Countdown", 0)
+	if dev.abort then
+		dev.abort = false
+		return false
+	end
 	workspace:SetAttribute("MatchState", "Wave")
 
 	local spawned = 0
 	task.spawn(function()
-		while spawned < Config.WAVE.count and state() == "Wave" do
+		while spawned < Config.WAVE.count and state() == "Wave" and gen == matchGen do
 			spawned += 1
 			task.spawn(Enemies.spawn, map.folder)
-			task.wait(Config.WAVE.gap)
+			task.wait(Config.WAVE.gap / Dev.timeScale())
 		end
 	end)
 
@@ -161,7 +184,11 @@ local function runMatch()
 	while not result do
 		task.wait(0.1)
 		workspace:SetAttribute("EnemiesLeft", Config.WAVE.count - spawned + Enemies.count())
-		if baseHP() <= 0 then
+		if dev.abort then
+			dev.abort = false
+			Enemies.clear()
+			return false
+		elseif baseHP() <= 0 then
 			result = "Lost"
 		elseif spawned >= Config.WAVE.count and Enemies.count() == 0 then
 			result = "Won"
@@ -170,9 +197,19 @@ local function runMatch()
 	workspace:SetAttribute("Playtime", math.floor(os.clock() - started))
 	workspace:SetAttribute("MatchState", result)
 	Enemies.clear()
+	return true
 end
 
+Dev.attach({
+	map = map,
+	handlers = handlers,
+	restart = function()
+		restart:Fire()
+	end,
+})
+
 while true do
-	runMatch()
-	restart.Event:Wait()
+	if runMatch() then
+		restart.Event:Wait()
+	end
 end
