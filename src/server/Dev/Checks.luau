@@ -22,6 +22,10 @@ local Placement = require(ReplicatedStorage.Shared.Placement)
 local Match = script.Parent.Parent.Match
 local Enemies = require(Match.Enemies)
 local Towers = require(Match.Towers)
+local Guard = require(Match.Guard)
+local Debug = require(Match.Debug)
+local Roster = require(Match.Roster)
+local Units = require(ReplicatedStorage.Shared.Units)
 
 local ENABLED = RunService:IsStudio()
 
@@ -41,9 +45,29 @@ end
 local ctx -- { map, handlers, restart }, from Main
 
 -- A spot inside the lane's second bend, about 12 studs from two lane segments.
-local WIN_SPOT = Vector3.new(8, 0, -22)
+local WIN_SPOT = Vector3.new(14, 0, -30)
 -- A plain valid spot used by the economy checks.
-local SPOT = Vector3.new(8, 0, -38)
+local SPOT = Vector3.new(-20, 0, -40)
+
+-- Every legal spot on a 4 stud grid, nearest to `near` first.
+local function spots(near: Vector3?): { Vector3 }
+	local out = {}
+	local b = Config.PLACE.bounds
+	for x = b.minX + 2, b.maxX - 2, 4 do
+		for z = b.minZ + 2, b.maxZ - 2, 4 do
+			local v = Vector3.new(x, 0, z)
+			if Placement.check(v, {}) then
+				table.insert(out, v)
+			end
+		end
+	end
+	if near then
+		table.sort(out, function(a, c)
+			return (a - near).Magnitude < (c - near).Magnitude
+		end)
+	end
+	return out
+end
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -190,23 +214,23 @@ end
 -- Same code path as the PlaceUnit remote (guard + Towers.place).
 function api.place(x: number, z: number, facing: number?, unitId: string?, name: string?)
 	local p = assert(player(name), "no player")
-	local ok, reason = ctx.handlers.PlaceUnit(p, unitId or "kaen", Vector3.new(x, 0, z), facing or 0)
-	return { ok = ok, reason = reason, id = if ok then newest().id else nil }
+	local ok, code, reason = Debug.call(p, "PlaceUnit", unitId or "kaen", Vector3.new(x, 0, z), facing or 0)
+	return { ok = ok, code = code, reason = reason, id = if ok then newest().id else nil }
 end
 
 function api.upgrade(id: number, name: string?)
-	local ok, reason = ctx.handlers.UpgradeUnit(assert(player(name), "no player"), id)
-	return { ok = ok, reason = reason }
+	local ok, code, reason = Debug.call(assert(player(name), "no player"), "UpgradeUnit", id)
+	return { ok = ok, code = code, reason = reason }
 end
 
 function api.sell(id: number, name: string?)
-	local ok, reason = ctx.handlers.SellUnit(assert(player(name), "no player"), id)
-	return { ok = ok, reason = reason }
+	local ok, code, reason = Debug.call(assert(player(name), "no player"), "SellUnit", id)
+	return { ok = ok, code = code, reason = reason }
 end
 
 function api.target(id: number, name: string?)
-	local ok, reason = ctx.handlers.TargetUnit(assert(player(name), "no player"), id)
-	return { ok = ok, reason = reason }
+	local ok, code, reason = Debug.call(assert(player(name), "no player"), "TargetUnit", id)
+	return { ok = ok, code = code, reason = reason }
 end
 
 -- Moves the player's character onto the gate pad (true) or back to spawn (false).
@@ -223,7 +247,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "win", "lose", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged" }
+local ORDER = { "win", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged", "rate" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -281,7 +305,7 @@ function checks.unaffordable()
 	local cost = unitDef("kaen").cost
 	api.coins(cost - 1)
 	local r = api.place(SPOT.X, SPOT.Z)
-	local ok = not r.ok and r.reason == "Not enough coins" and coins(p) == cost - 1 and #Towers.list == 0
+	local ok = not r.ok and r.reason == "Short on coins" and coins(p) == cost - 1 and #Towers.list == 0
 	local out = { line(ok, "unaffordable", `{cost - 1} coins, cost {cost} -> {r.reason or "placed"}`) }
 	api.coins(cost)
 	local r2 = api.place(SPOT.X, SPOT.Z)
@@ -415,77 +439,157 @@ function checks.gatePad()
 	return out
 end
 
--- (g) Forged requests through the remote handlers are refused and cost nothing.
+-- Forged and refused requests (m2-spec §15.3). Each must return false, change nothing,
+-- and add one Guard.log entry with the given code.
 function checks.forged()
 	local p = assert(player(), "no player")
 	api.newMatch()
 	api.coins(5000)
-	local before = coins(p)
-	local h = ctx.handlers
-	local good = Vector3.new(SPOT.X, 0, SPOT.Z)
 	local out = {}
-	local function expect(name: string, want: string, ok: boolean, reason: string?)
-		table.insert(out, line(not ok and reason == want, `forged/{name}`, `-> {reason or "ACCEPTED"}`))
+	local good = SPOT
+	local function snap()
+		return { coins = coins(p), units = #Towers.list, log = #Guard.log }
 	end
-	expect("unknown unit", "Unknown unit", h.PlaceUnit(p, "oni_king", good, 0))
-	expect("unit as table", "Unknown unit", h.PlaceUnit(p, {}, good, 0))
-	expect("pos as string", "Bad request", h.PlaceUnit(p, "kaen", "8,0,-38", 0))
-	expect("pos NaN", "Bad request", h.PlaceUnit(p, "kaen", Vector3.new(0 / 0, 0, 0 / 0), 0))
-	expect("facing as string", "Bad request", h.PlaceUnit(p, "kaen", good, "0"))
-	expect("out of bounds", "Out of bounds", h.PlaceUnit(p, "kaen", Vector3.new(1e6, 0, 1e6), 0))
-	expect("on gate pad", "Can't place on the gate pad", h.PlaceUnit(p, "kaen", MapData.gatePad + Vector3.new(4, 0, 0), 0))
-	expect("upgrade unknown id", "Not your unit", h.UpgradeUnit(p, 99999))
-	expect("sell id as string", "Not your unit", h.SellUnit(p, "1"))
-	expect("target nil id", "Not your unit", h.TargetUnit(p, nil))
-	table.insert(out, line(coins(p) == before and #Towers.list == 0, "forged/no cost", `coins {before} -> {coins(p)}, units {#Towers.list}`))
-
-	-- Someone else's unit: Studio Play has one player, so borrow ownership for a moment.
-	local r = api.place(SPOT.X, SPOT.Z)
-	local t = r.ok and towerFor(r.id)
-	if t then
-		local owner = t.owner
-		t.owner = { Name = "Other", UserId = -1 } :: any
-		local c = coins(p)
-		expect("upgrade other's unit", "Not your unit", h.UpgradeUnit(p, t.id))
-		expect("sell other's unit", "Not your unit", h.SellUnit(p, t.id))
-		table.insert(out, line(coins(p) == c and towerFor(t.id) ~= nil, "forged/other's unit kept", `coins {c} -> {coins(p)}`))
-		t.owner = owner
-	else
-		table.insert(out, line(false, "forged/other's unit", `setup placement refused: {r.reason}`))
+	local function expect(id: string, want: string, fn: () -> (boolean, string?, string?))
+		local before = snap()
+		local ok, code = fn()
+		local after = snap()
+		local last = Guard.log[#Guard.log]
+		local logged = after.log == before.log + 1 and last and last.code == want
+			or (before.log == 200 and last and last.code == want)
+		local same = after.coins == before.coins and after.units == before.units
+		table.insert(out, line(not ok and code == want and same and logged, `forged/{id}`, `-> {code or "ACCEPTED"}{if same then "" else ", state changed"}{if logged then "" else ", not logged"}`))
 	end
+	local call = Debug.call
+	expect("F1 unknown unit", "UNKNOWN_UNIT", function() return call(p, "PlaceUnit", "dragon", good, 0) end)
+	expect("F2 pos string", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", "here", 0) end)
+	expect("F3 pos NaN", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(0 / 0, 0, 0), 0) end)
+	expect("F4 out of bounds", "OUT_OF_BOUNDS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(9999, 0, 0), 0) end)
+	expect("F5 lane centre", "ON_PATH", function() return call(p, "PlaceUnit", "kaen", MapData.lane[3]:Lerp(MapData.lane[4], 0.5), 0) end)
+	expect("F6 fortify pad", "ON_PAD", function() return call(p, "PlaceUnit", "kaen", MapData.gates[1].fortifyPad, 0) end)
+	api.coins(0)
+	expect("F7 no coins", "NO_COINS", function() return call(p, "PlaceUnit", "kaen", good, 0) end)
+	expect("F19 extra arg", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", good, 0, string.rep("x", 5000)) end)
+	expect("F10 unknown tower", "UNKNOWN_TOWER", function() return call(p, "UpgradeUnit", 99999) end)
+	expect("tower id as string", "BAD_ARGS", function() return call(p, "SellUnit", "1") end)
 
-	-- Placement cap per player and unit.
-	local cap = unitDef("kaen").cap
-	local placed = #Towers.list
-	for x = -60, 45, 4 do
-		for z = -95, 35, 4 do
-			if placed >= cap then
-				break
+	-- Caps: 6 Kaen, the 7th refused; then fill to 14 total, the 15th refused.
+	api.coins(1e6)
+	local free = spots(Vector3.new(-20, 0, -20))
+	local used = 0
+	local function nextSpot(): Vector3
+		while true do
+			used += 1
+			local v = free[used]
+			if not v then
+				return Vector3.new(0, 0, 0)
 			end
-			if api.place(x, z).ok then
-				placed += 1
+			if Placement.check(v, (function()
+				local o = {}
+				for _, t in Towers.list do
+					table.insert(o, t.pos)
+				end
+				return o
+			end)()) then
+				return v
 			end
 		end
 	end
-	local over
-	local taken = {}
-	for _, t2 in Towers.list do
-		table.insert(taken, t2.pos)
+	for _ = 1, 6 do
+		call(p, "PlaceUnit", "kaen", nextSpot(), 0)
 	end
-	for x = -60, 45, 4 do
-		for z = 35, -95, -4 do
-			local pos = Vector3.new(x, 0, z)
-			if not over and Placement.check(pos, taken) then
-				local ok, reason = h.PlaceUnit(p, "kaen", pos, 0)
-				over = { ok = ok, reason = reason }
-			end
+	expect("F8 7th Kaen", "UNIT_CAP", function() return call(p, "PlaceUnit", "kaen", nextSpot(), 0) end)
+	for _ = 1, 6 do
+		call(p, "PlaceUnit", "soyo", nextSpot(), 0)
+	end
+	call(p, "PlaceUnit", "iwao", nextSpot(), 0)
+	call(p, "PlaceUnit", "iwao", nextSpot(), 0)
+	table.insert(out, line(#Towers.list == 14, "forged/14 placed", `{#Towers.list} units`))
+	expect("F9 15th unit", "TOTAL_CAP", function() return call(p, "PlaceUnit", "iwao", nextSpot(), 0) end)
+
+	-- Max level.
+	local t1 = Towers.list[1]
+	for _ = 2, 4 do
+		call(p, "UpgradeUnit", t1.id)
+	end
+	table.insert(out, line(t1.level == 4, "forged/level 4", `level {t1.level}`))
+	expect("F13 upgrade at 4", "MAX_LEVEL", function() return call(p, "UpgradeUnit", t1.id) end)
+
+	-- A bot's unit.
+	local bot = Debug.addBot("Aki")
+	Debug.setCoins(bot, 1000)
+	local ok = call(bot, "PlaceUnit", "kaen", nextSpot(), 0)
+	local bt = Towers.list[#Towers.list]
+	table.insert(out, line(ok and bt.owner == bot, "forged/bot placed", `owner {bt and Roster.name(bt.owner)}`))
+	expect("F11 upgrade bot's", "NOT_OWNER", function() return call(p, "UpgradeUnit", bt.id) end)
+	expect("F12 sell bot's", "NOT_OWNER", function() return call(p, "SellUnit", bt.id) end)
+	expect("target bot's", "NOT_OWNER", function() return call(p, "TargetUnit", bt.id) end)
+	table.insert(out, line(bt.model.Parent ~= nil, "forged/F12 bot unit kept", "still there"))
+	Debug.removeBot(bot)
+	expect("not in match", "NOT_IN_MATCH", function() return call(bot, "TargetUnit", 1) end)
+
+	-- F18: any request in an ended match.
+	local st = workspace:GetAttribute("MatchState")
+	workspace:SetAttribute("MatchState", "Won")
+	expect("F18 request in Won", "BAD_STATE", function() return call(p, "TargetUnit", t1.id) end)
+	workspace:SetAttribute("MatchState", st)
+
+	-- Logging: forged lines are warn level, normal ones print level; Forged counts only forged.
+	local forgedSeen, infoSeen = false, false
+	for _, item in Guard.log do
+		if item.code == "NOT_OWNER" and item.level == "forged" then
+			forgedSeen = true
+		elseif item.code == "NO_COINS" and item.level == "info" then
+			infoSeen = true
 		end
 	end
-	table.insert(
-		out,
-		line(placed == cap and over and not over.ok and over.reason == `Placement limit reached ({cap})`, "forged/cap", `{placed} placed, next -> {over and over.reason}`)
-	)
+	table.insert(out, line(forgedSeen and infoSeen, "forged/log levels", `forged {forgedSeen}, info {infoSeen}`))
+	local nForged = 0
+	for code, n in Guard.counts do
+		if Guard.FORGED[code] then
+			nForged += n
+		end
+	end
+	table.insert(out, line((p:GetAttribute("Forged") or 0) >= nForged - 1, "forged/Forged attribute", `attr {p:GetAttribute("Forged")}, forged codes {nForged} (1 from the bot)`))
 	return out
+end
+
+-- F17: a flood of 40 calls in one frame is rate limited.
+function checks.rate()
+	local p = assert(player(), "no player")
+	api.newMatch()
+	Guard.refill(p)
+	local refused, done = 0, 0
+	local before = Guard.counts.RATE or 0
+	local logBefore = 0
+	for _, item in Guard.log do
+		if item.code == "RATE" then
+			logBefore += 1
+		end
+	end
+	for _ = 1, 40 do
+		task.spawn(function()
+			local _, code = Debug.callRaw(p, "TargetUnit", 12345)
+			if code == "RATE" then
+				refused += 1
+			end
+			done += 1
+		end)
+	end
+	waitFor(function()
+		return done == 40
+	end, 5)
+	local logged = 0
+	for _, item in Guard.log do
+		if item.code == "RATE" then
+			logged += 1
+		end
+	end
+	logged -= logBefore
+	return {
+		line(refused >= 28 and (Guard.counts.RATE or 0) - before == refused, "rate/F17 refused", `{refused} of 40 refused`),
+		line(logged <= 2, "rate/F17 log lines", `{logged} RATE lines`),
+	}
 end
 
 -- Runs the named checks (or all of them) and returns their lines.

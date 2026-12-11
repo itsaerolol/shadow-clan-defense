@@ -10,6 +10,7 @@ local Units = require(ReplicatedStorage.Shared.Units)
 local Rig = require(script.Parent.Parent.Rig)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
+local Roster = require(script.Parent.Roster)
 
 local Towers = {}
 Towers.list = {} -- { model, id, unit, level, owner, pos, cd, target, spent, damage }
@@ -69,7 +70,7 @@ local function positions(): { Vector3 }
 	return out
 end
 
-local function countFor(p: Player, unitId: string): number
+local function countFor(p: Instance, unitId: string): number
 	local n = 0
 	for _, t in Towers.list do
 		if t.owner == p and t.unit.id == unitId then
@@ -95,25 +96,46 @@ local function sync(t)
 	t.model:SetAttribute("Damage", t.damage)
 end
 
--- Returns ok, reason.
-function Towers.place(p: Player, unitId: string, pos: Vector3, facing: number): (boolean, string?)
-	local unit = Placement.unit(unitId)
-	if not unit then
-		return false, "Unknown unit"
+local function owned(e: Instance): number
+	local n = 0
+	for _, t in Towers.list do
+		if t.owner == e then
+			n += 1
+		end
 	end
-	if typeof(pos) ~= "Vector3" or typeof(facing) ~= "number" or pos ~= pos or facing ~= facing then
-		return false, "Bad request"
+	return n
+end
+
+local function totalCap(): number
+	local size = math.clamp(workspace:GetAttribute("TeamSize") or 1, 1, 4)
+	return Config.CAPS.total[size]
+end
+
+local function inHotbar(id: string): boolean
+	return table.find(Config.HOTBAR, id) ~= nil
+end
+
+-- Request handlers. Each returns ok, code?, detail?, text? (see Guard).
+function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
+	local unit = Units.get(unitId)
+	if not unit or not inHotbar(unitId) then
+		return false, "UNKNOWN_UNIT", `unit {unitId}`
 	end
 	pos = Vector3.new(pos.X, ground, pos.Z)
-	local ok, _, reason = Placement.check(pos, positions())
+	facing = facing % (2 * math.pi)
+	local ok, code, text = Placement.check(pos, positions())
 	if not ok then
-		return false, reason
+		return false, code, `at {math.floor(pos.X)},{math.floor(pos.Z)}`, text
 	end
 	if countFor(p, unitId) >= unit.cap then
-		return false, `Placement limit reached ({unit.cap})`
+		return false, "UNIT_CAP", `{unitId} cap {unit.cap}`, `Unit limit reached ({unit.cap})`
+	end
+	local cap = totalCap()
+	if owned(p) >= cap then
+		return false, "TOTAL_CAP", `total cap {cap}`, `Team limit reached ({cap})`
 	end
 	if not Economy.spend(p, unit.cost) then
-		return false, "Not enough coins"
+		return false, "NO_COINS", `need {unit.cost} have {Economy.coins(p)}`
 	end
 
 	local model = templates:FindFirstChild(unitId):Clone()
@@ -122,7 +144,8 @@ function Towers.place(p: Player, unitId: string, pos: Vector3, facing: number): 
 	model:PivotTo(CFrame.new(pos + Vector3.new(0, standY, 0)) * CFrame.Angles(0, facing, 0))
 	model:SetAttribute("TowerId", nextId)
 	model:SetAttribute("UnitId", unitId)
-	model:SetAttribute("Owner", p.UserId)
+	model:SetAttribute("Element", unit.element)
+	model:SetAttribute("Owner", Roster.userId(p))
 	model.Parent = folder
 	Rig.animate(model)
 
@@ -140,47 +163,65 @@ function Towers.place(p: Player, unitId: string, pos: Vector3, facing: number): 
 	}
 	table.insert(Towers.list, t)
 	sync(t)
+	p:SetAttribute("UnitCount", owned(p))
 	Towers.onPlaced(pos)
-	return true, nil
+	return true
 end
 
-function Towers.upgrade(p: Player, id: number): (boolean, string?)
+local function mine(p: Instance, id: number)
 	local t = find(id)
-	if not t or t.owner ~= p then
-		return false, "Not your unit"
+	if not t then
+		return nil, "UNKNOWN_TOWER", `tower {id}`
+	end
+	if t.owner ~= p then
+		return nil, "NOT_OWNER", `tower {id} owner {Roster.userId(t.owner)}`
+	end
+	return t
+end
+
+function Towers.upgrade(p: Instance, id: number)
+	local t, code, detail = mine(p, id)
+	if not t then
+		return false, code, detail
 	end
 	local nextLevel = t.unit.levels[t.level + 1]
 	if not nextLevel then
-		return false, "Max level"
+		return false, "MAX_LEVEL", `tower {id} level {t.level}`
 	end
 	if not Economy.spend(p, nextLevel.cost) then
-		return false, "Not enough coins"
+		return false, "NO_COINS", `need {nextLevel.cost} have {Economy.coins(p)}`
 	end
 	t.level += 1
 	t.spent += nextLevel.cost
 	sync(t)
-	return true, nil
+	return true
 end
 
-function Towers.sell(p: Player, id: number): (boolean, string?)
-	local t = find(id)
-	if not t or t.owner ~= p then
-		return false, "Not your unit"
+-- Refund share: full before wave 1 (the start vote), half after.
+function Towers.refundShare(): number
+	return if workspace:GetAttribute("MatchState") == "Vote" then Config.SELL_REFUND_PREWAVE else Config.SELL_REFUND
+end
+
+function Towers.sell(p: Instance, id: number)
+	local t, code, detail = mine(p, id)
+	if not t then
+		return false, code, detail
 	end
-	Economy.refund(p, math.floor(t.spent * Config.SELL_REFUND))
+	Economy.refund(p, math.floor(t.spent * Towers.refundShare()))
 	t.model:Destroy()
 	table.remove(Towers.list, table.find(Towers.list, t))
-	return true, nil
+	p:SetAttribute("UnitCount", owned(p))
+	return true
 end
 
-function Towers.cycleTarget(p: Player, id: number): (boolean, string?)
-	local t = find(id)
-	if not t or t.owner ~= p then
-		return false, "Not your unit"
+function Towers.cycleTarget(p: Instance, id: number)
+	local t, code, detail = mine(p, id)
+	if not t then
+		return false, code, detail
 	end
 	t.target = t.target % #Config.TARGET_MODES + 1
 	sync(t)
-	return true, nil
+	return true
 end
 
 local function flat(v: Vector3): Vector3

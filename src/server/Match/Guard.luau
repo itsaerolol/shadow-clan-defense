@@ -1,0 +1,176 @@
+-- Wraps every request handler (m2-spec §11). Checks, in order:
+--   C1 rate limit, C2 argument count and types, C3 caller in the roster, C4 match state.
+-- Then the handler runs. Every refusal is logged once: forged ones with warn, normal ones with print.
+-- Handlers return ok, code?, detail?, text?. Guard returns ok, code, text to the caller.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Roster = require(script.Parent.Roster)
+
+local Guard = {}
+
+Guard.FORGED = {
+	RATE = true,
+	BAD_ARGS = true,
+	NOT_IN_MATCH = true,
+	UNKNOWN_UNIT = true,
+	UNKNOWN_TOWER = true,
+	NOT_OWNER = true,
+	BAD_KIND = true,
+}
+
+-- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
+Guard.TEXT = {
+	RATE = "Slow down",
+	BAD_ARGS = "Bad request",
+	NOT_IN_MATCH = "Not in this match",
+	BAD_STATE = "Not right now",
+	UNKNOWN_UNIT = "Unknown unit",
+	UNKNOWN_TOWER = "Unknown unit",
+	NOT_OWNER = "Not your unit",
+	OUT_OF_BOUNDS = "Out of bounds",
+	ON_PATH = "Can't place on the path",
+	ON_PAD = "Can't place on a pad",
+	TOO_CLOSE = "Too close to another unit",
+	UNIT_CAP = "Unit limit reached",
+	TOTAL_CAP = "Team limit reached",
+	NO_COINS = "Short on coins",
+	MAX_LEVEL = "Max level",
+	BAD_KIND = "Bad request",
+	VOTE_CLOSED = "No vote open",
+	ALREADY_VOTED = "Already voted",
+}
+
+Guard.log = {} -- last 200: { level, t, userId, remote, code, detail }
+Guard.counts = {} -- [code] = n, for this match
+Guard.state = function(): string
+	return workspace:GetAttribute("MatchState") or ""
+end
+
+local LOG_MAX = 200
+local buckets = {} -- [entry] = { tokens, at }
+local lastRateLog = {} -- [entry] = time of the last logged RATE
+
+local function now(): number
+	return os.clock()
+end
+
+local function record(entry: Instance, remote: string, code: string, detail: string?)
+	Guard.counts[code] = (Guard.counts[code] or 0) + 1
+	local forged = Guard.FORGED[code] == true
+	if forged then
+		entry:SetAttribute("Forged", (entry:GetAttribute("Forged") or 0) + 1)
+	end
+	if code == "RATE" then
+		local last = lastRateLog[entry]
+		if last and now() - last < 1 then
+			return
+		end
+		lastRateLog[entry] = now()
+	end
+	local t = math.floor(workspace.DistributedGameTime * 10 + 0.5) / 10
+	local uid = Roster.userId(entry)
+	local item = { level = if forged then "forged" else "info", t = t, userId = uid, remote = remote, code = code, detail = detail or "" }
+	table.insert(Guard.log, item)
+	if #Guard.log > LOG_MAX then
+		table.remove(Guard.log, 1)
+	end
+	local line = `[refuse] {item.level} t={t} user={uid} remote={remote} code={code} detail={item.detail}`
+	if forged then
+		warn(line)
+	else
+		print(line)
+	end
+end
+
+local function rateOk(entry: Instance): boolean
+	local cfg = Config.RATE_LIMIT
+	local b = buckets[entry]
+	local t = now()
+	if not b then
+		b = { tokens = cfg.burst, at = t }
+		buckets[entry] = b
+	end
+	b.tokens = math.min(cfg.burst, b.tokens + (t - b.at) * cfg.perSecond)
+	b.at = t
+	if b.tokens < 1 then
+		return false
+	end
+	b.tokens -= 1
+	return true
+end
+
+-- Debug.call refills before each call so scripted tests do not trip the limit.
+function Guard.refill(entry: Instance)
+	buckets[entry] = nil
+end
+
+local function finite(n: number): boolean
+	return n == n and n ~= math.huge and n ~= -math.huge
+end
+
+local function argOk(v: any, want: string): boolean
+	local t = typeof(v)
+	if t ~= want then
+		return false
+	end
+	if t == "number" then
+		return finite(v)
+	elseif t == "Vector3" then
+		return finite(v.X) and finite(v.Y) and finite(v.Z)
+	elseif t == "string" then
+		return #v < 32
+	end
+	return true
+end
+
+local function textFor(code: string, text: string?): string
+	return text or Guard.TEXT[code] or code
+end
+
+-- opts: { args = { typeName }, states = { [state] = true }? }.
+-- Returns handler(entry, ...) -> ok, code, text.
+function Guard.wrap(remote: string, opts, fn)
+	return function(entry: Instance, ...)
+		local n = select("#", ...)
+		local args = { ... }
+		if not rateOk(entry) then
+			record(entry, remote, "RATE", nil)
+			return false, "RATE", textFor("RATE")
+		end
+		if n > #opts.args then
+			record(entry, remote, "BAD_ARGS", `{n} args, want {#opts.args}`)
+			return false, "BAD_ARGS", textFor("BAD_ARGS")
+		end
+		for i, want in opts.args do
+			if not argOk(args[i], want) then
+				local v = args[i]
+				local shown = if typeof(v) == "string" then `string({#v})` elseif typeof(v) == want then `{want} not finite or too long` else typeof(v)
+				record(entry, remote, "BAD_ARGS", `arg {i} {shown}, want {want}`)
+				return false, "BAD_ARGS", textFor("BAD_ARGS")
+			end
+		end
+		if not Roster.has(entry) then
+			record(entry, remote, "NOT_IN_MATCH", nil)
+			return false, "NOT_IN_MATCH", textFor("NOT_IN_MATCH")
+		end
+		local st = Guard.state()
+		if opts.states and not opts.states[st] then
+			record(entry, remote, "BAD_STATE", `state {st}`)
+			return false, "BAD_STATE", textFor("BAD_STATE")
+		end
+		local ok, code, detail, text = fn(entry, table.unpack(args, 1, #opts.args))
+		if ok then
+			return true, nil, nil
+		end
+		code = code or "BAD_ARGS"
+		record(entry, remote, code, detail)
+		return false, code, textFor(code, text)
+	end
+end
+
+function Guard.reset()
+	table.clear(Guard.counts)
+end
+
+return Guard

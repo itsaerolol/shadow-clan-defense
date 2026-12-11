@@ -10,6 +10,9 @@ local Map = require(Match.Map)
 local Enemies = require(Match.Enemies)
 local Economy = require(Match.Economy)
 local Towers = require(Match.Towers)
+local Roster = require(Match.Roster)
+local Guard = require(Match.Guard)
+local Debug = require(Match.Debug)
 local Dev = require(script.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects, functions for requests that answer ok or a reason.
@@ -41,7 +44,8 @@ local TargetUnit = func("TargetUnit") -- (towerId) -> ok, reason
 
 local map = Map.build()
 Enemies.setPath(map.path)
-Economy.setup(map.gatePad)
+map.gatePad.active = true
+Economy.setPads({ map.gatePad })
 workspace:SetAttribute("GroundY", map.ground)
 Towers.setup(map.towers, map.ground)
 remotes.Parent = ReplicatedStorage
@@ -60,7 +64,7 @@ Enemies.onHit = function(pos, amount)
 	Hit:FireAllClients(pos, amount)
 end
 Enemies.onDeath = function(_pos)
-	Economy.award(Config.ENEMY.reward)
+	Economy.award("kill", Config.ENEMY.reward)
 	workspace:SetAttribute("Kills", (workspace:GetAttribute("Kills") or 0) + 1)
 end
 Enemies.onLeak = function()
@@ -78,7 +82,8 @@ end
 Economy.onPay = function(p, to)
 	Pay:FireAllClients(p, to)
 end
-Economy.onPadComplete = function(pad)
+map.gatePad.draw = Map.drawPad
+map.gatePad.onComplete = function(pad)
 	local cfg = Config.GATE_PAD
 	local max = workspace:GetAttribute("BaseMax") + cfg.addHp
 	workspace:SetAttribute("BaseMax", max)
@@ -89,34 +94,35 @@ Economy.onPadComplete = function(pad)
 	Fortified:FireAllClients(map.gate.Position)
 end
 
-local function guard(fn)
-	return function(p: Player, ...)
-		if not live() then
-			return false, "The match is over"
-		end
-		return fn(p, ...)
+local LIVE = { Build = true, Vote = true, Wave = true, Break = true }
+local handlers = {
+	PlaceUnit = Guard.wrap("PlaceUnit", { args = { "string", "Vector3", "number" }, states = LIVE }, Towers.place),
+	UpgradeUnit = Guard.wrap("UpgradeUnit", { args = { "number" }, states = LIVE }, Towers.upgrade),
+	SellUnit = Guard.wrap("SellUnit", { args = { "number" }, states = LIVE }, Towers.sell),
+	TargetUnit = Guard.wrap("TargetUnit", { args = { "number" }, states = LIVE }, Towers.cycleTarget),
+}
+Debug.handlers = handlers
+for name, h in handlers do
+	(remotes:FindFirstChild(name) :: RemoteFunction).OnServerInvoke = function(p, ...)
+		local ok, _, text = h(p, ...)
+		return ok, text
 	end
 end
-local handlers = {
-	PlaceUnit = guard(Towers.place),
-	UpgradeUnit = guard(Towers.upgrade),
-	SellUnit = guard(Towers.sell),
-	TargetUnit = guard(Towers.cycleTarget),
-}
-PlaceUnit.OnServerInvoke = handlers.PlaceUnit
-UpgradeUnit.OnServerInvoke = handlers.UpgradeUnit
-SellUnit.OnServerInvoke = handlers.SellUnit
-TargetUnit.OnServerInvoke = handlers.TargetUnit
 
-Players.PlayerAdded:Connect(function(p)
-	p:SetAttribute("Coins", Config.START_COINS)
-	p:SetAttribute("Earned", 0)
-end)
+Roster.onAdded = function(e)
+	Economy.setup(e)
+	e:SetAttribute("UnitCount", 0)
+	e:SetAttribute("Forged", 0)
+end
+Roster.onRemoved = function(e)
+	Economy.forget(e)
+end
+Roster.start()
 
 RunService.Heartbeat:Connect(function(dt)
 	dt *= Dev.timeScale()
 	if live() then
-		Economy.update(dt)
+		Economy.update(dt, true)
 		Enemies.update(dt)
 		Towers.update(dt)
 	end
@@ -133,6 +139,10 @@ local function reset()
 	Enemies.clear()
 	Towers.clear()
 	Economy.reset()
+	Guard.reset()
+	for _, e in Roster.list do
+		e:SetAttribute("UnitCount", 0)
+	end
 	local pad = map.gatePad
 	pad.paid = 0
 	pad.cost = Config.GATE_PAD.cost
