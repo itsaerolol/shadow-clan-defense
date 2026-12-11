@@ -1,0 +1,20 @@
+# Reference footage (1.5 GB), kept local only
+ref/
+
+# Blender and Python leftovers
+*.blend1
+*.blend@
+__pycache__/
+*.pyc
+*.whl
+
+# Roblox and Rojo build outputs (the dev place is committed as places/dev.rbxlx)
+*.rbxl
+*.rbxm
+*.lock
+build/
+
+# Editors and OS
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ninja loss rules</title>
+<meta name="claude:search" content="Four small animated top-down battle simulations side by side, comparing rules for what happens to a ninja squad in a tower defense game: ninjas can die, nothing dies, knocked out for 10 seconds, or carry and deploy invulnerable ninjas onto defense pads. Each panel shows enemies marching on a gate, a hero with a squad, live counts and pros and cons. Game design comparison, rules prototype.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#121417);--ink:light-dark(#17191c,#ece6da);--mut:light-dark(#5d5a52,#a7a196);--card:light-dark(#fffdf8,#1b1e22);--line:light-dark(#ddd5c4,#2c3036);--acc:#c8452f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:28px}
+h1{font:800 clamp(32px,5vw,48px)/1.05 "Shippori Mincho B1",serif;margin:0 0 10px}
+header p{max-width:68ch;margin:0 0 16px;color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+button{font:700 15px "Zen Kaku Gothic New",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card.mine{border:2px solid var(--acc)}
+canvas{display:block;width:100%;height:auto;background:#18221d}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+h2{font:800 20px/1.15 "Shippori Mincho B1",serif;margin:0}
+.rule{margin:0;font-size:15px}
+.stats{display:flex;flex-wrap:wrap;gap:6px}
+.stats span{font-size:13px;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+ul{margin:0;padding-left:18px;font-size:14px}
+li.p::marker{content:"+  ";color:#3f8f5a;font-weight:700}
+li.c::marker{content:"\2212  ";color:var(--acc);font-weight:700}
+footer{padding:18px 16px 32px;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>What happens to your ninjas?</h1>
+<p>Four rules for Shadow Clan Defense, running live on the same lane. Enemies march on the gate. The gold dot is your hero. White ring is the squad you carry. Watch the counts under each panel.</p>
+<div class="bar">
+<button id="play" aria-pressed="true">Pause</button>
+<button id="restart">Restart all</button>
+<button id="spd" aria-pressed="false">Speed 2x</button>
+</div>
+</header>
+<main><div class="grid" id="grid"></div></main>
+<footer>Placeholder numbers and shapes, not final art or balance. Damage, spawn rate and HP are the same in all four panels.</footer>
+<script>
+{
+const W=300,H=380,GY=300,BY=345;
+const MODES=[
+ {id:'die',name:'A. Ninjas can die',rule:'Enemies kill ninjas. A recruit pad refills the squad.',pros:['Squad is a resource you protect','Recruit pads matter all round'],cons:['Losses snowball in a bad fight','Not in the reference']},
+ {id:'immortal',name:'B. Nothing friendly dies',rule:'Exactly the ad. The squad only grows. Only gates and the base take damage.',pros:['Matches the reference','Easiest to read'],cons:['Late squad is an unstoppable blob','Few real decisions']},
+ {id:'ko',name:'C. Knocked out for 10 s',rule:'A beaten ninja drops for 10 s, then stands back up.',pros:['Pressure with no permanent loss'],cons:['Timers add clutter','DPS dips feel random']},
+ {id:'deploy',name:'D. Carry and deploy',mine:true,rule:'Ninjas never die. Carry them, drop them on defense pads, pick them up again. Hits on troops do nothing. Gates take the damage.',pros:['Placement is the strategy','Who you drop where is the counter play'],cons:['Needs very clear drop and pick-up feedback','The gate is the only fail point']}
+];
+const R=Math.random,TAU=Math.PI*2;
+const WP=[{x:75,y:236,a:'drop'},{x:225,y:236,a:'drop'},{x:150,y:190,a:'wait'},{x:75,y:236,a:'pick'},{x:150,y:212,a:'wait'},{x:225,y:236,a:'pick'},{x:150,y:200,a:'wait'}];
+let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1;
+const grid=document.getElementById('grid');
+grid.innerHTML=MODES.map((m,i)=>`<article class="card${m.mine?' mine':''}"><canvas id="c${i}" width="${W*2}" height="${H*2}" aria-label="${m.name} simulation"></canvas><div class="body"><h2>${m.name}</h2><p class="rule">${m.rule}</p><div class="stats" id="s${i}"></div><ul>${m.pros.map(p=>`<li class="p">${p}</li>`).join('')}${m.cons.map(c=>`<li class="c">${c}</li>`).join('')}</ul></div></article>`).join('');
+const nn=(x,y)=>({x,y,hp:2,st:'ok',ko:0,cd:R(),pad:null,fade:0,glow:0,flash:0});
+function make(m){const s={m,t:0,N:[],E:[],S:[],F:[],gate:100,gd:0,base:100,sp:1,rt:0,gt:0,h:{x:150,y:250},wp:0,wait:0,ban:'',bt:0,lost:0,kills:0};
+ for(let i=0;i<10;i++)s.N.push(nn(150+R()*20-10,260));
+ if(m.id==='deploy')s.P=[{x:75,y:236},{x:225,y:236}];return s}
+let sims=MODES.map(make);
+const fx=(s,k,x,y,txt)=>s.F.push({k,x,y,t:0,txt});
+function carried(s){return s.N.filter(n=>n.st!=='dead'&&!n.pad)}
+function step(s,dt){
+ s.t+=dt;const m=s.m.id,h=s.h;
+ if(s.lost){s.lost-=dt;if(s.lost<=0)Object.assign(s,make(s.m));return}
+ if(m!=='deploy'){h.x=150+70*Math.sin(s.t*.45);h.y=252+12*Math.sin(s.t*.9)}
+ else{if(s.wait>0)s.wait-=dt;else{const w=WP[s.wp],dx=w.x-h.x,dy=w.y-h.y,d=Math.hypot(dx,dy);
+  if(d<3){const p=s.P.find(p=>p.x===w.x&&p.y===w.y);
+   if(w.a==='drop'){const c=carried(s).slice(0,3);c.forEach(n=>{n.pad=p;n.glow=.5});if(c.length)fx(s,'txt',w.x,w.y-22,'Deploy '+c.length)}
+   if(w.a==='pick'){const c=s.N.filter(n=>n.pad===p);c.forEach(n=>{n.pad=null;n.glow=.5});if(c.length)fx(s,'txt',w.x,w.y-22,'Pick up '+c.length)}
+   s.wait=1.1;s.wp=(s.wp+1)%WP.length}
+  else{h.x+=dx/d*Math.min(d,58*dt);h.y+=dy/d*Math.min(d,58*dt)}}}
+ if(m==='die'){s.rt+=dt;const a=s.N.filter(n=>n.st==='ok').length;if(a<8&&s.rt>4){for(let i=0;i<3;i++){const n=nn(140+i*10,BY-6);n.glow=.6;s.N.push(n)}s.rt=0;fx(s,'txt',150,BY-26,'+3 recruit')}}
+ if(m==='immortal'){s.gt+=dt;if(s.gt>2.5&&s.N.length<34){const n=nn(150,BY-6);n.glow=.6;s.N.push(n);s.gt=0}}
+ let ci=0;const cl=carried(s);
+ for(const n of s.N){
+  n.flash=Math.max(0,n.flash-dt);n.glow=Math.max(0,n.glow-dt);
+  if(n.st==='dead'){n.fade+=dt;continue}
+  if(n.st==='ko'){n.ko-=dt;if(n.ko<=0){n.st='ok';n.hp=2;n.glow=.5;fx(s,'txt',n.x,n.y-12,'Up')}continue}
+  let tx,ty;
+  if(n.pad){const k=s.N.filter(o=>o.pad===n.pad).indexOf(n);tx=n.pad.x-9+(k%3)*9;ty=n.pad.y-3+Math.floor(k/3)*7}
+  else{const i=cl.indexOf(n),a=i*2.4,r=7+5*Math.sqrt(i);tx=h.x+Math.cos(a)*r;ty=h.y+Math.sin(a)*r*.8;ci++}
+  const k=Math.min(1,dt*6);n.x+=(tx-n.x)*k;n.y+=(ty-n.y)*k;
+  n.cd-=dt;if(n.cd<=0){let best=null,bd=70;for(const e of s.E){const d=Math.hypot(e.x-n.x,e.y-n.y);if(d<bd){bd=d;best=e}}
+   if(best){s.S.push({x:n.x,y:n.y,sx:n.x,sy:n.y,e:best,t:0});n.cd=1.2+R()*.4}else n.cd=.2}}
+ s.N=s.N.filter(n=>!(n.st==='dead'&&n.fade>.6));
+ for(const b of s.S){b.t+=dt;const q=Math.min(1,b.t/.16);b.px=b.x;b.py=b.y;b.x=b.sx+(b.e.x-b.sx)*q;b.y=b.sy+(b.e.y-b.sy)*q;
+  if(q>=1){b.done=1;if(b.e.hp>0){b.e.hp--;b.e.flash=.1;fx(s,'spark',b.e.x,b.e.y);if(b.e.hp<=0){fx(s,'puff',b.e.x,b.e.y);s.kills++}}}}
+ s.S=s.S.filter(b=>!b.done);s.E=s.E.filter(e=>e.hp>0);
+ s.sp-=dt;if(s.sp<=0){s.sp=Math.max(1.6,3.2-s.t*.02);const g=2+Math.floor(R()*2+s.t/40);for(let j=0;j<g;j++){const o=(R()-.5)*50;s.E.push({x:150+o,y:-8-j*14,o,hp:6,atk:0,flash:0,pause:0,sw:0})}}
+ for(const e of s.E){e.flash=Math.max(0,e.flash-dt);if(e.pause>0){e.pause-=dt;continue}e.sw=Math.max(0,e.sw-dt);
+  let near=null;for(const n of s.N){if(n.st!=='ok')continue;if(Math.hypot(n.x-e.x,n.y-e.y)<14){near=n;break}}
+  if(!near&&(m==='die'||m==='ko')){let c=null,cd=45;for(const n of s.N){if(n.st!=='ok')continue;const d=Math.hypot(n.x-e.x,n.y-e.y);if(d<cd){cd=d;c=n}}if(c){e.x+=(c.x-e.x)/cd*24*dt;e.y+=(c.y-e.y)/cd*24*dt;continue}}
+  if(near&&(m==='die'||m==='ko')){e.atk-=dt;if(e.atk<=0){e.atk=.8;near.hp--;near.flash=.12;fx(s,'spark',near.x,near.y);
+    if(near.hp<=0){if(m==='die'){near.st='dead';fx(s,'txt',near.x,near.y-12,'Lost')}else{near.st='ko';near.ko=10}}}continue}
+  if(near&&m==='deploy'&&e.sw<=0){e.sw=1.6;e.pause=.35;fx(s,'shield',near.x,near.y);continue}
+  const gy=GY-9,by=BY-24;
+  if(s.gate>0&&e.y>=gy){e.atk-=dt;if(e.atk<=0){e.atk=1;s.gate=Math.max(0,s.gate-6);fx(s,'spark',e.x,GY-2);if(s.gate===0){s.gd=4;fx(s,'txt',150,GY-18,'Gate broken')}}continue}
+  if(e.y>=by){e.atk-=dt;if(e.atk<=0){e.atk=1;s.base=Math.max(0,s.base-6);fx(s,'spark',e.x,by+4)}continue}
+  e.y+=24*dt;e.x+=(150+e.o*(s.gate>0&&e.y>gy-30?.5:1)+8*Math.sin(e.y*.03)-e.x)*Math.min(1,dt*3)}
+ if(s.gate===0){s.gd-=dt;if(s.gd<=0){s.gate=100;fx(s,'txt',150,GY-18,'Gate rebuilt')}}
+ if(s.base<=0){s.lost=1.6}
+ for(const f of s.F)f.t+=dt;s.F=s.F.filter(f=>f.t<(f.k==='txt'?1:f.k==='shield'?.3:f.k==='puff'?.25:.12));
+}
+function draw(s,ctx){
+ const m=s.m.id;ctx.setTransform(2,0,0,2,0,0);
+ ctx.fillStyle='#18221d';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#3a342b';ctx.beginPath();ctx.moveTo(118,0);ctx.lineTo(182,0);ctx.lineTo(190,H);ctx.lineTo(110,H);ctx.fill();
+ if(s.P)for(const p of s.P){ctx.setLineDash([4,3]);ctx.strokeStyle='rgba(233,225,207,.7)';ctx.lineWidth=1.5;ctx.strokeRect(p.x-18,p.y-12,36,26);ctx.setLineDash([])}
+ ctx.fillStyle='#5a3d2b';ctx.fillRect(0,GY-4,124,8);ctx.fillRect(176,GY-4,W-176,8);
+ if(s.gate>0){ctx.fillStyle='#9a6a3f';ctx.fillRect(124,GY-5,52,10)}else{ctx.setLineDash([3,3]);ctx.strokeStyle='#9a6a3f';ctx.strokeRect(124,GY-5,52,10);ctx.setLineDash([])}
+ bar(ctx,130,GY-13,40,s.gate/100,'#5cc26f');
+ ctx.fillStyle='#2b2f35';ctx.fillRect(110,BY-20,80,40);ctx.fillStyle='#c8452f';ctx.beginPath();ctx.moveTo(102,BY-20);ctx.lineTo(150,BY-38);ctx.lineTo(198,BY-20);ctx.fill();
+ bar(ctx,125,BY+24,50,s.base/100,'#5cc26f');
+ const cn=carried(s).length,rr=12+3.2*Math.sqrt(cn);
+ ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=1.5;ctx.shadowColor='#fff';ctx.shadowBlur=6;ctx.beginPath();ctx.ellipse(s.h.x,s.h.y,rr,rr*.8,0,0,TAU);ctx.stroke();ctx.shadowBlur=0;
+ for(const n of s.N){ctx.globalAlpha=n.st==='dead'?Math.max(0,1-n.fade/.6):1;
+  ctx.fillStyle=n.flash>0?'#fff':n.st==='ko'?'#5d6168':'#9fb4cc';ctx.beginPath();ctx.arc(n.x,n.y,4,0,TAU);ctx.fill();
+  ctx.fillStyle='#1b1e22';ctx.fillRect(n.x-4,n.y-2,8,1.6);
+  if(n.st==='ko'){ctx.strokeStyle='#e9c46a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(n.x,n.y,7,-Math.PI/2,-Math.PI/2+TAU*(1-n.ko/10));ctx.stroke()}
+  if(n.glow>0){ctx.strokeStyle=`rgba(255,226,120,${n.glow*1.6})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(n.x,n.y,6+(.6-n.glow)*10,0,TAU);ctx.stroke()}}
+ ctx.globalAlpha=1;
+ ctx.fillStyle='#e8b84a';ctx.strokeStyle='#1b1e22';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(s.h.x,s.h.y,6,0,TAU);ctx.fill();ctx.stroke();
+ for(const e of s.E){ctx.fillStyle=e.flash>0?'#ffd6d6':'#d23b3b';ctx.beginPath();ctx.arc(e.x,e.y,5,0,TAU);ctx.fill();
+  ctx.beginPath();ctx.moveTo(e.x-4,e.y-3);ctx.lineTo(e.x-3,e.y-8);ctx.lineTo(e.x-1,e.y-4);ctx.moveTo(e.x+4,e.y-3);ctx.lineTo(e.x+3,e.y-8);ctx.lineTo(e.x+1,e.y-4);ctx.fill();
+  if(e.hp<6)bar(ctx,e.x-6,e.y-12,12,e.hp/6,'#e04848')}
+ ctx.strokeStyle='#fff';ctx.lineWidth=1.2;for(const b of s.S){ctx.beginPath();ctx.moveTo(b.px??b.x,b.py??b.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+ for(const f of s.F){const q=f.t;
+  if(f.k==='spark'){ctx.strokeStyle='#bfe3ff';ctx.lineWidth=1.5;const r=3+q*40;for(let i=0;i<6;i++){const a=i*TAU/6;ctx.beginPath();ctx.moveTo(f.x+Math.cos(a)*r*.4,f.y+Math.sin(a)*r*.4);ctx.lineTo(f.x+Math.cos(a)*r,f.y+Math.sin(a)*r);ctx.stroke()}}
+  if(f.k==='puff'){ctx.fillStyle=`rgba(140,120,100,${.6-q*2.4})`;ctx.beginPath();ctx.arc(f.x,f.y,4+q*40,0,TAU);ctx.fill()}
+  if(f.k==='shield'){ctx.strokeStyle=`rgba(120,220,255,${1-q/.3})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(f.x,f.y,6+q*20,0,TAU);ctx.stroke()}
+  if(f.k==='txt'){ctx.globalAlpha=Math.min(1,(1-q)*3);ctx.font='700 11px "Zen Kaku Gothic New",sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#111';ctx.strokeText(f.txt,f.x,f.y-q*14);ctx.fillStyle='#fff';ctx.fillText(f.txt,f.x,f.y-q*14);ctx.globalAlpha=1}}
+ if(s.lost){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='800 22px "Shippori Mincho B1",serif';ctx.textAlign='center';ctx.fillText('Base lost',W/2,H/2)}
+}
+function bar(ctx,x,y,w,f,c){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x,y,w,4);ctx.fillStyle=c;ctx.fillRect(x,y,w*Math.max(0,f),4)}
+const ctxs=MODES.map((m,i)=>document.getElementById('c'+i).getContext('2d'));
+function stats(){sims.forEach((s,i)=>{const c=carried(s).filter(n=>n.st==='ok').length,dep=s.N.filter(n=>n.pad).length,ko=s.N.filter(n=>n.st==='ko').length;
+ const parts=[`With you ${c}`];if(s.m.id==='deploy')parts.push(`Deployed ${dep}`);if(s.m.id==='ko')parts.push(`Down ${ko}`);parts.push(`Gate ${Math.round(s.gate)}`,`Base ${Math.round(s.base)}`,`Kills ${s.kills}`);
+ document.getElementById('s'+i).innerHTML=parts.map(p=>`<span>${p}</span>`).join('')})}
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000)*speed;last=now;
+ if(playing){sims.forEach(s=>{step(s,dt/2);step(s,dt/2)});acc+=dt;if(acc>.2){acc=0;stats()}}
+ sims.forEach((s,i)=>draw(s,ctxs[i]));requestAnimationFrame(loop)}
+const pb=document.getElementById('play');
+function setPlay(v){playing=v;pb.textContent=v?'Pause':'Play';pb.setAttribute('aria-pressed',v)}
+setPlay(playing);
+pb.onclick=()=>setPlay(!playing);
+document.getElementById('restart').onclick=()=>{sims=MODES.map(make);stats()};
+const sb=document.getElementById('spd');sb.onclick=()=>{speed=speed===1?2:1;sb.setAttribute('aria-pressed',speed===2)};
+stats();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
