@@ -17,8 +17,8 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Random boss element per match, with the wave 12 boss never the same as wave 6 (makes the banner a real decision and adds replay value) | M2 spec §18 | new |
 | 2026-12-11 | A fifth target mode, "Weak", that prefers oni the unit is strong against (makes the wheel a skill, not a lucky match) | M2 spec §18 | new |
 | 2026-12-11 | Auto skip toggle per player that counts as a standing yes (standard in Roblox tower defense [R16, R26]) | M2 spec §18 | new |
-| 2026-12-11 | Oni that ignore gates (flyers or tunnellers) (stops "all units at the Outer Gate" from being the only plan) | M2 spec §18 | new |
-| 2026-12-11 | Oni with a gate specialty (a ram that deals triple gate damage) (gives Shizuku and target modes a clear job) | M2 spec §18 | new |
+| 2026-12-11 | Oni that ignore gates (flyers or tunnellers) (stops "all units at the Outer Gate" from being the only plan) | M2 spec §18 | adopted (M6, Tobi) |
+| 2026-12-11 | Oni with a gate specialty (a ram that deals triple gate damage) (gives Shizuku and target modes a clear job) | M2 spec §18 | adopted (M6, Kanabo) |
 | 2026-12-11 | Gate traits bought at fortify level 3 and 5 (spikes that hurt attackers, a brazier that slows) (a late coin sink with a visible payoff) | M2 spec §18 | new |
 | 2026-12-11 | Shrine repair as a rare, expensive pad (softens the all or nothing end, if playtests show it is needed) | M2 spec §18 | new |
 | 2026-12-11 | Kick after many forged requests in a short time (cheap protection once the log proves it never hits fair players) | M2 spec §18 | new |
@@ -63,3 +63,21 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Reveal history sheet from `recruit.log` (transparency. The data is already saved) | M5 spec | new |
 | 2026-12-11 | Limited event scrolls with their own ninja (only with the shared counters kept, so nothing expires [R16]) | M5 spec | new |
 | 2026-12-11 | Balance script in `scripts/` that prints 3.4 and 10.1 from the data files (retune in seconds. Same idea as M2's [R7]) | M5 spec | new |
+| 2026-12-11 | Pad etiquette for co-op: when several players stand on one pad, the one with the most coins pays first (in M11 all four bots emptied their banks into one rebuild, 4,324 gate coins in total) | M2 S12 reference run | new |
+| 2026-12-11 | "Strongest" as the default target for Kaen during a boss wave, or a one-tap "focus boss" (the spec says Strongest is the right play; new players will not find it) | M2 S12 | new |
+| 2026-12-11 | Daily omen: one extra rotating omen on any map for bonus koban (a return reason from data that already exists) | M6 spec | new |
+| 2026-12-11 | Leader picks one of three omens on Nightfall (player choice, the Anime Vanguards pattern [R21]) | M6 spec | new |
+| 2026-12-11 | More omens: Horde (+20% oni), Lean Purse (wave bonuses halved), Thrice (an oni splits in two on death) (cheap variety from the same system) | M6 spec | new |
+| 2026-12-11 | Challenge runs per map: one shrine point, or one element only (Kingdom Rush's Heroic and Iron modes [R17]. A badge per map) | M6 spec | new |
+| 2026-12-11 | Salvage tab: break a gear piece for half its iron (needed only if the 40 cap ever bites) | M6 spec | new |
+| 2026-12-11 | Third gear slot for trait pieces (burn time, slow strength) (depth for Epic and Legendary ninjas. Needs careful stun and slow limits) | M6 spec | new |
+| 2026-12-11 | Set bonus for a matching Weapon and Charm (a small goal inside the forge) | M6 spec | new |
+| 2026-12-11 | Posts with a map-specific tower look per element (more identity at Tier 4) | M6 spec | new |
+| 2026-12-11 | Dusk lighting for Nightfall as a setting (mood, if the owner relaxes the day rule) | M6 spec | new |
+| 2026-12-11 | Wave preview strip showing lanes on Ember Pass (tells a team which branch is next. Pairs with the parked M2 idea) | M6 spec | new |
+| 2026-12-11 | A fourth map with a lane that changes mid-match (a bridge falls on wave 8) (Kingdom Rush swaps paths late [R15]) | M6 spec | new |
+| 2026-12-11 | Oni that swim: they leave the walkway and cross water in a straight line (a Bamboo Marsh twist that makes the banks matter) | M6 spec | new |
+| 2026-12-11 | Gate traits by map: reed spikes, basalt braziers (pairs with the parked gate traits idea) | M6 spec | new |
+| 2026-12-11 | Material exchange: 5 Pine Cord for 1 Marsh Reed (unsticks a player who dislikes one map) | M6 spec | new |
+| 2026-12-11 | Mastery marks on the Mission card for a no-leak win (a reason to replay a cleared cell) | M6 spec | new |
+| 2026-12-11 | The balance script in `scripts/`, reading the shared data (already parked twice. Three maps make it worth more) | M6 spec | new |

@@ -90,3 +90,38 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | M5-20 | `recruit.pity` is keyed by guarantee track (`oath`, `legend`), not by scroll | Auto | `design/m5-spec.md`: progress cannot be lost at rotation [R16] |
 | 2026-12-11 | A7 | Epic and Legendary looks may use up to 20 Parts (art-direction says 14); the M3 performance budget decides if that holds | Auto | M5 spec flagged the conflict; rarity should read at a glance |
 | 2026-12-11 | A8 | Mechanics specs win over ui-system drafts on rules (e.g. Oath Card guarantees Epic, not Rare); ui-system wins on look | Auto | one source per concern |
+| 2026-12-11 | A9 | When a wave is skipped or timed out before it is cleared, its wave bonus is still paid as the next wave starts | Auto | m2-spec 7.6 pays the bonus on clear only; a skip should never cost the team the bonus |
+| 2026-12-11 | A10 | M1's single gate pad is removed in S5; pads now exist only on the two gates (fortify and rebuild) | Auto | m2-spec 8; R9 D2 pads only for gates |
+| 2026-12-11 | A11 | M2 adds only `src/ui/Tokens.luau` and `src/ui/Marks.luau`; the full ui-system kit and layer migration waits for M3 | Auto | smallest change that gives M2 the ink colours, element tones and marks |
+| 2026-12-11 | A12 | Boss bar sits at y 88, under the shrine bar and wave line, and the docked boss banner at y 70 | Auto | keeps the top stack in one column with no overlap: shrine bar, wave line, boss bar |
+| 2026-12-11 | A13 | The server wave director lives in `src/server/Match/Waves.luau`; wave data stays in `src/shared/Waves.luau` | Auto | one name per concern; Rojo keeps the two apart |
+| 2026-12-11 | A14 | Results card keeps the M1 layout and adds two lines: map name, and "Wave x/12 . Shrine a/b . Gate coins paid N" | Auto | owner rule: results keep their beat (R9 D8) |
+| 2026-12-11 | A15 | The vote card replaces M1's replay pill; REPLAY on results sends `Vote("Replay")` | Auto | one vote UI for start, skip and replay |
+| 2026-12-11 | A16 | `Pay` coin arcs fire only for real players, not Studio bots | Auto | bots have no character; clients errored on a nil root |
+| 2026-12-11 | A17 | `Debug.setSpeed(x)` sets the global dev timeScale (director, oni, cooldowns, pads), not oni speed alone | Auto | one knob keeps every timing in step; matches the A20 and A21 intent |
+| 2026-12-11 | A18 | A3 (vote by input) and A24 (HUD screenshots) were checked by firing the real remote from the client and by reading the client UI tree, not by mouse and screenshots | Auto | Studio window was minimized: `screen_capture` and `user_mouse_input` timed out. Visual check is in `waiting-on-you.md` |
+| 2026-12-11 | A19 | Hit numbers carry the attacker element and the oni id; a strong hit shows the attacker's mark beside the number | Auto | needed for the 0.1 s merge; the mark makes "strong" readable without colour alone |
+| 2026-12-11 | A20 | Team of 4: the total cap of 7 stops the reference build at 7 units per player (the solo end state is 8) | Auto | m2-spec 9.4 caps win; M11 still wins at 9.6 min |
+| 2026-12-11 | M6-1 | Defense-spot levels become visual posts by Tier: ground at 1, cover at 2 and 3, tower at 4. No stat effect | Auto | `design/m6-spec.md`: D2 removed spots. Ninjas never die, so cover has nothing to protect. Tier already carries the power [R2, R3] |
+| 2026-12-11 | M6-2 | Bamboo Marsh: 14 waves, one folded lane of 284 studs over water, 2 gates beside one isle, ninjas on land only | Auto | `design/m6-spec.md`: one core idea per map [R15, R19] |
+| 2026-12-11 | M6-3 | Ember Pass: 15 waves, two equal branches that join, 3 gates | Auto | `design/m6-spec.md`: two fronts [R15, R16, R19] |
+| 2026-12-11 | M6-4 | Map data gains optional `lanes`, `ground`, `spawn`, `bounds`, `camera`. One file per map. Old modules re-export map 1 | Auto | `design/m6-spec.md`: no M2 check changes [R10] |
+| 2026-12-11 | M6-5 | Branches of a map must be equal in length up to the join | Auto | `design/m6-spec.md`: one meaning for `d` |
+| 2026-12-11 | M6-6 | Both pads of a gate may sit on the same side | Auto | `design/m6-spec.md`: protects Twin Gate Isle. Data already allows it |
+| 2026-12-11 | M6-7 | Two new oni: Tobi leaps gates, Kanabo breaks them | Auto | `design/m6-spec.md`: adopted from `ideas.md` [R14, R15] |
+| 2026-12-11 | M6-8 | Arashi has Tailwind (nearby oni x1.3, cap x1.5). Uzu has Tide Shell (regrows after 4 s without damage) | Auto | `design/m6-spec.md`: boss identity from known modifier types [R20, R21] |
+| 2026-12-11 | M6-9 | Ember Pass uses all four lords. Its last wave has two bosses and either leak loses | Auto | `design/m6-spec.md`: a finale for the last map |
+| 2026-12-11 | M6-10 | Difficulties retuned: Hard HP x1.4, Nightfall HP x1.8 and speed x1.1. Shrine HP 20, 15, 10. Replaces M4-13's HP factors. Reward factors stay | Auto | `design/m6-spec.md`: fits squads players really have [R7, R8, R18] |
+| 2026-12-11 | M6-11 | Omens: fixed per map and difficulty, shown before departure. Four built: Swift, Siege, Mending, Ironhide | Auto | `design/m6-spec.md`: rule changes, not only HP [R17, R21]. Fixed keeps tests stable |
+| 2026-12-11 | M6-12 | Nightfall does not change the lighting | Auto | `design/m6-spec.md`: art direction: every map is bright day [R6] |
+| 2026-12-11 | M6-13 | Unlock order: map 2 after map 1 Normal, map 3 after map 2 Normal. Derived from `progress.maps` | Auto | `design/m6-spec.md`: [R7, R11, R22] |
+| 2026-12-11 | M6-14 | Map reward factor x1.0, x1.15, x1.3 on koban, XP and iron | Auto | `design/m6-spec.md`: harder maps pay more [R19, R26] |
+| 2026-12-11 | M6-15 | Materials drop in fixed amounts. No chance, no crates | Auto | `design/m6-spec.md`: no odds to disclose, exact tests [R2 A2, R12] |
+| 2026-12-11 | M6-16 | Two gear slots: Weapon (damage) and Charm (range). Plain gear fits any ninja, element gear fits its element | Auto | `design/m6-spec.md`: small and readable [R24] |
+| 2026-12-11 | M6-17 | Gear stats are fixed. Temper +1 to +5 never fails. No rerolls | Auto | `design/m6-spec.md`: no second gacha [R24, R25] |
+| 2026-12-11 | M6-18 | Gear caps: +15% damage, +2.0 range. Gear never changes cooldown, traits or prices | Auto | `design/m6-spec.md`: stays inside M5's ladder [R8] |
+| 2026-12-11 | M6-19 | 40 gear pieces at most. No salvage, no selling, no third Forge tab | Auto | `design/m6-spec.md`: nothing to clear out [R9] |
+| 2026-12-11 | M6-20 | Gear changes in the lobby only. A placed unit keeps the gear it was placed with | Auto | `design/m6-spec.md`: same rule as the squad [R8] |
+| 2026-12-11 | M6-21 | Equip from the Forge anvil. The Ninjas detail shows slots and jumps to the Forge | Auto | `design/m6-spec.md`: one place to build and test |
+| 2026-12-11 | M6-22 | `WATER` and `LAVA` are normal-play refusals. `WRONG_ELEMENT`, `BAD_GEAR`, `BAD_SLOT` are forged | Auto | `design/m6-spec.md`: what a fair client can send [R4] |
+| 2026-12-11 | M6-23 | A6b: a ticket for a map the leader has not unlocked falls back to the highest unlocked map | Auto | `design/m6-spec.md`: never trust the ticket [R7] |
