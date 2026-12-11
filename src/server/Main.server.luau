@@ -14,6 +14,7 @@ local Guard = require(Match.Guard)
 local Debug = require(Match.Debug)
 local Waves = require(Match.Waves)
 local Votes = require(Match.Votes)
+local Gates = require(Match.Gates)
 local Dev = require(script.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
@@ -36,6 +37,10 @@ local Shot = event("Shot") -- (from, targetModel, element)
 local Pay = event("Pay") -- (player, padPos)
 local BaseHit = event("BaseHit") -- (pos, amount)
 local Placed = event("Placed") -- (pos)
+local GateHit = event("GateHit") -- (gateId), at most 5 per second per gate
+local GateBroken = event("GateBroken") -- (gateId)
+local GateRebuilt = event("GateRebuilt") -- (gateId, player?)
+local Fortified = event("Fortified") -- (gateId, player?)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt)
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
@@ -51,6 +56,8 @@ oniFolder.Parent = map.folder
 Enemies.setup(oniFolder)
 workspace:SetAttribute("GroundY", map.ground)
 Towers.setup(map.towers, map.ground)
+Gates.setup(map.gateViews)
+Economy.setPads(Gates.pads())
 remotes.Parent = ReplicatedStorage
 
 Waves.timeScale = Debug.timeScale
@@ -97,7 +104,7 @@ end
 Enemies.onLeak = function(e)
 	if (workspace:GetAttribute("BaseHP") or 0) > 0 then
 		local dmg = Waves.leak(e)
-		BaseHit:FireAllClients(map.gate.Position, dmg)
+		BaseHit:FireAllClients(map.shrine.Position, dmg)
 	end
 end
 Towers.onShot = function(from, target, element)
@@ -117,7 +124,31 @@ end
 Waves.onBossWarn = function(boss, element, spawnsAt)
 	BossWarn:FireAllClients(boss.id, element, spawnsAt)
 end
+Waves.onTeamApplied = function(size)
+	Gates.applyFactor(Waves.countFactor(size))
+end
+Gates.onHit = function(g)
+	local now = os.clock()
+	if now - g.lastHitFx >= 0.2 then
+		g.lastHitFx = now
+		GateHit:FireAllClients(g.id)
+	end
+end
+Gates.onBroken = function(g)
+	GateBroken:FireAllClients(g.id)
+	toastAll("team", `The {g.name} has fallen`)
+end
+Gates.onRebuilt = function(g, by)
+	GateRebuilt:FireAllClients(g.id, if by and by:IsA("Player") then by else nil)
+	toastAll("team", `{Gates.who(by)} rebuilt the {g.name}`)
+end
+Gates.onFortified = function(g, by)
+	Fortified:FireAllClients(g.id, if by and by:IsA("Player") then by else nil)
+	toastAll("team", `{Gates.who(by)} {if g.repaired then "repaired" else "fortified"} the {g.name}`)
+end
+
 Waves.onReset = function()
+	Gates.reset()
 	Towers.clear()
 	Economy.reset()
 	Guard.reset()
@@ -237,6 +268,12 @@ Debug.hooks.startMatch = function()
 	end
 end
 Debug.hooks.gotoWave = Waves.gotoWave
+Debug.hooks.damageGate = function(id: string, n: number)
+	local g = Gates.byId[id]
+	assert(g, `no gate {id}`)
+	Gates.damage(g, n)
+	return g.hp
+end
 Debug.hooks.state = function()
 	local banks = {}
 	for _, e in Roster.list do
@@ -248,6 +285,13 @@ Debug.hooks.state = function()
 		teamSize = workspace:GetAttribute("TeamSize"),
 		banks = banks,
 		shrine = { hp = workspace:GetAttribute("BaseHP"), max = workspace:GetAttribute("BaseMax") },
+		gates = (function()
+			local out = {}
+			for _, g in Gates.list do
+				out[g.id] = { hp = g.hp, max = g.max, level = g.level, broken = g.broken, price = g.fortify.cost, paid = g.fortify.paid, rebuildPrice = g.rebuild.cost, rebuildPaid = g.rebuild.paid }
+			end
+			return out
+		end)(),
 		oni = Enemies.count(),
 		units = #Towers.list,
 		timeLeft = Waves.timeLeft(),

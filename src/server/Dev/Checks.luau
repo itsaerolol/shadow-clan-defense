@@ -214,7 +214,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "forged", "rate", "units", "types", "waves", "votes", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -328,6 +328,16 @@ function checks.unaffordable()
 	return out
 end
 
+-- A25: in the start vote, place a Kaen and sell it: the bank is back to the start.
+function checks.prewave()
+	local p = assert(player(), "no player")
+	api.newMatch()
+	local r = api.place(SPOT.X, SPOT.Z, 0, "kaen")
+	local mid = coins(p)
+	local s = api.sell(r.id)
+	return { line(r.ok and s.ok and mid == Config.START_COINS - 250 and coins(p) == Config.START_COINS, "prewave/A25 full refund", `{Config.START_COINS} -> {mid} -> {coins(p)}`) }
+end
+
 -- (d) Placements on the lane (and inside its clearance) are refused; just outside is allowed.
 function checks.onPath()
 	local p = assert(player(), "no player")
@@ -388,6 +398,8 @@ function checks.upgradeSell()
 	local tg = api.target(r.id)
 	local mode = towerFor(r.id).model:GetAttribute("Target")
 	table.insert(out, line(tg.ok and mode == Config.TARGET_MODES[2], "upgradeSell/target", `First -> {mode}`))
+	-- Selling after wave 1 has started refunds half of everything spent.
+	api.skipBuild()
 	local model = towerFor(r.id).model
 	local refund = math.floor(spent * Config.SELL_REFUND)
 	local s = api.sell(r.id)
@@ -637,6 +649,8 @@ function checks.units()
 
 	-- A7 and A8: slow. Measure speed before the first hit, while slowed, and 3.5 s after the last hit.
 	local function slowCase(typeId: string, name: string, want: number)
+		Debug.damageGate("outer", 1e6)
+		Debug.damageGate("inner", 1e6)
 		local sz = api.place(LANE3.X, LANE3.Z, 0, "shizuku")
 		local e = Debug.spawn(typeId, "Fire", 1000, 70)
 		local base = e.def.speed
@@ -744,6 +758,101 @@ function checks.votes()
 	local st = Debug.state()
 	table.insert(out, line(r and st.state == "Vote" and st.wave == 0 and coins(p) == Config.START_COINS and st.shrine.hp == st.shrine.max and st.units == 0 and st.oni == 0,
 		"votes/A22 replay", `{st.state}, wave {st.wave}, bank {coins(p)}, shrine {st.shrine.hp}/{st.shrine.max}, units {unitsBefore} -> {st.units}, oni {st.oni}`))
+	return out
+end
+
+local function gate(id: string)
+	return Debug.state().gates[id]
+end
+
+-- A10 to A14: gates block, break, rebuild, keep partial payments; leaks by type.
+function checks.gates()
+	local p = assert(player(), "no player")
+	local out = {}
+	local outer = MapData.gates[1]
+	api.newMatch()
+	-- A10: three Gaki stop at d 82.5 and hit the Outer Gate for 12 per second.
+	local list = {}
+	for i = 1, 3 do
+		table.insert(list, Debug.spawn("gaki", "Fire", 1, 70 + i * 0.4))
+	end
+	waitFor(function()
+		for _, e in list do
+			if not e.stopped then
+				return false
+			end
+		end
+		return true
+	end, realTime(6))
+	local ds = {}
+	for _, e in list do
+		table.insert(ds, string.format("%.1f", e.d))
+	end
+	local hp0, t0 = gate("outer").hp, Enemies.time
+	gameWait(3)
+	local rate = (hp0 - gate("outer").hp) / (Enemies.time - t0)
+	local shrine = workspace:GetAttribute("BaseHP")
+	table.insert(out, line(list[1].d == outer.d - 2.5 and list[3].d == outer.d - 2.5 and math.abs(rate - 12) < 1.5 and shrine == 20, "gates/A10 block",
+		`stopped at {table.concat(ds, ", ")}, gate loses {string.format("%.1f", rate)}/s, shrine {shrine}`))
+
+	-- A11: break it. The pile walks on to the Inner Gate. Pads swap.
+	Debug.damageGate("outer", 300)
+	local g = gate("outer")
+	local moved = waitFor(function()
+		for _, e in list do
+			if not (e.alive and e.stopped == "inner") then
+				return false
+			end
+		end
+		return true
+	end, realTime(15))
+	local model = ctx.map.gateViews[1].model
+	table.insert(out, line(g.broken and moved and model.FortifyPad.Transparency == 1 and model.RebuildPad.Transparency == 0, "gates/A11 break",
+		`broken {g.broken}, pile at the Inner Gate {moved}, fortify pad hidden {model.FortifyPad.Transparency == 1}, rebuild pad shown {model.RebuildPad.Transparency == 0}`))
+	Debug.killAll()
+
+	-- A12: stand on the rebuild pad with 1000 coins.
+	api.coins(1000)
+	api.moveTo(outer.rebuildPad.X, outer.rebuildPad.Z)
+	local rebuilt = waitFor(function()
+		return not gate("outer").broken
+	end, realTime(8))
+	api.moveTo(0, 0)
+	g = gate("outer")
+	table.insert(out, line(rebuilt and coins(p) == 700 and g.hp == g.max and g.rebuildPrice == 380 and model.FortifyPad.Transparency == 0, "gates/A12 rebuild",
+		`bank 1000 -> {coins(p)}, hp {g.hp}/{g.max}, rebuild price {g.rebuildPrice}`))
+
+	-- A13: partial payment stays on the pad.
+	api.coins(100)
+	api.moveTo(outer.fortifyPad.X, outer.fortifyPad.Z)
+	waitFor(function()
+		return coins(p) == 0
+	end, realTime(6))
+	api.moveTo(0, 0)
+	gameWait(1)
+	local paid = gate("outer").paid
+	api.coins(500)
+	gameWait(1)
+	local still = gate("outer").paid
+	api.moveTo(outer.fortifyPad.X, outer.fortifyPad.Z)
+	waitFor(function()
+		return gate("outer").level == 1
+	end, realTime(8))
+	api.moveTo(0, 0)
+	g = gate("outer")
+	table.insert(out, line(paid == 100 and still == 100 and g.level == 1 and g.max == 400 and g.hp == 400 and g.price == 350 and coins(p) == 350, "gates/A13 partial stays",
+		`paid {paid}, after leaving {still}; then level {g.level}, max {g.max}, price {g.price}, bank {coins(p)}`))
+
+	-- A14: both gates down, one Gaki and one Dozan leak: shrine 20 -> 16.
+	Debug.damageGate("outer", 1e6)
+	Debug.damageGate("inner", 1e6)
+	local before = workspace:GetAttribute("BaseHP")
+	Debug.spawn("gaki", "Fire", 100, 190)
+	Debug.spawn("dozan", "Fire", 100, 195)
+	waitFor(function()
+		return Enemies.count() == 0
+	end, realTime(8))
+	table.insert(out, line(before == 20 and workspace:GetAttribute("BaseHP") == 16, "gates/A14 leak", `shrine {before} -> {workspace:GetAttribute("BaseHP")}`))
 	return out
 end
 
