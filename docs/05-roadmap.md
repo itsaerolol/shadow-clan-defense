@@ -1,6 +1,6 @@
 # Shadow Clan Defense: development roadmap
 
-Status: approved 2026-12-11 (all five decisions as recommended).
+Status: approved 2026-12-11 (all five decisions as recommended). D2 was later reversed by the owner (hotbar deployment, pads only for gates); M2 onward is re-scoped in `06-autonomous-plan.md`, which now drives the work.
 Labels: **[Decision]** needs the owner. **[Assumption]** stated, not verified.
 
 ## 1. What exists today (inspected 2026-12-11)

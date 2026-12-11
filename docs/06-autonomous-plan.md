@@ -1,0 +1,78 @@
+# Shadow Clan Defense: autonomous build plan
+
+Started 2026-12-11. Goal: finish everything planned in `02-interview.md`, `04-aether-teardown.md` and `05-roadmap.md`, without the owner at the keyboard. The owner reviews when back; anything only they can do goes to `waiting-on-you.md`.
+
+## 1. Who does what
+
+| Role | Runs as | Owns | Never |
+|---|---|---|---|
+| Orchestrator | the main Claude Code session | this plan, `decisions.md`, `ideas.md` triage, starting and checking every other worker | edits `src/` |
+| Designer | Agent on the **Fable** model (owner's rule: all raw design is Fable) | `docs/design/*.md`: game design, numbers, UI layouts, art direction, VFX and SFX specs | edits `src/` |
+| Builder | one Claude Code session at a time, with the Roblox Studio MCP | `src/`, `places/dev.rbxlx`, `docs/testing.md`, commits | runs at the same time as another builder (one Studio, one Rojo sync) |
+| Helpers | subagents a builder spawns (`lead`, `coder`, `Explore`) | slices of `src/` with no file overlap, given by the builder | touch Studio |
+| Reviewer | Agent (Sonnet) after each milestone | a short findings list in `docs/reviews/` | edits |
+
+Pipeline: the designer works one milestone ahead of the builder. While M(n) is built, M(n+1) is designed.
+
+## 2. Loop for every milestone
+
+1. **Design** (Fable): `docs/design/m<n>-spec.md`. Every number, every screen, every flow, acceptance tests, and the build split into slices of half a day or less.
+2. **Orchestrator check**: the spec agrees with earlier decisions and the owner's standing rules (below). Conflicts go to `decisions.md`.
+3. **Build**, slice by slice. For each slice:
+   - Write code. `rojo build` must succeed.
+   - Studio MCP: start Play, read Output (no new errors), run the automated checks (`docs/testing.md`), screen-capture the UI the slice changed.
+   - Commit locally with a clear message.
+   - Ideas found while building go to `ideas.md`, not into the slice.
+4. **Accept**: run the milestone's acceptance tests through Studio MCP. Record results in `docs/testing.md`.
+5. **Review** (Sonnet agent): bugs, server-authority holes, things that break the owner's rules. Fix what is real.
+6. **Triage ideas**: adopt small ones that serve the goal into the next spec; park the rest.
+
+## 3. Milestones
+
+Re-scoped 2026-12-11 to the owner's latest direction: Aether-style bank income, hotbar deployment with a ghost, tap to manage, pads only for gates.
+
+| # | Milestone | Main content | Accept (through Studio MCP) |
+|---|---|---|---|
+| M1 | First loop | done (`4a61294`, `5631cc8`) | done |
+| M2 | Match depth and multiplayer | 4 element ninjas with the element wheel (1.5x / 0.75x); oni variety (grunt, runner, brute, element boss with a 10 s banner); 10+ waves with vote start and skip; gates in the path that oni must break, each with an upgrade/heal pad and a hidden rebuild pad; co-op scaling; server checks on every request; toasts | a full match won and lost; forged requests refused and logged; 2-player state checks (see `testing.md` for what Studio MCP can and cannot simulate) |
+| M3 | Mobile and art direction | touch pass (44 px, safe areas, tap-to-place); one art direction (Fable) applied to map, units, oni, hero, lighting; VFX and SFX pass with Creator Store assets | full match by simulated touch at phone size; screenshots per screen; frame time stable |
+| M4 | Lobby, party, progression | lobby with walk-in zone rings, party screen (1 to 4, map, difficulty), loading screen on every transition, teleport, results with coins and XP, DataStore with session locking, unit levels | lobby to match to lobby loop in Studio; save and reload with mocked DataStore; real teleport needs the owner (published place) |
+| M5 | Roster and collection | recruit system (no paid gacha until the owner decides), units panel and loadout (our own layout, not Aether's), rarities, more units per element | recruit, equip, deploy a new unit in a match |
+| M6 | Content | maps 2 and 3, difficulties, forge and equipment, defense-spot levels (ground, cover, tower) | each map winnable on each difficulty |
+| M7 | Meta and social | clan level, permanent upgrades with prestige, daily rewards and quests, leaderboards, friend bonus, monetization scaffolding (passes, boosts, cosmetics) with placeholder product ids | systems work end to end with test ids |
+| Ship | Release prep | publishing checklist, age rating, icons and thumbnails, analytics events | owner publishes |
+
+## 4. Standing rules for every worker
+
+- Build only what the plan and specs say. New ideas go to `ideas.md`.
+- Never remove or re-add something the owner declined. Declined so far: art styles A to G, Blender models, picking up coins from the ground.
+- Aether is the reference for pacing, flow and feel. Every asset, icon, layout, name and line of text is our own.
+- Server owns state; client owns input, previews, UI, effects. Every remote is validated.
+- All numbers live in `src/shared/Config.luau` (or data modules beside it).
+- Touch first: 44 px targets, no precision gestures.
+- Reasonable reversible choices are made and logged in `decisions.md`. Irreversible or outward-facing ones (publishing, spending Robux, uploading assets, creating keys, pushing to GitHub, monetization prices) wait in `waiting-on-you.md`.
+- Commits are local only. No push until the owner sets up the remote.
+
+## 5. Files
+
+| File | Purpose |
+|---|---|
+| `docs/06-autonomous-plan.md` | this plan and its status table |
+| `docs/decisions.md` | every choice made without the owner, with the reason |
+| `docs/waiting-on-you.md` | what only the owner can do |
+| `docs/ideas.md` | ideas from design and build, triaged each milestone |
+| `docs/design/` | Fable specs |
+| `docs/testing.md` | how to test through Studio MCP, and each milestone's results |
+| `docs/reviews/` | reviewer findings |
+
+## 6. Status
+
+| Milestone | Design | Build | Accept | Review |
+|---|---|---|---|---|
+| M1 | done | done | done | n/a |
+| M2 | in progress | groundwork | | |
+| M3 | | | | |
+| M4 | | | | |
+| M5 | | | | |
+| M6 | | | | |
+| M7 | | | | |
