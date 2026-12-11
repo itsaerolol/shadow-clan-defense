@@ -214,7 +214,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -853,6 +853,53 @@ function checks.gates()
 		return Enemies.count() == 0
 	end, realTime(8))
 	table.insert(out, line(before == 20 and workspace:GetAttribute("BaseHP") == 16, "gates/A14 leak", `shrine {before} -> {workspace:GetAttribute("BaseHP")}`))
+	return out
+end
+
+-- A18: no skip while the boss lives. A19: the banner fires 10 s before the boss walks out.
+function checks.boss()
+	local out = {}
+	api.newMatch()
+	api.skipBuild()
+	local W = ctx.waves
+	local warnAt, spawnAt, spawned
+	local oldWarn, oldSpawn = W.onBossWarn, W.onBossSpawned
+	W.onBossWarn = function(...)
+		warnAt = W.clock()
+		oldWarn(...)
+	end
+	W.onBossSpawned = function(e)
+		spawnAt = W.clock()
+		spawned = e
+		oldSpawn(e)
+	end
+	Debug.gotoWave(6)
+	local ok = pcall(function()
+		waitFor(function()
+			return spawned ~= nil
+		end, realTime(16))
+	end)
+	W.onBossWarn, W.onBossSpawned = oldWarn, oldSpawn
+	local gap = if warnAt and spawnAt then spawnAt - warnAt else -1
+	table.insert(out, line(ok and math.abs(gap - Config.BOSS_WARN_SECONDS) <= 0.2, "boss/A19 banner timing", `warn to spawn {string.format("%.2f", gap)} s`))
+	table.insert(out, line(spawned and spawned.hp == 1600 and workspace:GetAttribute("BossName") == "Gan, the Stone Lord" and workspace:GetAttribute("BossMax") == 1600, "boss/Gan",
+		`hp {spawned and spawned.hp}, BossName "{workspace:GetAttribute("BossName")}"`))
+	-- A18: watch the vote slot until 35 s into the wave.
+	local skipSeen = false
+	local t0 = W.clock()
+	while W.clock() - t0 < 23 and spawned and spawned.alive do
+		if workspace:GetAttribute("VoteKind") == "Skip" then
+			skipSeen = true
+		end
+		task.wait(0.1)
+	end
+	table.insert(out, line(not skipSeen and spawned.alive, "boss/A18 no skip while alive", `skip seen {skipSeen}, boss alive {spawned and spawned.alive}`))
+	-- Killing the boss pays its reward and clears the bar.
+	local p = assert(player(), "no player")
+	local before = coins(p)
+	Enemies.damage(spawned, spawned.hp)
+	gameWait(0.3)
+	table.insert(out, line(coins(p) - before == 250 and workspace:GetAttribute("BossName") == "", "boss/reward", `+{coins(p) - before}, bar cleared {workspace:GetAttribute("BossName") == ""}`))
 	return out
 end
 

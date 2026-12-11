@@ -118,6 +118,151 @@ end
 workspace:GetAttributeChangedSignal("Wave"):Connect(onWave)
 workspace:GetAttributeChangedSignal("MatchState"):Connect(onWave)
 
+-- ── Boss banner and boss bar ───────────────────────────────────────────────
+-- Banner: 440 x 84 card in the boss element's colour. Lands at 30% height (scale 1.2 to 1),
+-- holds 1.6 s, then shrinks to 0.7 and docks at the top slot (y 70) for the rest of the warning.
+-- A bar along the bottom drains to the spawn time. When the boss is out it becomes the boss bar:
+-- 360 x 16 at y 70, element seal 28 at the left, name above, HP number at the right.
+local Oni = require(ReplicatedStorage.Shared.Oni)
+local Elements = require(ReplicatedStorage.Shared.Elements)
+
+local bossHolder = Ui.new("Frame", {
+	Name = "BossBanner",
+	Size = UDim2.fromOffset(440, 84),
+	Position = UDim2.fromScale(0.5, 0.3),
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	BackgroundTransparency = 1,
+	Visible = false,
+	ZIndex = 30,
+	Parent = Ui.gui,
+})
+local bossScale = Ui.new("UIScale", { Parent = bossHolder })
+local bossCard = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.PANEL, Parent = bossHolder })
+Ui.corner(bossCard, 14)
+local bossStroke = Ui.stroke(bossHolder, T.color.WHITE, 3, true)
+Ui.corner(bossHolder, 14)
+local seal = Ui.new("Frame", { Size = UDim2.fromOffset(60, 60), Position = UDim2.fromOffset(12, 12), Rotation = 5, BackgroundColor3 = T.color.SEAL, Parent = bossCard })
+Ui.corner(seal, 6)
+local sealLine = Ui.new("Frame", { Size = UDim2.new(1, -6, 1, -6), Position = UDim2.fromOffset(3, 3), BackgroundTransparency = 1, Parent = seal })
+Ui.corner(sealLine, 4)
+Ui.stroke(sealLine, T.color.PAPER, 2, true)
+Ui.text(bossCard, { Text = "BOSS INCOMING", Font = T.font.display, TextSize = 15, TextColor3 = T.color.MUTE, Size = UDim2.fromOffset(340, 16), Position = UDim2.fromOffset(86, 6), TextXAlignment = Enum.TextXAlignment.Left })
+local bossName = Ui.text(bossCard, { Font = T.font.display, TextSize = 26, Size = UDim2.fromOffset(340, 28), Position = UDim2.fromOffset(86, 22), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+local weakRow = Ui.new("Frame", { Size = UDim2.fromOffset(340, 20), Position = UDim2.fromOffset(86, 52), BackgroundTransparency = 1, Parent = bossCard })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), Parent = weakRow })
+Ui.text(weakRow, { Text = "WEAK TO", TextSize = 16, TextColor3 = T.color.MUTE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), LayoutOrder = 1 })
+local weakName = Ui.text(weakRow, { TextSize = 16, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), LayoutOrder = 3 })
+local drain = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 1, -6), BackgroundColor3 = T.color.WHITE, Parent = bossCard })
+
+-- Boss bar.
+local bossBar = Ui.new("Frame", {
+	Name = "BossBar",
+	Size = UDim2.fromOffset(360, 16),
+	Position = UDim2.new(0.5, 0, 0, 88),
+	AnchorPoint = Vector2.new(0.5, 0),
+	BackgroundColor3 = T.color.INK,
+	Visible = false,
+	Parent = Ui.gui,
+})
+Ui.corner(bossBar, 4)
+Ui.stroke(bossBar, T.color.INK, 2, true)
+Ui.fit(bossBar, 440, 300)
+local bossFill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Parent = bossBar })
+Ui.corner(bossFill, 4)
+Ui.gradient(bossFill, T.health.oni[1], T.health.oni[2])
+local bossBarName = Ui.text(bossBar, { Font = T.font.display, TextSize = 15, Size = UDim2.fromOffset(300, 16), Position = UDim2.fromOffset(20, -18), TextXAlignment = Enum.TextXAlignment.Left })
+local bossBarHp = Ui.text(bossBar, { TextSize = 13, Size = UDim2.new(1, -8, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
+local barSeal = Ui.new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(0, -14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 5, BackgroundColor3 = T.color.SEAL, ZIndex = 4, Parent = bossBar })
+Ui.corner(barSeal, 6)
+
+local function setMark(holder: GuiObject, element: string, size: number)
+	for _, c in holder:GetChildren() do
+		if c:IsA("Frame") and c.Name:find("Mark$") then
+			c:Destroy()
+		end
+	end
+	Ui.mark(holder, element, size, T.color.PAPER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = holder.ZIndex + 1 })
+end
+
+local bossToken = 0
+remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function(bossId: string, element: string, spawnsAt: number)
+	bossToken += 1
+	local my = bossToken
+	local def = Oni.bosses[bossId]
+	local colors = T.element[element]
+	local weak = Elements.weakTo[element]
+	bossName.Text = string.upper(if def then def.title else bossId)
+	bossStroke.Color = colors.bright
+	seal.BackgroundColor3 = colors.dark
+	setMark(seal, element, 36)
+	for _, c in weakRow:GetChildren() do
+		if c.Name == "ElementDisc" then
+			c:Destroy()
+		end
+	end
+	local disc = Ui.elementDisc(weakRow, weak, 20)
+	disc.LayoutOrder = 2
+	weakName.Text = string.upper(weak)
+	weakName.TextColor3 = T.element[weak].bright
+	drain.BackgroundColor3 = colors.bright
+	local total = math.max(0.1, spawnsAt - workspace:GetServerTimeNow())
+	drain.Size = UDim2.new(1, 0, 0, 6)
+	TweenService:Create(drain, TweenInfo.new(total, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 6) }):Play()
+
+	bossHolder.Visible = true
+	bossHolder.Position = UDim2.fromScale(0.5, 0.3)
+	bossHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	if reduced() then
+		bossScale.Scale = 1
+		bossCard.GroupTransparency = 1
+		TweenService:Create(bossCard, TweenInfo.new(0.15), { GroupTransparency = 0 }):Play()
+	else
+		bossCard.GroupTransparency = 0
+		bossScale.Scale = 1.2
+		TweenService:Create(bossScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	Ui.setToastOffset(134)
+	task.delay(0.2 + 1.6, function()
+		if my ~= bossToken then
+			return
+		end
+		-- Dock at the top slot, shrunk to 0.7.
+		local info = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+		bossHolder.AnchorPoint = Vector2.new(0.5, 0)
+		bossHolder.Position = UDim2.new(0.5, 0, 0.3, -42)
+		TweenService:Create(bossHolder, info, { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
+		TweenService:Create(bossScale, info, { Scale = 0.7 }):Play()
+	end)
+	task.delay(total, function()
+		if my == bossToken then
+			bossHolder.Visible = false
+		end
+	end)
+end)
+
+local function refreshBoss()
+	local name = workspace:GetAttribute("BossName") or ""
+	local hp, max = workspace:GetAttribute("BossHP") or 0, workspace:GetAttribute("BossMax") or 1
+	local show = name ~= ""
+	bossBar.Visible = show
+	if show then
+		bossHolder.Visible = false
+		local element = workspace:GetAttribute("BossElement") or "Fire"
+		bossBarName.Text = string.upper(name)
+		barSeal.BackgroundColor3 = T.element[element].dark
+		if not barSeal:FindFirstChild(element .. "Mark") then
+			setMark(barSeal, element, 18)
+		end
+		bossBarHp.Text = string.format("%d", hp)
+		TweenService:Create(bossFill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(math.clamp(hp / math.max(1, max), 0, 1), 1) }):Play()
+	end
+	Ui.setToastOffset(if show or (workspace:GetAttribute("VoteKind") or "") ~= "" or bossHolder.Visible then 134 else 74)
+end
+for _, a in { "BossName", "BossHP", "BossMax", "BossElement" } do
+	workspace:GetAttributeChangedSignal(a):Connect(refreshBoss)
+end
+refreshBoss()
+
 -- Server toasts: rewards, team news, info.
 remotes:WaitForChild("Toast").OnClientEvent:Connect(function(kind: string, text: string)
 	Ui.toast(text, kind)

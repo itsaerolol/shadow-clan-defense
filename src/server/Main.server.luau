@@ -124,6 +124,38 @@ end
 Waves.onBossWarn = function(boss, element, spawnsAt)
 	BossWarn:FireAllClients(boss.id, element, spawnsAt)
 end
+
+-- The live boss drives BossName, BossElement, BossHP and BossMax for the boss bar.
+local boss = nil
+local function clearBoss()
+	boss = nil
+	workspace:SetAttribute("BossName", "")
+	workspace:SetAttribute("BossElement", "")
+	workspace:SetAttribute("BossHP", 0)
+	workspace:SetAttribute("BossMax", 0)
+end
+clearBoss()
+Waves.onBossSpawned = function(e)
+	boss = e
+	workspace:SetAttribute("BossName", e.bossDef.title)
+	workspace:SetAttribute("BossElement", e.element)
+	workspace:SetAttribute("BossMax", e.maxHp)
+	workspace:SetAttribute("BossHP", e.hp)
+end
+RunService.Heartbeat:Connect(function()
+	if boss then
+		if boss.alive then
+			local hp = math.max(0, math.ceil(boss.hp))
+			if workspace:GetAttribute("BossHP") ~= hp then
+				workspace:SetAttribute("BossHP", hp)
+			end
+		else
+			clearBoss()
+		end
+	elseif workspace:GetAttribute("BossName") ~= "" and not Enemies.bossAlive() then
+		clearBoss()
+	end
+end)
 Waves.onTeamApplied = function(size)
 	Gates.applyFactor(Waves.countFactor(size))
 end
