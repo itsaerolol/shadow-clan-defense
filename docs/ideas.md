@@ -81,3 +81,18 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Material exchange: 5 Pine Cord for 1 Marsh Reed (unsticks a player who dislikes one map) | M6 spec | new |
 | 2026-12-11 | Mastery marks on the Mission card for a no-leak win (a reason to replay a cleared cell) | M6 spec | new |
 | 2026-12-11 | The balance script in `scripts/`, reading the shared data (already parked twice. Three maps make it worth more) | M6 spec | new |
+| 2026-12-11 | Season track with a free row and a looks-only premium row (Aether's battle pass shape [R12], kept inside the fair-play rules. Needs a content calendar) | M7 spec | new |
+| 2026-12-11 | Endless mode as the true home for uncapped Training, with its own board (gives deep ranks a place where no ceiling is the point [R3]) | M7 spec | new |
+| 2026-12-11 | Mentor bonus: a veteran who wins with a player under Clan Level 5 earns a title track (rewards carrying, the best case of the War Banner) | M7 spec | new |
+| 2026-12-11 | Best-time boards per map with team size classes and a server-side sanity floor (speed play, once anti-abuse has data) | M7 spec | new |
+| 2026-12-11 | Squad presets (and the `presets` pass) (the field exists [R2 M5-19]) | M7 spec | new |
+| 2026-12-11 | Team speed vote at x1.5 (and the `swift` pass) (comfort for farming. Needs a phone test) | M7 spec | new |
+| 2026-12-11 | Per-ninja skins in `units.owned[uid].skin` (the field exists [R4]) | M7 spec | new |
+| 2026-12-11 | Gift a boost charge to a teammate from the feed (a gift with no ticket [R15]) | M7 spec | new |
+| 2026-12-11 | Clan Path chapter 2 with Nightfall and Oath goals (more free looks) | M7 spec | new |
+| 2026-12-11 | Weekly omen Order: win with an extra omen for bonus Honor (pairs with M6's daily omen idea) | M7 spec | new |
+| 2026-12-11 | Open Cloud tool to prune old weekly boards and to send mail (owner tooling) | M7 spec | new |
+| 2026-12-11 | Limited-time looks rotation in the LOOKS tab, with no countdown pressure (fresh sinks for koban) | M7 spec | new |
+| 2026-12-11 | "Clan stores" lobby prop that shows the server's lit boosts (a social nudge without a pop-up) | M7 spec | new |
+| 2026-12-11 | Board of friends' Honor on the lobby wall as a world object (Ranks without opening a panel) | M7 spec | new |
+| 2026-12-11 | Catch-up XP: +25% clan XP under level 10 when a teammate is over level 20 (closes the level gap between friends faster) | M7 spec | new |

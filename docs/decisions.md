@@ -125,3 +125,33 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | M6-21 | Equip from the Forge anvil. The Ninjas detail shows slots and jumps to the Forge | Auto | `design/m6-spec.md`: one place to build and test |
 | 2026-12-11 | M6-22 | `WATER` and `LAVA` are normal-play refusals. `WRONG_ELEMENT`, `BAD_GEAR`, `BAD_SLOT` are forged | Auto | `design/m6-spec.md`: what a fair client can send [R4] |
 | 2026-12-11 | M6-23 | A6b: a ticket for a map the leader has not unlocked falls back to the highest unlocked map | Auto | `design/m6-spec.md`: never trust the ticket [R7] |
+| 2026-12-11 | M7-1 | Clan Level pays koban each level and unlocks screens and looks only. Never units, maps or squad slots | Auto | `design/m7-spec.md`: M5-11 and M6-13 stand. Levels need a payoff [R4, R2] |
+| 2026-12-11 | M7-2 | Unlocks are stored in `clan.unlocks` | Auto | `design/m7-spec.md`: a renewal lowers the level and must not close a screen |
+| 2026-12-11 | M7-3 | Six Training tracks, 1% per rank, uncapped, koban cost `base x 1.10 ^ rank` | Auto | `design/m7-spec.md`: linear effect, geometric cost. The koban sink M5 asked for [R3, R5 10.4] |
+| 2026-12-11 | M7-4 | Fairness rule: a ceiling on Field Training per difficulty (10, 25, none) and a shared War Banner (the team's best rank, fixed at match start) | Auto | `design/m7-spec.md`: the interview's soft cap [R3], Clash Royale's cap [R37], Bloons co-op sharing [R36] |
+| 2026-12-11 | M7-5 | No matchmaking by clan level | Auto | `design/m7-spec.md`: it splits friends [R3, R4] |
+| 2026-12-11 | M7-6 | Level, stars and gear stay personal and uncapped by difficulty | Auto | `design/m7-spec.md`: already bounded at x1.83 [R6] |
+| 2026-12-11 | M7-7 | Renew the Oath at Clan Level 20. Resets level and Training. Keeps koban and everything else. Pays Oath Marks and +2% koban per Oath, cap +20% | Auto | `design/m7-spec.md`: [R38]. Koban is also the recruit currency |
+| 2026-12-11 | M7-8 | Oath Arts are discounts, comfort and looks. No match power | Auto | `design/m7-spec.md`: keeps F1 and F2 honest |
+| 2026-12-11 | M7-9 | One reset for everything: 00:00 UTC daily, Monday 00:00 UTC weekly, server clock | Auto | `design/m7-spec.md`: matches the Calling Scrolls [R5] |
+| 2026-12-11 | M7-10 | Gift: 7 stamps, a missed day never resets the strip | Auto | `design/m7-spec.md`: kinder than the genre norm [R32], fits 13+ [R3] |
+| 2026-12-11 | M7-11 | 3 daily Orders, 3 weekly, picked by a seed of user id and day. One free reroll from level 7 | Auto | `design/m7-spec.md`: [R33, R10]. Same list on every server with nothing stored |
+| 2026-12-11 | M7-12 | Order progress is counted only by server code inside the reward guard | Auto | `design/m7-spec.md`: no client-reported progress [R4 7.5] |
+| 2026-12-11 | M7-13 | Done, unclaimed Orders roll into the inbox | Auto | `design/m7-spec.md`: nothing earned is lost |
+| 2026-12-11 | M7-14 | Three boards: Honor (weekly), Renown, Night Watch. No time boards. No board rewards | Auto | `design/m7-spec.md`: [R26, R39]. Rewards invite abuse |
+| 2026-12-11 | M7-15 | Boards are written with `SetAsync` from the profile, read only by lobby servers every 120 s | Auto | `design/m7-spec.md`: repeat-safe, inside the list budget [R27] |
+| 2026-12-11 | M7-16 | Clan names come from two word lists. No typed text anywhere in the game | Auto | `design/m7-spec.md`: free-form creation is 16+ [R22] |
+| 2026-12-11 | M7-17 | Referral rewards are small and capped at 5 | Auto | `design/m7-spec.md`: join data can be forged [R29] |
+| 2026-12-11 | M7-18 | Fair-play rules FP1 to FP9, enforced by `Shop.validate()` and a grep | Auto | `design/m7-spec.md`: [R3, R2 A2] |
+| 2026-12-11 | M7-19 | `PAID_KOBAN` is false. No Robux product gives or multiplies koban. The Fortune Bell is earned only | Auto | `design/m7-spec.md`: koban buys random recruits. Policy counts paid currency [R20] |
+| 2026-12-11 | M7-20 | Boosts are banked as charges, lit by the player, 30 minutes, one per kind per team, counted if active at wave 1 or at match end | Auto | `design/m7-spec.md`: team-wide and time-limited [R3]. A timer never runs unasked |
+| 2026-12-11 | M7-21 | Every sold boost can also be earned | Auto | `design/m7-spec.md`: FP3 |
+| 2026-12-11 | M7-22 | `ProcessReceipt`, one handler, grant and purchase id in the same profile write, acknowledge only after that save | Auto | `design/m7-spec.md`: [R17, R18, R41] |
+| 2026-12-11 | M7-23 | A receipt is never refused for scene, cap or policy. It is banked | Auto | `design/m7-spec.md`: FP8. An unacknowledged purchase is not refunded [R18] |
+| 2026-12-11 | M7-24 | Passes grant live entitlements only. `shop.passes` is a fallback cache | Auto | `design/m7-spec.md`: ownership can end [R19] |
+| 2026-12-11 | M7-25 | Products are named by key. Roblox ids live in one file and are all 0. A card with id 0 is hidden | Auto | `design/m7-spec.md`: [R2 M3-9, A2] |
+| 2026-12-11 | M7-26 | Looks are bought with koban or come from unlocks, the Clan Path and two pass bundles | Auto | `design/m7-spec.md`: a second koban sink [R14] |
+| 2026-12-11 | M7-27 | No season pass, no gifting, no paid crates, no luck pass | Auto | `design/m7-spec.md`: [R2 A2], FP5, scope |
+| 2026-12-11 | M7-28 | All reward bonuses add. None multiply | Auto | `design/m7-spec.md`: no runaway stacking |
+| 2026-12-11 | M7-29 | Schema stays at version 1. New fields: `quests.daily.rerolls`, `bonus`, `shop.spent`, `social.referrals`, `progress.weekly`, `progress.lb`, `ledger.mail`, `ledger.oath` | Auto | `design/m7-spec.md`: rule 2 [R4 6.6] |
+| 2026-12-11 | M7-30 | The draft unlock lines and upgrade names in `ui-system.md` 4.10 and the cards in 4.11 are replaced by this spec's tables | Auto | `design/m7-spec.md`: A8 |
