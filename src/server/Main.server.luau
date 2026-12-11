@@ -114,7 +114,9 @@ Towers.onPlaced = function(pos)
 	Placed:FireAllClients(pos)
 end
 Economy.onPay = function(p, to)
-	Pay:FireAllClients(p, to)
+	if p:IsA("Player") then -- bots have no character to throw from
+		Pay:FireAllClients(p, to)
+	end
 end
 Waves.onBonus = function(w, paid)
 	for who, n in paid do
@@ -259,6 +261,10 @@ Roster.onAdded = function(e)
 	Votes.recount()
 end
 Roster.onRemoved = function(e)
+	local st = Waves.state()
+	if st == "Wave" or st == "Break" or st == "Vote" then
+		toastAll("team", `{Roster.name(e)} left. Their ninjas stay`)
+	end
 	Economy.forget(e)
 	Waves.applyTeam()
 	Votes.recount()

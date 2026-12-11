@@ -61,8 +61,8 @@ local function coinPart(pos: Vector3): Part
 	return c
 end
 
-local function rootPos(p: Player): Vector3?
-	local char = p.Character
+local function rootPos(p: Player?): Vector3?
+	local char = p and p.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	return root and root.Position + Vector3.new(0, 1.5, 0)
 end

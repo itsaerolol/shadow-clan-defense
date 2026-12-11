@@ -56,6 +56,53 @@ replayPill.Activated:Connect(function()
 	remotes.Vote:FireServer("Replay")
 end)
 
+-- ── Bank list (co-op): top right, 150 wide, 22 per player. Hidden when solo.
+local bankList = Ui.new("Frame", {
+	Name = "BankList",
+	Size = UDim2.fromOffset(150, 0),
+	AutomaticSize = Enum.AutomaticSize.Y,
+	Position = UDim2.new(1, -70, 0, 8),
+	AnchorPoint = Vector2.new(1, 0),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = Ui.gui,
+})
+Ui.new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bankList })
+local function refreshBanks()
+	for _, c in bankList:GetChildren() do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	local list = Players:GetPlayers()
+	bankList.Visible = #list > 1
+	if #list <= 1 then
+		return
+	end
+	for i, p in list do
+		local row = Ui.new("Frame", { Size = UDim2.fromOffset(150, 22), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, LayoutOrder = i, Parent = bankList })
+		Ui.text(row, { Text = p.DisplayName, TextSize = 13, Size = UDim2.fromOffset(84, 22), Position = UDim2.fromOffset(6, 0), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = if p == player then Ui.GOLD else Ui.WHITE })
+		Ui.coin(row, 12, UDim2.fromOffset(92, 5))
+		Ui.text(row, { Text = tostring(p:GetAttribute("Coins") or 0), TextSize = 13, Size = UDim2.fromOffset(44, 22), Position = UDim2.fromOffset(106, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	end
+end
+local bankConns = {}
+local function watchBanks()
+	for _, c in bankConns do
+		c:Disconnect()
+	end
+	table.clear(bankConns)
+	for _, p in Players:GetPlayers() do
+		table.insert(bankConns, p:GetAttributeChangedSignal("Coins"):Connect(refreshBanks))
+	end
+	refreshBanks()
+end
+Players.PlayerAdded:Connect(watchBanks)
+Players.PlayerRemoving:Connect(function()
+	task.defer(watchBanks)
+end)
+watchBanks()
+
 -- ── Vote card (ui-system 2.6): 330 x 58 at top centre y 70. One pip per player, lit when voted.
 local T = Ui.T
 local holder: Frame -- results card, built below
@@ -298,7 +345,7 @@ local function fill_(state: string)
 	resultText.Text = if won then "VICTORY" else "DEFEAT"
 	resultText.TextColor3 = if won then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(255, 70, 80)
 	playText.Text = `Playtime: {clock(attr("Playtime", 0))}`
-	gateText.Text = `Wave {attr("Wave", 0)}/{attr("WaveMax", 12)} . Shrine {attr("BaseHP", 0)}/{attr("BaseMax", 0)}`
+	gateText.Text = `Wave {attr("Wave", 0)}/{attr("WaveMax", 12)} . Shrine {attr("BaseHP", 0)}/{attr("BaseMax", 0)} . Gate coins paid {player:GetAttribute("GatePaid") or 0}`
 	coinCount.Text = `{player:GetAttribute("Earned") or 0}x`
 	oniCount.Text = `{attr("Kills", 0)}x`
 

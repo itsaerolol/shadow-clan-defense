@@ -214,7 +214,7 @@ end
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "coop", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -840,8 +840,8 @@ function checks.gates()
 	end, realTime(8))
 	api.moveTo(0, 0)
 	g = gate("outer")
-	table.insert(out, line(paid == 100 and still == 100 and g.level == 1 and g.max == 400 and g.hp == 400 and g.price == 350 and coins(p) == 350, "gates/A13 partial stays",
-		`paid {paid}, after leaving {still}; then level {g.level}, max {g.max}, price {g.price}, bank {coins(p)}`))
+	table.insert(out, line(paid == 100 and still == 100 and g.level == 1 and g.max == 400 and g.hp == 400 and g.price == 350 and coins(p) + g.paid == 350, "gates/A13 partial stays",
+		`paid {paid}, after leaving {still}; then level {g.level}, max {g.max}, price {g.price}, bank {coins(p)} (+{g.paid} already on the next level)`))
 
 	-- A14: both gates down, one Gaki and one Dozan leak: shrine 20 -> 16.
 	Debug.damageGate("outer", 1e6)
@@ -900,6 +900,211 @@ function checks.boss()
 	Enemies.damage(spawned, spawned.hp)
 	gameWait(0.3)
 	table.insert(out, line(coins(p) - before == 250 and workspace:GetAttribute("BossName") == "", "boss/reward", `+{coins(p) - before}, bar cleared {workspace:GetAttribute("BossName") == ""}`))
+	return out
+end
+
+-- Removes every Studio bot from the roster.
+local function clearBots()
+	for i = #Roster.list, 1, -1 do
+		local e = Roster.list[i]
+		if Roster.isBot(e) then
+			Debug.removeBot(e)
+		end
+	end
+end
+
+local function team(n: number): { Instance }
+	clearBots()
+	api.newMatch()
+	local bots = {}
+	for i = 1, n - 1 do
+		table.insert(bots, Debug.addBot(`Bot{i}`))
+	end
+	return bots
+end
+
+-- M1 to M10: co-op scaling, shares, votes, shared pads, ownership, caps, leavers.
+function checks.coop()
+	local p = assert(player(), "no player")
+	local out = {}
+	local W = ctx.waves
+	-- M1: team size, wave 1 oni count, gates and shrine.
+	local wantGates = { { 480, 640, 32 }, { 660, 880, 44 }, { 840, 1120, 56 } }
+	local wantCount = { 16, 22, 28 }
+	for n = 2, 4 do
+		team(n)
+		local st = Debug.state()
+		local g = wantGates[n - 1]
+		local gatesOk = st.gates.outer.max == g[1] and st.gates.inner.max == g[2] and st.shrine.max == g[3]
+		-- count wave 1 spawns
+		Enemies.frozen = true
+		api.skipBuild()
+		waitFor(function()
+			return (workspace:GetAttribute("EnemiesLeft") or 0) == Enemies.count() and Enemies.count() > 0
+		end, realTime(30))
+		local count = Enemies.count()
+		Enemies.frozen = false
+		table.insert(out, line(workspace:GetAttribute("TeamSize") == n and count == wantCount[n - 1] and gatesOk, `coop/M1 team of {n}`,
+			`TeamSize {workspace:GetAttribute("TeamSize")}, wave 1 oni {count}, gates {st.gates.outer.max}/{st.gates.inner.max}, shrine {st.shrine.max}`))
+	end
+
+	-- M2: Gan with 4 players.
+	team(4)
+	api.skipBuild()
+	local gan
+	local old = W.onBossSpawned
+	W.onBossSpawned = function(e)
+		gan = e
+		old(e)
+	end
+	Debug.gotoWave(6)
+	waitFor(function()
+		return gan ~= nil
+	end, realTime(15))
+	W.onBossSpawned = old
+	table.insert(out, line(gan and gan.maxHp == 5200, "coop/M2 boss scaling", `Gan HP {gan and gan.maxHp}`))
+
+	-- M3: kill share. Team of 4, 50 Gaki killed, each bank +182.
+	team(4)
+	local banks = {}
+	for _, e in Roster.list do
+		banks[e] = coins(e :: any)
+	end
+	Enemies.frozen = true
+	for _ = 1, 50 do
+		local e = Debug.spawn("gaki", "Fire", 1, 10)
+		Enemies.damage(e, e.hp)
+	end
+	Enemies.frozen = false
+	local gains = {}
+	local allOk = true
+	for _, e in Roster.list do
+		local d = coins(e :: any) - banks[e]
+		table.insert(gains, tostring(d))
+		if d ~= 182 then
+			allOk = false
+		end
+	end
+	table.insert(out, line(allOk, "coop/M3 kill share", `gains {table.concat(gains, ", ")}`))
+
+	-- M4: bonus share. Team of 2, clear wave 1: each +48 from the bonus.
+	local bots = team(2)
+	api.skipBuild()
+	waitFor(function()
+		return (workspace:GetAttribute("EnemiesLeft") or 0) == Enemies.count() and Enemies.count() > 0
+	end, realTime(30))
+	local beforeKill = {}
+	for _, e in Roster.list do
+		beforeKill[e] = coins(e :: any)
+	end
+	local killShare = 0
+	for _, e in Enemies.list do
+		killShare += e.reward
+	end
+	Debug.killAll()
+	waitFor(function()
+		return state() == "Break"
+	end, realTime(2))
+	local bonusOk = true
+	local bonusGains = {}
+	for _, e in Roster.list do
+		local d = coins(e :: any) - beforeKill[e]
+		table.insert(bonusGains, tostring(d))
+		-- kill coins at half share: killShare * 0.5 (whole coins, remainders kept)
+		if d - math.floor(killShare * 50 / 100) ~= 48 then
+			bonusOk = false
+		end
+	end
+	table.insert(out, line(bonusOk, "coop/M4 bonus share", `gains {table.concat(bonusGains, ", ")} (kills {math.floor(killShare * 50 / 100)} + bonus 48)`))
+
+	-- M5: votes needed 2, 2, 3 for teams of 2, 3, 4.
+	local passAt = {}
+	for n = 2, 4 do
+		local tb = team(n)
+		local voters = { p }
+		for _, b in tb do
+			table.insert(voters, b)
+		end
+		local passed = 0
+		for i, v in voters do
+			Debug.call(v, "Vote", "Start")
+			if state() == "Wave" then
+				passed = i
+				break
+			end
+		end
+		table.insert(passAt, tostring(passed))
+	end
+	table.insert(out, line(table.concat(passAt, ",") == "2,2,3", "coop/M5 vote counts", `passed at {table.concat(passAt, ", ")} votes for 2, 3, 4 players`))
+
+	-- M6: team of 3, one bot votes, a non-voter leaves: need 2 of 2, passes on the last vote.
+	local b3 = team(3)
+	Debug.call(b3[1], "Vote", "Start")
+	Debug.removeBot(b3[2])
+	local needNow = workspace:GetAttribute("VoteNeed")
+	local stillVote = state() == "Vote"
+	Debug.call(p, "Vote", "Start")
+	table.insert(out, line(needNow == 2 and stillVote and state() == "Wave", "coop/M6 voter leaves", `need {needNow}, still open {stillVote}, then {state()}`))
+
+	-- M7: shared pad. Player and a bot on the Outer fortify pad with 200 each.
+	local b7 = team(2)[1]
+	local pad = MapData.gates[1].fortifyPad
+	api.coins(200)
+	Debug.setCoins(b7, 200)
+	Debug.moveBot(b7, Vector3.new(pad.X, 0, pad.Z))
+	api.moveTo(pad.X, pad.Z)
+	local done = waitFor(function()
+		return Debug.state().gates.outer.level == 1
+	end, realTime(8))
+	api.moveTo(0, 0)
+	Debug.moveBot(b7, nil)
+	local gp = (p:GetAttribute("GatePaid") or 0) + (b7:GetAttribute("GatePaid") or 0)
+	table.insert(out, line(done and coins(p) < 200 and coins(b7 :: any) < 200 and gp == 250, "coop/M7 shared pad",
+		`fortified {done}, banks {coins(p)} and {coins(b7 :: any)}, GatePaid sum {gp}`))
+
+	-- M8: bot places a Kaen; the player cannot sell it.
+	Debug.setCoins(b7, 1000)
+	local okb = Debug.call(b7, "PlaceUnit", "kaen", Vector3.new(27, 0, -30), 0)
+	local bt = Towers.list[#Towers.list]
+	local ok8, code8 = Debug.call(p, "SellUnit", bt.id)
+	table.insert(out, line(okb and not ok8 and code8 == "NOT_OWNER" and bt.model.Parent ~= nil, "coop/M8 ownership", `-> {code8}`))
+
+	-- M9: team of 4, the player's 8th unit is refused.
+	team(4)
+	api.coins(1e6)
+	local free = spots(Vector3.new(-20, 0, -20))
+	local placed, last = 0, nil
+	for _, v in free do
+		local ok, code = Debug.call(p, "PlaceUnit", if placed < 6 then "kaen" else "soyo", v, 0)
+		if ok then
+			placed += 1
+		elseif code == "TOTAL_CAP" then
+			last = code
+			break
+		end
+	end
+	table.insert(out, line(placed == 7 and last == "TOTAL_CAP", "coop/M9 total cap", `{placed} placed, then {last}`))
+
+	-- M10: team of 2, the bot places 2 units, leaves mid wave. Units keep shooting; TeamSize stays 2.
+	local b10 = team(2)[1]
+	Debug.setCoins(b10, 1000)
+	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -30), 0)
+	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -40), 0)
+	local mine = {}
+	for _, t in Towers.list do
+		if t.owner == b10 then
+			table.insert(mine, t)
+		end
+	end
+	api.skipBuild()
+	Debug.removeBot(b10)
+	local dmg0 = mine[1].damage + mine[2].damage
+	waitFor(function()
+		return mine[1].damage + mine[2].damage > dmg0
+	end, realTime(25))
+	table.insert(out, line(#mine == 2 and mine[1].model.Parent ~= nil and mine[1].damage + mine[2].damage > dmg0 and workspace:GetAttribute("TeamSize") == 2, "coop/M10 leaver",
+		`units kept {#mine}, damage after leaving {mine[1].damage + mine[2].damage - dmg0}, TeamSize {workspace:GetAttribute("TeamSize")}`))
+	clearBots()
 	return out
 end
 
