@@ -7,7 +7,7 @@ Started 2026-12-11. Goal: finish everything planned in `02-interview.md`, `04-ae
 | Role | Runs as | Owns | Never |
 |---|---|---|---|
 | Orchestrator | the main Claude Code session | this plan, `decisions.md`, `ideas.md` triage, starting and checking every other worker | edits `src/` |
-| Designer | Agent on the **Fable** model (owner's rule: all raw design is Fable) | `docs/design/*.md`: game design, numbers, UI layouts, art direction, VFX and SFX specs | edits `src/` |
+| Designer | Agent on the **Fable** model, always working from references (owner's rule: all raw design is Fable + refs) | `docs/design/*.md`: game design, numbers, UI layouts, art direction, VFX and SFX specs | edits `src/` |
 | Builder | one Claude Code session at a time, with the Roblox Studio MCP | `src/`, `places/dev.rbxlx`, `docs/testing.md`, commits | runs at the same time as another builder (one Studio, one Rojo sync) |
 | Helpers | subagents a builder spawns (`lead`, `coder`, `Explore`) | slices of `src/` with no file overlap, given by the builder | touch Studio |
 | Reviewer | Agent (Sonnet) after each milestone | a short findings list in `docs/reviews/` | edits |
@@ -16,7 +16,7 @@ Pipeline: the designer works one milestone ahead of the builder. While M(n) is b
 
 ## 2. Loop for every milestone
 
-1. **Design** (Fable): `docs/design/m<n>-spec.md`. Every number, every screen, every flow, acceptance tests, and the build split into slices of half a day or less.
+1. **Design** (Fable + refs): `docs/design/m<n>-spec.md`. Gather references first (Aether frames, other Roblox and classic TD games, Roblox docs, Mobbin, real-world theme refs), list them in a References section, and cite them next to each major choice. Every number, every screen, every flow, acceptance tests, and the build split into slices of half a day or less.
 2. **Orchestrator check**: the spec agrees with earlier decisions and the owner's standing rules (below). Conflicts go to `decisions.md`.
 3. **Build**, slice by slice. For each slice:
    - Write code. `rojo build` must succeed.

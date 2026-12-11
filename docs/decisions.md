@@ -13,5 +13,8 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | D8 | Results screen follows Aether's beat (pop, black hold, stripe wipe) | Owner | |
 | 2026-12-11 | D9 | Work runs autonomously per `06-autonomous-plan.md`; all raw design on the Fable model | Owner | |
 | 2026-12-11 | D10 | Testing goes through Roblox Studio's MCP server, not screen control | Owner | owner is away and can't approve screen control |
+| 2026-12-11 | D11 | Every design job uses references, listed and cited in the spec | Owner | "fable + refs" |
 | 2026-12-11 | A1 | Commits stay local until a remote exists | Auto | pushing is outward-facing |
 | 2026-12-11 | A2 | No paid gacha or real-money prices until the owner decides; monetization built with placeholder ids | Auto | money and policy are the owner's call |
+| 2026-12-11 | A3 | Four elements only (Fire, Wind, Earth, Water); "Shade" stays out until the owner says otherwise | Auto | matches `02-interview.md` element wheel |
+| 2026-12-11 | A4 | Until the owner approves catalog items on NPCs, art work keeps Part-built pieces and prepares a catalog shortlist with screenshots | Auto | licensing for NPC catalog items is unverified |

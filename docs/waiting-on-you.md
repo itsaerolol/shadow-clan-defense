@@ -10,3 +10,7 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-11 | Test on a real phone | M3 acceptance | Roblox app, once the place is published |
 | 2026-12-11 | Upload clothing images or create an Open Cloud key, if custom 2D clothing is wanted | M3 art | Asset Manager in Studio |
 | 2026-12-11 | Monetization: which passes, boosts and cosmetics, and their Robux prices | M7 | decide from the M7 spec |
+| 2026-12-11 | OK to dress NPC units and oni in free catalog accessories, clothing and faces (licensing unclear); the builder will shortlist 2 or 3 per slot with screenshots for you to pick | M3 art (`design/art-direction.md` §7 items 1, 2, 10) | say yes, then pick from the shortlist |
+| 2026-12-11 | Set Lighting `LightingStyle` = Realistic and `PrioritizeLightingQuality` on, if the builder can't script it | M3 art | two clicks in Studio, Lighting properties |
+| 2026-12-11 | Optional: 3 to 5 screenshots of other bright Roblox games (TDS, Anime Defenders, Bee Swarm, Grow a Garden) for art references | M3 art refs | drop them in `docs/ref-sheets/roblox/`, or say Aether is enough |
+| 2026-12-11 | Fifth element "Shade": in or out | roster | default is out (A3) |
