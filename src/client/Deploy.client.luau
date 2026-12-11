@@ -29,7 +29,7 @@ local function towersFolder(): Instance?
 end
 local function live(): boolean
 	local s = workspace:GetAttribute("MatchState")
-	return s == "Build" or s == "Wave"
+	return s == "Vote" or s == "Wave" or s == "Break"
 end
 
 -- ── Bottom: cash above a row of unit cards ─────────────────────────────────

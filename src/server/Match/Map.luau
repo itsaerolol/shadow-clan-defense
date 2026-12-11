@@ -88,14 +88,7 @@ function Map.build()
 	local dirOut = (finish - path[#path - 1]).Unit
 	local gate = block(folder, "Gate", Vector3.new(12, 10, 2), CFrame.lookAt(finish + dirOut + Vector3.new(0, 5, 0), finish + dirOut * 2 + Vector3.new(0, 5, 0)), Color3.fromRGB(120, 84, 52), Enum.Material.Wood)
 
-	local pos = Vector3.new(MapData.gatePad.X, y, MapData.gatePad.Z)
-	local s = Config.PAD_SIZE
-	local tile = block(folder, "GatePad", Vector3.new(s, 0.4, s), CFrame.new(pos + Vector3.new(0, 0.2, 0)), Color3.fromRGB(70, 96, 128))
-	local fill = block(tile, "Fill", Vector3.new(0.05, 0.05, 0.05), CFrame.new(pos + Vector3.new(0, 0.43, 0)), Color3.fromRGB(110, 210, 90))
-	fill.Transparency = 1
-	local gatePad = { pos = pos, cost = Config.GATE_PAD.cost, paid = 0, tile = tile, fill = fill, label = padGui(tile) }
-
-	return { folder = folder, towers = towers, path = path, gatePad = gatePad, gate = gate, ground = y }
+	return { folder = folder, towers = towers, path = path, gate = gate, ground = y }
 end
 
 function Map.drawPad(pad)

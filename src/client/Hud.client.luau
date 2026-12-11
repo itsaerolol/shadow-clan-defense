@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local Ui = require(script.Parent.Ui)
 local Placement = require(ReplicatedStorage.Shared.Placement)
@@ -55,31 +56,35 @@ replayPill.Activated:Connect(function()
 	remotes.Replay:FireServer()
 end)
 
-local waveStart = 0
+-- Wave line: "WAVE 3/12 . 9 oni". Timer counts down to TimerEnds (server time); warning colour under 10 s.
 local function refreshTop()
 	local hp, max = attr("BaseHP", 0), attr("BaseMax", 1)
 	TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1) }):Play()
 	fill.Visible = hp > 0
-	hpText.Text = `{hp}/{max}`
-	local state = attr("MatchState", "Build")
-	if state == "Build" then
-		waveText.Text = "Wave: 0/1"
-		timerText.Text = clock(attr("Countdown", 0))
-	elseif state == "Wave" then
-		waveText.Text = `Wave: 1/1  ·  {attr("EnemiesLeft", 0)} oni`
+	hpText.Text = `{hp} / {max}`
+	local wave, total = attr("Wave", 0), attr("WaveMax", 12)
+	local state = attr("MatchState", "Vote")
+	if state == "Vote" then
+		waveText.Text = `WAVE 0/{total}`
+	else
+		waveText.Text = `WAVE {wave}/{total} . {attr("EnemiesLeft", 0)} oni`
 	end
 end
-for _, a in { "BaseHP", "BaseMax", "MatchState", "Countdown", "EnemiesLeft" } do
+for _, a in { "BaseHP", "BaseMax", "MatchState", "Wave", "WaveMax", "EnemiesLeft" } do
 	workspace:GetAttributeChangedSignal(a):Connect(refreshTop)
 end
 refreshTop()
-task.spawn(function()
-	while true do
-		task.wait(0.25)
-		if attr("MatchState", "") == "Wave" then
-			timerText.Text = clock(math.floor(os.clock() - waveStart))
-		end
+RunService.Heartbeat:Connect(function()
+	local ends = attr("TimerEnds", 0)
+	local state = attr("MatchState", "")
+	if ends <= 0 or state == "Won" or state == "Lost" then
+		timerText.Visible = false
+		return
 	end
+	local left = math.max(0, math.ceil(ends - workspace:GetServerTimeNow()))
+	timerText.Visible = true
+	timerText.Text = clock(left)
+	timerText.TextColor3 = if left < 10 then Color3.fromRGB(255, 208, 64) else Ui.WHITE
 end)
 
 -- ── Results ────────────────────────────────────────────────────────────────
@@ -200,11 +205,11 @@ local runToken = 0
 
 local function fill_(state: string)
 	local won = state == "Won"
-	mapText.Text = attr("MapName", "Graybox lane")
+	mapText.Text = attr("MapName", "Crow Pine Pass")
 	resultText.Text = if won then "VICTORY" else "DEFEAT"
 	resultText.TextColor3 = if won then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(255, 70, 80)
 	playText.Text = `Playtime: {clock(attr("Playtime", 0))}`
-	gateText.Text = if won then `The gate held with {attr("BaseHP", 0)}/{attr("BaseMax", 0)} HP` else "The oni broke the gate"
+	gateText.Text = `Wave {attr("Wave", 0)}/{attr("WaveMax", 12)} . Shrine {attr("BaseHP", 0)}/{attr("BaseMax", 0)}`
 	coinCount.Text = `{player:GetAttribute("Earned") or 0}x`
 	oniCount.Text = `{attr("Kills", 0)}x`
 
@@ -331,11 +336,8 @@ closeX.Activated:Connect(function()
 end)
 
 local function onState()
-	local state = attr("MatchState", "Build")
+	local state = attr("MatchState", "Vote")
 	local ended = state == "Won" or state == "Lost"
-	if state == "Wave" then
-		waveStart = os.clock()
-	end
 	replayPill.Visible = ended and not showing
 	if ended and not showing and not holder.Visible then
 		show(state)

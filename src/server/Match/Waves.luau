@@ -1,0 +1,337 @@
+-- Wave director (m2-spec §7): Vote > Wave > Break > Wave ... > Won or Lost.
+-- Runs on match time: update(dt) gets the scaled frame time, so Studio speed-ups move everything.
+-- State the HUD reads lives in workspace attributes: MatchState, Wave, WaveMax, TimerEnds,
+-- EnemiesLeft, BaseHP, BaseMax, TeamSize, Kills, Playtime, MapName.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local WaveData = require(ReplicatedStorage.Shared.Waves)
+local Oni = require(ReplicatedStorage.Shared.Oni)
+local MapData = require(ReplicatedStorage.Shared.MapData)
+local Enemies = require(script.Parent.Enemies)
+local Economy = require(script.Parent.Economy)
+local Roster = require(script.Parent.Roster)
+
+local Waves = {}
+Waves.hold = false -- Studio tests: freeze the start vote timer
+Waves.onStateChanged = function(_state: string) end
+Waves.onWaveStart = function(_wave: number) end
+Waves.onBossWarn = function(_boss, _element: string, _spawnsAt: number) end
+Waves.onBossSpawned = function(_e) end
+Waves.onBonus = function(_wave: number, _paid: { [Instance]: number }) end
+Waves.onReset = function() end
+Waves.timeScale = function(): number
+	return 1
+end
+-- Set by the vote module: is a skip allowed right now, and close votes on a wave start.
+Waves.onSkipWindow = function(_open: boolean) end
+
+local clock = 0 -- match time
+local state = "Vote"
+local wave = 0
+local timerEnd: number? = nil
+local waveStart = 0
+local queue = {} -- pending spawns of the current wave: { at, spec, warnAt? }
+local pendingSpawns = 0 -- spawns started but not yet in Enemies.list
+local bonusPaid = false
+local matchStart = 0
+local teamLocked = false
+
+local function set(name: string, value: any)
+	workspace:SetAttribute(name, value)
+end
+
+function Waves.state(): string
+	return state
+end
+function Waves.wave(): number
+	return wave
+end
+function Waves.clock(): number
+	return clock
+end
+
+-- Seconds left on the current timer (match time), or nil.
+function Waves.timeLeft(): number?
+	if timerEnd then
+		return math.max(0, timerEnd - clock)
+	end
+	return nil
+end
+
+local function syncTimer()
+	if timerEnd then
+		set("TimerEnds", workspace:GetServerTimeNow() + (timerEnd - clock) / Waves.timeScale())
+	else
+		set("TimerEnds", 0)
+	end
+end
+
+local function setState(s: string)
+	state = s
+	set("MatchState", s)
+	Waves.onStateChanged(s)
+end
+
+local function teamSize(): number
+	return math.clamp(Roster.count(), 1, 4)
+end
+
+function Waves.countFactor(size: number): number
+	return 1 + Config.COOP.countPer * (size - 1)
+end
+function Waves.bossFactor(size: number): number
+	return 1 + Config.COOP.bossPer * (size - 1)
+end
+
+-- Shrine HP and team size follow the roster until wave 1 starts, then lock.
+function Waves.applyTeam()
+	if teamLocked then
+		return
+	end
+	local size = teamSize()
+	set("TeamSize", size)
+	local max = math.floor(Config.BASE_HP * Waves.countFactor(size) + 0.5)
+	set("BaseMax", max)
+	set("BaseHP", max)
+	Waves.onTeamApplied(size)
+end
+Waves.onTeamApplied = function(_size: number) end
+
+function Waves.lockTeam()
+	Waves.applyTeam()
+	teamLocked = true
+end
+
+-- Builds the spawn list for wave `w` with the locked team size.
+local function buildQueue(w: number)
+	local row = WaveData[w]
+	local size = workspace:GetAttribute("TeamSize") or 1
+	local factor = Waves.countFactor(size)
+	local q = {}
+	for _, g in row.groups do
+		if g.type == "boss" then
+			local b = Oni.bosses[g.boss]
+			local hp = math.floor(g.hp * Waves.bossFactor(size) + 0.5)
+			table.insert(q, {
+				at = g.delay,
+				warnAt = g.delay - Config.BOSS_WARN_SECONDS,
+				spec = { type = "boss", element = g.element, hp = hp, reward = g.reward, leakRule = g.leak, name = b.name, boss = b, wave = w },
+			})
+		else
+			local def = Oni.types[g.type]
+			local count = math.floor(g.count * factor + 0.5)
+			local gap = if count > 0 then g.gap * g.count / count else g.gap
+			local hp = math.floor(def.hp * row.hp + 0.5)
+			for i = 0, count - 1 do
+				table.insert(q, { at = g.delay + i * gap, spec = { type = g.type, element = g.element, hp = hp, wave = w } })
+			end
+		end
+	end
+	table.sort(q, function(a, b)
+		return a.at < b.at
+	end)
+	return q
+end
+
+-- Oni of this wave still to come.
+local function toCome(): number
+	return pendingSpawns + #queue
+end
+
+local function payBonus()
+	if bonusPaid or wave < 1 then
+		return
+	end
+	bonusPaid = true
+	local amount = WaveData[wave].bonus
+	if amount > 0 then
+		Waves.onBonus(wave, Economy.award("bonus", amount))
+	end
+end
+
+function Waves.startWave(w: number)
+	if w == 1 then
+		Waves.lockTeam()
+	end
+	if wave >= 1 and not bonusPaid and state == "Wave" then
+		payBonus()
+	end
+	wave = w
+	set("Wave", w)
+	bonusPaid = false
+	waveStart = clock
+	queue = buildQueue(w)
+	local row = WaveData[w]
+	timerEnd = if row.timer then clock + row.timer else nil
+	syncTimer()
+	setState("Wave")
+	Waves.onSkipWindow(false)
+	Waves.onWaveStart(w)
+end
+
+local function enterBreak()
+	payBonus()
+	timerEnd = clock + Config.BREAK_SECONDS
+	syncTimer()
+	setState("Break")
+	Waves.onSkipWindow(true)
+end
+
+local function finish(result: string)
+	timerEnd = nil
+	syncTimer()
+	queue = {}
+	set("Playtime", math.floor(clock - matchStart))
+	setState(result)
+	Waves.onSkipWindow(false)
+end
+
+-- The next wave, early (skip vote) or by timer.
+function Waves.advance()
+	if state == "Wave" or state == "Break" then
+		if wave < #WaveData then
+			Waves.startWave(wave + 1)
+		end
+	end
+end
+
+-- A new match, in the start vote.
+function Waves.reset()
+	Enemies.clear()
+	teamLocked = false
+	queue = {}
+	wave = 0
+	bonusPaid = false
+	matchStart = clock
+	set("Wave", 0)
+	set("WaveMax", #WaveData)
+	set("Kills", 0)
+	set("Playtime", 0)
+	set("MapName", MapData.name)
+	Waves.onReset()
+	Waves.applyTeam()
+	timerEnd = clock + Config.START_VOTE_SECONDS
+	syncTimer()
+	setState("Vote")
+end
+
+function Waves.skipWindowOpen(): boolean
+	if state == "Break" then
+		return true
+	end
+	if state ~= "Wave" or wave >= #WaveData then
+		return false
+	end
+	return #queue == 0 and pendingSpawns == 0 and clock - waveStart >= Config.EARLY_CALL.minWaveSeconds and not Enemies.bossAlive()
+end
+
+local function spawnNow(item)
+	pendingSpawns += 1
+	task.spawn(function()
+		local spec = item.spec
+		local e = Enemies.spawn(spec)
+		pendingSpawns -= 1
+		if spec.boss then
+			e.leakRule = spec.leakRule
+			e.bossDef = spec.boss
+			Waves.onBossSpawned(e)
+		end
+	end)
+end
+
+local lastSync = 0
+local skipWasOpen = false
+
+function Waves.update(dt: number)
+	clock += dt
+	if os.clock() - lastSync > 0.5 then
+		lastSync = os.clock()
+		syncTimer()
+	end
+	if state == "Vote" then
+		if Waves.hold then
+			timerEnd = clock + Config.START_VOTE_SECONDS
+		elseif timerEnd and clock >= timerEnd then
+			Waves.startWave(1)
+		end
+		return
+	end
+	if state ~= "Wave" and state ~= "Break" then
+		return
+	end
+
+	if (workspace:GetAttribute("BaseHP") or 0) <= 0 then
+		finish("Lost")
+		return
+	end
+
+	if state == "Wave" then
+		local t = clock - waveStart
+		for _, item in queue do
+			if item.warnAt and not item.warned and t >= item.warnAt then
+				item.warned = true
+				local spawnsAt = workspace:GetServerTimeNow() + (item.at - t) / Waves.timeScale()
+				Waves.onBossWarn(item.spec.boss, item.spec.element, spawnsAt)
+			end
+		end
+		while queue[1] and queue[1].at <= t do
+			spawnNow(table.remove(queue, 1))
+		end
+		set("EnemiesLeft", toCome() + Enemies.count())
+
+		local allOut = #queue == 0 and pendingSpawns == 0
+		if allOut and Enemies.count() == 0 then
+			if wave >= #WaveData then
+				finish("Won")
+			else
+				enterBreak()
+			end
+			return
+		end
+		if timerEnd and clock >= timerEnd then
+			payBonus()
+			Waves.startWave(wave + 1)
+			return
+		end
+		local open = Waves.skipWindowOpen()
+		if open ~= skipWasOpen then
+			skipWasOpen = open
+			Waves.onSkipWindow(open)
+		end
+	elseif state == "Break" then
+		set("EnemiesLeft", Enemies.count())
+		skipWasOpen = true
+		if timerEnd and clock >= timerEnd then
+			Waves.startWave(wave + 1)
+			return
+		end
+	end
+end
+
+-- Studio: clear the lane and start wave n.
+function Waves.gotoWave(n: number)
+	Enemies.clear()
+	queue = {}
+	if n >= 1 then
+		Waves.lockTeam()
+	end
+	bonusPaid = true
+	Waves.startWave(n)
+end
+
+-- Final boss leak ends the match; the mid boss takes half the shrine's max.
+function Waves.leak(e)
+	local hp = workspace:GetAttribute("BaseHP") or 0
+	local max = workspace:GetAttribute("BaseMax") or 1
+	local dmg = e.leak
+	if e.leakRule == "all" then
+		dmg = hp
+	elseif e.leakRule == "half" then
+		dmg = math.floor(max / 2 + 0.5)
+	end
+	set("BaseHP", math.max(0, hp - dmg))
+	return dmg
+end
+
+return Waves

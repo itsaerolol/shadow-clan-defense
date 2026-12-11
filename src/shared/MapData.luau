@@ -19,6 +19,5 @@ return {
 		{ id = "inner", name = "Inner Gate", d = 150, pos = V(10, 0, -10), fortifyPad = V(10, 0, -20), rebuildPad = V(10, 0, 0), startHp = 400, fortifyAdd = 150, fortifyPrice = 350, rebuildPrice = 450 },
 	},
 	gate = { levels = 5, fortifyGrowth = 1.4, rebuildGrowth = 1.25 },
-	gatePad = V(2, 0, 22), -- temporary M1 pad, removed in S7
 	base = { name = "Clan Shrine", pos = V(-10, 0, 25) },
 }

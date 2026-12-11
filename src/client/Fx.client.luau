@@ -218,21 +218,3 @@ remotes.Placed.OnClientEvent:Connect(function(pos: Vector3)
 		ring:Destroy()
 	end)
 end)
-
--- Gate fortified: green flash on the gate.
-remotes.Fortified.OnClientEvent:Connect(function()
-	local gate = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Gate")
-	if not gate then
-		return
-	end
-	local h = Instance.new("Highlight")
-	h.FillColor = Color3.fromRGB(110, 255, 120)
-	h.FillTransparency = 0.2
-	h.OutlineColor = Color3.new(1, 1, 1)
-	h.Adornee = gate
-	h.Parent = gate
-	TweenService:Create(h, TweenInfo.new(0.6), { FillTransparency = 1, OutlineTransparency = 1 }):Play()
-	task.delay(0.65, function()
-		h:Destroy()
-	end)
-end)

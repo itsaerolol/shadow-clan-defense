@@ -40,10 +40,4 @@ return {
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
 	DEV = { timeScale = 1 },
-
-	-- Temporary M1 keys, still read by the M1 match loop. Removed in S5 (waves) and S7 (gates).
-	BUILD_SECONDS = 15,
-	WAVE = { count = 12, gap = 1.8 },
-	ENEMY = { hp = 50, speed = 7, reward = 25, leak = 1 },
-	GATE_PAD = { cost = 300, addHp = 5, priceGrowth = 1.5 },
 }

@@ -31,21 +31,13 @@ local ENABLED = RunService:IsStudio()
 
 local Checks = {}
 
--- Read by the match loop in Main. Only this module sets them, and only in Studio.
-Checks.flags = { skipBuild = false, holdBuild = false, abort = false }
-
 function Checks.timeScale(): number
-	if not ENABLED then
-		return 1
-	end
-	local s = Config.DEV.timeScale
-	return if type(s) == "number" and s > 0 and s <= 20 then s else 1
+	return Debug.timeScale()
 end
 
-local ctx -- { map, handlers, restart }, from Main
+local ctx -- { map, handlers, waves }, from Main
 
 -- A spot inside the lane's second bend, about 12 studs from two lane segments.
-local WIN_SPOT = Vector3.new(14, 0, -30)
 -- A plain valid spot used by the economy checks.
 local SPOT = Vector3.new(-20, 0, -40)
 
@@ -132,10 +124,6 @@ end
 local api = {}
 
 function api.snapshot()
-	local players = {}
-	for _, p in Players:GetPlayers() do
-		table.insert(players, { name = p.Name, coins = coins(p), earned = p:GetAttribute("Earned") or 0 })
-	end
 	local towers = {}
 	for _, t in Towers.list do
 		table.insert(towers, {
@@ -144,28 +132,17 @@ function api.snapshot()
 			level = t.level,
 			damage = t.damage,
 			spent = t.spent,
-			owner = t.owner.Name,
+			owner = Roster.name(t.owner),
 			target = Config.TARGET_MODES[t.target],
 			x = math.floor(t.pos.X * 10 + 0.5) / 10,
 			z = math.floor(t.pos.Z * 10 + 0.5) / 10,
 		})
 	end
-	local pad = ctx.map.gatePad
-	return {
-		state = state(),
-		countdown = workspace:GetAttribute("Countdown"),
-		wave = workspace:GetAttribute("Wave"), -- nil in M1 (one wave)
-		timeScale = Checks.timeScale(),
-		hold = Checks.flags.holdBuild,
-		baseHP = workspace:GetAttribute("BaseHP"),
-		baseMax = workspace:GetAttribute("BaseMax"),
-		enemiesAlive = Enemies.count(),
-		enemiesLeft = workspace:GetAttribute("EnemiesLeft"),
-		kills = workspace:GetAttribute("Kills"),
-		pad = { paid = pad.paid, cost = pad.cost },
-		players = players,
-		towers = towers,
-	}
+	local st = Debug.state()
+	st.timeScale = Checks.timeScale()
+	st.hold = ctx.waves.hold
+	st.towers = towers
+	return st
 end
 
 function api.timeScale(n: number)
@@ -174,35 +151,26 @@ function api.timeScale(n: number)
 	return n
 end
 
--- Keep the build countdown from running down (true) or let it run (false).
+-- Keep the start vote timer from running down (true) or let it run (false).
 function api.hold(on: boolean)
-	Checks.flags.holdBuild = on and true or false
-	return Checks.flags.holdBuild
+	ctx.waves.hold = on and true or false
+	return ctx.waves.hold
 end
 
--- End the build phase now; the wave starts on the next countdown tick.
+-- Passes the start vote now.
 function api.skipBuild()
-	Checks.flags.holdBuild = false
-	Checks.flags.skipBuild = true
-	return waitFor(function()
-		return state() == "Wave"
-	end, 5)
+	ctx.waves.hold = false
+	Debug.startMatch()
+	return state() == "Wave"
 end
 
--- Ends whatever is running and starts a fresh match, held in Build.
--- Coins, units, gate pad and base HP are all reset by the match loop.
+-- Ends whatever is running and starts a fresh match, held in the start vote.
 function api.newMatch(): boolean
-	Checks.flags.holdBuild = true
-	Checks.flags.skipBuild = false
-	local s = state()
-	if s == "Won" or s == "Lost" then
-		ctx.restart()
-	else
-		Checks.flags.abort = true
-	end
-	return waitFor(function()
-		return not Checks.flags.abort and state() == "Build" and #Towers.list == 0
-	end, 10)
+	Enemies.frozen = false
+	Debug.godUnits(false)
+	ctx.waves.hold = true
+	ctx.waves.reset()
+	return state() == "Vote" and #Towers.list == 0
 end
 
 function api.coins(amount: number, name: string?)
@@ -233,69 +201,116 @@ function api.target(id: number, name: string?)
 	return { ok = ok, code = code, reason = reason }
 end
 
--- Moves the player's character onto the gate pad (true) or back to spawn (false).
-function api.standOnPad(on: boolean, name: string?)
+-- Moves the player's character to (x, z), or back to spawn.
+function api.moveTo(x: number?, z: number?, name: string?)
 	local p = assert(player(name), "no player")
 	local char = assert(p.Character, "no character")
-	local pad = ctx.map.gatePad
-	local at = if on then pad.pos else Vector3.new(0, pad.pos.Y, 0)
-	char:PivotTo(CFrame.new(at + Vector3.new(0, 3, 0)))
-	return on
+	local y = workspace:GetAttribute("GroundY") or 0
+	char:PivotTo(CFrame.new(Vector3.new(x or 0, y + 3, z or 0)))
+	return true
 end
 
 ---------------------------------------------------------------------------
 -- Scripted checks. Each returns a list of "PASS ..." / "FAIL ..." lines.
 
 local checks = {}
-local ORDER = { "win", "unaffordable", "onPath", "upgradeSell", "gatePad", "forged", "rate", "units", "types" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "forged", "rate", "units", "types", "waves", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
 end
 
--- (a) One Kaen inside the lane bend wins the match.
-function checks.win()
+-- A1: boot state. A2: the start vote passes by its timer.
+function checks.boot()
 	local p = assert(player(), "no player")
-	if not api.newMatch() then
-		return { line(false, "win", "could not start a fresh match") }
-	end
-	local placed = api.place(WIN_SPOT.X, WIN_SPOT.Z)
-	if not placed.ok then
-		return { line(false, "win", `placement refused: {placed.reason}`) }
-	end
-	local t0 = os.clock()
-	api.skipBuild()
-	local ended = waitFor(function()
-		return state() == "Won" or state() == "Lost"
-	end, realTime(120))
-	local t = towerFor(placed.id)
-	local hp, max, kills = workspace:GetAttribute("BaseHP"), workspace:GetAttribute("BaseMax"), workspace:GetAttribute("Kills")
-	local secs = string.format("%.1f", os.clock() - t0)
-	local detail = `{state()}, base {hp}/{max}, kills {kills}, unit damage {t and t.damage or "?"}, coins {coins(p)}, {secs} s real`
-	return { line(ended and state() == "Won", "win", detail) }
+	api.newMatch()
+	local st = Debug.state()
+	local out = {
+		line(st.state == "Vote" and st.wave == 0 and st.shrine.hp == 20 and st.shrine.max == 20 and coins(p) == Config.START_COINS, "boot/A1",
+			`state {st.state}, wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, bank {coins(p)}`),
+	}
+	ctx.waves.hold = false
+	local started = waitFor(function()
+		return state() == "Wave"
+	end, realTime(Config.START_VOTE_SECONDS + 2))
+	table.insert(out, line(started and workspace:GetAttribute("Wave") == 1, "boot/A2 start by timer", `state {state()}, wave {workspace:GetAttribute("Wave")}`))
+	return out
 end
 
--- (b) No units: the oni walk through and the match is lost. Requests after the end are refused.
-function checks.lose()
+-- A15: clear advances to a break, then the next wave after BREAK_SECONDS; the bonus is paid.
+-- A16: the wave timer starts the next wave with oni still alive.
+function checks.waves()
 	local p = assert(player(), "no player")
-	if not api.newMatch() then
-		return { line(false, "lose", "could not start a fresh match") }
+	local out = {}
+	api.newMatch()
+	api.skipBuild()
+	local bank = coins(p)
+	-- wait for the last spawn of wave 1, then kill everything
+	waitFor(function()
+		return (workspace:GetAttribute("EnemiesLeft") or 0) == Enemies.count() and Enemies.count() > 0
+	end, realTime(30))
+	local before = coins(p)
+	Debug.killAll()
+	local kills = coins(p) - before
+	local broke = waitFor(function()
+		return state() == "Break"
+	end, realTime(2))
+	local bonus = coins(p) - before - kills
+	table.insert(out, line(broke and bonus == 60, "waves/A15 clear -> break", `state {state()}, bonus +{bonus}, kill coins {kills}, bank {bank} -> {coins(p)}`))
+	local t0 = ctx.waves.clock()
+	local next = waitFor(function()
+		return state() == "Wave" and workspace:GetAttribute("Wave") == 2
+	end, realTime(Config.BREAK_SECONDS + 2))
+	local took = ctx.waves.clock() - t0
+	table.insert(out, line(next and math.abs(took - Config.BREAK_SECONDS) < 0.3, "waves/A15 break length", `wave 2 after {string.format("%.2f", took)} s`))
+
+	-- A16: no units, oni held off the shrine; wave 1's timer starts wave 2.
+	api.newMatch()
+	Enemies.frozen = true
+	api.skipBuild()
+	local w0 = ctx.waves.clock()
+	local adv = waitFor(function()
+		return workspace:GetAttribute("Wave") == 2
+	end, realTime(50))
+	local t = ctx.waves.clock() - w0
+	table.insert(out, line(adv and math.abs(t - 45) < 0.3 and Enemies.count() > 0, "waves/A16 timer", `wave 2 at {string.format("%.2f", t)} s, {Enemies.count()} oni still alive`))
+	Enemies.frozen = false
+	return out
+end
+
+-- A20: a full match with god units and 2 Kaen is won. A21: no units, the match is lost.
+local function fullRun(withUnits: boolean, speed: number)
+	api.newMatch()
+	local prev = Config.DEV.timeScale
+	Config.DEV.timeScale = speed
+	if withUnits then
+		Debug.godUnits(true)
+		api.coins(5000)
+		api.place(27, -30, 0, "kaen")
+		api.place(-33, -70, 0, "kaen")
+		api.place(-3, -57, 0, "kaen")
+		api.place(-3, 12, 0, "kaen")
 	end
 	local t0 = os.clock()
 	api.skipBuild()
 	local ended = waitFor(function()
 		return state() == "Won" or state() == "Lost"
-	end, realTime(120))
-	local hp, max = workspace:GetAttribute("BaseHP"), workspace:GetAttribute("BaseMax")
-	local secs = string.format("%.1f", os.clock() - t0)
-	local out = { line(ended and state() == "Lost" and hp == 0, "lose", `{state()}, base {hp}/{max}, {secs} s real`) }
-	local before = coins(p)
-	local r = api.place(SPOT.X, SPOT.Z)
-	table.insert(
-		out,
-		line(not r.ok and r.reason == "The match is over" and coins(p) == before, "lose/after-end", `place -> {r.reason}`)
-	)
-	return out
+	end, 12 * 75 / speed + 30)
+	Config.DEV.timeScale = prev
+	Debug.godUnits(false)
+	return ended, os.clock() - t0
+end
+
+function checks.won()
+	local ended, secs = fullRun(true, 10)
+	local st = Debug.state()
+	return { line(ended and st.state == "Won", "won/A20", `{st.state} at wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, {string.format("%.0f", secs)} s real`) }
+end
+
+function checks.lost()
+	local ended, secs = fullRun(false, 10)
+	local st = Debug.state()
+	return { line(ended and st.state == "Lost", "lost/A21", `{st.state} at wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, {string.format("%.0f", secs)} s real`) }
 end
 
 -- (c) A placement the player can't afford is refused and costs nothing.
@@ -383,59 +398,6 @@ function checks.upgradeSell()
 	)
 	local again = api.sell(r.id)
 	table.insert(out, line(not again.ok and coins(p) == expect, "upgradeSell/sell-twice", `-> {again.reason}`))
-	return out
-end
-
--- (f) Gate pad: a partial payment stays on the pad; completing it raises max HP, heals, and raises the price.
-function checks.gatePad()
-	local p = assert(player(), "no player")
-	if not p.Character then
-		return { line(false, "gatePad", "no character to stand on the pad") }
-	end
-	api.newMatch()
-	local pad = ctx.map.gatePad
-	local cfg = Config.GATE_PAD
-	local cost = pad.cost
-	local out = {}
-	local part = 100
-	api.coins(part)
-	api.standOnPad(true)
-	local paid = waitFor(function()
-		return coins(p) == 0
-	end, realTime(10))
-	api.standOnPad(false)
-	gameWait(0.5)
-	table.insert(
-		out,
-		line(paid and pad.paid == part and pad.label.Text == tostring(cost - part), "gatePad/partial", `paid {pad.paid}/{cost}, label "{pad.label.Text}"`)
-	)
-	api.coins(50)
-	gameWait(2) -- off the pad: nothing more is taken, nothing is lost
-	table.insert(out, line(pad.paid == part and coins(p) == 50, "gatePad/persists", `off pad: paid {pad.paid}, coins {coins(p)}`))
-
-	local need = cost - pad.paid
-	api.coins(need)
-	local maxBefore = workspace:GetAttribute("BaseMax")
-	workspace:SetAttribute("BaseHP", 1) -- damaged gate, to see the heal
-	api.standOnPad(true)
-	local done = waitFor(function()
-		return workspace:GetAttribute("BaseMax") ~= maxBefore
-	end, realTime(10))
-	api.standOnPad(false)
-	local newCost = math.floor(cost * cfg.priceGrowth / 10 + 0.5) * 10
-	local max = workspace:GetAttribute("BaseMax")
-	table.insert(
-		out,
-		line(
-			done and max == maxBefore + cfg.addHp and workspace:GetAttribute("BaseHP") == max,
-			"gatePad/complete",
-			`max HP {maxBefore} -> {max}, HP {workspace:GetAttribute("BaseHP")}`
-		)
-	)
-	table.insert(
-		out,
-		line(pad.cost == newCost and pad.paid == 0 and coins(p) == 0, "gatePad/price", `price {cost} -> {pad.cost}, paid {pad.paid}, coins {coins(p)}`)
-	)
 	return out
 end
 
@@ -755,9 +717,8 @@ function api.run(which: string?, scale: number?): string
 		end
 	end
 	-- Leave a normal match running.
-	Checks.flags.holdBuild = false
 	api.newMatch()
-	Checks.flags.holdBuild = false
+	ctx.waves.hold = false
 	local usedScale = Checks.timeScale()
 	Config.DEV.timeScale = prevScale
 	local pass, fail = 0, 0
@@ -804,8 +765,8 @@ function api.debug(name: string, ...)
 end
 
 function api.help()
-	return "snapshot | timeScale n | hold bool | skipBuild | newMatch | coins n [player] | place x z [facing unit player]"
-		.. " | upgrade id | sell id | target id | standOnPad bool | run [all|win,lose,...] [timeScale] | start [..] [timeScale] | report"
+	return "snapshot | timeScale n | hold bool | skipBuild (start vote passes) | newMatch | coins n [player] | place x z [facing unit player]"
+		.. " | upgrade id | sell id | target id | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
 end
