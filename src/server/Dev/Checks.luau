@@ -1357,6 +1357,180 @@ function checks.coop()
 	return out
 end
 
+---------------------------------------------------------------------------
+-- M3 performance (m3-spec 7.3, 8.7)
+
+local function gatesHuge()
+	for _, g in Gates.list do
+		g.max = 1000000
+		g.hp = 1000000
+		g.broken = false
+		if g.model then
+			g.model:SetAttribute("Hp", g.hp)
+			g.model:SetAttribute("Max", g.max)
+		end
+	end
+end
+
+-- Server heartbeat sampler: mean and max of Stats.HeartbeatTimeMs, read every second.
+local function heartbeatSampler()
+	local Stats = game:GetService("Stats")
+	local samples = {}
+	local running = true
+	task.spawn(function()
+		while running do
+			table.insert(samples, Stats.HeartbeatTimeMs)
+			task.wait(1)
+		end
+	end)
+	return function()
+		running = false
+		local sum, max = 0, 0
+		for _, v in samples do
+			sum += v
+			max = math.max(max, v)
+		end
+		return { mean = if #samples > 0 then sum / #samples else 0, max = max, n = #samples }
+	end
+end
+
+-- stress oni units seconds: a pile of oni at the Outer Gate under fire from max-level units
+-- that deal 0 damage. Runs in the background; poll `report`.
+local stressJob = { running = false, text = "" }
+function api.stress(oni: number?, units: number?, seconds: number?)
+	if stressJob.running then
+		return "already running"
+	end
+	oni, units, seconds = oni or 60, units or 28, seconds or 40
+	stressJob.running = true
+	stressJob.text = ""
+	task.spawn(function()
+		local ok, err = pcall(function()
+			clearBots()
+			api.newMatch()
+			local p = assert(player(), "no player")
+			local owners = { p }
+			for i = 1, 3 do
+				table.insert(owners, Debug.addBot(`Stress{i}`))
+			end
+			for _, e in owners do
+				e:SetAttribute("Coins", 100000)
+			end
+			-- Place before the match so caps follow the team of 4.
+			local ids = { "kaen", "soyo", "iwao", "shizuku" }
+			local placed = 0
+			local near = Gates.list[1].data.pos
+			for _, spot in spots(near) do
+				if placed >= units then
+					break
+				end
+				-- Each owner gets one of each unit in turn, so no per-unit cap is hit.
+				local owner = owners[(placed % #owners) + 1]
+				local kind = ids[((placed + placed // #owners) % #ids) + 1]
+				local ok2 = Debug.call(owner, "PlaceUnit", kind, spot, 0)
+				if ok2 then
+					placed += 1
+					local t = newest()
+					for _ = 1, 3 do
+						Debug.call(owner, "UpgradeUnit", t.id)
+					end
+				end
+			end
+			Debug.noDamage = true
+			ctx.waves.hold = true
+			Debug.startMatch()
+			Enemies.clear()
+			gatesHuge()
+			local done = heartbeatSampler()
+			local types = { "gaki", "gaki", "gaki", "gaki", "gaki", "gaki", "kakeri", "kakeri", "kakeri", "dozan" }
+			local elements = { "Fire", "Wind", "Earth", "Water" }
+			local spawned, maxAlive = 0, 0
+			local t0 = os.clock()
+			while os.clock() - t0 < seconds do
+				if spawned < oni and Enemies.count() < Config.PERF.maxOniAlive then
+					Debug.spawn(types[(spawned % #types) + 1], elements[(spawned % 4) + 1], 1000)
+					spawned += 1
+				end
+				maxAlive = math.max(maxAlive, Enemies.count())
+				gatesHuge()
+				task.wait(0.25)
+			end
+			local hb = done()
+			stressJob.text = HttpService:JSONEncode({ units = placed, oniSpawned = spawned, maxAlive = maxAlive, heartbeatMs = hb, seconds = seconds })
+		end)
+		Debug.noDamage = false
+		clearBots()
+		api.newMatch()
+		ctx.waves.hold = false
+		if not ok then
+			stressJob.text = `error: {err}`
+		end
+		stressJob.running = false
+	end)
+	return "started"
+end
+
+function api.stressReport()
+	return { running = stressJob.running, text = stressJob.text }
+end
+
+-- F4: team of 4, wave 11, gates hold everything: never more than the cap alive, and
+-- every oni of the wave still spawns (once room is made by killing the pile).
+function checks.oniCap()
+	team(4)
+	local W = ctx.waves
+	W.hold = true
+	Debug.startMatch()
+	local count11 = 0
+	local oldSpawn = Enemies.spawn
+	Enemies.spawn = function(spec)
+		if spec.wave == 11 then
+			count11 += 1
+		end
+		return oldSpawn(spec)
+	end
+	Debug.gotoWave(11)
+	gatesHuge()
+	local expected = W.toCome()
+	local maxAlive = 0
+	local function watch(seconds: number, untilFn)
+		local t0 = os.clock()
+		while os.clock() - t0 < seconds do
+			gatesHuge()
+			maxAlive = math.max(maxAlive, Enemies.count())
+			if untilFn and untilFn() then
+				return true
+			end
+			task.wait(0.05)
+		end
+		return false
+	end
+	-- Phase 1: the pile reaches the cap and the spawner waits.
+	watch(realTime(60), function()
+		return W.capWaits > 2
+	end)
+	local waited = W.capWaits
+	local atCap = maxAlive
+	-- Phase 2: clear the pile now and then until the whole wave has spawned.
+	local ok = false
+	for _ = 1, 200 do
+		Debug.killAll()
+		if watch(realTime(1.5) - 5, function()
+			return count11 >= expected
+		end) then
+			ok = true
+			break
+		end
+	end
+	Enemies.spawn = oldSpawn
+	local out = {
+		line(atCap == Config.PERF.maxOniAlive and maxAlive <= Config.PERF.maxOniAlive and waited > 0, "oniCap/F4 cap", `max alive {maxAlive}, pile reached {atCap} (cap {Config.PERF.maxOniAlive}), spawner waited {string.format("%.1f", waited)} s`),
+		line(ok and count11 == expected and expected == 115, "oniCap/F4 all spawn", `{count11} of {expected} wave 11 oni spawned (want 115)`),
+	}
+	clearBots()
+	return out
+end
+
 -- Runs the named checks (or all of them) and returns their lines.
 -- scale: optional timeScale for this run; the previous one comes back afterwards.
 function api.run(which: string?, scale: number?): string
@@ -1435,7 +1609,8 @@ function api.help()
 		.. " | upgrade id | sell id | target id | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
-		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1)"
+		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1), oniCap"
+		.. " | stress oni units seconds, stressReport"
 end
 
 ---------------------------------------------------------------------------

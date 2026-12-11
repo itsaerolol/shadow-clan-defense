@@ -146,6 +146,40 @@ function api.counts()
 	return c
 end
 
+-- perf start seconds | perf report: RenderStepped dt samples plus the counts.
+local samples = {}
+local sampling = false
+function api.perf(op: string, seconds: number?)
+	if op == "start" then
+		table.clear(samples)
+		sampling = true
+		local conn
+		conn = RunService.RenderStepped:Connect(function(dt)
+			table.insert(samples, dt * 1000)
+		end)
+		task.delay(seconds or 30, function()
+			conn:Disconnect()
+			sampling = false
+		end)
+		return "sampling"
+	end
+	local sorted = table.clone(samples)
+	table.sort(sorted)
+	local sum = 0
+	for _, v in sorted do
+		sum += v
+	end
+	local n = #sorted
+	local r = api.counts()
+	r.sampling = sampling
+	r.frames = n
+	r.dtMean = if n > 0 then sum / n else 0
+	r.dtP95 = if n > 0 then sorted[math.max(1, math.ceil(n * 0.95))] else 0
+	r.dtMax = if n > 0 then sorted[n] else 0
+	r.fps = if r.dtMean > 0 then 1000 / r.dtMean else 0
+	return r
+end
+
 local bf = Instance.new("BindableFunction")
 bf.Name = "DevClient"
 -- Tables come back as JSON text so the MCP result is readable.

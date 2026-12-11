@@ -40,4 +40,6 @@ return {
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
 	DEV = { timeScale = 1 },
+	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive.
+	PERF = { maxOniAlive = 60 },
 }

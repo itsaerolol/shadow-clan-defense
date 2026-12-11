@@ -260,6 +260,9 @@ local function hitOne(t, e, stats): number
 	if Debug.god then
 		amount *= 100
 	end
+	if Debug.noDamage then
+		amount = 0 -- stress runs: hits and effects fire, nothing dies
+	end
 	local dealt = Enemies.damage(e, amount, Elements.matchup(t.unit.element, e.element), t.unit.element)
 	if stats.slow then
 		Enemies.applySlow(e, stats.slow, stats.slowTime)

@@ -192,6 +192,19 @@ Devices (custom devices are saved by Studio): `SCD Phone-S` 667 x 375 @ 326, `SC
 
 **Minimized Studio breaks GUI geometry**, not only screenshots: with the window minimized the camera viewport reads 1 x 1, our ScreenGuis report 800 x 580 while the stock `TouchGui` reports 667 x 355, and `Ui.fit` (which reads the camera) shrinks the M2 HUD to near 0 px. `Ui.viewport()` now measures a no-inset ScreenGui instead of the camera. Audits that depend on real pixel sizes (T1, T2 and the layout parts of S1 to S4) are owed until the window is restored.
 
+### S11 performance tools and first numbers, 2026-12-11
+
+Server `DevChecks`: `stress oni units seconds` (background, poll `stressReport`), check `oniCap` (F4, not in `all`). Client `DevClient`: `perf start seconds`, `perf report`, `counts`. `Config.PERF.maxOniAlive = 60`; the wave spawner waits while 60 are alive and spawns left over when a wave timer runs out carry into the next wave in order.
+
+| Id | Result |
+|---|---|
+| F4 | **pass.** Team of 4, wave 11, gates 1,000,000 HP: max alive 60, spawner waited, then 115 of 115 wave 11 oni spawned once the pile was cleared |
+| F6 | **pass.** `stress 60 28 40` on the M2 graybox map: 28 max-level units, 60 oni alive, server `HeartbeatTimeMs` mean 1.53, max 4.18 (budget mean 4, max 16) |
+| F1 | counts only (graybox map, before S5): parts 3,878 and shadow-casting parts 3,776 in the stress scene. Most are oni and unit rigs. Map counts are measured after S5 and S6. Oni rigs casting shadows go on the S7 list |
+| F2, F3, F5 | **owed.** `RenderStepped` does not run while Studio is minimized (`perf report` frames 0), and render `Stats` read 0 |
+
+Note: the stress run starts wave 1, so wave spawns share the 60 cap with the stress spawns (41 stress oni + wave 1 reached 60 alive).
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
@@ -200,6 +213,7 @@ Retry `screen_capture` at the start of each visual slice. When it works, do thes
 |---|---|---|
 | M2 A3, A11, A19, A20, A21, A24 screenshots | M2 | window minimized |
 | P3, P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | need real geometry or mouse input |
+| F2, F3, F5 frame times and memory over a match | M3 S11 | client does not render while minimized |
 
 ## 4. Results
 

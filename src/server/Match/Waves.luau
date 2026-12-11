@@ -32,6 +32,7 @@ local wave = 0
 local timerEnd: number? = nil
 local waveStart = 0
 local queue = {} -- pending spawns of the current wave: { at, spec, warnAt? }
+Waves.capWaits = 0 -- game seconds the spawner has waited on the oni cap (checks read it)
 local pendingSpawns = 0 -- spawns started but not yet in Enemies.list
 local bonusPaid = false
 local matchStart = 0
@@ -139,6 +140,10 @@ local function toCome(): number
 	return pendingSpawns + #queue
 end
 
+Waves.toCome = function()
+	return toCome()
+end
+
 local function payBonus()
 	if bonusPaid or wave < 1 then
 		return
@@ -160,8 +165,30 @@ function Waves.startWave(w: number)
 	wave = w
 	set("Wave", w)
 	bonusPaid = false
+	-- Spawns still waiting from the last wave (held by the oni cap) come first, in order.
+	local leftover = if state == "Wave" then queue else {}
 	waveStart = clock
 	queue = buildQueue(w)
+	if #leftover > 0 then
+		local base = leftover[1].at
+		local shift = 0
+		for _, item in leftover do
+			item.at = math.max(0, item.at - base)
+			if item.warnAt then
+				item.warnAt = math.max(0, item.warnAt - base)
+			end
+			shift = item.at
+		end
+		for _, item in queue do
+			item.at += shift
+			if item.warnAt then
+				item.warnAt += shift
+			end
+		end
+		for i = #leftover, 1, -1 do
+			table.insert(queue, 1, leftover[i])
+		end
+	end
 	local row = WaveData[w]
 	timerEnd = if row.timer then clock + row.timer else nil
 	syncTimer()
@@ -201,6 +228,7 @@ function Waves.reset()
 	Enemies.clear()
 	teamLocked = false
 	queue = {}
+	Waves.capWaits = 0
 	wave = 0
 	bonusPaid = false
 	matchStart = clock
@@ -275,7 +303,19 @@ function Waves.update(dt: number)
 				Waves.onBossWarn(item.spec.boss, item.spec.element, spawnsAt)
 			end
 		end
-		while queue[1] and queue[1].at <= t do
+		-- Oni cap (m3-spec 7.2, M3-6): while the cap is reached the spawner waits.
+		-- The schedule slides later; order and totals do not change.
+		local cap = Config.PERF.maxOniAlive
+		if queue[1] and queue[1].at <= t and Enemies.count() + pendingSpawns >= cap then
+			for _, item in queue do
+				item.at += dt
+				if item.warnAt and not item.warned then
+					item.warnAt += dt
+				end
+			end
+			Waves.capWaits += dt
+		end
+		while queue[1] and queue[1].at <= t and Enemies.count() + pendingSpawns < cap do
 			spawnNow(table.remove(queue, 1))
 		end
 		set("EnemiesLeft", toCome() + Enemies.count())
