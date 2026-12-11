@@ -570,9 +570,9 @@ end
 local function watchHits(fn)
 	local old = Enemies.onHit
 	local hits = {}
-	Enemies.onHit = function(pos, amount, matchup)
+	Enemies.onHit = function(pos, amount, matchup, ...)
 		table.insert(hits, { amount = amount, matchup = matchup })
-		old(pos, amount, matchup)
+		old(pos, amount, matchup, ...)
 	end
 	local ok, err = pcall(fn, hits)
 	Enemies.onHit = old

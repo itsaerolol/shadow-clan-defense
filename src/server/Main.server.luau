@@ -32,7 +32,7 @@ local function func(name: string): RemoteFunction
 	r.Parent = remotes
 	return r
 end
-local Hits = event("Hits") -- ({ { pos, amount, matchup } }), at most 10 per second
+local Hits = event("Hits") -- ({ { pos, amount, matchup, attackerElement, oniId } }), at most 10 per second
 local Shot = event("Shot") -- (from, targetModel, element)
 local Pay = event("Pay") -- (player, padPos)
 local BaseHit = event("BaseHit") -- (pos, amount)
@@ -74,8 +74,8 @@ end
 
 -- Damage numbers go out in batches, at most HITS_PER_SECOND times a second.
 local hitBatch = {}
-Enemies.onHit = function(pos, amount, matchup)
-	table.insert(hitBatch, { pos, amount, matchup })
+Enemies.onHit = function(pos, amount, matchup, element, oniId)
+	table.insert(hitBatch, { pos, amount, matchup, element or "", oniId or 0 })
 end
 task.spawn(function()
 	while true do

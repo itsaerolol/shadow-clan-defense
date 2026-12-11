@@ -16,7 +16,7 @@ Enemies.time = 0 -- match time (scaled), for slows and gate hits
 Enemies.frozen = false -- Studio tests only: oni hold still
 Enemies.onDeath = function(_e) end
 Enemies.onLeak = function(_e) end
-Enemies.onHit = function(_pos: Vector3, _amount: number, _matchup: string) end
+Enemies.onHit = function(_pos: Vector3, _amount: number, _matchup: string, _element: string?, _oniId: number?) end
 -- Gates: returns the stop distance ahead of an oni about to move by `step`, and a callback
 -- for when it gets there; or nil. Set by the gate module. Default: no gates.
 Enemies.stopAt = function(_e, _step: number): (number?, ((any) -> ())?)
@@ -159,14 +159,14 @@ function Enemies.position(e): Vector3
 end
 
 -- Returns the damage actually dealt (0 if it was already dead).
-function Enemies.damage(e, amount: number, matchup: string?): number
+function Enemies.damage(e, amount: number, matchup: string?, element: string?): number
 	if not e.alive then
 		return 0
 	end
 	local dealt = math.min(amount, e.hp)
 	e.hp -= amount
 	local pos = Enemies.position(e)
-	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount, matchup or "normal")
+	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount, matchup or "normal", element, e.id)
 	attr(e)
 	if e.hp <= 0 then
 		remove(e)

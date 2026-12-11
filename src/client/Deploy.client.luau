@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Ui = require(script.Parent.Ui)
@@ -89,6 +90,34 @@ end)
 -- Unit cards.
 local cards = {}
 local startPlacing -- forward
+local showPreview, hidePreview -- forward
+local placing = nil -- { unit, ghost, standY, ring, menu, highlight, facing, pos, valid, busy }
+
+-- Range ring around the player while a card is hovered or held (before buying).
+local preview: { unit: any, ring: Model }? = nil
+function hidePreview(unit: any?)
+	if preview and (unit == nil or preview.unit == unit) then
+		preview.ring:Destroy()
+		preview = nil
+	end
+end
+function showPreview(unit)
+	if placing or not live() then
+		return
+	end
+	hidePreview()
+	preview = { unit = unit, ring = Ui.rangeRing(unit.levels[1].range, workspace) }
+	preview.ring.Name = "PreviewRing"
+end
+RunService.RenderStepped:Connect(function()
+	if preview then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			preview.ring:PivotTo(CFrame.new(root.Position.X, workspace:GetAttribute("GroundY") or 0, root.Position.Z))
+		end
+	end
+end)
 
 for i = 1, Config.HOTBAR_SLOTS do
 	local unit = Units.get(Config.HOTBAR[i])
@@ -107,6 +136,10 @@ for i = 1, Config.HOTBAR_SLOTS do
 	if unit then
 		Ui.gradient(card, Color3.fromRGB(96, 96, 108), Color3.fromRGB(34, 34, 40))
 		Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
+		local tone = Ui.T.element[unit.element]
+		if tone then
+			card:FindFirstChildOfClass("UIStroke").Color = tone.bright
+		end
 		local shade = Ui.new("Frame", {
 			Size = UDim2.new(1, 0, 0.55, 0),
 			Position = UDim2.fromScale(0, 0.45),
@@ -118,8 +151,11 @@ for i = 1, Config.HOTBAR_SLOTS do
 			Transparency = NumberSequence.new(1, 0.15),
 			Parent = shade,
 		})
+		-- Element mark (20 in a 26 disc), top left.
+		Ui.elementDisc(card, unit.element, 26, { Name = "Element", Position = UDim2.fromOffset(4, 4), ZIndex = 3 })
 		local tag = Ui.new("Frame", {
-			Size = UDim2.fromOffset(54, 16),
+			Size = UDim2.fromOffset(46, 16),
+			Position = UDim2.fromOffset(33, 9),
 			BackgroundColor3 = Ui.INK,
 			Parent = card,
 		})
@@ -149,8 +185,41 @@ for i = 1, Config.HOTBAR_SLOTS do
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
 		cards[i] = { unit = unit, cost = cost }
+		local held = false
 		card.Activated:Connect(function()
+			if held then
+				held = false
+				return
+			end
 			startPlacing(unit)
+		end)
+		-- Range preview before buying: hover with a mouse, or press and hold on touch.
+		card.MouseEnter:Connect(function()
+			if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
+				showPreview(unit)
+			end
+		end)
+		card.MouseLeave:Connect(function()
+			hidePreview(unit)
+		end)
+		card.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				held = false
+				local token = {}
+				card:SetAttribute("HoldToken", tostring(token))
+				task.delay(0.35, function()
+					if card:GetAttribute("HoldToken") == tostring(token) then
+						held = true
+						showPreview(unit)
+					end
+				end)
+			end
+		end)
+		card.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				card:SetAttribute("HoldToken", nil)
+				hidePreview(unit)
+			end
 		end)
 	else
 		Ui.gradient(card, Color3.fromRGB(70, 70, 78), Color3.fromRGB(40, 40, 46))
@@ -172,7 +241,6 @@ local function refreshCards()
 end
 
 -- ── Placement ghost ────────────────────────────────────────────────────────
-local placing = nil -- { unit, ghost, standY, ring, menu, highlight, facing, pos, valid, busy }
 
 local function otherPositions(): { Vector3 }
 	local out = {}
@@ -282,6 +350,7 @@ function startPlacing(unit)
 	end
 	stopPlacing()
 	closePanel()
+	hidePreview()
 
 	local ghost = templates:FindFirstChild(unit.id):Clone()
 	for _, d in ghost:GetDescendants() do
@@ -353,7 +422,7 @@ end)
 -- ── Manage panel ───────────────────────────────────────────────────────────
 local panel = Ui.new("CanvasGroup", {
 	Name = "Manage",
-	Size = UDim2.fromOffset(440, 246),
+	Size = UDim2.fromOffset(440, 262),
 	Position = UDim2.new(0, 16, 0.5, 0),
 	AnchorPoint = Vector2.new(0, 0.5),
 	BackgroundColor3 = Ui.PANEL,
@@ -365,15 +434,16 @@ Ui.corner(panel, 12)
 Ui.stroke(panel, Ui.LINE, 2, true)
 Ui.fit(panel, 480, 520)
 
-local pName = Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(150, 28), Position = UDim2.fromOffset(12, 8), TextXAlignment = Enum.TextXAlignment.Left })
+local pName = Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(116, 28), Position = UDim2.fromOffset(44, 8), TextXAlignment = Enum.TextXAlignment.Left })
+local pElement: Frame? = nil
 local pRarity = Ui.text(panel, { TextSize = 14, Size = UDim2.fromOffset(150, 16), Position = UDim2.fromOffset(12, 36), TextXAlignment = Enum.TextXAlignment.Left })
 local portraitHolder = Ui.new("Frame", { Size = UDim2.fromOffset(150, 170), Position = UDim2.fromOffset(4, 54), BackgroundTransparency = 1, Parent = panel })
-local countChip = Ui.new("Frame", { Size = UDim2.fromOffset(52, 22), Position = UDim2.fromOffset(10, 214), BackgroundColor3 = Ui.INK, Parent = panel })
+local countChip = Ui.new("Frame", { Size = UDim2.fromOffset(52, 22), Position = UDim2.fromOffset(10, 230), BackgroundColor3 = Ui.INK, Parent = panel })
 Ui.corner(countChip, 6)
 Ui.stroke(countChip, Ui.LINE, 1.5, true)
 local pCount = Ui.text(countChip, { Size = UDim2.fromScale(1, 1), TextSize = 14 })
 
-local right = Ui.new("Frame", { Size = UDim2.fromOffset(272, 232), Position = UDim2.fromOffset(160, 7), BackgroundTransparency = 1, Parent = panel })
+local right = Ui.new("Frame", { Size = UDim2.fromOffset(272, 248), Position = UDim2.fromOffset(160, 7), BackgroundTransparency = 1, Parent = panel })
 
 local function row(y, label, top, bottom)
 	local r = Ui.new("Frame", { Size = UDim2.fromOffset(272, 26), Position = UDim2.fromOffset(0, y), BackgroundColor3 = Ui.WHITE, Parent = right })
@@ -392,11 +462,44 @@ local vDamage = row(32, "Damage", Color3.fromRGB(190, 40, 50), Color3.fromRGB(11
 local vRange = row(62, "Range", Color3.fromRGB(190, 160, 30), Color3.fromRGB(110, 90, 10))
 local vCooldown = row(92, "Cooldown", Color3.fromRGB(40, 110, 200), Color3.fromRGB(20, 60, 120))
 
-Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 124), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-local vTotal = Ui.text(right, { Size = UDim2.fromOffset(140, 18), Position = UDim2.fromOffset(130, 124), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Right })
-local upgradeBtn = Ui.button(right, "UPGRADE", Ui.LIME, Color3.fromRGB(60, 160, 20), { Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 144), TextSize = 22 })
-local targetBtn = Ui.button(right, "TARGET", Color3.fromRGB(60, 120, 255), Color3.fromRGB(170, 60, 230), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(0, 190), TextSize = 16 })
-local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fromRGB(200, 20, 60), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(140, 190), TextSize = 20 })
+-- "strong vs [mark] WIND . weak vs [mark] FIRE"
+local matchLine = Ui.new("Frame", { Name = "Matchups", Size = UDim2.fromOffset(272, 18), Position = UDim2.fromOffset(2, 120), BackgroundTransparency = 1, Parent = right })
+Ui.new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 4),
+	Parent = matchLine,
+})
+local function fillMatchups(element: string)
+	for _, c in matchLine:GetChildren() do
+		if not c:IsA("UIListLayout") then
+			c:Destroy()
+		end
+	end
+	local order = 0
+	local function word(text, color)
+		order += 1
+		Ui.text(matchLine, { Text = text, TextSize = 13, TextColor3 = color, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 18), LayoutOrder = order })
+	end
+	local function mark(el)
+		order += 1
+		Ui.elementDisc(matchLine, el, 18, { LayoutOrder = order })
+	end
+	local strong, weak = Elements.beats[element], Elements.weakTo[element]
+	word("strong vs", Color3.fromRGB(190, 190, 200))
+	mark(strong)
+	word(string.upper(strong), Ui.T.element[strong].bright)
+	word(" .  weak vs", Color3.fromRGB(190, 190, 200))
+	mark(weak)
+	word(string.upper(weak), Ui.T.element[weak].bright)
+end
+
+Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 140), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+local vTotal = Ui.text(right, { Size = UDim2.fromOffset(140, 18), Position = UDim2.fromOffset(130, 140), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Right })
+local upgradeBtn = Ui.button(right, "UPGRADE", Ui.LIME, Color3.fromRGB(60, 160, 20), { Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 22 })
+local targetBtn = Ui.button(right, "TARGET", Color3.fromRGB(60, 120, 255), Color3.fromRGB(170, 60, 230), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(0, 206), TextSize = 16 })
+local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fromRGB(200, 20, 60), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(140, 206), TextSize = 20 })
 
 local closeBtn = Ui.button(Ui.gui, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
 	Size = UDim2.fromOffset(34, 34),
@@ -501,6 +604,12 @@ local function openPanel(model: Model)
 	closePanel()
 	selected = model
 	Ui.portrait(portraitHolder, model:GetAttribute("UnitId"), { Size = UDim2.fromScale(1, 1) })
+	local unit = Placement.unit(model:GetAttribute("UnitId"))
+	if pElement then
+		pElement:Destroy()
+	end
+	pElement = Ui.elementDisc(panel, unit.element, 32, { Name = "Element", Position = UDim2.fromOffset(8, 6) })
+	fillMatchups(unit.element)
 	table.insert(selConns, model.AttributeChanged:Connect(refreshPanel))
 	table.insert(selConns, model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(workspace) then
@@ -637,4 +746,91 @@ workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
 	end
 end)
 
+-- ── Element marks over placed units (16 mark, within 60 studs) ────────────
+local unitMarks = Instance.new("Folder")
+unitMarks.Name = "UnitMarks"
+unitMarks.Parent = player:WaitForChild("PlayerGui")
+local marked = {}
+
+local function markUnit(model: Instance)
+	if marked[model] or not model:IsA("Model") or not model:GetAttribute("TowerId") then
+		return
+	end
+	marked[model] = true
+	local unit = Placement.unit(model:GetAttribute("UnitId"))
+	local element = model:GetAttribute("Element") or (unit and unit.element)
+	if not element then
+		marked[model] = nil
+		return
+	end
+	local _, size = model:GetBoundingBox()
+	local gui = Ui.new("BillboardGui", {
+		Name = "Mark",
+		Size = UDim2.fromOffset(22, 22),
+		StudsOffsetWorldSpace = Vector3.new(0, size.Y / 2 + 1.2, 0),
+		MaxDistance = 60,
+		AlwaysOnTop = false,
+		ResetOnSpawn = false,
+		Adornee = model:FindFirstChild("HumanoidRootPart") or model:WaitForChild("HumanoidRootPart", 5) or model:FindFirstChildWhichIsA("BasePart"),
+		Parent = unitMarks,
+	})
+	Ui.elementDisc(gui, element, 22)
+	marked[model] = gui
+	model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) and typeof(marked[model]) == "Instance" then
+			marked[model]:Destroy()
+			marked[model] = nil
+		end
+	end)
+end
+
+task.spawn(function()
+	local match = workspace:WaitForChild("Match")
+	local function hook(f: Instance)
+		for _, m in f:GetChildren() do
+			markUnit(m)
+		end
+		f.ChildAdded:Connect(function(m)
+			task.wait() -- attributes land with the model
+			markUnit(m)
+		end)
+	end
+	local f = match:FindFirstChild("Towers") or match:WaitForChild("Towers")
+	hook(f)
+	match.ChildAdded:Connect(function(c)
+		if c.Name == "Towers" then
+			hook(c)
+		end
+	end)
+end)
+
 refreshCards()
+
+-- Studio only: lets Studio MCP checks open the manage panel and the range preview without a mouse.
+if RunService:IsStudio() then
+	local dev = Instance.new("BindableFunction")
+	dev.Name = "DevDeploy"
+	dev.OnInvoke = function(op: string, arg: any)
+		if op == "open" then
+			local f = towersFolder()
+			for _, m in (if f then f:GetChildren() else {}) do
+				if m:GetAttribute("TowerId") == arg then
+					openPanel(m)
+					return true
+				end
+			end
+			return false
+		elseif op == "close" then
+			closePanel()
+			return true
+		elseif op == "preview" then
+			showPreview(Units.get(Config.HOTBAR[arg]))
+			return preview ~= nil
+		elseif op == "hide" then
+			hidePreview()
+			return true
+		end
+		return nil
+	end
+	dev.Parent = script
+end

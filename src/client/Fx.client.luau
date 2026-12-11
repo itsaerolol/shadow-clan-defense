@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Ui = require(script.Parent.Ui)
 
 local fx = Instance.new("Folder")
 fx.Name = "Fx"
@@ -76,8 +77,16 @@ local STYLE = {
 	weak = { size = 15, color = Color3.fromRGB(200, 200, 210), font = Enum.Font.LuckiestGuy, w = 70 },
 }
 local live = {}
+local recent = {} -- [oniId] = { at, label, total }
 
-local function number(pos: Vector3, amount: number, matchup: string)
+local function number(pos: Vector3, amount: number, matchup: string, element: string?, oniId: number?)
+	-- Extra hits on the same oni within 0.1 s merge into one number.
+	local r = oniId and oniId ~= 0 and recent[oniId]
+	if r and os.clock() - r.at <= 0.1 and r.label.Parent then
+		r.total += amount
+		r.label.Text = tostring(r.total)
+		return
+	end
 	if #live >= MAX_NUMBERS then
 		local old = table.remove(live, 1)
 		if old then
@@ -88,6 +97,7 @@ local function number(pos: Vector3, amount: number, matchup: string)
 	local a = anchor(pos + Vector3.new(math.random(-6, 6) / 10, 0, 0))
 	table.insert(live, a)
 	local g = Instance.new("BillboardGui")
+	g.Name = "HitNumber"
 	g.Size = UDim2.fromOffset(st.w, st.size * 1.6)
 	g.AlwaysOnTop = true
 	g.LightInfluence = 0
@@ -100,6 +110,20 @@ local function number(pos: Vector3, amount: number, matchup: string)
 	t.TextColor3 = st.color
 	t.Text = tostring(amount)
 	t.Parent = g
+	if oniId and oniId ~= 0 then
+		-- Drop stale merge entries so the table stays small over a long match.
+		for id, old in recent do
+			if os.clock() - old.at > 0.1 then
+				recent[id] = nil
+			end
+		end
+		recent[oniId] = { at = os.clock(), label = t, total = amount }
+	end
+	if matchup == "strong" and element and Ui.T.element[element] then
+		-- The attacker's element mark beside a strong hit.
+		t.Size = UDim2.new(1, -16, 1, 0)
+		Ui.mark(g, element, 14, Ui.T.element[element].bright, { Position = UDim2.new(1, -16, 0.5, -7) })
+	end
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Color3.fromRGB(12, 12, 16)
 	stroke.Thickness = if st.size >= 26 then 3 elseif st.size >= 18 then 2.5 else 1.6
@@ -126,7 +150,7 @@ end
 
 remotes.Hits.OnClientEvent:Connect(function(batch)
 	for _, h in batch do
-		number(h[1], h[2], h[3])
+		number(h[1], h[2], h[3], h[4], h[5])
 	end
 end)
 
