@@ -186,6 +186,7 @@ local function ground(f: Instance, y: number)
 	local base = workspace:FindFirstChild("Baseplate")
 	if base and base:IsA("BasePart") then
 		base.Transparency = 1
+		base.CanCollide = true -- Bamboo Marsh turns it off so the hero wades
 		for _, t in base:GetChildren() do
 			if t:IsA("Texture") or t:IsA("Decal") then
 				t:Destroy()
@@ -295,9 +296,13 @@ local function chevrons(f: Instance, pts: { Vector3 }, y: number)
 end
 
 -- ── Cliff ring ─────────────────────────────────────────────────────────────
-local function cliffs(f: Instance, y: number)
+local function cliffs(f: Instance, y: number, bounds: any?, tones: { Color3 }?)
 	local rng = Random.new(7)
-	local b = Config.PLACE.bounds
+	local b = bounds or Config.PLACE.bounds
+	local blue, grey, top = PAL.cliffBlue, PAL.cliffGrey, PAL.cliffTop
+	if tones then
+		blue, grey, top = tones[1], tones[2], tones[3]
+	end
 	local x0, x1, z0, z1 = b.minX - 8, b.maxX + 8, b.minZ - 8, b.maxZ + 8
 	-- Each side: inner face on the ring line, blocks stepping along it, overlapping 25%.
 	local sides = {
@@ -323,11 +328,11 @@ local function cliffs(f: Instance, y: number)
 			local face = CFrame.lookAt(V(p.X, y + h / 2 - 2, p.Z), V(p.X, y + h / 2 - 2, p.Z) - s.out)
 			local tilt = CFrame.Angles(rad(-rng:NextNumber(4, 12)), rad(rng:NextNumber(-6, 6)), rad(rng:NextNumber(-4, 4)))
 			blocks += 1
-			local tone = if blocks % 2 == 0 then PAL.cliffGrey else PAL.cliffBlue
+			local tone = if blocks % 2 == 0 then grey else blue
 			local core = part(f, V(w, h, depth), face * tilt, tone, M.SmoothPlastic, { name = "Cliff", collide = true })
 			-- A wedge on top breaks the skyline.
 			local ww = w * rng:NextNumber(0.5, 0.8)
-			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), PAL.cliffTop, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop" })
+			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), top, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop" })
 			d += w * 0.75
 		end
 	end
@@ -337,14 +342,19 @@ end
 local function boulder(f: Instance, it, y: number)
 	local rng = Random.new(math.floor(it.x * 13 + it.z * 7))
 	local s = it.scale
-	local tone = if it.tone == 2 then PAL.rock2 else PAL.rock1
-	local base = CFrame.new(it.x, y + s * 0.22, it.z) * CFrame.Angles(0, rad(it.rot), 0)
+	-- `it.colors` = { tone 1, tone 2 } lets another map tint its rocks (Bamboo Marsh teal-grey).
+	local r1, r2 = PAL.rock1, PAL.rock2
+	if it.colors then
+		r1, r2 = it.colors[1], it.colors[2]
+	end
+	local tone = if it.tone == 2 then r2 else r1
+	local base = CFrame.new(it.x, (it.y or y) + s * 0.22, it.z) * CFrame.Angles(0, rad(it.rot), 0)
 	local core = part(f, V(s, s * 0.7, s * 0.85), base * CFrame.Angles(rad(rng:NextNumber(10, 20)), 0, rad(rng:NextNumber(-12, 12))), tone, M.SmoothPlastic, { name = "Boulder", collide = s * 0.7 > 2 })
 	for k = 1, 3 do
 		local kind = if k == 3 then "CornerWedge" else "Wedge"
 		local ws = s * rng:NextNumber(0.45, 0.7)
 		local off = V(rng:NextNumber(-0.4, 0.4) * s, rng:NextNumber(-0.1, 0.25) * s, rng:NextNumber(-0.4, 0.4) * s)
-		part(f, V(ws, ws * 0.8, ws), core.CFrame * CFrame.new(off) * CFrame.Angles(rad(rng:NextNumber(-25, 25)), rad(rng:NextNumber(20, 50) * (if k % 2 == 0 then 1 else -1)), rad(rng:NextNumber(-20, 20))), if k == 2 then (if tone == PAL.rock1 then PAL.rock2 else PAL.rock1) else tone, M.SmoothPlastic, { kind = kind, name = "BoulderFacet" })
+		part(f, V(ws, ws * 0.8, ws), core.CFrame * CFrame.new(off) * CFrame.Angles(rad(rng:NextNumber(-25, 25)), rad(rng:NextNumber(20, 50) * (if k % 2 == 0 then 1 else -1)), rad(rng:NextNumber(-20, 20))), if k == 2 then (if tone == r1 then r2 else r1) else tone, M.SmoothPlastic, { kind = kind, name = "BoulderFacet" })
 	end
 	if it.moss then
 		part(f, V(s * 0.7, 0.4, s * 0.6), core.CFrame * CFrame.new(0, s * 0.35 + 0.15, 0), PAL.grass, M.Grass, { name = "Moss", shadow = false })
@@ -361,7 +371,7 @@ end
 local function pebble(f: Instance, it, y: number)
 	local rng = Random.new(math.floor(it.x * 31 + it.z * 17))
 	local s = it.scale
-	part(f, V(s, s * 0.8, s * 0.9), CFrame.new(it.x, y + s * 0.2, it.z) * CFrame.Angles(rad(rng:NextNumber(0, 360)), rad(it.rot), rad(rng:NextNumber(0, 360))), if rng:NextNumber() < 0.3 then PAL.rock2 else PAL.rock1, M.SmoothPlastic, { name = "Pebble", shadow = false })
+	part(f, V(s, s * 0.8, s * 0.9), CFrame.new(it.x, y + s * 0.2, it.z) * CFrame.Angles(rad(rng:NextNumber(0, 360)), rad(it.rot), rad(rng:NextNumber(0, 360))), if rng:NextNumber() < 0.3 then (it.colors and it.colors[2] or PAL.rock2) else (it.colors and it.colors[1] or PAL.rock1), M.SmoothPlastic, { name = "Pebble", shadow = false })
 end
 
 local function tree(f: Instance, it, y: number)
@@ -440,7 +450,7 @@ local function tuft(f: Instance, it, y: number)
 	local base = CFrame.new(it.x, y, it.z) * CFrame.Angles(0, rad(it.rot), 0)
 	for k = 1, 5 do
 		local h = rng:NextNumber(1.2, 2) * it.scale
-		part(f, V(0.15, h, 0.5), base * CFrame.Angles(0, rad(k * 72), 0) * CFrame.Angles(rad(rng:NextNumber(10, 25)), 0, 0) * CFrame.new(0, h / 2, 0), PAL.tuft, M.SmoothPlastic, { kind = "Wedge", name = "Tuft", shadow = false })
+		part(f, V(0.15, h, 0.5), base * CFrame.Angles(0, rad(k * 72), 0) * CFrame.Angles(rad(rng:NextNumber(10, 25)), 0, 0) * CFrame.new(0, h / 2, 0), it.color or PAL.tuft, M.SmoothPlastic, { kind = "Wedge", name = "Tuft", shadow = false })
 	end
 end
 
@@ -509,8 +519,8 @@ local function stoneLantern(f: Instance, pos: Vector3, y: number): BasePart
 	return glow
 end
 
-local function shrine(f: Instance, y: number): BasePart
-	local yard = MapData.base.pos
+local function shrine(f: Instance, y: number, basePos: Vector3?): BasePart
+	local yard = basePos or MapData.base.pos
 	local centre = V(yard.X, y, yard.Z + 12) -- (-10, 37)
 	part(f, V(30, 0.3, 24), CFrame.new(centre + V(0, 0.15, 0)), PAL.yard, M.Sand, { name = "Yard", shadow = false })
 	-- Low wall on three sides (the lane side stays open).
@@ -550,7 +560,8 @@ local function shrine(f: Instance, y: number): BasePart
 	return hut
 end
 
-local function portal(f: Instance, pts: { Vector3 }, y: number)
+-- `ring`: "reeds" draws a ring of dead reeds (Bamboo Marsh) in place of the scorch and shards.
+local function portal(f: Instance, pts: { Vector3 }, y: number, ring: string?)
 	local start = pts[1]
 	local dirIn = (pts[2] - pts[1]).Unit
 	local p = start - dirIn * 2
@@ -558,8 +569,20 @@ local function portal(f: Instance, pts: { Vector3 }, y: number)
 	torii(f, cf, 1.2, PAL.charcoal, M.Slate, true)
 	local rift = part(f, V(0.2, 8, 8), cf * CFrame.new(0, 6, 0) * CFrame.Angles(0, rad(90), 0), PAL.rift, M.Neon, { shape = "Cylinder", name = "Rift", transparency = 0.25, shadow = false })
 	part(f, V(0.2, 6.5, 6.5), cf * CFrame.new(0, 6, -0.3) * CFrame.Angles(0, rad(90), 0), PAL.riftBack, M.SmoothPlastic, { shape = "Cylinder", name = "RiftBack", shadow = false })
-	part(f, V(0.08, 14, 14), CFrame.new(p.X, y + 0.05, p.Z) * DISC, PAL.scorch, M.Basalt, { shape = "Cylinder", name = "Scorch", shadow = false })
 	local rng = Random.new(5)
+	if ring == "reeds" then
+		for k = 1, 12 do
+			local a = rad(k * 30 + rng:NextNumber(-8, 8))
+			local r = rng:NextNumber(5, 6.5)
+			local h = rng:NextNumber(2.2, 3.6)
+			part(f, V(0.2, h, 0.7), CFrame.new(p.X + math.cos(a) * r, y + h / 2 - 0.2, p.Z + math.sin(a) * r) * CFrame.Angles(0, -a, rad(rng:NextNumber(10, 30))), C(96, 86, 70), M.SmoothPlastic, { kind = "Wedge", name = "DeadReed", shadow = false })
+		end
+		local l = light(rift, C(170, 90, 255), 18, 1.2)
+		l.Name = "PortalLight"
+		rift:SetAttribute("Portal", true)
+		return
+	end
+	part(f, V(0.08, 14, 14), CFrame.new(p.X, y + 0.05, p.Z) * DISC, PAL.scorch, M.Basalt, { shape = "Cylinder", name = "Scorch", shadow = false })
 	for k = 1, 7 do
 		local a = rad(k * 51 + rng:NextNumber(-10, 10))
 		local r = rng:NextNumber(5, 6.5)
@@ -679,5 +702,12 @@ end
 function MapArt.stats()
 	return stats
 end
+
+-- The recipes, for the other maps' art modules (m6-spec 4.3, 5.3).
+MapArt.kit = {
+	part = part, light = light, folder = folder, DISC = DISC, PAL = PAL, BUILD = BUILD, stats = stats,
+	roof = roof, torii = torii, stoneLantern = stoneLantern, cliffs = cliffs, shrine = shrine, portal = portal,
+	ground = ground,
+}
 
 return MapArt
