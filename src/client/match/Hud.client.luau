@@ -11,6 +11,8 @@ local Ui = require(script.Parent.Parent.Core.Ui)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
+local Progress = require(ReplicatedStorage.Shared.Progress)
+local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -317,6 +319,10 @@ RunService.Heartbeat:Connect(function()
 end)
 
 -- ── Results ────────────────────────────────────────────────────────────────
+-- M4 layout (ui-system 4.4, m4-spec 10): verdict stamp, then three boxes (Mission, Spoils,
+-- Best ninjas), RETURN and AGAIN bottom right. Spoils and the unit XP bars come from the
+-- server's MatchResult (m4-spec 7.5); the grant has already happened when it arrives.
+local T = Ui.T.color
 local W, H = 760, 420
 holder = Ui.new("Frame", {
 	Name = "Results",
@@ -346,106 +352,111 @@ holderCorner.Parent = holder
 
 local content = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = card })
 
-local function box(x, y, w, h)
-	local b = Ui.new("Frame", { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(8, 8, 10), Parent = content })
+local function box(title: string)
+	local b = Ui.new("Frame", { Name = title, BackgroundColor3 = T.PANEL_LO, Parent = content })
 	Ui.corner(b, 10)
 	Ui.stroke(b, Color3.fromRGB(60, 60, 66), 2, true)
+	Ui.text(b, { Name = "Title", Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 8), Text = string.upper(title), TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 	return b
 end
 
--- Top-left: map, result, playtime.
-local info = box(24, 24, 456, 150)
-local mapText = Ui.text(info, { Size = UDim2.fromOffset(420, 26), Position = UDim2.fromOffset(16, 12), TextSize = 22, TextColor3 = Color3.fromRGB(150, 255, 70), TextXAlignment = Enum.TextXAlignment.Left })
-local resultText = Ui.text(info, { Size = UDim2.fromOffset(420, 18), Position = UDim2.fromOffset(16, 36), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
-local playText = Ui.text(info, { Size = UDim2.fromOffset(420, 34), Position = UDim2.fromOffset(16, 72), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left })
-local gateText = Ui.text(info, { Size = UDim2.fromOffset(420, 20), Position = UDim2.fromOffset(16, 112), TextSize = 17, TextColor3 = Color3.fromRGB(200, 200, 210), TextXAlignment = Enum.TextXAlignment.Left })
+-- Verdict stamp: a seal tilted -6, revealed after the wipe.
+local stamp = Ui.new("Frame", { Name = "Stamp", Size = UDim2.fromOffset(220, 64), Position = UDim2.new(0.5, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -6, BackgroundColor3 = T.SEAL, Parent = content })
+Ui.corner(stamp, 10)
+Ui.stroke(stamp, T.PAPER, 3, true)
+local stampScale = Ui.new("UIScale", { Parent = stamp })
+local stampText = Ui.text(stamp, { Size = UDim2.fromScale(1, 1), Text = "VICTORY", Font = Ui.DISPLAY, TextSize = 36, TextColor3 = T.PAPER })
 
--- Reward tiles.
-local reward = box(24, 186, 456, 130)
-Ui.text(reward, { Size = UDim2.fromOffset(200, 22), Position = UDim2.fromOffset(16, 10), Text = "REWARD", TextSize = 18, TextColor3 = Color3.fromRGB(200, 200, 210), TextXAlignment = Enum.TextXAlignment.Left })
-local function tile(x, label, top, bottom)
-	local t = Ui.new("Frame", { Size = UDim2.fromOffset(80, 80), Position = UDim2.fromOffset(x, 40), BackgroundColor3 = Ui.WHITE, Parent = reward })
+-- Mission: map, difficulty, time, gate, waves.
+local mission = box("Mission")
+local mapText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(12, 32), TextSize = 22, TextColor3 = Color3.fromRGB(150, 255, 70), TextXAlignment = Enum.TextXAlignment.Left })
+local diffText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 58), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left })
+local playText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 92), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
+local gateText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 114), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+local waveText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 136), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+
+-- Spoils: koban and clan XP tiles that count up, bonus lines, a thin clan bar.
+local spoils = box("Spoils")
+local function tile(x: number, label: string, top: Color3, bottom: Color3)
+	local t = Ui.new("Frame", { Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(x, 34), BackgroundColor3 = Ui.WHITE, Parent = spoils })
 	Ui.corner(t, 8)
 	Ui.gradient(t, top, bottom, 45)
 	Ui.stroke(t, Ui.INK, 2, true)
-	Ui.text(t, { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.new(0, 5, 1, -18), Text = label, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
-	local count = Ui.text(t, { Name = "Count", Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(5, 3), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
+	Ui.text(t, { Size = UDim2.new(1, -8, 0, 14), Position = UDim2.new(0, 5, 1, -16), Text = label, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })
+	local count = Ui.text(spoils, { Name = label .. "Count", Size = UDim2.fromOffset(96, 26), Position = UDim2.fromOffset(x - 12, 108), Text = "+0", Font = Ui.DISPLAY, TextSize = 24, TextColor3 = T.GOLD })
 	return t, count
 end
-local coinTile, coinCount = tile(16, "Coins", Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
-Ui.coin(coinTile, 40, UDim2.fromOffset(20, 12))
-local oniTile, oniCount = tile(108, "Oni", Color3.fromRGB(230, 90, 80), Color3.fromRGB(120, 20, 30))
-Ui.text(oniTile, { Size = UDim2.fromOffset(80, 50), Text = "鬼", Font = Enum.Font.GothamBlack, TextSize = 38 })
+local kobanTile, kobanCount = tile(24, "Koban", Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
+Ui.coin(kobanTile, 34, UDim2.fromOffset(19, 8))
+local xpTile, xpCount = tile(124, "Clan XP", Color3.fromRGB(120, 200, 255), Color3.fromRGB(30, 80, 190))
+Ui.text(xpTile, { Size = UDim2.new(1, 0, 0, 44), Text = "XP", Font = Ui.DISPLAY, TextSize = 30 })
+xpCount.TextColor3 = Color3.fromRGB(140, 210, 255)
+local bonusText = Ui.text(spoils, { Name = "Bonus", Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 138), Text = "", TextSize = 14, TextColor3 = T.GOLD, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left })
+local clanLine = Ui.text(spoils, { Name = "ClanLine", Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 1, -40), Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })
+local clanTrack = Ui.new("Frame", { Name = "ClanBar", Size = UDim2.new(1, -24, 0, 8), Position = UDim2.new(0, 12, 1, -20), BackgroundColor3 = Color3.fromRGB(50, 50, 56), Parent = spoils })
+Ui.corner(clanTrack, 4)
+local clanFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 190, 255), Parent = clanTrack })
+Ui.corner(clanFill, 4)
 
--- Buttons.
-local replayBtn = Ui.button(content, "REPLAY", Color3.fromRGB(150, 245, 40), Color3.fromRGB(60, 190, 20), { Size = UDim2.fromOffset(200, 52), Position = UDim2.fromOffset(36, 340), TextSize = 28 })
-local exitBtn = Ui.button(content, "EXIT", Color3.fromRGB(230, 40, 70), Color3.fromRGB(220, 40, 150), { Size = UDim2.fromOffset(200, 52), Position = UDim2.fromOffset(268, 340), TextSize = 28 })
-
--- Right: one row per unit with its share of the damage.
-local unitsBox = box(500, 24, 236, 372)
+-- Best ninjas: one row per saved unit that earned XP.
+local ninjas = box("Best ninjas")
 local unitList = Ui.new("ScrollingFrame", {
-	Size = UDim2.new(1, -16, 1, -16),
-	Position = UDim2.fromOffset(8, 8),
+	Name = "List",
+	Size = UDim2.new(1, -16, 1, -38),
+	Position = UDim2.fromOffset(8, 32),
 	BackgroundTransparency = 1,
 	ScrollBarThickness = 4,
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
-	Parent = unitsBox,
+	Parent = ninjas,
 })
-Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = unitList })
+Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = unitList })
 
-local function unitRow(model: Model, maxDamage: number, order: number)
-	local unit = Placement.unit(model:GetAttribute("UnitId"))
-	local dmg = model:GetAttribute("Damage") or 0
-	local r = Ui.new("Frame", { Size = UDim2.new(1, -6, 0, 58), BackgroundTransparency = 1, LayoutOrder = order, Parent = unitList })
-	Ui.portrait(r, unit.id, { Size = UDim2.fromOffset(52, 58) })
-	Ui.text(r, { Size = UDim2.new(1, -60, 0, 16), Position = UDim2.fromOffset(58, 2), Text = unit.name, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 18), Text = `Lv. {model:GetAttribute("Level") or 1}`, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })
-	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 32), Text = `+{dmg} damage`, TextSize = 13, TextColor3 = Color3.fromRGB(255, 220, 60), TextXAlignment = Enum.TextXAlignment.Left })
-	local track = Ui.new("Frame", { Size = UDim2.new(1, -62, 0, 8), Position = UDim2.fromOffset(58, 48), BackgroundColor3 = Color3.fromRGB(50, 50, 56), Parent = r })
-	Ui.corner(track, 4)
-	local f = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 214, 40), Parent = track })
-	Ui.corner(f, 4)
-	return f, if maxDamage > 0 then dmg / maxDamage else 0
-end
+-- Buttons, bottom right: leaving is neutral steel, playing again is go (ui-system 4.4).
+local B = Ui.T.button
+local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
+local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 
--- Regular 760 x 420 du; compact 700 x 330 du with the same three boxes packed tighter and
--- the buttons 150 x 56 at the bottom left (m3-spec 2.10).
+local rowH = 58
 local closeX: TextButton -- built below
 local function layoutResults()
 	if Ui.compact() then
-		-- 316 du tall leaves room for the pop overshoot on a 297 px tall phone; the buttons sit
-		-- bottom centre, between the thumb reserves.
+		-- 316 du tall leaves room for the pop overshoot on a 297 px tall phone.
 		holder.Size, holder.Position = UDim2.fromOffset(700, 316), UDim2.fromScale(0.5, 0.5)
-		coinTile.Size, coinTile.Position = UDim2.fromOffset(72, 72), UDim2.fromOffset(16, 32)
-		oniTile.Size, oniTile.Position = UDim2.fromOffset(72, 72), UDim2.fromOffset(100, 32)
+		stamp.Size, stamp.Position = UDim2.fromOffset(180, 50), UDim2.new(0.5, 0, 0, 30)
+		stampText.TextSize = 28
+		mission.Size, mission.Position = UDim2.fromOffset(210, 186), UDim2.fromOffset(12, 60)
+		spoils.Size, spoils.Position = UDim2.fromOffset(210, 186), UDim2.fromOffset(234, 60)
+		ninjas.Size, ninjas.Position = UDim2.fromOffset(240, 186), UDim2.fromOffset(456, 60)
+		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(372, 256), 22
+		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(534, 256), 24
 		closeX.Position = UDim2.new(1, -28, 0, 28)
-		info.Size, info.Position = UDim2.fromOffset(420, 108), UDim2.fromOffset(16, 12)
-		playText.Position, playText.TextSize = UDim2.fromOffset(16, 54), 24
-		gateText.Position, gateText.TextSize = UDim2.fromOffset(16, 82), 15
-		reward.Size, reward.Position = UDim2.fromOffset(420, 112), UDim2.fromOffset(16, 126)
-		replayBtn.Size, replayBtn.Position, replayBtn.TextSize = UDim2.fromOffset(150, 56), UDim2.fromOffset(192, 250), 24
-		exitBtn.Size, exitBtn.Position, exitBtn.TextSize = UDim2.fromOffset(150, 56), UDim2.fromOffset(358, 250), 24
-		unitsBox.Size, unitsBox.Position = UDim2.fromOffset(240, 200), UDim2.fromOffset(448, 12) -- clear of the jump reserve
+		rowH = 50
 	else
 		holder.Size, holder.Position = UDim2.fromOffset(W, H), UDim2.fromScale(0.5, 0.47)
-		coinTile.Size, coinTile.Position = UDim2.fromOffset(80, 80), UDim2.fromOffset(16, 40)
-		oniTile.Size, oniTile.Position = UDim2.fromOffset(80, 80), UDim2.fromOffset(108, 40)
+		stamp.Size, stamp.Position = UDim2.fromOffset(220, 64), UDim2.new(0.5, 0, 0, 40)
+		stampText.TextSize = 36
+		mission.Size, mission.Position = UDim2.fromOffset(220, 240), UDim2.fromOffset(24, 80)
+		spoils.Size, spoils.Position = UDim2.fromOffset(220, 240), UDim2.fromOffset(270, 80)
+		ninjas.Size, ninjas.Position = UDim2.fromOffset(220, 240), UDim2.fromOffset(516, 80)
+		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(160, 48), UDim2.fromOffset(364, 344), 24
+		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(200, 56), UDim2.fromOffset(536, 340), 28
 		closeX.Position = UDim2.new(1, -8, 0, 8)
-		info.Size, info.Position = UDim2.fromOffset(456, 150), UDim2.fromOffset(24, 24)
-		playText.Position, playText.TextSize = UDim2.fromOffset(16, 72), 28
-		gateText.Position, gateText.TextSize = UDim2.fromOffset(16, 112), 17
-		reward.Size, reward.Position = UDim2.fromOffset(456, 130), UDim2.fromOffset(24, 186)
-		replayBtn.Size, replayBtn.Position, replayBtn.TextSize = UDim2.fromOffset(200, 52), UDim2.fromOffset(36, 340), 28
-		exitBtn.Size, exitBtn.Position, exitBtn.TextSize = UDim2.fromOffset(200, 52), UDim2.fromOffset(268, 340), 28
-		unitsBox.Size, unitsBox.Position = UDim2.fromOffset(236, 372), UDim2.fromOffset(500, 24)
+		rowH = 58
 	end
+	-- Compact boxes are 186 tall: the bonus line moves up under the counts.
+	local c = Ui.compact()
+	kobanCount.Position = UDim2.fromOffset(12, if c then 104 else 108)
+	xpCount.Position = UDim2.fromOffset(112, if c then 104 else 108)
+	bonusText.Position = UDim2.fromOffset(12, if c then 128 else 138)
+	bonusText.Size = UDim2.new(1, -24, 0, if c then 16 else 34)
 end
-closeX = Ui.button(holder, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
-	Size = UDim2.fromOffset(56, 56),
+closeX = Ui.button(holder, "X", T.SEAL, Color3.fromRGB(150, 24, 24), {
+	Name = "Close",
+	Size = UDim2.fromOffset(50, 50),
 	Position = UDim2.new(1, -8, 0, 8),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	TextSize = 24,
+	TextSize = 22,
 	ZIndex = 5,
 	Visible = false,
 })
@@ -469,48 +480,214 @@ end
 
 local showing = false
 local runToken = 0
+local lastResult: any = nil -- the latest MatchResult payload
+local revealed = false -- the wipe has finished for the card on screen
+local filledFor: string? = nil -- matchId the spoils were filled from
+local shownFor: any = nil -- MatchId of the card on screen
 
-local function fill_(state: string)
+-- Counts from `from` to `to` over `dur`, "+N" text. Instant under Reduce Motion.
+local function countUp(label: TextLabel, to: number, dur: number, token: number)
+	if Ui.reducedMotion() or to <= 0 then
+		label.Text = `+{to}`
+		return
+	end
+	local t0 = os.clock()
+	local conn
+	conn = RunService.Heartbeat:Connect(function() -- Heartbeat: runs with the window minimized too
+		if token ~= runToken then
+			conn:Disconnect()
+			return
+		end
+		local a = math.min(1, (os.clock() - t0) / dur)
+		local e = 1 - (1 - a) ^ 3
+		label.Text = `+{math.floor(to * e + 0.5)}`
+		if a >= 1 then
+			conn:Disconnect()
+		end
+	end)
+end
+
+-- Moves a bar's fill to `target` over `dur` on Heartbeat (eased out), then sets it exactly.
+local function slide(fill: Frame, target: number, dur: number, token: number)
+	local from = fill.Size.X.Scale
+	local t0 = os.clock()
+	while true do
+		local a = math.min(1, (os.clock() - t0) / dur)
+		if token ~= runToken then
+			return
+		end
+		fill.Size = UDim2.fromScale(from + (target - from) * (1 - (1 - a) ^ 2), 1)
+		if a >= 1 then
+			return
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+-- Fills an XP bar from before to after, emptying once per level gained. Segments share `dur`.
+local function rollBar(fill: Frame, levelBefore: number, xpBefore: number, levelAfter: number, xpAfter: number, needOf: (number) -> number, cap: number?, dur: number, token: number, onLevel: (() -> ())?)
+	local function frac(level: number, xp: number): number
+		if cap and level >= cap then
+			return 1
+		end
+		local need = needOf(level)
+		return if need > 0 then math.clamp(xp / need, 0, 1) else 1
+	end
+	local startF = frac(levelBefore, xpBefore)
+	local endF = frac(levelAfter, xpAfter)
+	if Ui.reducedMotion() then
+		fill.Size = UDim2.fromScale(endF, 1)
+		return
+	end
+	fill.Size = UDim2.fromScale(startF, 1)
+	local steps = {}
+	if levelAfter > levelBefore then
+		for _ = levelBefore, levelAfter - 1 do
+			table.insert(steps, 1)
+		end
+	end
+	table.insert(steps, endF)
+	local per = dur / #steps
+	task.spawn(function()
+		for i, target in steps do
+			if token ~= runToken then
+				return
+			end
+			if i > 1 then
+				fill.Size = UDim2.fromScale(0, 1)
+			end
+			slide(fill, target, per, token)
+			if target == 1 and i < #steps and onLevel then
+				onLevel()
+			end
+		end
+	end)
+end
+
+local function unitRow(u: any, order: number)
+	local unit = Placement.unit(u.id)
+	local r = Ui.new("Frame", { Name = u.uid, Size = UDim2.new(1, -6, 0, rowH), BackgroundTransparency = 1, LayoutOrder = order, Parent = unitList })
+	Ui.portrait(r, u.id, { Size = UDim2.fromOffset(rowH - 6, rowH) })
+	local x = rowH
+	Ui.text(r, { Size = UDim2.new(1, -x, 0, 16), Position = UDim2.fromOffset(x, 0), Text = if unit then unit.name else u.id, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	local levelLine = if u.levelAfter >= Progress.UNIT_LEVEL_CAP and u.xp == 0 then `Level {u.levelAfter} (max)`
+		elseif u.levelAfter > u.levelBefore then `Level {u.levelBefore} > {u.levelAfter}   +{u.xp} XP`
+		else `Level {u.levelAfter}   +{u.xp} XP`
+	Ui.text(r, { Name = "Xp", Size = UDim2.new(1, -x, 0, 14), Position = UDim2.fromOffset(x, 16), Text = levelLine, TextSize = 13, TextColor3 = if u.levelAfter > u.levelBefore then T.NEXT else T.WHITE, TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(r, { Size = UDim2.new(1, -x, 0, 14), Position = UDim2.fromOffset(x, 30), Text = `{u.damage} damage`, TextSize = 13, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left })
+	local track = Ui.new("Frame", { Size = UDim2.new(1, -x - 4, 0, 6), Position = UDim2.new(0, x, 1, -8), BackgroundColor3 = Color3.fromRGB(50, 50, 56), Parent = r })
+	Ui.corner(track, 3)
+	local f = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = T.GOLD, Parent = track })
+	Ui.corner(f, 3)
+	return f
+end
+
+local function fillMission(state: string)
 	local won = state == "Won"
 	mapText.Text = attr("MapName", "Crow Pine Pass")
-	resultText.Text = if won then "VICTORY" else "DEFEAT"
-	resultText.TextColor3 = if won then Color3.fromRGB(150, 255, 70) else Color3.fromRGB(255, 70, 80)
-	playText.Text = `Playtime: {clock(attr("Playtime", 0))}`
-	gateText.Text = `Wave {attr("Wave", 0)}/{attr("WaveMax", 12)} . Shrine {attr("BaseHP", 0)}/{attr("BaseMax", 0)} . Gate coins paid {player:GetAttribute("GatePaid") or 0}`
-	coinCount.Text = `{player:GetAttribute("Earned") or 0}x`
-	oniCount.Text = `{attr("Kills", 0)}x`
+	local diff = Difficulties.get(attr("Difficulty", "normal")) or Difficulties.byId.normal
+	diffText.Text = diff.name
+	stampText.Text = if won then "VICTORY" else "DEFEAT"
+	stamp.BackgroundColor3 = if won then Color3.fromRGB(40, 110, 20) else T.SEAL
+	playText.Text = `Time {clock(attr("Playtime", 0))}`
+	gateText.Text = `Shrine {attr("BaseHP", 0)} / {attr("BaseMax", 0)}`
+	waveText.Text = `Waves {attr("Wave", 0)} / {attr("WaveMax", 12)}`
+end
 
+-- Spoils and the ninja list from a MatchResult (or empty when there is none).
+local function fillSpoils(r: any?, token: number)
 	for _, c in unitList:GetChildren() do
-		if c:IsA("GuiObject") then -- unit rows and the empty line from an earlier match
+		if c:IsA("GuiObject") then
 			c:Destroy()
 		end
 	end
-	local towers = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Towers")
-	local models = {}
-	local maxDamage = 0
-	for _, m in (if towers then towers:GetChildren() else {}) do
-		if m:GetAttribute("Owner") == player.UserId and not m:GetAttribute("Sold") then
-			table.insert(models, m)
-			maxDamage = math.max(maxDamage, m:GetAttribute("Damage") or 0)
+	local lines = {}
+	if r and r.friendBonus and r.friendBonus > 0 then
+		table.insert(lines, `Friend bonus +{math.floor(r.friendBonus * 100 + 0.5)}%`)
+	end
+	if r and r.firstClear and r.firstClear > 0 then
+		table.insert(lines, `First clear +{r.firstClear}`)
+	end
+	bonusText.Text = table.concat(lines, "\n")
+	countUp(kobanCount, if r then r.koban else 0, 0.8, token)
+	countUp(xpCount, if r then r.clan.xp else 0, 0.8, token)
+	if r then
+		local c = r.clan
+		clanLine.Text = if c.levelAfter > c.levelBefore then `Clan Level {c.levelBefore} > {c.levelAfter}` else `Clan Level {c.levelAfter}`
+		clanLine.TextColor3 = if c.levelAfter > c.levelBefore then T.NEXT else T.MUTE
+		task.delay(if Ui.reducedMotion() then 0 else 0.8, function()
+			if token ~= runToken then
+				return
+			end
+			rollBar(clanFill, c.levelBefore, c.xpBefore, c.levelAfter, c.xpAfter, Progress.clanNeed, nil, 0.6, token, function()
+				clanFill.BackgroundColor3 = T.WHITE
+				task.delay(0.12, function()
+					clanFill.BackgroundColor3 = Color3.fromRGB(110, 190, 255)
+				end)
+			end)
+		end)
+	else
+		clanLine.Text = ""
+		clanFill.Size = UDim2.fromScale(0, 1)
+	end
+	local units = if r then r.units else {}
+	local shown = {}
+	for _, u in units do
+		if u.xp > 0 or u.levelAfter >= Progress.UNIT_LEVEL_CAP then
+			table.insert(shown, u)
 		end
 	end
-	table.sort(models, function(a, b)
-		return (a:GetAttribute("Damage") or 0) > (b:GetAttribute("Damage") or 0)
+	table.sort(shown, function(a, b)
+		return a.damage > b.damage
 	end)
-	local bars = {}
-	for i, m in models do
-		local f, frac = unitRow(m, maxDamage, i)
-		table.insert(bars, { f, frac })
+	for i, u in shown do
+		local f = unitRow(u, i)
+		task.delay(if Ui.reducedMotion() then 0 else 1.0 + (i - 1) * 0.12, function()
+			if token == runToken then
+				rollBar(f, u.levelBefore, u.xpBefore, u.levelAfter, u.xpAfter, Progress.unitNeed, Progress.UNIT_LEVEL_CAP, 0.6, token)
+			end
+		end)
 	end
-	if #models == 0 then
-		Ui.text(unitList, { Name = "Empty", Size = UDim2.new(1, 0, 0, 40), Text = "No units deployed", TextSize = 16, TextColor3 = Color3.fromRGB(160, 160, 170) })
+	if #shown == 0 then
+		Ui.text(unitList, { Name = "Empty", Size = UDim2.new(1, 0, 0, 40), Text = "No XP this match", TextSize = 15, TextColor3 = T.GREY })
 	end
-	return bars
+	filledFor = r and r.matchId
 end
+
+local function currentResult(): any?
+	if lastResult and lastResult.matchId == workspace:GetAttribute("MatchId") then
+		return lastResult
+	end
+	return nil
+end
+
+local function reveal(token: number)
+	revealed = true
+	content.Visible = true
+	fillSpoils(currentResult(), token)
+	if Ui.reducedMotion() then
+		stampScale.Scale = 1
+	else
+		stampScale.Scale = 1.4
+		TweenService:Create(stampScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+end
+
+remotes:WaitForChild("MatchResult").OnClientEvent:Connect(function(r)
+	if type(r) ~= "table" then
+		return
+	end
+	lastResult = r
+	-- Arrived after the wipe: fill now.
+	if revealed and holder.Visible and filledFor ~= r.matchId and r.matchId == workspace:GetAttribute("MatchId") then
+		fillSpoils(r, runToken)
+	end
+end)
 
 local function hide(instant: boolean?)
 	runToken += 1
 	showing = false
+	revealed = false
 	closeX.Visible = false
 	if instant then
 		holder.Visible = false
@@ -550,9 +727,10 @@ local function show(state: string)
 	runToken += 1
 	local token = runToken
 	showing = true
+	revealed = false
 	local won = state == "Won"
 	local accent = if won then Color3.fromRGB(150, 245, 40) else Ui.RED
-	local bars = fill_(state)
+	fillMission(state)
 
 	Ui.audio.play("results")
 	if Ui.reducedMotion() then
@@ -565,14 +743,11 @@ local function show(state: string)
 		card.GroupTransparency = 1
 		border.Color = accent
 		border.Transparency = 1
-		content.Visible = true
 		closeX.Visible = true
 		for _, s in stripes do
 			s.Visible = false
 		end
-		for _, b in bars do
-			b[1].Size = UDim2.fromScale(b[2], 1)
-		end
+		reveal(token)
 		TweenService:Create(card, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
 		TweenService:Create(border, TweenInfo.new(0.2), { Transparency = 0 }):Play()
 		return
@@ -587,7 +762,8 @@ local function show(state: string)
 	border.Color = accent
 	border.Transparency = 1
 	content.Visible = false
-	closeX.Visible = false
+	-- Buttons are live from the start (m4-spec 10): the grant already happened.
+	closeX.Visible = true
 	for _, s in stripes do
 		s.Visible = false
 	end
@@ -614,33 +790,40 @@ local function show(state: string)
 			TweenService:Create(s, TweenInfo.new(0.29, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Position = UDim2.new(1.3 + (1 - (i - 1)) * 0.28, 0, 0.5, 0) }):Play()
 		end
 		task.wait(0.13)
-		content.Visible = true
+		if token ~= runToken then
+			return
+		end
+		reveal(token)
 		task.wait(0.16)
 		for _, s in stripes do
 			s.Visible = false
 		end
-		closeX.Visible = true
-		for _, b in bars do
-			TweenService:Create(b[1], TweenInfo.new(0.6, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.fromScale(b[2], 1) }):Play()
-		end
 	end)
 end
 
-replayBtn.Activated:Connect(function()
+-- RETURN goes back to the lobby once travel exists (S12); until then it closes the card.
+local Results = { onReturn = function()
+	hide()
+end }
+againBtn.Activated:Connect(function()
 	remotes.Vote:FireServer("Replay")
 end)
-exitBtn.Activated:Connect(function()
-	hide()
+returnBtn.Activated:Connect(function()
+	Results.onReturn()
 end)
 closeX.Activated:Connect(function()
-	hide()
+	Results.onReturn()
 end)
 
 local function onState()
 	local state = attr("MatchState", "Vote")
 	local ended = state == "Won" or state == "Lost"
 	replayPill.Visible = false
-	if ended and not showing and not holder.Visible then
+	-- Keyed on MatchId too: a new match that ends before the client sees its Vote state
+	-- (attribute changes in one frame) still gets its own card.
+	local id = workspace:GetAttribute("MatchId")
+	if ended and ((not showing and not holder.Visible) or id ~= shownFor) then
+		shownFor = id
 		show(state)
 	elseif not ended and holder.Visible then
 		hide(true)
@@ -650,6 +833,7 @@ local function onState()
 	end
 end
 workspace:GetAttributeChangedSignal("MatchState"):Connect(onState)
+workspace:GetAttributeChangedSignal("MatchId"):Connect(onState) -- a win right after a win
 holder:GetPropertyChangedSignal("Visible"):Connect(function()
 	local state = attr("MatchState", "")
 	replayPill.Visible = false
