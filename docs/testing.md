@@ -749,3 +749,10 @@ Review: `docs/reviews/m3-review.md`. Commits 400bcba (M1 to M6, lows, R2 to R4),
 | Instances a second | Normal wave 6 with 6 Kaen, 30 s: effects and UI 0.6 a second (pools work). Oni rigs replicating from the server: 167 a second (15 oni, about 330 instances each). The 30 a second row can only be met by client-built oni models, which spec 7.4 leaves out of M3 (ideas) |
 | Suite | 103 of 103 (95 plus 8 `m3review` checks) |
 
+## M6 build log (m6-spec 14)
+
+Viewport read 1 x 1 before S1: captures are owed (listed per slice).
+
+### S1 data, 2026-12-12
+
+`m6data`: D1 registry (3 rows, waves 12, 14, 15, `MapData` and `Waves` are map 1, 1 built), D2 lanes (Ember 200 and 200, branches 115 and 115, tail shared; Bamboo 284), D4 wave rows (kill coins 7,184 and 7,782, bonuses 1,540 and 1,710, no bad rows), D5 (factors, shrine 20/15/10, omens 0/1/2 per map), D6 (10 pieces; element Weapon to +5 is 138 iron, 18 horns, 5,200 koban; plain 80 iron, 2,500 koban), D7 (all 9 cells and a loss on wave 5) all pass. `lane ember_pass` returns both lanes and the gates with their lanes. Suite 303 of 304 before the R14 update (A141), then `m4match` 6 of 6.

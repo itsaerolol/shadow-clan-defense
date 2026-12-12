@@ -35,6 +35,8 @@ return {
 	SIDE_OFFSET = 2, -- oni walk -2..+2 studs across the lane (visual only)
 	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together
 	BOSS = { slowFactor = 0.5, stunFactor = 0.25 }, -- bosses take half a slow, a quarter of a stun
+	HASTE_CAP = 1.5, -- m6-spec 6.2: Tailwind, Swift and any other haste multiply up to this
+	FORGE = { gearCap = 40, stackCap = 9999, minInterval = 0.3 }, -- m6-spec 9, 10.1
 	-- M5 traits (m5-spec 3.3)
 	CHAIN_RANGE = 8, -- studs from the oni just hit to the next jump
 	STUN_IMMUNE = 3.0, -- seconds an oni cannot be stunned after a stun ends

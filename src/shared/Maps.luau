@@ -1,31 +1,133 @@
 --!strict
--- Missions that exist (m4-spec 5.3). Only built maps are listed; M6 adds rows. Ids never reused.
-export type Map = { id: string, name: string, waves: number, order: number }
+-- Missions (m4-spec 5.3, m6-spec 7.1). Ids never reused.
+-- `built`: the match server can build and run the map. Only built maps are offered or accepted
+-- (`get`, `list`); `row` and `all` see every row, for data checks.
+-- `unlock`: the map that must be won on Normal first (leader's profile); nil means open.
+-- `factor` (m): reward factor on koban, XP and iron (7.4). `omens`: fixed per difficulty (7.3).
+-- `types`: oni looks the client preloads (6.1). `marks`: element marks on the Mission card (7.1).
+export type Map = {
+	id: string,
+	name: string,
+	waves: number,
+	order: number,
+	built: boolean,
+	unlock: string?,
+	factor: number,
+	material: string,
+	omens: { [string]: { string } },
+	types: { string },
+	marks: { string },
+}
 
-local Maps = {
-	crow_pine_pass = { id = "crow_pine_pass", name = "Crow Pine Pass", waves = 12, order = 1 },
-} :: { [string]: Map }
-
-local list: { Map } = {}
-for _, m in Maps do
-	table.insert(list, m)
-end
-table.sort(list, function(a, b)
-	return a.order < b.order
-end)
+local rows: { Map } = {
+	{
+		id = "crow_pine_pass",
+		name = "Crow Pine Pass",
+		waves = 12,
+		order = 1,
+		built = true,
+		unlock = nil,
+		factor = 1.0,
+		material = "cord",
+		omens = { normal = {}, hard = { "swift" }, nightfall = { "swift", "siege" } },
+		types = { "gaki", "kakeri", "dozan", "boss" },
+		marks = { "Earth", "Fire" },
+	},
+	{
+		id = "bamboo_marsh",
+		name = "Bamboo Marsh",
+		waves = 14,
+		order = 2,
+		built = false,
+		unlock = "crow_pine_pass",
+		factor = 1.15,
+		material = "reed",
+		omens = { normal = {}, hard = { "mending" }, nightfall = { "mending", "swift" } },
+		types = { "gaki", "kakeri", "dozan", "tobi", "boss" },
+		marks = { "Wind", "Water" },
+	},
+	{
+		id = "ember_pass",
+		name = "Ember Pass",
+		waves = 15,
+		order = 3,
+		built = false,
+		unlock = "bamboo_marsh",
+		factor = 1.3,
+		material = "coal",
+		omens = { normal = {}, hard = { "siege" }, nightfall = { "siege", "ironhide" } },
+		types = { "gaki", "kakeri", "dozan", "tobi", "kanabo", "boss" },
+		marks = { "Fire", "Wind", "Earth", "Water" },
+	},
+}
 
 local M = {}
-M.byId = Maps
-M.list = list
-M.first = list[1].id
+M.byId = {} :: { [string]: Map }
+M.all = rows
+M.list = {} :: { Map }
+for _, m in rows do
+	M.byId[m.id] = m
+end
+table.sort(rows, function(a, b)
+	return a.order < b.order
+end)
+for _, m in rows do
+	if m.built then
+		table.insert(M.list, m)
+	end
+end
+M.first = M.list[1].id
 
--- Oni elements a map shows on the Mission screen (m4-spec 5.3): every element in its wave table,
--- in wheel order. Crow Pine Pass reads shared/Waves.
-local WAVES = { crow_pine_pass = "Waves" }
+-- Every row, built or not (data checks, the Mission screen's locked cards).
+function M.row(id: any): Map?
+	if type(id) ~= "string" then
+		return nil
+	end
+	return M.byId[id]
+end
+
+-- A map the match server can run, or nil.
+function M.get(id: any): Map?
+	local m = M.row(id)
+	return if m and m.built then m else nil
+end
+
+-- The map's data and wave table (shared/maps, shared/waves).
+function M.data(id: string): any
+	return require(script.Parent:WaitForChild("maps"):WaitForChild(id) :: ModuleScript)
+end
+function M.waves(id: string): any
+	return require(script.Parent:WaitForChild("waves"):WaitForChild(id) :: ModuleScript)
+end
+
+-- A map's lanes with the defaults filled (m6-spec 3): `lanes`, else one lane "main" from `lane`.
+function M.lanes(data: any): { { id: string, points: { Vector3 } } }
+	if data.lanes then
+		return data.lanes
+	end
+	return { { id = "main", points = data.lane } }
+end
+
+-- Path length of a point list (XZ).
+function M.length(points: { Vector3 }): number
+	local d = 0
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		d += Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude
+	end
+	return d
+end
+
+-- The map's omens on a difficulty, in order (none on Normal).
+function M.omens(id: string, diffId: string): { string }
+	local m = M.row(id)
+	return m and m.omens[diffId] or {}
+end
+
+-- Oni elements a map shows on the Mission screen (m4-spec 5.3): every element in its wave
+-- table, in wheel order.
 local WHEEL = { "Fire", "Wind", "Earth", "Water" }
 function M.elements(id: string): { string }
-	local src = WAVES[id]
-	local mod = src and script.Parent:FindFirstChild(src)
 	local seen = {}
 	local function scan(t: any, depth: number)
 		if type(t) ~= "table" or depth > 6 then
@@ -38,8 +140,8 @@ function M.elements(id: string): { string }
 			scan(v, depth + 1)
 		end
 	end
-	if mod then
-		scan(require(mod :: ModuleScript), 0)
+	if M.row(id) then
+		scan(M.waves(id), 0)
 	end
 	local out = {}
 	for _, e in WHEEL do
@@ -48,13 +150,6 @@ function M.elements(id: string): { string }
 		end
 	end
 	return out
-end
-
-function M.get(id: any): Map?
-	if type(id) ~= "string" then
-		return nil
-	end
-	return Maps[id]
 end
 
 return M

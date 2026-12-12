@@ -11,6 +11,7 @@ local Debug = require(Match.Debug)
 local Enemies = require(Match.Enemies)
 local Towers = require(Match.Towers)
 local Waves = require(Match.Waves)
+local Difficulties = require(game:GetService("ReplicatedStorage").Shared.Difficulties)
 local Guard = require(Match.Guard)
 
 local line = Checks.line
@@ -88,7 +89,7 @@ function checks.m4match()
 	slots[2] = saved
 	table.insert(out, line(not ok15 and code15 == "UNKNOWN_UNIT" and (p:GetAttribute("Forged") or 0) == f0 + 1, "m4match/R15 unit not in squad", `-> {code15}, forged +{(p:GetAttribute("Forged") or 0) - f0}`))
 
-	-- R14 difficulty at spawn: Hard 1.6x HP; Nightfall 2.4x and 1.1x speed.
+	-- R14 difficulty at spawn, read from Difficulties (m6-spec 7.2 retuned M4's 1.6 and 2.4 to 1.4 and 1.8).
 	local base = Debug.spawn("gaki", "Fire", 1, 5)
 	local hp1, sp1 = base.maxHp, Enemies.speed(base)
 	Enemies.remove(base)
@@ -101,7 +102,7 @@ function checks.m4match()
 	local hp3, sp3 = night.maxHp, Enemies.speed(night)
 	Enemies.remove(night)
 	api.difficulty("normal")
-	table.insert(out, line(hp2 == math.floor(hp1 * 1.6 + 0.5) and hp3 == math.floor(hp1 * 2.4 + 0.5) and math.abs(sp3 - sp1 * 1.1) < 1e-6,
+	table.insert(out, line(hp2 == math.floor(hp1 * Difficulties.byId.hard.hp + 0.5) and hp3 == math.floor(hp1 * Difficulties.byId.nightfall.hp + 0.5) and math.abs(sp3 - sp1 * Difficulties.byId.nightfall.speed) < 1e-6,
 		"m4match/R14 difficulty", `HP {hp1}, {hp2}, {hp3}; speed {sp1} -> {string.format("%.2f", sp3)}`))
 
 	-- R17 checkpoint, plus the grant at the real match end: place, clear 3 waves, win.
