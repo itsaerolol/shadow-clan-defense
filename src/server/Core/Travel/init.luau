@@ -71,14 +71,23 @@ function Travel.ticket(trip: Trip): Ticket
 	}
 end
 
--- The adapter. The mock is chosen in Studio unless Config.DEV.realTravel (S13 adds the real one).
+-- The adapter, by the 6.5 selection table (Services.mock.travel).
 local adapter: any = nil
 function Travel.adapter(): any
 	if adapter == nil then
-		adapter = require(script.Mock)
+		local Services = require(script.Parent.Services)
+		adapter = require(if Services.mock.travel then script.Mock else script.Parent.Real.Travel)
 		adapter.setup(Travel)
 	end
 	return adapter
+end
+
+-- Tests only: run with another adapter (S13 check of the real one with place ids at 0).
+function Travel.setAdapter(a: any)
+	adapter = a
+	if a and a.setup then
+		a.setup(Travel)
+	end
 end
 
 function Travel.available(): (boolean, string?)

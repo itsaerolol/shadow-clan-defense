@@ -63,6 +63,9 @@ return {
 		inviteEvery = 10, -- 1 invite per target per 10 s
 		openInvites = 6, -- per party
 	},
+	-- The two published places (m4-spec 11.2 step 3). 0 until the owner sends the ids; while either
+	-- is 0 a published START is refused "Missions are not open yet". Not secrets.
+	PLACES = { lobby = 0, match = 0 },
 	-- Travel between the lobby and a match (m4-spec 9). Seconds; autoReturn and reform on the
 	-- mock-able clock.
 	TRAVEL = {

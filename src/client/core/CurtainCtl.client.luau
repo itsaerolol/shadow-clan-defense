@@ -63,6 +63,14 @@ remotes:WaitForChild("Curtain").OnClientEvent:Connect(function(on: boolean, t: s
 	if on then
 		fromScene = player:GetAttribute("Scene")
 		Curtain.show(t or tip())
+		-- A real teleport shows this picture instead of Roblox's grey card (R12). Scripts inside
+		-- a teleport gui do not run, so it is a still frame of the curtain.
+		local g = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("Curtain")
+		if g then
+			pcall(function()
+				game:GetService("TeleportService"):SetTeleportGui(g:Clone())
+			end)
+		end
 	else
 		-- Travel failed (T6) or was cancelled: down after its minimum, wherever we are.
 		fromScene = nil

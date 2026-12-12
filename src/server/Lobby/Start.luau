@@ -83,6 +83,21 @@ Party.available = function(): (boolean, string?)
 end
 Travel.hooks.arriveLobby = Welcome.arrive
 Lobby.Welcome = Welcome
+local Place = require(Core.Place)
+if Place.role() == "Lobby" then
+	local Services = require(Core.Services)
+	local function arrived(p: Player)
+		local data = Services.JoinData.get(p)
+		local hint = type(data) == "table" and (if data.TeleportData ~= nil then data.TeleportData else data) or nil
+		Welcome.arrive(p, hint)
+	end
+	Players.PlayerAdded:Connect(function(p)
+		task.spawn(arrived, p)
+	end)
+	for _, p in Players:GetPlayers() do
+		task.spawn(arrived, p)
+	end
+end
 Players.PlayerRemoving:Connect(function(p)
 	Party.forget(p)
 end)

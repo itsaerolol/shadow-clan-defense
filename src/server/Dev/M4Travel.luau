@@ -324,6 +324,21 @@ function checks.travel()
 	table.insert(out, line(r1 ~= nil and r2 ~= nil and r1.matchId ~= r2.matchId and r2.matchId == id2 and (r1.firstClear or 0) > 0 and (r2.firstClear or 0) == 0,
 		"travel/T11 AGAIN", `ids differ {r1 ~= nil and r2 ~= nil and r1.matchId ~= r2.matchId}, first clear {r1 and r1.firstClear} then {r2 and r2.firstClear}`))
 
+	-- S13: the real adapter with Config.PLACES at 0 refuses START cleanly, the party stays.
+	home()
+	local RealTravel = require(Server.Core.Real.Travel)
+	local mockAdapter = Travel.adapter()
+	local okErr, codeS13, stateS13 = pcall(function()
+		Travel.setAdapter(RealTravel)
+		local pty = startParty()
+		local r = Checks.api.me("PartyStart")
+		return r[2], pty and pty.state
+	end)
+	Travel.setAdapter(mockAdapter)
+	local avail, availText = RealTravel.available()
+	table.insert(out, line(okErr and codeS13 == "NO_TRAVEL" and stateS13 == "Forming" and avail == false and availText == "Missions are not open yet" and scene(p) == "Lobby",
+		"travel/S13 places at 0", `no error {okErr}, START {codeS13}, text "{availText}", party {stateS13}, scene {scene(p)}`))
+
 	-- Leave things as they were: the old wallet and progress, back in the match for later checks.
 	home()
 	local old = HttpService:JSONDecode(keep)

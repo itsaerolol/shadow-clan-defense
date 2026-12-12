@@ -145,6 +145,13 @@ local tip = text("Tip", "", BODY, 18, MUTE, 590)
 tip.Size = UDim2.fromOffset(560, 48)
 tip.TextWrapped = true
 
+-- Arriving by teleport the same picture was just on screen (SetTeleportGui): no beat, all shown.
+local arriving = false
+pcall(function()
+	arriving = game:GetService("TeleportService"):GetArrivingTeleportGui() ~= nil
+end)
+gui:SetAttribute("Arriving", arriving)
+
 -- The beat: title in 0.25 s, the seal slams at +1.0 s, then the enso and the tip.
 title.TextTransparency = 1
 sub.TextTransparency = 1
@@ -160,7 +167,7 @@ TweenService:Create(sub, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
 task.delay(0.25, function()
 	title.TextTransparency, sub.TextTransparency = 0, 0 -- tweens may pause while minimized
 end)
-task.delay(1.0, function()
+task.delay(if arriving then 0 else 1.0, function()
 	seal.Visible = true
 	sealScale.Scale = 1.6
 	TweenService:Create(sealScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
