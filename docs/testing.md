@@ -343,6 +343,17 @@ Found on the way:
 - The arrival smoke in the death-puff purple vanished on the dark scorch disc. It is now a paler purple ring pushed outward.
 - The roof ridge tilt on a gate break floated in the air, since the server hides the roof in the same frame. Removed (A67).
 
+### Owed visual checks after S9, 2026-12-12
+
+| Check | Result |
+|---|---|
+| T1 re-capture | **pass after two fixes.** Fresh match in Vote, audit on Phone-S, Phone-N (`iphone_14`), Tablet, Entry (`samsung_galaxy_a06`) and Desk-HD, devices switched from the Play client. First run: Phone-S `offSafe` on the vote card's pip row (an invisible 150 du row inside the 150 du compact card ran 15 px past the edge; now 84 du in compact), Tablet `small` on the system button (46 du was 40 px at s 0.88; now 52 du, 46 px). Rerun: every list empty on all five. `t1-*.jpg` replaced; the wave timer had started by the captures, so they show wave 1 |
+| Place sound timing | **pass.** The place sound plays 131 to 142 ms after `Placed` (target 130 +- 35). The place flash starts in the `Placed` frame |
+| T6 flash within 300 ms | **pass.** Beam at full from 0 to 60 ms, ink slash 33 to 203, ring 163 to 300 (S8 X2); frames `art/studio-vfx/x1-place-*.jpg` |
+| Batched shuriken and pad coins | **pass on measure, smoothness by eye is the owner's.** Standing on the outer fortify pad during a fight: coins arc to the pad and the gate fortified (`owed-pad-coins-shuriken.jpg`). Pooled arcs move 0.3 to 0.6 studs a frame; the only big steps are pool reuse between flights. At most 3 coins per player per batch (code) |
+| F1, F2, F3, F5 on the art map | moved to S11, run with the 7.4 fixes |
+| The mix by ear | owner (`waiting-on-you.md`) |
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.

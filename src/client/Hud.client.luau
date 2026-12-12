@@ -200,11 +200,13 @@ local function layoutVote()
 		end
 		voteTitle.Size, voteTitle.Position, voteTitle.TextSize = UDim2.fromOffset(134, 22), UDim2.fromOffset(8, 4), 17
 		voteBonus.Position = UDim2.fromOffset(96, 26) -- right of the pips, under the title
+		pipRow.Size = UDim2.fromOffset(84, 12) -- inside the 150 card (T1 offSafe); refreshVote places it
 		voteBtn.Size, voteBtn.AnchorPoint, voteBtn.Position = UDim2.fromOffset(150, 56), Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, 0)
 	else
 		voteCard.Size, voteCard.AnchorPoint, voteCard.Position = UDim2.fromOffset(330, 58), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70)
 		voteTitle.Size, voteTitle.Position, voteTitle.TextSize = UDim2.fromOffset(170, 24), UDim2.fromOffset(16, 6), 20
 		voteBonus.Position = UDim2.fromOffset(16, 32)
+		pipRow.Size = UDim2.fromOffset(150, 12)
 		voteBtn.Size, voteBtn.AnchorPoint, voteBtn.Position = UDim2.fromOffset(120, 50), Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0)
 	end
 end

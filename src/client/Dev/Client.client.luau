@@ -188,9 +188,15 @@ local ContentProvider = game:GetService("ContentProvider")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Audio = Ui.audio
 local maxPlaying = 0
-Audio.onPlay = function()
+local playTimes: { [string]: number } = {} -- last play time per sound name
+local placedTimes: { number } = {}
+Audio.onPlay = function(name: string)
 	maxPlaying = math.max(maxPlaying, Audio.playing())
+	playTimes[name] = os.clock()
 end
+ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Placed").OnClientEvent:Connect(function()
+	table.insert(placedTimes, os.clock())
+end)
 function api.audio(op: string, a: any, b: any)
 	if op == "load" then
 		local out = {}
@@ -233,6 +239,11 @@ function api.audio(op: string, a: any, b: any)
 			snd:Destroy()
 		end
 		return out
+	elseif op == "placeTiming" then
+		-- ms from the last Placed event (the place flash starts in the same frame) to the place sound.
+		local placed = placedTimes[#placedTimes]
+		local snd = playTimes[a or "place"]
+		return { placedAgo = placed and (os.clock() - placed) * 1000, soundAfterPlacedMs = (placed and snd) and (snd - placed) * 1000 or nil }
 	elseif op == "counts" then
 		return { counts = Audio.counts, maxPlaying = maxPlaying, playing = Audio.playing() }
 	elseif op == "reset" then

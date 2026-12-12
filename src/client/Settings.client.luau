@@ -48,7 +48,8 @@ local function layoutSys()
 		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(52, 52), Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0)
 	else
 		sysBtn.Parent = Ui.layer("Hud")
-		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(46, 46), Vector2.new(1, 0), UDim2.new(1, -12, 0, 8)
+		-- 52 du keeps 44 px at the Tablet scale (0.88); 46 was 40 px (T1).
+		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(52, 52), Vector2.new(1, 0), UDim2.new(1, -12, 0, 8)
 	end
 end
 Ui.onLayout(layoutSys)
