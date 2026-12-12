@@ -143,10 +143,15 @@ h.LoadoutSet = require(script.Parent.Loadout).handler -- M5 (m5-spec 7.3)
 local RecruitServer = require(script.Parent.Recruit) -- M5 (m5-spec 6, 11)
 h.RecruitGet = RecruitServer.getHandler
 h.RecruitCall = RecruitServer.callHandler
+local ForgeServer = require(script.Parent.Forge) -- M6 (m6-spec 10.1)
+h.ForgeGet = ForgeServer.getHandler
+h.ForgeCraft = ForgeServer.craftHandler
+h.ForgeTemper = ForgeServer.temperHandler
+h.GearEquip = ForgeServer.equipHandler
 LobbyRemotes.handlers = h
 
--- M5 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
-local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true }
+-- M5 and M6 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
+local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true }
 
 function LobbyRemotes.start()
 	for name, fn in h do

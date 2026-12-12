@@ -6,6 +6,8 @@ local Template = require(script.Parent.Template)
 local Migrations = require(script.Parent.Migrations)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Gear = require(ReplicatedStorage.Shared.Gear)
+local FORGE = require(ReplicatedStorage.Shared.Config).FORGE
 
 local Schema = {}
 
@@ -140,6 +142,36 @@ function Schema.validate(d: any): (boolean, string?)
 		need(r.log == nil or (type(r.log) == "table" and #r.log <= Template.CAPS.recruitLog), "recruit.log")
 		local inv = d.social and d.social.partyInvites
 		need(inv == "Everyone" or inv == "Friends" or inv == "Nobody", "social.partyInvites")
+		-- M6 forge (m6-spec 9.5): stacks 0 to the cap, pieces with a temper 0 to 5, at most
+		-- gearCap pieces, every worn uid a real piece in the right slot that fits, worn once.
+		local it = d.items
+		need(type(it) == "table" and isInt(it.nextUid, 1), "items")
+		need(isMapOf(it.stacks, function(_, v)
+			return isInt(v, 0) and v <= FORGE.stackCap
+		end), "items.stacks")
+		local pieces = 0
+		need(isMapOf(it.gear, function(_, g)
+			pieces += 1
+			return type(g) == "table" and type(g.id) == "string" and isInt(g.level, 0) and g.level <= Gear.MAX_LEVEL
+		end), "items.gear")
+		need(pieces <= FORGE.gearCap, "items.gear over the cap")
+		local worn = {}
+		for uid, x in u.owned do
+			local g = x.gear
+			if g ~= nil then
+				need(type(g) == "table", `units.owned.{uid}.gear`)
+				local element = (Units.get(x.id) :: any).element
+				for slot, gu in g do
+					need(slot == "weapon" or slot == "charm", `units.owned.{uid}.gear slot {slot}`)
+					local piece = type(gu) == "string" and it.gear[gu]
+					need(piece ~= nil and piece ~= false, `units.owned.{uid}.gear.{slot} names no piece`)
+					local def = Gear.get(piece.id)
+					need(def ~= nil and def.slot == slot and Gear.fits(piece.id, element), `units.owned.{uid}.gear.{slot} does not fit`)
+					need(not worn[gu], `{gu} worn twice`)
+					worn[gu] = true
+				end
+			end
+		end
 	end)
 	if not ok then
 		return false, why
@@ -230,7 +262,82 @@ function Schema.repair(d: any, key: string?): number
 		end
 		x.stars, x.copies = stars, copies -- pre-M5 instances get their defaults, silently
 	end
+	fixes += Schema.repairGear(d, note)
 	return fixes
+end
+
+-- M6 forge (m6-spec 9.5): a bad worn reference is removed with a warn; a piece is never deleted.
+-- A stack outside 0 to the cap is clamped. A temper outside 0 to 5 is clamped. A piece whose id
+-- is unknown stays in the save but is taken off (A157).
+function Schema.repairGear(d: any, note: (string) -> ()): number
+	local n = 0
+	local function fix(what: string)
+		n += 1
+		note(what)
+	end
+	local it = d.items
+	if type(it) ~= "table" then
+		return 0
+	end
+	if type(it.stacks) == "table" then
+		for id, v in it.stacks do
+			if type(v) ~= "number" or v ~= v or v < 0 or v > FORGE.stackCap or v ~= math.floor(v) then
+				local c = if type(v) == "number" and v == v then math.clamp(math.floor(v), 0, FORGE.stackCap) else 0
+				it.stacks[id] = c
+				fix(`stack {id} {v} -> {c}`)
+			end
+		end
+	end
+	local gear = if type(it.gear) == "table" then it.gear else {}
+	for gu, g in gear do
+		if type(g) == "table" and type(g.level) == "number" and g.level == g.level and (g.level < 0 or g.level > Gear.MAX_LEVEL or g.level ~= math.floor(g.level)) then
+			local c = math.clamp(math.floor(g.level), 0, Gear.MAX_LEVEL)
+			fix(`{gu} temper {g.level} -> {c}`)
+			g.level = c
+		end
+	end
+	local owned = type(d.units) == "table" and d.units.owned
+	if type(owned) ~= "table" then
+		return n
+	end
+	local uids = {}
+	for uid in owned do
+		table.insert(uids, uid)
+	end
+	table.sort(uids) -- the first wearer by uid keeps a piece worn twice
+	local worn = {}
+	for _, uid in uids do
+		local x = owned[uid]
+		if type(x) ~= "table" or x.gear == nil then
+			continue
+		end
+		if type(x.gear) ~= "table" then
+			x.gear = nil
+			fix(`{uid} gear was not a table`)
+			continue
+		end
+		local def = Units.get(x.id)
+		for slot, gu in table.clone(x.gear) do
+			local piece = type(gu) == "string" and gear[gu]
+			local pd = type(piece) == "table" and Gear.get(piece.id)
+			local why = if slot ~= "weapon" and slot ~= "charm" then "bad slot"
+				elseif not pd then "no such piece"
+				elseif pd.slot ~= slot then "wrong slot"
+				elseif not (def and Gear.fits(piece.id, def.element)) then "does not fit"
+				elseif worn[gu] then "worn twice"
+				else nil
+			if why then
+				x.gear[slot] = nil
+				fix(`{uid} {tostring(slot)} {tostring(gu)} taken off ({why})`)
+			else
+				worn[gu] = true
+			end
+		end
+		if next(x.gear) == nil then
+			x.gear = nil
+		end
+	end
+	return n
 end
 
 -- What the client sees (6.7): never ledger, shop.receipts, meta or the lock.
@@ -244,6 +351,7 @@ function Schema.view(d: any): any
 		settings = deepCopy(d.settings),
 		flags = deepCopy(d.flags),
 		social = { partyInvites = d.social and d.social.partyInvites },
+		items = d.items and deepCopy(d.items) or nil, -- M6 forge (10.1 step 6)
 		recruit = d.recruit and { pulls = d.recruit.pulls, pity = deepCopy(d.recruit.pity), log = deepCopy(d.recruit.log) } or nil, -- M5 (11.2)
 	}
 end

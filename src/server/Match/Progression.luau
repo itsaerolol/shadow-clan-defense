@@ -25,6 +25,7 @@ local cur = {
 	id = "",
 	sold = {} :: { [number]: { [string]: number } }, -- [userId][uid] = damage of sold units
 	team = {} :: { number }, -- user ids when wave 1 started (friend bonus)
+	bosses = {} :: { string }, -- element of each boss killed this match (M6 horns)
 	friends = {} :: { [number]: number }, -- [userId] = friends in the team, looked up at wave 1 (7.1)
 	granted = {} :: { [number]: boolean },
 	present = {} :: { [number]: boolean }, -- [userId] = joined this match's roster (review M2)
@@ -114,6 +115,7 @@ function Progression.newMatch()
 	cur.id = HttpService:GenerateGUID(false)
 	table.clear(cur.sold)
 	table.clear(cur.team)
+	table.clear(cur.bosses)
 	table.clear(cur.friends)
 	table.clear(cur.granted)
 	table.clear(cur.present)
@@ -171,6 +173,8 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		won = won,
 		friends = friends,
 		placed = placedFor(uid),
+		bosses = table.clone(cur.bosses),
+		bossKills = #cur.bosses,
 		playtime = playtime or workspace:GetAttribute("Playtime") or (os.clock() - cur.started),
 		kills = nil,
 	})
@@ -206,6 +210,15 @@ end
 
 function Progression.start()
 	Towers.loadoutOf = Progression.loadoutOf
+	-- M6 horns (m6-spec 9.2): a boss that dies pays its element's horn, a leak does not.
+	local Enemies = require(script.Parent.Enemies)
+	local prevDeath = Enemies.onDeath
+	Enemies.onDeath = function(e)
+		prevDeath(e)
+		if e.boss then
+			table.insert(cur.bosses, e.element)
+		end
+	end
 	Towers.onSold = function(t)
 		if t.uid then
 			cur.sold[t.ownerId] = cur.sold[t.ownerId] or {}
