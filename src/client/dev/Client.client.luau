@@ -16,12 +16,16 @@
 --   D:Invoke("audio", "play", name)      -- play one row now
 --   D:Invoke("fx", "hit", Vector3, "Fire", "strong") -- fire one effect from FxPool.effects (X1)
 --   D:Invoke("fxScale", 0.2)             -- slow every effect and emitter (X2 timelines)
+--   D:Invoke("oniBars")                  -- every live oni has a bar and outline in its element colour
+--   D:Invoke("oniWatch", 20)             -- yields: every oni that spawns in 20 s has them at once
+--   D:Invoke("oniPerf", 3)               -- yields about 20 s: draw calls at the evaluation camera
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Stats = game:GetService("Stats")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 if not RunService:IsStudio() then
 	return
@@ -206,7 +210,6 @@ end
 local samples = {}
 local sampling = false
 -- Sounds (m3-spec 8.6 A2 to A5).
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Audio = Ui.audio
@@ -386,6 +389,173 @@ function api.perf(op: string, seconds: number?)
 	r.dtP95 = if n > 0 then sorted[math.max(1, math.ceil(n * 0.95))] else 0
 	r.dtMax = if n > 0 then sorted[n] else 0
 	r.fps = if r.dtMean > 0 then 1000 / r.dtMean else 0
+	return r
+end
+
+-- Oni readability (A155, A156): bars are PlayerGui.WorldMatch.Oni<id>, the outline is the oni's
+-- "OniOutline" Highlight.
+local function liveOni(): { Model }
+	local out = {}
+	local m = workspace:FindFirstChild("Match")
+	local folder = m and m:FindFirstChild("Oni")
+	for _, o in (if folder then folder:GetChildren() else {}) do
+		if o:IsA("Model") and not o:GetAttribute("Dying") and not o:GetAttribute("Leaked") then
+			table.insert(out, o)
+		end
+	end
+	return out
+end
+
+local function barOf(model: Model): Frame?
+	local layer = player.PlayerGui:FindFirstChild("WorldMatch")
+	return layer and layer:FindFirstChild(`Oni{model:GetAttribute("OniId")}`) :: Frame?
+end
+
+-- "" when right, else what is wrong.
+local function barWrong(model: Model): string
+	local element = model:GetAttribute("Element")
+	local bright = Ui.T.element[element].bright
+	local bar = barOf(model) :: any
+	if not bar then
+		return "no bar"
+	end
+	local face = bar.Disc.Face
+	if face.BackgroundColor3 ~= bright or not face:FindFirstChild(element .. "Mark") then
+		return "icon is not " .. element
+	end
+	if bar.Track.Fill.BackgroundColor3 ~= bright then
+		return "fill is not " .. element
+	end
+	return ""
+end
+
+local function outlineWrong(model: Model): string
+	local hl = model:FindFirstChild("OniOutline") :: Highlight?
+	if not hl then
+		return "no outline"
+	end
+	local element = model:GetAttribute("Element")
+	if hl.OutlineColor ~= Ui.T.element[element].bright then
+		return "outline is not " .. element
+	end
+	if not hl.Enabled or hl.Adornee ~= model or hl.OutlineTransparency ~= 0 then
+		return "outline is off"
+	end
+	return ""
+end
+
+function api.oniBars()
+	local Config = require(ReplicatedStorage.Shared.Config)
+	local list = liveOni()
+	local r = { oni = #list, bars = 0, outlines = 0, onScreen = 0, hiddenOnScreen = 0, elements = {}, bad = {} }
+	local cam = workspace.CurrentCamera
+	for _, model in list do
+		local element = model:GetAttribute("Element")
+		r.elements[element] = (r.elements[element] or 0) + 1
+		local why = barWrong(model)
+		if why == "" then
+			r.bars += 1
+		else
+			table.insert(r.bad, `{model.Name} {model:GetAttribute("OniId")}: {why}`)
+		end
+		local o = outlineWrong(model)
+		if o == "" then
+			r.outlines += 1
+		elseif o ~= "no outline" then
+			table.insert(r.bad, `{model.Name} {model:GetAttribute("OniId")}: {o}`)
+		end
+		local head = model:FindFirstChild("Head") :: BasePart?
+		local bar = barOf(model)
+		if head and bar then
+			local _, on = cam:WorldToViewportPoint(head.Position)
+			if on then
+				r.onScreen += 1
+				if not bar.Visible then
+					r.hiddenOnScreen += 1
+				end
+			end
+		end
+	end
+	r.wantOutlines = math.min(#list, Config.PERF.maxOniOutlines)
+	r.pass = #list > 0 and r.bars == #list and r.outlines == r.wantOutlines and #r.bad == 0 and r.hiddenOnScreen == 0
+	return r
+end
+
+-- Watches new oni: a bar two frames after it appears, the outline within 0.5 s.
+function api.oniWatch(seconds: number?)
+	local m = workspace:FindFirstChild("Match")
+	local folder = m and m:FindFirstChild("Oni")
+	assert(folder, "no Match.Oni")
+	local r = { added = 0, late = {} :: { string } }
+	local conn = folder.ChildAdded:Connect(function(model)
+		if not model:IsA("Model") then
+			return
+		end
+		r.added += 1
+		RunService.Heartbeat:Wait()
+		RunService.Heartbeat:Wait()
+		local function gone()
+			return not model.Parent or model:GetAttribute("Dying") or model:GetAttribute("Leaked")
+		end
+		if not gone() and not barOf(model) then
+			table.insert(r.late, `{model.Name} {model:GetAttribute("OniId")}: no bar at spawn`)
+		end
+		task.wait(0.5)
+		local why = if gone() then "" else outlineWrong(model)
+		if why ~= "" then
+			table.insert(r.late, `{model.Name} {model:GetAttribute("OniId")}: {why}`)
+		end
+	end)
+	task.wait(seconds or 20)
+	conn:Disconnect()
+	task.wait(0.6)
+	return { added = r.added, late = r.late, pass = r.added > 0 and #r.late == 0 }
+end
+
+-- The evaluation camera (focus 5, 0, -30 plus 0, 38, 46), four layers: everything, no outlines, no
+-- bars, neither. Run it about 20 s into `stress 60 28 40 off 3`, when the pile is full. Pass line:
+-- the full scene at or under 900 draw calls and 500k triangles (A148).
+function api.oniPerf(seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("OniPerfCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function median(t: { number }): number
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local r = { modes = {} }
+	for _, mode in { { "full", false, false }, { "noOutlines", false, true }, { "noBars", true, false }, { "neither", true, true } } do
+		player:SetAttribute("DevNoOniBars", mode[2])
+		player:SetAttribute("DevNoOniOutlines", mode[3])
+		task.wait(1.5)
+		local calls, tris, ui2d, ui3d, dts = {}, {}, {}, {}, {}
+		local oni = math.huge
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			table.insert(dts, RunService.RenderStepped:Wait() * 1000)
+			table.insert(calls, Stats.SceneDrawcallCount)
+			table.insert(tris, Stats.SceneTriangleCount)
+			table.insert(ui2d, Stats.UI2DDrawcallCount)
+			table.insert(ui3d, Stats.UI3DDrawcallCount)
+			oni = math.min(oni, #liveOni())
+		end
+		r.modes[mode[1]] = { oni = oni, drawCalls = median(calls), drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d), ui3d = median(ui3d), dtMs = median(dts) }
+	end
+	player:SetAttribute("DevNoOniBars", nil)
+	player:SetAttribute("DevNoOniOutlines", nil)
+	RunService:UnbindFromRenderStep("OniPerfCam")
+	cam.CameraType = oldType
+	local full = r.modes.full
+	r.pass = full.oni >= 45 and full.drawCallsMax <= 900 and full.triangles <= 500000
 	return r
 end
 

@@ -93,7 +93,7 @@ return {
 	-- 45 (7.4 fix 6, m3 review H1, A82).
 	PERF = {
 		maxOniAlive = { 60, 60, 50, 45 },
-		maxOniBars = 20, -- bars: the nearest 20 to the camera (7.4 fix 4)
+		maxOniOutlines = 60, -- element outlines: the nearest N oni, bosses first (Highlight limit 255, A156)
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
 		hitNumbers = { regular = 12, compact = 8 }, -- damage numbers alive at once (spec 7.2)
@@ -105,7 +105,8 @@ return {
 		hitEffects = { full = 12, low = 6 }, -- element hit effects per 0.5 s
 		sfxVoices = 12, -- pooled SFX voices
 		sfxRollOff = 120, -- studs, world sounds
-		oniBarDistance = 120, -- studs, BillboardGui MaxDistance (spec 7.2)
+		oniBarFullAt = 60, -- studs: oni bars are full size up to here, then shrink
+		oniBarMinScale = 0.65, -- and never under this share
 		swayDistance = 120, -- studs: no cloth sway beyond this
 	},
 	-- Save sessions (m4-spec 6.3, 6.4). Seconds unless named.

@@ -800,3 +800,23 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 | U7 Mission screen | real viewport 666 x 373 under touch: 3 map cards (Ember Pass shows the Lock mark and "Win Bamboo Marsh on Normal to open"), Hard seal shows the SWIFT omen seal in the banner, Spoils 1350 koban and 150 clan XP (900 + 450 first clear). Audit: no small, clipped, off-safe or overlapping items; `pixels` 667 x 375 and 568 x 320: nothing under 44 px. Thumbnail `art/m6/u7-mission-hard-compact.jpg` (full size owed) |
 | M4 reward checks | m4rewards and m4match R14 pass in the suite |
 | Suite | 325 of 325 (after the A154 check fixes) |
+
+## Oni readability (playtest G2, G5, G6), checks for the tester
+
+Not run yet: the builder has no Studio. `rojo build` passes for the three projects. No Luau type check was run.
+
+Client bridges (`D = game.Players.LocalPlayer.PlayerScripts.Client.Dev.DevClient`, match scene). Server `DevChecks`: `scene Match`, then `stress 60 28 40 off 3`.
+
+| Id | Run | Pass |
+|---|---|---|
+| R1 spawn | `D:Invoke("oniWatch", 20)` right after `stress` starts | `pass` true: each new oni has a bar two frames after it appears and an outline within 0.5 s; `added` about 60 |
+| R2 match | `D:Invoke("oniBars")` with the pile up (20 s in) | `pass` true: `bars` = `oni`, `outlines` = `wantOutlines`, `bad` empty, `hiddenOnScreen` 0, all four in `elements` |
+| R3 perf | `D:Invoke("oniPerf", 3)` about 20 s into the same stress (yields about 20 s) | `pass` true: full scene at most 900 draw calls and 500k triangles with 45 or more oni. Note `noOutlines`, `noBars` and `neither` here, and `ui2d` |
+| R4 Mission | lobby scene: `DevMission:Invoke("foes")` | `pass` true for all three maps |
+| R5 sizes | `DevMission:Invoke("pixels", "667x375")` and `"1280x720"`; `DevMission:Invoke("press", "enemies")` then `D:Invoke("audit")` on each map, `press enemies` again | nothing under 44 px; no `clipped`, `tinyText` or `overlap` in the list |
+
+Captures to take:
+- A 60-oni pile from the evaluation camera (bars, discs, outlines).
+- A close view of one oni of each element side by side (`debug spawn`), outline and disc readable.
+- The Mission screen with the enemy list open at 667 x 375 and at desktop size, Ember Pass (the longest list: 5 types, 4 bosses) and Crow Pine Pass.
+- The Mission banner closed, at 667 x 375 on Nightfall (two omen seals next to the ENEMIES button).

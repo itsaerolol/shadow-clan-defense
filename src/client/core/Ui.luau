@@ -63,6 +63,7 @@ Ui.RARITY = {
 -- Layers (ui-system 7.2). Each is a ScreenGui with one root Frame sized 1/s of the screen
 -- and a UIScale of s, so children use screen fractions for scale and du for offset.
 local LAYERS = {
+	World = { order = 5, insets = Enum.ScreenInsets.None }, -- oni bars, placed in viewport px
 	Hud = { order = 10, insets = Enum.ScreenInsets.CoreUISafeInsets },
 	Topbar = { order = 11, insets = Enum.ScreenInsets.TopbarSafeInsets },
 	Backdrop = { order = 19, insets = Enum.ScreenInsets.None },
