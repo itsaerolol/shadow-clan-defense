@@ -367,7 +367,9 @@ local function applyHit(t, e, stats, step: number?): number
 		Enemies.applySlow(e, stats.slow, stats.slowTime)
 	end
 	if stats.burn then
-		local base = if Debug.noDamage then 0 else stats.burn * Config.BURN_TICK * power * Elements.multiplier(t.unit.element, e.element)
+		-- Rally counts on the burn too, fixed at apply like power and the wheel (review L4,
+		-- spec 3.3: every other ninja in the aura deals x (1 + aura)).
+		local base = if Debug.noDamage then 0 else stats.burn * Config.BURN_TICK * power * (t.rally or 1) * Elements.multiplier(t.unit.element, e.element)
 		Enemies.applyBurn(e, base, stats.burnTime, t, t.unit.element, wheel)
 	end
 	if stats.stun and Enemies.applyStun(e, stats.stun) then
@@ -408,7 +410,7 @@ local function land(h)
 	-- Chain: from the oni just hit, the nearest living oni within CHAIN_RANGE that this shot has
 	-- not touched takes the hit x falloff^jump. The wheel applies per oni.
 	if stats.chain and next(touched) then
-		local falloff = t.unit.chainFalloff or 0.7
+		local falloff = t.unit.chainFalloff :: number -- every chain unit names it (C1, review L6)
 		for j = 1, stats.chain do
 			local best, bestD = nil, Config.CHAIN_RANGE
 			for _, e in Enemies.list do
@@ -435,6 +437,10 @@ end
 function Towers.update(dt: number)
 	clock += dt
 	for _, t in Towers.list do
+		if t.damageDirty then -- burn ticks since the last frame (review L5)
+			t.damageDirty = false
+			t.model:SetAttribute("Damage", t.damage)
+		end
 		t.cd -= dt
 		local shots = 0
 		while t.cd <= 0 and shots < Config.MAX_SHOTS_PER_FRAME do

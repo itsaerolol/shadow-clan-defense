@@ -19,7 +19,7 @@ local Ninjas = {}
 local ELEMENTS = { "Fire", "Wind", "Earth", "Water" }
 local SORTS = { "RANK", "COST", "ELEMENT", "NEW" }
 local CRIMSON = Color3.fromRGB(196, 36, 48)
-local TIMEOUT = 3
+local TIMEOUT = require(ReplicatedStorage.Shared.Config).UI.replyTimeout
 
 -- Trait words for one tier (m5-spec 8.2 detail).
 local function traitLine(s: any, unit: any): string
@@ -28,7 +28,7 @@ local function traitLine(s: any, unit: any): string
 		table.insert(parts, `Burn {s.burn} per second for {s.burnTime} s`)
 	end
 	if s.chain then
-		table.insert(parts, `Jumps to {s.chain} more oni, {math.floor((unit.chainFalloff or 0.7) * 100 + 0.5)}% each jump`)
+		table.insert(parts, `Jumps to {s.chain} more oni, {math.floor(unit.chainFalloff * 100 + 0.5)}% each jump`)
 	end
 	if s.stun then
 		table.insert(parts, `Stun {s.stun} s`)

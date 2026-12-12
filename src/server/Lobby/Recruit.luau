@@ -11,6 +11,7 @@ local Collection = require(Core.Collection)
 local Schema = require(Core.Profile.Schema)
 local Template = require(Core.Profile.Template)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Party = require(script.Parent.Party)
@@ -21,7 +22,7 @@ local RecruitServer = {}
 RecruitServer.rng = Random.new()
 -- Studio hooks (13.1 recruit force): queued unit ids or rarity names; each call takes the first.
 RecruitServer.forced = {} :: { string }
-RecruitServer.FLOOR = 0.5 -- seconds between calls per player (11.2 Rate)
+RecruitServer.FLOOR = Config.RECRUIT.floor -- seconds between calls per player (11.2 Rate)
 
 local inFlight: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local lastCall: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -112,29 +113,44 @@ local function apply(e: Instance, prof: any, scrollId: string, count: number)
 		flags = Schema.copy(d.flags),
 		stats = Schema.copy(d.progress.stats),
 	}
-	-- 3: price
-	d.wallet.koban -= price
-	-- 4: results
+	local function restore()
+		d.wallet, d.lifetime, d.units, d.recruit, d.flags = snap.wallet, snap.lifetime, snap.units, snap.recruit, snap.flags
+		d.progress.stats = snap.stats
+	end
+	-- Steps 3 to 6 run under pcall: a throw anywhere puts everything back (review L1).
 	local now = Services.Clock.now()
 	local results = {}
-	for _, r in rolls do
-		local g = Collection.grant(d, r.id, now)
-		table.insert(results, { unitId = g.unitId, rarity = g.rarity, kind = g.kind, stars = g.stars, copies = g.copies, need = g.need, koban = g.koban, table = r.tableId })
-		table.insert(d.recruit.log, { t = math.floor(now), id = g.unitId, r = g.rarity, k = g.kind })
+	local okRun, err = pcall(function()
+		-- 3: price
+		d.wallet.koban -= price
+		-- 4: results
+		now = Services.Clock.now()
+		for _, r in rolls do
+			if RecruitServer.failGrant then
+				error("forced grant failure (test)")
+			end
+			local g = Collection.grant(d, r.id, now)
+			table.insert(results, { unitId = g.unitId, rarity = g.rarity, kind = g.kind, stars = g.stars, copies = g.copies, need = g.need, koban = g.koban, table = r.tableId })
+			table.insert(d.recruit.log, { t = math.floor(now), id = g.unitId, r = g.rarity, k = g.kind })
+		end
+		-- 5: counters, log cap, flags, stats
+		d.recruit.pity = { oath = pity.oath, legend = pity.legend }
+		d.recruit.pulls = (d.recruit.pulls or 0) + count
+		while #d.recruit.log > Template.CAPS.recruitLog do
+			table.remove(d.recruit.log, 1)
+		end
+		d.flags.firstCall = true
+		d.progress.stats.calls = (d.progress.stats.calls or 0) + count
+	end)
+	if not okRun then
+		restore()
+		warn(`[recruit] user {Guard.roster.userId(e)} call failed and was rolled back: {err}`)
+		return false, "ERROR", tostring(err)
 	end
-	-- 5: counters, log cap, flags, stats
-	d.recruit.pity = { oath = pity.oath, legend = pity.legend }
-	d.recruit.pulls = (d.recruit.pulls or 0) + count
-	while #d.recruit.log > Template.CAPS.recruitLog do
-		table.remove(d.recruit.log, 1)
-	end
-	d.flags.firstCall = true
-	d.progress.stats.calls = (d.progress.stats.calls or 0) + count
 	-- 6: validate; on failure put everything back, charge nothing
 	local ok, bad = Schema.validate(d)
 	if not ok or RecruitServer.failValidate then
-		d.wallet, d.lifetime, d.units, d.recruit, d.flags = snap.wallet, snap.lifetime, snap.units, snap.recruit, snap.flags
-		d.progress.stats = snap.stats
+		restore()
 		warn(`[recruit] user {Guard.roster.userId(e)} call refused by the validator: {bad or "test"}`)
 		return false, "ERROR", bad or "test"
 	end
@@ -181,6 +197,10 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	if not prof then
 		return false, "NO_PROFILE"
 	end
+	-- A profile on its way out would not save the call (review L2).
+	if prof.releaseQueued or prof.lost or Save.main.closing then
+		return false, "BAD_STATE", "profile releasing"
+	end
 	local price = Recruit.PRICE[count]
 	if (prof.data.wallet.koban or 0) < price then
 		return false, "NO_KOBAN", `{prof.data.wallet.koban} of {price}`, `Need {price} koban. Win missions to earn more.`
@@ -188,8 +208,15 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	-- 1 and 8: the in-flight flag around the frame that applies the call
 	inFlight[e] = true
 	lastCall[e] = t
-	local ok, a, b, c, data = apply(e, prof, scrollId, count)
-	inFlight[e] = nil
+	local okCall, ok, a, b, c, data = pcall(apply, e, prof, scrollId, count)
+	inFlight[e] = nil -- always cleared, even if apply threw before its own pcall
+	if not okCall then
+		warn(`[recruit] user {Guard.roster.userId(e)} call threw: {ok}`)
+		return false, "ERROR", tostring(ok)
+	end
+	if RecruitServer.replyDelay then -- Studio checks only: a slow link (R4); the call is done
+		task.wait(RecruitServer.replyDelay)
+	end
 	return ok, a, b, c, data
 end
 

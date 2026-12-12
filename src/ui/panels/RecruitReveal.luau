@@ -17,8 +17,9 @@ local ROD = Color3.fromRGB(70, 46, 30)
 local RARE_BLUE = Color3.fromRGB(60, 130, 230)
 
 -- Beat times for one call (9.4). Legendary: slower unroll, longer hold, 3.8 s total.
-local ONE = { dim = 0.1, unroll = 0.25, show = 0.35, slam = 0.9, colour = 1.02, name = 1.32, tag = 1.6, star = 1.8, stamp = 2.0, buttons = 3.05, total = 3.2 }
-local LEGEND_EXTRA = 0.4
+-- The numbers live in Config.REVEAL (review L6).
+local ONE = require(ReplicatedStorage.Shared.Config).REVEAL
+local LEGEND_EXTRA = ONE.legendExtra
 
 function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 	local T = Ui.T.color
@@ -301,7 +302,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 				tween(s.group, 0.15, { GroupTransparency = 0 }, Enum.EasingStyle.Linear)
 			end
 			panel.spendKoban()
-			at(id, 0.6, showEnd)
+			at(id, ONE.reducedEnd, showEnd)
 			return
 		end
 
@@ -329,7 +330,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 			panel.spendKoban()
 		end)
 		for i, s in run.strips do
-			local unrollAt = ONE.dim + (if batch then (i - 1) * 0.12 else 0)
+			local unrollAt = ONE.dim + (if batch then (i - 1) * ONE.batchStagger else 0)
 			local unrollT = if s.r.rarity == "Legendary" and not batch then 0.4 else ONE.unroll
 			at(id, unrollAt, function()
 				tween(s.paper, unrollT, { Size = UDim2.new(1, -12, 0, s.h - 10) })
@@ -341,7 +342,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		end
 		for k, o in order do
 			local s = o.s
-			local slamAt = ONE.slam + extra + (if batch then (k - 1) * 0.12 else 0)
+			local slamAt = ONE.slam + extra + (if batch then (k - 1) * ONE.batchStagger else 0)
 			lastSlam = math.max(lastSlam, slamAt)
 			at(id, slamAt, function()
 				s.seal.Visible = true
@@ -397,7 +398,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 			panel.releaseHeld() -- the Oath Card stamps or clears behind the strips
 		end)
 		-- One Legendary: 3.8 s (0.4 s slower unroll and hold, 9.4). A batch: 3.6 s.
-		local total = if batch then 3.6 + math.max(0, tagAt - 2.0) elseif hasLegend then 3.8 else ONE.total
+		local total = if batch then ONE.batchTotal + math.max(0, tagAt - 2.0) elseif hasLegend then ONE.legendTotal else ONE.total
 		at(id, total - 0.15, showEnd)
 	end
 

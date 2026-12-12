@@ -63,8 +63,11 @@ function api.recruit(op: string, a: any, b: any, c: any)
 		prof.data.recruit.pity = { oath = tonumber(a) or 0, legend = tonumber(b) or 0 }
 		Save.main:touch(prof)
 		return prof.data.recruit.pity
+	elseif op == "delay" then -- seconds the RecruitCall reply waits after the call is done (R4)
+		RecruitServer.replyDelay = tonumber(a)
+		return RecruitServer.replyDelay or "off"
 	end
-	return "recruit state|call|seed|force|sim|pity"
+	return "recruit state|call|seed|force|sim|pity|delay"
 end
 
 -- Fresh template data for the local player; returns a function that puts the real data back.

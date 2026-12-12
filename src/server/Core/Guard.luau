@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 -- Who the caller is and whether it may call: set by the scene that owns the remotes
 -- (Match/Guard sets them to the roster). Core never requires Match or Lobby (m4-spec 3.2).
 local Roster = {
@@ -87,7 +88,7 @@ Guard.TEXT = {
 	STALE_SCROLL = "The scroll has changed",
 	BUSY = "One call at a time",
 	EMPTY_SQUAD = "Your squad needs at least one ninja.",
-	NO_STARTER = "Your squad needs a ninja that costs 500 coins or less.",
+	NO_STARTER = Strings["code.NO_STARTER"],
 	NOT_OWNED = "You do not have that ninja",
 	DUPLICATE = "A ninja can only be in the squad once",
 	BAD_SCROLL = "That scroll is not open",

@@ -15,7 +15,7 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 local RecruitPanel = {}
 
 local CYAN = Color3.fromRGB(60, 200, 230)
-local TIMEOUT = 3
+local TIMEOUT = require(ReplicatedStorage.Shared.Config).UI.replyTimeout
 
 local function clock(s: number): string
 	s = math.max(0, math.floor(s))
@@ -331,9 +331,11 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		st.token += 1
 		local token = st.token
 		renderButtons()
+		local timedOut = false
 		task.delay(TIMEOUT, function()
 			if st.busy and st.token == token then
 				st.busy = false
+				timedOut = true
 				Ui.toast(Strings["recruit.noAnswer"], "error")
 				panel.refresh()
 				renderButtons()
@@ -341,7 +343,27 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		end)
 		task.spawn(function()
 			local ok, code, text, data = remotes:WaitForChild("RecruitCall"):InvokeServer(state.scrollId, count)
-			if st.token ~= token or not st.busy then
+			if timedOut or st.token ~= token then
+				-- A late reply (review L3): the server already charged and granted, so show it.
+				-- The reveal if nothing else is showing, else a toast that names the result.
+				panel.lateReplies = (panel.lateReplies or 0) + 1
+				if ok and type(data) == "table" and type(data.results) == "table" then
+					panel.lastReply = data
+					if st.token == token then
+						setState(data.state)
+					end
+					if sheet.Visible and not reveal.isOpen() and not st.busy then
+						panel.reveal(data, count)
+					else
+						local names = {}
+						for _, r in data.results do
+							local u = Units.get(r.unitId)
+							table.insert(names, (u and u.name or r.unitId) .. (if r.kind == "new" then " (new)" else ""))
+						end
+						Ui.toast(string.format(Strings["recruit.lateResult"], table.concat(names, ", ")), "info")
+					end
+				end
+				render()
 				return
 			end
 			st.busy = false
@@ -551,7 +573,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			timer = timer.Text, koban = kobanText.Text, call1 = call1.Text, call1Kind = call1:GetAttribute("Kind"), call5 = call5.Text, call5Kind = call5:GetAttribute("Kind"),
 			why = why.Text, firstTag = firstTag.Visible, oathCount = oathCount.Text, oathText = oathText.Text, legend = legendText.Text, stamped = stamped,
 			featured = sName.Text, flavour = sFlavour.Text, epic = sEpic.Text, owned = sOwned.Visible and sOwnedText.Text or nil, featuredMinis = feats,
-			scrollId = st.state and st.state.scrollId, next = st.state and st.state.next, busy = st.busy, results = reveal.isOpen(),
+			scrollId = st.state and st.state.scrollId, next = st.state and st.state.next, busy = st.busy, results = reveal.isOpen(), lateReplies = panel.lateReplies or 0,
 			small = small, worstPx = math.floor(worst * 10) / 10, scale = s, compact = Ui.compact(),
 		}
 	end

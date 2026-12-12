@@ -125,7 +125,16 @@ function checks.m5data()
 			uniq = false
 		end
 	end
-	table.insert(out, line(#Units.list == 16 and gridOk and uniq and tiersOk, "m5data/C1 roster shape", `{#Units.list} units, grid {gridOk}, unique {uniq}, tiers {tiersOk}`))
+	-- Every unit with a chain names its falloff (no default in Towers; review L6).
+	local chainOk = true
+	for _, u in Units.list do
+		for _, lv in u.levels do
+			if lv.chain and type(u.chainFalloff) ~= "number" then
+				chainOk = false
+			end
+		end
+	end
+	table.insert(out, line(#Units.list == 16 and gridOk and uniq and tiersOk and chainOk, "m5data/C1 roster shape", `{#Units.list} units, grid {gridOk}, unique {uniq}, tiers {tiersOk}, chain falloff named {chainOk}`))
 
 	-- C2 stat tables equal 3.4, and B7 Coins per Ref equal 3.4 to one place
 	local bad = {}

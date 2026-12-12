@@ -28,6 +28,9 @@ function Loadout.set(e: Instance, slots: any)
 	if not prof then
 		return false, "NO_PROFILE"
 	end
+	if prof.releaseQueued or prof.lost or Save.main.closing then
+		return false, "BAD_STATE", "profile releasing" -- would not be saved (review L2)
+	end
 	local ok, code = Squad.validate(slots, prof.data.units.owned)
 	if not ok then
 		return false, code, table.concat(slots, ",")

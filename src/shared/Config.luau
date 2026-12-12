@@ -132,5 +132,12 @@ return {
 		longPress = 0.4, -- seconds: press and hold a hotbar card for the stat card
 		pickRadius = 44, -- px: a tap this close to a unit selects it
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
+		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},
+	-- M5 recruit and reveal (m5-spec 9.4, 11.2; review L6).
+	RECRUIT = {
+		floor = 0.5, -- s between calls per player (11.2 Rate)
+		lateReply = 15, -- s: a call reply this late still plays its reveal (review L3)
+	},
+	REVEAL = { dim = 0.1, unroll = 0.25, slam = 0.9, tag = 1.6, total = 3.2, legendExtra = 0.4, legendTotal = 3.8, batchStagger = 0.12, batchTotal = 3.6, reducedEnd = 0.6 },
 }

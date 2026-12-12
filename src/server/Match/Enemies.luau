@@ -314,6 +314,7 @@ local function tickBurn(e)
 		if b.by then
 			b.by.burnDamage = (b.by.burnDamage or 0) + dealt
 			b.by.damage += dealt
+			b.by.damageDirty = true -- Towers writes the Damage attribute once a frame
 		end
 	end
 	if e.alive and b.untilT <= Enemies.time and e.burn == b then

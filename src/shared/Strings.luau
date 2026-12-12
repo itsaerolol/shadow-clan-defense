@@ -1,6 +1,9 @@
 --!strict
 -- Player-facing words for M4 (m4-spec 4.4, 5.4, 6.3, 6.4, 8, 9.5). Ours. One place so the
 -- wording stays consistent. `tip.1` to `tip.n` are the curtain tips (8).
+local Config = require(script.Parent.Config)
+-- Squad rule Q4 names the start bank, so the text follows Config (review L6).
+local noStarter = string.format("Your squad needs a ninja that costs %d coins or less.", Config.START_COINS)
 return {
 	-- Kicks (6.3, 6.4)
 	["kick.updated"] = "Shadow Clan Defense was updated. Please rejoin.",
@@ -65,7 +68,7 @@ return {
 	["code.BUSY"] = "One call at a time",
 	["code.BAD_STATE"] = "Squad is locked for departure",
 	["code.EMPTY_SQUAD"] = "Your squad needs at least one ninja.",
-	["code.NO_STARTER"] = "Your squad needs a ninja that costs 500 coins or less.",
+	["code.NO_STARTER"] = noStarter,
 	["code.NOT_OWNED"] = "You do not have that ninja",
 	["code.DUPLICATE"] = "A ninja can only be in the squad once",
 	["code.BAD_SCROLL"] = "That scroll is not open",
@@ -81,10 +84,11 @@ return {
 	["recruit.next.standard"] = "Next call: standard odds",
 	["recruit.next.oath"] = "Next call: Oath sealed, Epic or better",
 	["recruit.next.legend"] = "Next call: Legend Oath, Legendary",
-	["recruit.rounded"] = "Rounded to 2 places. Total 100.00%",
-	["recruit.rules"] = "Each call that is not Epic or better stamps the Oath Card. Ten stamps seal an Epic or better. The Legend Oath seals a Legendary within 50 calls.",
+	["recruit.rounded"] = "Rounded to 2 places, so equal chances can differ by 0.01. Total 100.00%",
+	["recruit.rules"] = "Each call that is not Epic or better stamps the Oath Card. The tenth call is an Epic or better if the first nine were not. The Legend Oath seals a Legendary within 50 calls.",
 	["recruit.totals"] = "%d new. %d copies. %d stars.",
 	["recruit.noAnswer"] = "No answer. Check your ninjas.",
+	["recruit.lateResult"] = "Your call came back: %s",
 	["squad.locked"] = "Squad is locked for departure",
 	["squad.swapHelp"] = "Tap a squad slot to swap",
 } :: { [string]: string }
