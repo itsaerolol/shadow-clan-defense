@@ -93,6 +93,8 @@ Debug.killAll = hook("killAll")
 Debug.damageGate = hook("damageGate")
 Debug.state = hook("state")
 Debug.finish = hook("finish") -- ends the match now as "Won" or "Lost" (results captures)
+Debug.gateLevel = hook("gateLevel") -- fortifies a gate up to a level (art captures)
+Debug.rebuildGate = hook("rebuildGate") -- finishes a rebuild now
 
 function Debug.timeScale(): number
 	if not ENABLED then

@@ -2,6 +2,7 @@
 -- Works on X and Z only.
 local Config = require(script.Parent.Config)
 local MapData = require(script.Parent.MapData)
+local MapArtData = require(script.Parent.MapArtData)
 local Units = require(script.Parent.Units)
 
 local Placement = {}
@@ -43,7 +44,7 @@ Placement.TEXT = {
 	ON_PATH = "Can't place on the path",
 	ON_PAD = "Can't place on a pad",
 	TOO_CLOSE = "Too close to another unit",
-	BLOCKED = "Can't place there",
+	BLOCKED = "Something is in the way",
 }
 
 -- others: list of Vector3 positions of units already placed.
@@ -68,6 +69,12 @@ function Placement.check(pos: Vector3, others: { Vector3 }): (boolean, string?, 
 	end
 	for _, zone in MapData.noBuild do
 		if (p - xz(zone.pos)).Magnitude < zone.radius then
+			return false, "BLOCKED", Placement.TEXT.BLOCKED
+		end
+	end
+	-- Map dressing: rocks, trees, fence posts (m3-spec 4.2). Keep block + 1 stud away.
+	for _, b in MapArtData.blockers do
+		if (p - Vector2.new(b[1], b[2])).Magnitude < b[3] + 1 then
 			return false, "BLOCKED", Placement.TEXT.BLOCKED
 		end
 	end

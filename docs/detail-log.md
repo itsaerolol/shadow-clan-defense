@@ -45,3 +45,10 @@ All are free Creator Store audio, inserted by id (no Scripts). `src/shared/Sound
 Not found or left for later (id 0): 1 hover (mouse only, tier 3), 33 loading sting (M4), 37 ambience (optional). Rows 20, 28 and 29 ship without their second layer (gong, roar); see `waiting-on-you.md` custom audio.
 
 Rejected on sight: uploads named after other games (ULTRAKILL, Zelda, One Piece, Celeste, Silksong, Final Fantasy, Taiko no Tatsujin, Warhammer "Warlord Titan") and meme uploads.
+
+## 2026-12-12, M3 S5 and S6: Crow Pine Pass art
+
+- **Built:** plateau, 13 patches, cobble path with radius 4 fillets on all 4 bends and a slate edge band, widened ends, 6 chevron sets, a 37-block cliff ring (lower on the camera side), 16 boulders, 3 ledges, 30 pebbles, 8 trees and 4 black pines, 9 fence runs (rail, picket, bamboo, spike), 24 tufts, the clan torii, shrine yard with low wall, shoji hut and 2 stone lanterns, the broken-torii oni portal with rift and shards, and both gates with fortify pieces, rubble and disc pads. All Part-built, no Creator Store assets.
+- **Data:** `src/shared/MapArtData.luau` from `art/studio-world/gen_map_art.py` (seed 3), 107 items and 63 blocker circles. `Placement.check` refuses within block + 1.
+- **Loop:** 8 scored passes, rows in `art/studio-world/LOOP.md`. Final 9/9 and 7/9.
+- **Fixed on the way:** roofs were built as valleys (a WedgePart is full height at +Z), the same mistake on lantern caps and gate base slopes; the spike barricade log stood upright; gate lanterns sat in the doorway.

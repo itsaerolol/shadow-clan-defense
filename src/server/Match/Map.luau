@@ -3,7 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapData = require(ReplicatedStorage.Shared.MapData)
-local Looks_CRIMSON = Color3.fromRGB(186, 36, 46)
+local MapArt = require(script.Parent.MapArt)
 
 local Map = {}
 
@@ -26,29 +26,24 @@ local function groundY(): number
 	return if hit then hit.Position.Y else 0
 end
 
--- A pad tile with a fill square that grows as it is paid.
-local function padTile(parent, name: string, pos: Vector3, color: Color3)
-	local s = Config.PAD_SIZE
-	local tile = block(parent, name, Vector3.new(s, 0.4, s), CFrame.new(pos + Vector3.new(0, 0.2, 0)), color)
-	tile.CanCollide = false
-	local fill = block(tile, "Fill", Vector3.new(0.05, 0.05, 0.05), CFrame.new(pos + Vector3.new(0, 0.43, 0)), Color3.fromRGB(110, 210, 90))
-	fill.CanCollide = false
-	fill.Transparency = 1
-	return tile, fill
-end
-
 local function drawFill(tile: BasePart, fill: BasePart, frac: number, visible: boolean)
 	tile.Transparency = if visible then 0 else 1
+	local rim = tile:FindFirstChild("Rim") :: BasePart?
+	if rim then
+		rim.Transparency = tile.Transparency
+	end
 	local s = Config.PAD_SIZE * 0.92
 	if not visible or frac <= 0 then
 		fill.Transparency = 1
 	else
 		fill.Transparency = 0
-		fill.Size = Vector3.new(s * math.min(frac, 1), 0.05, s * math.min(frac, 1))
+		local d = math.max(0.05, s * math.min(frac, 1))
+		fill.Size = Vector3.new(0.05, d, d)
 	end
 end
 
--- One gate: a wooden wall across the lane, rubble for when it is broken, and its two pads.
+-- One gate (m3-spec 4.3): stone bases, plaster towers, doors, roof, banners, one new piece per
+-- fortify level, rubble for when it is broken, and its two pads.
 -- Returns a view { model, ground, show(g) } for the gate module.
 local function buildGate(folder: Instance, data, path, y: number)
 	local model = Instance.new("Model")
@@ -64,44 +59,38 @@ local function buildGate(folder: Instance, data, path, y: number)
 			dir = ab.Unit
 		end
 	end
-	local wood = Color3.fromRGB(120, 84, 52)
-	local standing = Instance.new("Folder")
-	standing.Name = "Standing"
-	standing.Parent = model
-	local w = MapData.laneWidth + 2
-	local look = CFrame.lookAt(pos, pos + dir)
-	block(standing, "Wall", Vector3.new(w, 7, 1.4), look * CFrame.new(0, 3.5, 0), wood, Enum.Material.WoodPlanks)
-	block(standing, "PostL", Vector3.new(1.4, 9, 1.4), look * CFrame.new(-w / 2, 4.5, 0), Color3.fromRGB(70, 46, 30), Enum.Material.Wood)
-	block(standing, "PostR", Vector3.new(1.4, 9, 1.4), look * CFrame.new(w / 2, 4.5, 0), Color3.fromRGB(70, 46, 30), Enum.Material.Wood)
-	block(standing, "Beam", Vector3.new(w + 3, 1.2, 1.6), look * CFrame.new(0, 9, 0), Looks_CRIMSON, Enum.Material.Wood)
-	local rubble = Instance.new("Folder")
-	rubble.Name = "Rubble"
-	rubble.Parent = model
-	for i, off in { -2.6, -0.8, 1.2, 2.8 } do
-		local r = block(rubble, "Plank" .. i, Vector3.new(2.2, 0.5, 1.1), look * CFrame.new(off, 0.3, (i % 2) * 0.8 - 0.4) * CFrame.Angles(0, math.rad(i * 37), math.rad(i * 9)), wood, Enum.Material.WoodPlanks)
-		r.CanCollide = false
-	end
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.CanCollide = false
-		end
-	end
+	-- The gate faces the oni (back towards the portal), so its front is at -look.LookVector.
+	local look = CFrame.lookAt(pos, pos - dir)
+	local art = MapArt.gate(model, look, data.id == "inner")
 	local fPos = Vector3.new(data.fortifyPad.X, y, data.fortifyPad.Z)
 	local rPos = Vector3.new(data.rebuildPad.X, y, data.rebuildPad.Z)
-	local fTile, fFill = padTile(model, "FortifyPad", fPos, Color3.fromRGB(70, 96, 128))
-	local rTile, rFill = padTile(model, "RebuildPad", rPos, Color3.fromRGB(128, 96, 70))
+	local fTile, fFill = MapArt.pad(model, "FortifyPad", fPos, Color3.fromRGB(206, 52, 40))
+	local rTile, rFill = MapArt.pad(model, "RebuildPad", rPos, Color3.fromRGB(44, 40, 48))
 	fTile:SetAttribute("PadKind", "fortify")
 	rTile:SetAttribute("PadKind", "rebuild")
-	model.PrimaryPart = standing:FindFirstChild("Wall") :: BasePart
+	model.PrimaryPart = art.standing:FindFirstChild("Wall") :: BasePart
 	model.Parent = folder
 
+	-- Remember each standing part's collision so a broken gate can drop it and a rebuild restore it.
+	local collide = {}
+	for _, p in art.standing:GetChildren() do
+		collide[p] = (p :: BasePart).CanCollide
+	end
 	local view = { model = model, ground = y }
 	function view.show(g)
-		for _, part in standing:GetChildren() do
-			(part :: BasePart).Transparency = if g.broken then 1 else 0
+		for _, p in art.standing:GetChildren() do
+			local bp = p :: BasePart
+			local lvl = bp:GetAttribute("FortifyLevel")
+			local shown = not g.broken and (lvl == nil or g.level >= lvl)
+			bp.Transparency = if shown then (if bp.Name == "GateLantern" then 0.2 else 0) else 1
+			bp.CanCollide = shown and collide[p] == true
+			local l = bp:FindFirstChildOfClass("PointLight")
+			if l then
+				l.Enabled = shown
+			end
 		end
-		for _, part in rubble:GetChildren() do
-			(part :: BasePart).Transparency = if g.broken then 0 else 1
+		for _, p in art.rubble:GetChildren() do
+			(p :: BasePart).Transparency = if g.broken then 0 else 1
 		end
 		drawFill(fTile, fFill, g.fortify.paid / math.max(1, g.fortify.cost), not g.broken)
 		drawFill(rTile, rFill, g.rebuild.paid / math.max(1, g.rebuild.cost), g.broken)
@@ -128,22 +117,9 @@ function Map.build()
 		path[i] = Vector3.new(p.X, y, p.Z)
 	end
 
-	local laneColor = Color3.fromRGB(170, 150, 118)
-	for i = 2, #path do
-		local a, b = path[i - 1], path[i]
-		local mid = (a + b) / 2
-		local len = (b - a).Magnitude
-		block(folder, "Lane", Vector3.new(MapData.laneWidth, 0.2, len), CFrame.lookAt(mid, b) + Vector3.new(0, 0.1, 0), laneColor)
-		block(folder, "Corner", Vector3.new(MapData.laneWidth, 0.2, MapData.laneWidth), CFrame.new(a + Vector3.new(0, 0.1, 0)), laneColor)
-	end
-
-	local start, finish = path[1], path[#path]
-	local dirIn = (path[2] - start).Unit
-	block(folder, "Portal", Vector3.new(10, 9, 1.5), CFrame.lookAt(start - dirIn * 2 + Vector3.new(0, 4.5, 0), start + Vector3.new(0, 4.5, 0)), Color3.fromRGB(70, 40, 90))
-	-- Clan Shrine at the end of the lane.
-	local dirOut = (finish - path[#path - 1]).Unit
-	local shrine = block(folder, "Shrine", Vector3.new(10, 8, 6), CFrame.lookAt(finish + dirOut * 4 + Vector3.new(0, 4, 0), finish + dirOut * 5 + Vector3.new(0, 4, 0)), Color3.fromRGB(150, 40, 46), Enum.Material.Wood)
-	block(shrine, "Roof", Vector3.new(14, 1.2, 9), shrine.CFrame * CFrame.new(0, 4.6, 0), Color3.fromRGB(40, 36, 40), Enum.Material.Slate)
+	-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
+	MapArt.applyLighting("map1")
+	local shrine = MapArt.build(folder, path, y)
 
 	local gateFolder = Instance.new("Folder")
 	gateFolder.Name = "Gates"

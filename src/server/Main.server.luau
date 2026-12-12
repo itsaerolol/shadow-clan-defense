@@ -350,6 +350,20 @@ Debug.hooks.startMatch = function()
 end
 Debug.hooks.gotoWave = Waves.gotoWave
 Debug.hooks.finish = Waves.finishNow
+Debug.hooks.gateLevel = function(id: string, level: number)
+	local g = Gates.byId[id]
+	assert(g, `no gate {id}`)
+	while g.level < level do
+		Gates.fortify(g, nil)
+	end
+	return g.level
+end
+Debug.hooks.rebuildGate = function(id: string)
+	local g = Gates.byId[id]
+	assert(g and g.broken, `gate {id} is not broken`)
+	Gates.rebuildDone(g, nil)
+	return g.hp
+end
 Debug.hooks.damageGate = function(id: string, n: number)
 	local g = Gates.byId[id]
 	assert(g, `no gate {id}`)

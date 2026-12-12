@@ -276,6 +276,24 @@ Audit rules added: rows scrolled out of a ScrollingFrame are not on screen (clip
 
 Settings rows: Music and Effects 10-step levels (6 and 8, the real + tap moved Music once the coordinates were right), Reduce motion, Damage numbers, Low detail (on at first run on compact touch), Key hints (Mouse only), Team (co-op only). Values live in `src/client/Prefs.luau` for the session. The "No units deployed" line no longer stays behind from an earlier match. Suite 93 of 93.
 
+### S5 and S6 map art, 2026-12-12
+
+Built as one slice: the gates, pads and shrine had to move to the art build in the same change as the ground.
+
+| Id | Result |
+|---|---|
+| V1 | **9 of 9** on the 7-frame band, **7 of 9** on the grass band (pass 8, `v1-eval-pass8.jpg`). Fails left on the grass band: `hue_chi2` 0.101 (band to 0.062) and `grass_frac` 0.486 (to 0.460). Stopped by rule: 8 scored passes used. Rows in `art/studio-world/LOOP.md` |
+| V2 | rule 1 pass (lum 0.533, dark 0.053, grass under a tree reads 12, 87, 46: blue not lowest-and-under-40). Rule 2 partial: `grass_frac` 0.486 over 0.46, `sky_frac` 0.524 in band. Rule 3 pass: at 160 x 90 the path is one pale ribbon. Rule 4 is S7. Rule 5 pass: Neon only on chevrons, portal rift, lanterns (recipe), `bright_clip` 0.009 |
+| V3 | `art/studio-world/final_compare.jpg` against `v2_0053` and `v2_0403` |
+| V4 | **pass.** 851 map parts (cap 2,500, target 1,800), 305 with `CastShadow` (cap 600), 8 lights (cap 10). Build time 0.08 s |
+| V5 | **pass.** Generator check: kill zone d 50 to 85 keeps 55 / 55 legal spots per side, d 115 to 150 keeps 22 / 73 (need 6). Suite A23 scripted build still legal |
+| V6 | **pass.** `place` on the boulder centre (-64.4, 19.71) returns `BLOCKED` "Something is in the way"; coins unchanged |
+| V7 | **pass.** Suite 93 of 93 (A9, A10, A16 lane tests included) |
+| V11 | **pass.** `v11-gates-l0/l3/l5.jpg`, `v11-gate-broken.jpg`, `v11-gate-rebuilt.jpg`. Each level adds its piece (1 corner plates, 2 double bands, 3 second roof tier, 4 lanterns with lights, 5 gold caps and banner bars); broken shows half bases and planks, no collision; rebuilt restores all |
+| V12 | **pass.** Every value in `LightingData.map1` reads back from Lighting, Atmosphere, Sky, effects and Clouds. `LightingStyle` = Realistic and `PrioritizeLightingQuality` = true: set through `default.project.json` (Rojo writes them) and from the Edit DataModel; a game script cannot set them. Depth of field off in a match |
+
+Hand gap list against the Aether frames (owner's eye is the last gate): their cliffs carry grass caps and moss, ours are bare blocks (MAJOR for the look, not for the scorer); their foliage is darker; our boulders read pale. Ideas logged.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
@@ -283,7 +301,7 @@ Retry `screen_capture` at the start of each visual slice. When it works, do thes
 | Check | From | Why owed |
 |---|---|---|
 | P9 | M3 S0 | top bar inset on a notch phone; S4 |
-| F1, F2, F3, F5 on the art map | M3 S11 | the art map (S5, S6) is not built yet; baseline below |
+| F1, F2, F3, F5 on the art map | M3 S11 | art map built in S5/S6 (851 parts); run with the 7.4 fixes after S9 |
 | Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | needs a capture during a pad payment; S8 |
 | Place sound 130 ms after the flash, T6 flash within 300 ms; the mix by ear (owner) | M3 S10, S3 | timing with S8 effects; ears |
 

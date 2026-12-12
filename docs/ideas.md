@@ -100,3 +100,5 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Publish BossWarnAt / BossWarnId as workspace attributes so late joiners see the boss banner and a Replay cancels it (review L8) | M2 review | new |
 | 2026-12-11 | Cache each oni's world position once per frame and give idle towers a 0.1 s re-scan timer (review L9; measure with `stress` first) | M2 review | new |
 | 2026-12-11 | Move the Studio spawn hook's boss base HP (1600) and name ("Gan") into Oni data (review L7) | M2 review | new |
+| 2026-12-12 | Grass caps and moss strips on the cliff tops (Aether cliffs read green on top; would fix the last gap.py grass-band hue fail and the bare-block look) | M3 S5/S6 loop | new |
+| 2026-12-12 | Darker, more varied boulder tones (two greys plus moss on more of them) so rocks do not read pale next to the cobble path | M3 S5/S6 loop | new |
