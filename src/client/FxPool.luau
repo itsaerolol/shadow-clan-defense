@@ -419,7 +419,9 @@ function FxPool.stats(): { [string]: number }
 	return { debris = debrisAlive, slashes = slashBusy, rings = ringBusy, jobs = #jobs }
 end
 
-RunService.RenderStepped:Connect(function(dt)
+-- Heartbeat, not RenderStepped: RenderStepped stops while the window is minimized, and then no
+-- job ever ends, so pooled parts never come back and every new effect builds more (M3 S13 F5).
+RunService.Heartbeat:Connect(function(dt)
 	clock += dt * FxPool.timeScale
 	local i = 1
 	while i <= #jobs do

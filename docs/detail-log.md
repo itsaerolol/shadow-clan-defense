@@ -80,3 +80,8 @@ Rejected on sight: uploads named after other games (ULTRAKILL, Zelda, One Piece,
 - Oni bars: only the 20 nearest the camera show (bosses always). 60 bars were about a third of the stress draw calls.
 - Oni heads: classic `Head` mesh on a Part instead of the dynamic head, 846 triangles in place of 1,800. Horns, eyes and tusks sit where they did (`docs/testing/m3/s11-oni-classic-heads.jpg`).
 - Stress scene: 1,043 draw calls and 552k triangles before, 760 and 495k after.
+
+## Acceptance (M3 S13, 2026-12-12)
+
+- Effect runners (shuriken and coin arcs, `FxPool` jobs) moved from `RenderStepped` to `Heartbeat`. While the window was minimized, the pools grew with every shot.
+- T15, T16, F5, F7 pass. T19 and T20 pass as a game flow; the real taps wait for the window.

@@ -49,10 +49,11 @@ local function give(part: Part)
 	table.insert(pools[kind], part)
 end
 
--- Arcs in flight, all moved by one RenderStepped connection.
+-- Arcs in flight, all moved by one Heartbeat connection (Heartbeat keeps running while the window
+-- is minimized; RenderStepped does not, and stalled arcs never return their parts).
 local arcs = {} -- { part, a, getB, height, time, t0, done }
 
-RunService.RenderStepped:Connect(function()
+RunService.Heartbeat:Connect(function()
 	if #arcs == 0 then
 		return
 	end

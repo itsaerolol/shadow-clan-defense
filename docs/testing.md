@@ -206,6 +206,26 @@ Server `DevChecks`: `stress oni units seconds` (background, poll `stressReport`)
 
 Note: the stress run starts wave 1, so wave spawns share the 60 cap with the stress spawns (41 stress oni + wave 1 reached 60 alive).
 
+### S13 acceptance, 2026-12-12
+
+Every section 8 id now has a result in this file. The ones run in S13:
+
+| Id | Result |
+|---|---|
+| T15 | **pass.** `character_navigation` onto the Outer fortify pad with 1,000 coins: `Paid` rose and the gate went from level 0 to 2. The bank fell to 0, not by 250: the pad drains the bank while you stand on it (M2 rule), and 1,000 bought two levels plus 400 toward the third. Walked off |
+| T16 | **pass.** `damageGate outer` broke the gate. Walking onto the rebuild pad paid 300 and the gate stood again at 500 HP |
+| T19 | **flow pass, touch owed.** Speed 4, god units, Phone-S. The vote start and every skip went through the real `Vote` handler (`DevChecks debug call`). Two Kaen were placed through the place path. Fortify by walking: level 5 on the first run. **Won after wave 12**, shrine 12 of 20, Output clean. Owed: real taps, because the Studio window was minimized from the middle of S13 (viewport 1 x 1, `user_mouse_input` times out). The upgrade step did not fire in the flow run; upgrade is covered by the suite (`upgradeSell`) |
+| T20 | **flow pass, touch owed.** No units, speed 4: Lost on wave 4. The `Replay` vote (AGAIN) gave Vote, wave 0, shrine 20, with READY on the vote card. Real taps owed for the same reason |
+| F5 | **pass after a fix.** Full match (the T19 flow run): client memory +31 MB (budget 50, cap 100), instances +2.1% (limit 5%). The first run read +7.6%: the effect runners were on `RenderStepped`, which does not fire while the window is minimized (0 a second against 60 for `Heartbeat`). Shuriken and coin arcs never finished, so their parts never came back to the pool and each shot made a new part (1,843 loose Parts, gate-break ghosts left standing). The arc runner and the `FxPool` job runner now run on `Heartbeat` (A74) |
+| F7 | **pass.** The full suite, which carries the M2 A, F and M checks, ran 95 of 95 after the art map, the oni cap, S11 and the `Heartbeat` change. Output clean |
+| P7 | **yes.** The built-in `smoke_main` and `sparkles_main` textures load (seen in every X1 capture) |
+
+M3 acceptance summary: every T, V, X, A, F and P id has a recorded result. Not fully covered:
+
+- T19 and T20 by real touch: the game flow passes; the taps are owed until the window is restored.
+- P4 and P5: real stick rectangles and the tap beside the stick, probes that need real touch.
+- The mix by ear, and a real phone: owner.
+
 ### S11 on the art map: F1, F2, F3, F6, 2026-12-12
 
 `stress 60 28 40`, Phone-S, evaluation camera (focus 5, 0, -30 plus 0, 38, 46, held by a render-step bind), `perf start 30` after 8 s. Empty art map at the same camera: 66 draw calls, 56k triangles, `dtMean` 16.7, `dtP95` 17.9, `dtMax` 18.9 ms.
@@ -407,6 +427,8 @@ Found on the way:
 | The mix by ear | owner (`waiting-on-you.md`) |
 
 ### Visual and geometry checks still owed (M3)
+
+All three rows below are done: F1, F2, F3 and F5 in "S11 on the art map" and "S13 acceptance"; shuriken, coins and sound timing in "Owed visual checks after S9".
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
 

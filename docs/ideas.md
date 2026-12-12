@@ -102,3 +102,5 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | Move the Studio spawn hook's boss base HP (1600) and name ("Gan") into Oni data (review L7) | M2 review | new |
 | 2026-12-12 | Grass caps and moss strips on the cliff tops (Aether cliffs read green on top; would fix the last gap.py grass-band hue fail and the bare-block look) | M3 S5/S6 loop | new |
 | 2026-12-12 | Darker, more varied boulder tones (two greys plus moss on more of them) so rocks do not read pale next to the cobble path | M3 S5/S6 loop | new |
+| 2026-12-12 | Ninja (unit) heads: a classic head with a built-in face decal would save another 50k triangles in the stress scene, at the cost of the dynamic face look; only if a new rig detail tips the 500k cap | M3 S11 | new |
+| 2026-12-12 | `stress` spawns at 4 a second, so its instance rate (154 a second) says nothing about a normal wave; add a `perf` window that starts after the spawner is done | M3 S11 | new |
