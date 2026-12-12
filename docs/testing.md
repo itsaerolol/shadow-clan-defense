@@ -324,6 +324,25 @@ Found on the way:
 - `screen_capture` does not draw `AlwaysOnTop` billboards. The gold number is there (checked by property and by a capture with `AlwaysOnTop` off). Not a game bug.
 - Oni on the client vanished in early death captures. They were not lost: the camera framed the spot after the 0.4 s fade. With linger 20 the dying model stays until the server removes it.
 
+### S9 set pieces and tiers, 2026-12-12
+
+Same method as S8 (`fxScale` slow then freeze, HUD hidden). Gate and shrine rows fired through the bridge (`fx gateHit outer`, `fx shrineHit`) and through the server (`debug gateLevel`, `damageGate`, `rebuildGate`, `spawn boss`). Captures in `art/studio-vfx/`.
+
+| Id | Result |
+|---|---|
+| X1 (S9 rows) | **pass.** `x1-oni-spawn-portal.jpg` (rift light 1.2 to 2.8, puff; idle swirl Rate 8 on), `x1-boss-preview.jpg` (rift pulses to the Fire colour, shards up 1 stud), `x1-boss-arrival.jpg` and `x1-boss-arrival-with-boss.jpg` (ink ring 2 to 30 studs, pale smoke burst, FOV 70 to 66 to 70), `x1-boss-death-slashes.jpg` and `x1-boss-death-burst.jpg` (ink slashes across the body, then fade with embers and the 18 stud ring), `x1-gate-hit.jpg` (vermilion-white flash, splinters, dust; doors shake), `x1-gate-fortify.jpg` (level 4 lanterns pop in white, gold ring), `x1-gate-break.jpg` (doors swing in, dust wall, splinters, rubble shows), `x1-gate-rebuild.jpg` (white flash), `x1-shrine-hit-lanterns.jpg` (paper panels flash; at 9/20 HP both lanterns dark). Chevrons pulse 0.15 to 0.5 over 1.2 s with a 1 stud slide (seen in every map capture). With S8: 20 captures, the 22 of the spec less the two the capture tool cannot show (gold number with `AlwaysOnTop`, aura sparkles at this size) |
+| X3 | **pass.** `bright_clip`: place beam 0.012, place ring 0.000, boss arrival 0.005 and 0.001, boss death slashes 0.008, burst 0.004. All under 0.077 |
+| X5 | **pass.** Four element hits: 40 particles Full, 20 Low; debris 5 then 0; sway moves then still; portal idle Rate 8 then 4. `x5-hits-full.jpg`, `x5-hits-low.jpg` |
+| X6 | **pass.** Boss arrival: FOV 70 to 66 with Reduce motion off, stays 70 with it on. Sway still. Rings fade in place (first frame 6 studs, not 1) |
+| Suite | **95 of 95**, 137.5 s at timeScale 4. Output: only the known 203785492 lines and the expected test refusals |
+
+Found on the way:
+
+- `fxScale` only reached bursts made after it changed; it now retimes the live emitters too (`FxPool.setTimeScale`).
+- The boss death slashes were drawn at the root, inside the body, and hidden. They now sit in front of the body toward the camera and are sized from the bounding box (the boss reports `GetScale` 1).
+- The arrival smoke in the death-puff purple vanished on the dark scorch disc. It is now a paler purple ring pushed outward.
+- The roof ridge tilt on a gate break floated in the air, since the server hides the roof in the same frame. Removed (A67).
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.

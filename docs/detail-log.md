@@ -67,3 +67,10 @@ Rejected on sight: uploads named after other games (ULTRAKILL, Zelda, One Piece,
 - `Fx.client.luau`: four element hits, strong and weak, place flash (beam, ink slash, ring and sparks, unit ring fade in), upgrade, sell, oni death with brute and runner sizes, gold "+N" numbers.
 - Server: oni get `Dying` or `Leaked` and units get `Sold`, then linger (A63). HUD and Deploy skip sold units.
 - Fixed on the way: a pooled Beam drew at its old place until its Attachments were parented before moving; emitters with an empty texture draw nothing; a SurfaceGui ring stroke was clipped by the canvas until the frame was inset by twice its thickness.
+
+## World set pieces (M3 S9, 2026-12-12)
+
+- `FxWorld.client.luau` (new): portal idle swirl (Rate 8, Low 4), spawn light pulse and puff, boss preview (shards rise, rift pulses in the element colour), boss arrival (white flare, ink ring to 30 studs, smoke ring, ember aura, FOV dip unless Reduce motion), shrine hit flash and lanterns that go dark per 25% HP lost, chevron pulse and slide.
+- `Gates.client.luau`: gate hit, break, fortify and rebuild as colour tweens, pooled debris and emitters instead of Highlights and loose Parts.
+- `Fx.client.luau`: boss death with three ink slashes, burst, ring and a large gold number.
+- `FxPool`: `tint` for colour flashes, `setTimeScale`, slash width, rings fade in place with Reduce motion.

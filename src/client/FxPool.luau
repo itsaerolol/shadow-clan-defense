@@ -21,6 +21,7 @@ folder.Parent = workspace
 FxPool.folder = folder
 
 FxPool.timeScale = 1
+FxPool.emitted = 0 -- particles sent by emit(), for the Low detail check (X5)
 FxPool.INK = Color3.fromRGB(16, 16, 22)
 FxPool.effects = {} :: { [string]: (...any) -> () } -- filled by Fx.client; Dev bridge calls them
 
@@ -162,7 +163,19 @@ function FxPool.emit(kind: string, at: CFrame | Vector3, count: number, over: { 
 	end
 	e.TimeScale = FxPool.timeScale
 	e:Emit(count)
+	FxPool.emitted += count
 end
+
+-- Effect speed for captures (dev bridge): also retimes particles already in the air.
+function FxPool.setTimeScale(s: number)
+	FxPool.timeScale = s
+	for _, a in anchors do
+		for _, e in a.em do
+			e.TimeScale = s
+		end
+	end
+end
+FxPool.effects.emit = FxPool.emit
 
 ---------------------------------------------------------------------------
 -- Simple part pools (stars, discs, flecks). Parts wait far below the map.
@@ -256,7 +269,7 @@ for _ = 1, 6 do
 	table.insert(slashes, { beam = b, a0 = a0, a1 = a1 })
 end
 
-function FxPool.slash(center: Vector3, angle: number, color: Color3, duration: number, length: number?)
+function FxPool.slash(center: Vector3, angle: number, color: Color3, duration: number, length: number?, width: number?)
 	local s = table.remove(slashes)
 	if not s then
 		return
@@ -274,6 +287,7 @@ function FxPool.slash(center: Vector3, angle: number, color: Color3, duration: n
 	s.a0.WorldPosition = center - dir * half
 	s.a1.WorldPosition = center + dir * half
 	s.beam.Color = ColorSequence.new(color)
+	s.beam.Width0 = width or 0.9
 	s.beam.Parent = workspace.Terrain
 	FxPool.run(duration, function(k)
 		s.beam.Transparency = NumberSequence.new(k)
@@ -342,6 +356,10 @@ function FxPool.ring(pos: Vector3, d0: number, d1: number, duration: number, col
 	r.stroke.Color = color
 	local strokeFrac = stroke or 0.18
 	local tr0 = t0 or 0
+	-- Reduce motion: rings fade in place at their final size.
+	if FxPool.reduced() then
+		d0 = d1
+	end
 	FxPool.run(duration, function(k)
 		local e = 1 - (1 - k) * (1 - k) -- Quad Out
 		local d = d0 + (d1 - d0) * e
@@ -356,6 +374,41 @@ function FxPool.ring(pos: Vector3, d0: number, d1: number, duration: number, col
 		r.part.CFrame = HIDE
 		ringBusy -= 1
 		table.insert(rings, r)
+	end)
+end
+
+---------------------------------------------------------------------------
+-- Colour flash on map or model parts: lerp each part toward `color` by `peak`, hold to
+-- half time, ease back. Original colours are remembered once, so a flash that starts
+-- during another one still returns to the true colour.
+
+local baseColor: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
+local tinting: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+function FxPool.tint(parts: { BasePart }, color: Color3, duration: number, peak: number?)
+	local amount = peak or 1
+	for _, p in parts do
+		if not baseColor[p] then
+			baseColor[p] = p.Color
+		end
+		tinting[p] = (tinting[p] or 0) + 1
+	end
+	FxPool.run(duration, function(k)
+		local w = (if k < 0.5 then 1 else 1 - (k - 0.5) * 2) * amount
+		for _, p in parts do
+			local c0 = baseColor[p]
+			if c0 and p.Parent then
+				p.Color = c0:Lerp(color, w)
+			end
+		end
+	end, function()
+		for _, p in parts do
+			tinting[p] = (tinting[p] or 1) - 1
+			if tinting[p] <= 0 and baseColor[p] then
+				p.Color = baseColor[p]
+				tinting[p] = nil
+			end
+		end
 	end)
 end
 

@@ -162,8 +162,20 @@ function api.fx(name: string, ...: any)
 	return true
 end
 
+-- pref key value: set a session setting (lowDetail, reduceMotion) as the Settings panel would.
+local Prefs = require(script.Parent.Parent.Prefs)
+function api.pref(key: string, value: any)
+	Prefs.set(key, value)
+	return Prefs.get(key)
+end
+
+-- emitted: particles sent by FxPool.emit so far.
+function api.emitted()
+	return FxPool.emitted
+end
+
 function api.fxScale(s: number)
-	FxPool.timeScale = s
+	FxPool.setTimeScale(s)
 	return FxPool.timeScale
 end
 

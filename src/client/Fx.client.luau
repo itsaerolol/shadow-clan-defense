@@ -245,23 +245,7 @@ remotes.Pay.OnClientEvent:Connect(function(batch)
 	end
 end)
 
--- Shrine hit (an oni leaked): quick red flash on the Clan Shrine.
-remotes.BaseHit.OnClientEvent:Connect(function(_pos: Vector3)
-	local gate = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Shrine")
-	if not gate then
-		return
-	end
-	local h = Instance.new("Highlight")
-	h.FillColor = Color3.fromRGB(255, 60, 60)
-	h.FillTransparency = 0.3
-	h.OutlineTransparency = 1
-	h.Adornee = gate
-	h.Parent = gate
-	TweenService:Create(h, TweenInfo.new(0.35), { FillTransparency = 1 }):Play()
-	task.delay(0.4, function()
-		h:Destroy()
-	end)
-end)
+-- Shrine hit (an oni leaked): FxWorld.client flashes the hut and dims its lanterns.
 
 ---------------------------------------------------------------------------
 -- M3 effects (S8). Colour keys: E = the element colour, E+ = E lerped 50% to white.
@@ -658,9 +642,71 @@ end
 
 local DEATH = { kakeri = 0.7, dozan = 1.6, boss = 1.6 }
 
+-- Boss death: white flash 100 ms, three ink slashes across the body at 0, 120 and 240,
+-- then at 400 a big smoke burst, embers in the element colour and an 18 stud ring, while the
+-- body shrinks and fades. Large gold number. Clear by 1,100 (the server linger).
+local function bossDeathFx(model: Model, root: BasePart)
+	local pos = root.Position
+	local g = onGround(pos)
+	local element = model:GetAttribute("Element") :: string?
+	local parts: { BasePart } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			table.insert(parts, d)
+		end
+	end
+	FxPool.tint(parts, WHITE, 0.1)
+	-- The slashes sit in front of the body toward the camera; at the root they are hidden inside it.
+	-- Sized from the bounding box: the boss's size is built into its parts (GetScale is 1).
+	local box = model:GetExtentsSize()
+	local depth = math.max(box.X, box.Z) * 0.6
+	for i, ang in { 35, -40, 80 } do
+		after((i - 1) * 0.12, function()
+			local cam = workspace.CurrentCamera
+			local toCam = if cam then (cam.CFrame.Position - pos).Unit else Vector3.zAxis
+			FxPool.slash(pos + Vector3.new(0, box.Y * 0.1, 0) + toCam * depth, math.rad(ang), INK, 0.2, box.Y * 0.7, box.Y * 0.075)
+		end)
+	end
+	after(0.4, function()
+		emit("smoke", CFrame.new(pos), 40, {
+			Color = cs(Color3.fromRGB(70, 50, 90), Color3.fromRGB(30, 24, 40)),
+			Size = ns(3, 8, 0),
+			Lifetime = NumberRange.new(0.6, 0.9),
+			Speed = NumberRange.new(5, 10),
+		})
+		emit("ember", CFrame.new(pos + Vector3.new(0, 2, 0)), 30, {
+			Color = cs(Eplus(element), E(element)),
+			Speed = NumberRange.new(12, 22),
+		})
+		FxPool.ring(g, 3, 18, 0.5, INK, 0.05, 0)
+		local start = model:GetPivot()
+		local scale0 = model:GetScale()
+		run(0.4, function(k)
+			if not model.Parent then
+				return
+			end
+			pcall(function()
+				model:ScaleTo(scale0 * (1 - 0.4 * k))
+			end)
+			model:PivotTo(start)
+			for _, p in parts do
+				p.LocalTransparencyModifier = k
+			end
+		end)
+	end)
+	local reward = model:GetAttribute("Reward")
+	if typeof(reward) == "number" and reward > 0 then
+		goldNumber(pos + Vector3.new(0, 6, 0), reward, true)
+	end
+end
+
 local function deathFx(model: Model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
+		return
+	end
+	if model:GetAttribute("Boss") then
+		bossDeathFx(model, root)
 		return
 	end
 	local typeId = model:GetAttribute("Type") :: string?

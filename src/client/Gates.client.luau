@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
+local FxPool = require(script.Parent.FxPool)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local Config = require(ReplicatedStorage.Shared.Config)
 local T = Ui.T
@@ -121,23 +122,6 @@ local function build(model: Model)
 	refresh()
 end
 
-local function flash(id: string, color: Color3, time: number)
-	local v = views[id]
-	if not v then
-		return
-	end
-	local h = Instance.new("Highlight")
-	h.FillColor = color
-	h.FillTransparency = 0.3
-	h.OutlineTransparency = 1
-	h.Adornee = v.model:FindFirstChild("Standing")
-	h.Parent = v.model
-	TweenService:Create(h, TweenInfo.new(time), { FillTransparency = 1 }):Play()
-	task.delay(time + 0.05, function()
-		h:Destroy()
-	end)
-end
-
 -- Bar visibility: below full HP, or the player within Config.GATE_BAR_RADIUS studs. Never on a broken gate.
 RunService.Heartbeat:Connect(function()
 	local char = player.Character
@@ -150,38 +134,278 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
-remotes:WaitForChild("GateHit").OnClientEvent:Connect(function(id)
-	flash(id, Color3.fromRGB(255, 60, 60), 0.3)
-end)
-remotes:WaitForChild("Fortified").OnClientEvent:Connect(function(id)
-	flash(id, Color3.fromRGB(110, 255, 120), 0.6)
-end)
-remotes:WaitForChild("GateRebuilt").OnClientEvent:Connect(function(id)
-	flash(id, Color3.fromRGB(244, 236, 220), 0.6)
-end)
-remotes:WaitForChild("GateBroken").OnClientEvent:Connect(function(id)
-	-- A burst of planks thrown from where the wall stood.
+---------------------------------------------------------------------------
+-- Gate effects (art-direction 4.3). Colour flashes are tweens on the parts, not Highlights.
+
+local run, after, emit = FxPool.run, FxPool.after, FxPool.emit
+local ns, cs = FxPool.ns, FxPool.cs
+local WHITE = Color3.new(1, 1, 1)
+local GOLD = Color3.fromRGB(245, 196, 64)
+local WOOD = Color3.fromRGB(150, 110, 70)
+local DUST = Color3.fromRGB(210, 200, 180)
+
+local function shown(v): { BasePart }
+	local out = {}
+	local standing = v.model:FindFirstChild("Standing")
+	for _, p in (standing and standing:GetChildren() or {}) do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+local function named(v, names: { [string]: boolean }): { BasePart }
+	local out = {}
+	for _, p in shown(v) do
+		if names[p.Name] then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+local function groundAt(v): Vector3
+	return Vector3.new(v.wall.Position.X, workspace:GetAttribute("GroundY") or 0, v.wall.Position.Z)
+end
+
+-- The way into the gate (toward the shrine), flat.
+local function inward(v): Vector3
+	local shrine = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Shrine")
+	local d = if shrine then shrine.Position - v.wall.Position else -v.wall.CFrame.LookVector
+	d = Vector3.new(d.X, 0, d.Z)
+	return if d.Magnitude > 1e-3 then d.Unit else Vector3.zAxis
+end
+
+-- Each door with the bands fixed to it.
+local function doorSets(v): { { door: BasePart, parts: { BasePart } } }
+	local all = shown(v)
+	local sets = {}
+	for _, d in all do
+		if d.Name == "Door" then
+			local parts = { d }
+			for _, b in all do
+				if b.Name == "Band" or b.Name == "Band2" then
+					local o = d.CFrame:PointToObjectSpace(b.Position)
+					if math.abs(o.X) < 0.2 and math.abs(o.Z) < 0.4 then
+						table.insert(parts, b)
+					end
+				end
+			end
+			table.insert(sets, { door = d, parts = parts })
+		end
+	end
+	return sets
+end
+
+-- Gate hit: parts flash vermilion-white 80 ms, 6 splinters, dust from the lintel, doors
+-- shake 2 degrees and back in 120 ms. At most one per gate every 0.25 s.
+local lastHit: { [string]: number } = {}
+local shaking: { [string]: boolean } = {}
+local function gateHit(id: string)
+	local v = views[id]
+	if not v or v.model:GetAttribute("Broken") then
+		return
+	end
+	local now = os.clock()
+	if lastHit[id] and now - lastHit[id] < 0.25 then
+		return
+	end
+	lastHit[id] = now
+	FxPool.tint(shown(v), Color3.fromRGB(255, 196, 180), 0.08, 0.6)
+	local at = v.wall.Position
+	FxPool.debris(at - Vector3.new(0, 2, 0), 6, Vector3.new(0.15, 0.8, 0.15), WOOD, NumberRange.new(8, 14), 0.5)
+	emit("smoke", CFrame.new(at), 5, {
+		Color = cs(DUST),
+		Size = ns(0.8, 2, 0),
+		Acceleration = Vector3.new(0, -10, 0),
+		Speed = NumberRange.new(1, 3),
+	})
+	if shaking[id] or FxPool.reduced() then
+		return
+	end
+	shaking[id] = true
+	local sets = doorSets(v)
+	local saved = {}
+	for _, set in sets do
+		for _, p in set.parts do
+			saved[p] = p.CFrame
+		end
+	end
+	run(0.12, function(k)
+		local a = math.rad(2) * math.sin(k * math.pi)
+		for _, set in sets do
+			local pivot = saved[set.door]
+			local r = pivot * CFrame.Angles(0, a, 0) * pivot:Inverse()
+			for _, p in set.parts do
+				p.CFrame = r * saved[p]
+			end
+		end
+	end, function()
+		for p, cf in saved do
+			p.CFrame = cf
+		end
+		shaking[id] = nil
+	end)
+end
+
+-- Copies of parts the server has just hidden, for the break animation.
+local function ghost(p: BasePart): BasePart
+	local c = p:Clone()
+	for _, ch in c:GetChildren() do
+		ch:Destroy()
+	end
+	c.Transparency = 0
+	c.Anchored = true
+	c.CanCollide = false
+	c.CanQuery = false
+	c.CanTouch = false
+	c.Parent = FxPool.folder
+	return c
+end
+
+-- Gate break: doors swing 70 degrees inward, a big dust wall at 100, banners drop at 300,
+-- 16 splinters. Hold to 900, gone by 1,000. No ridge tilt: the server hides the roof in the
+-- same frame, so a tilting ridge would float (A67).
+local function gateBreak(id: string)
 	local v = views[id]
 	if not v then
 		return
 	end
-	local at = v.wall.Position
-	for i = 1, 8 do
-		local p = Instance.new("Part")
-		p.Size = Vector3.new(1.6, 0.3, 0.6)
-		p.Color = Color3.fromRGB(120, 84, 52)
-		p.Material = Enum.Material.WoodPlanks
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CFrame = CFrame.new(at + Vector3.new(math.random(-3, 3), math.random(0, 4), math.random(-1, 1))) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
-		p.AssemblyLinearVelocity = Vector3.new(math.random(-14, 14), math.random(10, 22), math.random(-14, 14))
-		p.Parent = workspace:FindFirstChild("Fx") or workspace
-		task.delay(1.2 + i * 0.05, function()
-			p:Destroy()
+	local into = inward(v)
+	local copies: { BasePart } = {}
+	-- The server hides the standing parts in the same frame; copy what was visible.
+	local standing = v.model:FindFirstChild("Standing")
+	local level = v.model:GetAttribute("Level") or 0
+	local function wasShown(p: BasePart): boolean
+		local l = p:GetAttribute("FortifyLevel")
+		return l == nil or level >= l
+	end
+	local doors, banners = {}, {}
+	for _, p in (standing and standing:GetChildren() or {}) do
+		if p:IsA("BasePart") and wasShown(p) then
+			if p.Name == "Door" or p.Name == "Band" or p.Name == "Band2" then
+				table.insert(doors, p)
+			elseif p.Name == "Banner" or p.Name == "BannerBar" or p.Name == "GoldBar" then
+				table.insert(banners, p)
+			end
+		end
+	end
+	-- Doors: rotate about each door's outer edge so the inner edge moves toward the shrine.
+	for _, d in doors do
+		if d.Name == "Door" then
+			local c = ghost(d)
+			table.insert(copies, c)
+			local sx = if v.wall.CFrame:PointToObjectSpace(d.Position).X > 0 then 1 else -1
+			local hingeLocal = Vector3.new(sx * d.Size.X / 2, 0, 0)
+			local hinge = d.CFrame * CFrame.new(hingeLocal)
+			local from = d.CFrame
+			-- Pick the swing sign that moves the door centre toward the shrine.
+			local sign = 1
+			local test = (hinge * CFrame.Angles(0, math.rad(30), 0) * hinge:Inverse() * from).Position
+			if (test - from.Position):Dot(into) < 0 then
+				sign = -1
+			end
+			run(0.3, function(k)
+				local e = 1 - (1 - k) ^ 3
+				c.CFrame = hinge * CFrame.Angles(0, math.rad(70) * sign * e, 0) * hinge:Inverse() * from
+			end)
+		end
+	end
+	for _, b in banners do
+		local c = ghost(b)
+		table.insert(copies, c)
+		local from = b.CFrame
+		after(0.3, function()
+			run(0.5, function(k)
+				c.CFrame = from * CFrame.new(0, -3.5 * k * k, 0) * CFrame.Angles(math.rad(25) * k, 0, 0)
+			end)
 		end)
 	end
-end)
+	local at = v.wall.Position
+	FxPool.debris(at - Vector3.new(0, 1, 0), 16, Vector3.new(0.15, 0.8, 0.15), WOOD, NumberRange.new(12, 20), 0.8)
+	after(0.1, function()
+		emit("smoke", CFrame.new(groundAt(v) + Vector3.new(0, 2, 0)), 35, {
+			Color = cs(DUST, Color3.fromRGB(150, 140, 125)),
+			Size = ns(4, 9, 0),
+			Lifetime = NumberRange.new(1.0, 1.6),
+			Speed = NumberRange.new(4, 10),
+			Transparency = ns(0.3, 1),
+		})
+	end)
+	after(0.9, function()
+		run(0.1, function(k)
+			for _, c in copies do
+				c.Transparency = k
+			end
+		end, function()
+			for _, c in copies do
+				c:Destroy()
+			end
+		end)
+	end)
+end
+
+-- Fortify: gold ring 3 to 12 studs, then the new level's pieces pop from 0.6 in 200 ms
+-- (Back Out) with a white flash, and 8 gold sparks.
+local function fortify(id: string)
+	local v = views[id]
+	if not v then
+		return
+	end
+	local g = groundAt(v)
+	FxPool.ring(g, 3, 12, 0.5, GOLD, 0.08, 0)
+	local level = v.model:GetAttribute("Level") or 0
+	after(0.1, function()
+		local pieces = {}
+		for _, p in shown(v) do
+			if p:GetAttribute("FortifyLevel") == level then
+				table.insert(pieces, p)
+			end
+		end
+		local sizes = {}
+		for i, p in pieces do
+			sizes[i] = p.Size
+		end
+		FxPool.tint(pieces, WHITE, 0.2)
+		if not FxPool.reduced() then
+			run(0.2, function(k)
+				local c1, c3 = 1.70158, 2.70158
+				local e = 1 + c3 * (k - 1) ^ 3 + c1 * (k - 1) ^ 2 -- Back Out
+				for i, p in pieces do
+					p.Size = sizes[i] * (0.6 + 0.4 * e)
+				end
+			end, function()
+				for i, p in pieces do
+					p.Size = sizes[i]
+				end
+			end)
+		end
+		emit("gold", CFrame.new(v.wall.Position + Vector3.new(0, 2, 0)), 8, { Speed = NumberRange.new(10), Lifetime = NumberRange.new(0.4) })
+	end)
+end
+
+-- Rebuild: the gate stands again with a white flash, a dust puff and a pale ring.
+local function rebuild(id: string)
+	local v = views[id]
+	if not v then
+		return
+	end
+	FxPool.tint(shown(v), WHITE, 0.3, 0.8)
+	local g = groundAt(v)
+	FxPool.ring(g, 3, 12, 0.5, Color3.fromRGB(244, 236, 220), 0.08, 0)
+	emit("smoke", CFrame.new(g + Vector3.new(0, 1, 0)), 10, { Color = cs(DUST), Size = ns(2, 4, 0) })
+end
+
+remotes:WaitForChild("GateHit").OnClientEvent:Connect(gateHit)
+remotes:WaitForChild("Fortified").OnClientEvent:Connect(fortify)
+remotes:WaitForChild("GateRebuilt").OnClientEvent:Connect(rebuild)
+remotes:WaitForChild("GateBroken").OnClientEvent:Connect(gateBreak)
+
+FxPool.effects.gateHit = gateHit
+FxPool.effects.gateBreak = gateBreak
+FxPool.effects.fortify = fortify
+FxPool.effects.rebuild = rebuild
 
 local function watch(match: Instance)
 	local folder = match:WaitForChild("Gates")
