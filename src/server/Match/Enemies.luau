@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Oni = require(ReplicatedStorage.Shared.Oni)
+local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rig = require(script.Parent.Parent.Core.Rig)
 
@@ -110,13 +111,17 @@ function Enemies.spawn(spec)
 		task.wait()
 	end
 	nextId += 1
+	-- Difficulty (m4-spec 5.3, 7.6): HP (bosses too) and speed factors at spawn.
+	local diff = Difficulties.get(workspace:GetAttribute("Difficulty")) or Difficulties.byId.normal
+	local hp = math.max(1, math.floor(spec.hp * diff.hp + 0.5))
 	local e = {
 		id = nextId,
 		def = def,
 		type = spec.type,
 		element = spec.element,
-		hp = spec.hp,
-		maxHp = spec.hp,
+		hp = hp,
+		maxHp = hp,
+		speedFactor = diff.speed,
 		reward = spec.reward or def.reward,
 		leak = spec.leak or def.leak,
 		boss = def.boss == true,
@@ -236,7 +241,7 @@ function Enemies.slowed(e): boolean
 end
 
 function Enemies.speed(e): number
-	local s = e.def.speed
+	local s = e.def.speed * (e.speedFactor or 1)
 	if e.slowUntil > Enemies.time then
 		return s * (1 - e.slow)
 	end

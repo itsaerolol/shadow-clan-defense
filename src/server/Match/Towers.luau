@@ -8,6 +8,7 @@ local Looks = require(ReplicatedStorage.Shared.Looks)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Elements = require(ReplicatedStorage.Shared.Elements)
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
@@ -133,12 +134,25 @@ local function inHotbar(id: string): boolean
 	return table.find(Config.HOTBAR, id) ~= nil
 end
 
+-- M4 (m4-spec 7.6): who may place what. Returns { [unitId] = { uid, level } } from the player's
+-- saved squad, false when a player has no profile yet, or nil for a bot (bots use Config.HOTBAR).
+-- Set by Match/Progression.
+Towers.loadoutOf = function(_p: Instance): any
+	return nil
+end
+Towers.onSold = function(_t) end -- M4: the sold unit's damage still counts for its XP
+
 -- Request handlers. Each returns ok, code?, detail?, text? (see Guard).
 function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	local unit = Units.get(unitId)
-	if not unit or not inHotbar(unitId) then
+	local lo = Towers.loadoutOf(p)
+	if lo == false then
+		return false, "NO_PROFILE", "profile not loaded"
+	end
+	if not unit or (lo and not lo[unitId]) or (not lo and not inHotbar(unitId)) then
 		return false, "UNKNOWN_UNIT", `unit {unitId}`
 	end
+	local slot = lo and lo[unitId]
 	pos = Vector3.new(pos.X, ground, pos.Z)
 	facing = facing % (2 * math.pi)
 	local ok, code, text = Placement.check(pos, positions())
@@ -168,6 +182,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	model:SetAttribute("UnitId", unitId)
 	model:SetAttribute("Element", unit.element)
 	model:SetAttribute("Owner", Roster.userId(p))
+	model:SetAttribute("OwnerLevel", if slot then slot.level else 1)
 	model.Parent = folder
 	Rig.animate(model)
 
@@ -182,6 +197,8 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 		target = 1,
 		spent = unit.cost,
 		damage = 0,
+		uid = slot and slot.uid, -- the saved unit this came from (XP goes to it)
+		ownerLevel = if slot then slot.level else 1, -- saved Level: damage x Progress.levelFactor
 	}
 	table.insert(Towers.list, t)
 	sync(t)
@@ -243,6 +260,7 @@ function Towers.sell(p: Instance, id: number)
 		model:Destroy()
 	end)
 	table.remove(Towers.list, table.find(Towers.list, t))
+	Towers.onSold(t)
 	p:SetAttribute("UnitCount", owned(p))
 	return true
 end
@@ -287,7 +305,7 @@ local pending = {} -- hits in flight: { at, t, target, stats, aim }
 local clock = 0
 
 local function hitOne(t, e, stats): number
-	local amount = Elements.damage(stats.damage, t.unit.element, e.element)
+	local amount = Elements.damage(stats.damage * Progress.levelFactor(t.ownerLevel), t.unit.element, e.element)
 	if Debug.god then
 		amount *= 100
 	end

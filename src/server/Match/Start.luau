@@ -406,6 +406,10 @@ Debug.hooks.state = function()
 	}
 end
 
+local Progression = require(Match.Progression) -- M4: saved squad, levels, rewards (m4-spec 7.5, 7.6)
+Progression.start()
+Debug.hooks.progression = Progression
+
 Dev.attach({ map = map, handlers = handlers, waves = Waves })
 Waves.reset()
 

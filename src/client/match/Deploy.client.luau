@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
 local Ui = require(script.Parent.Parent.Core.Ui)
 
@@ -190,14 +191,15 @@ for i = 1, Config.HOTBAR_SLOTS do
 		local disc = Ui.elementDisc(card, unit.element, 26, { Name = "Element", Position = UDim2.fromOffset(4, 4), ZIndex = 3 })
 		local discScale = Ui.new("UIScale", { Parent = disc })
 		-- 13 du text: 11.4 px at the smallest regular s (0.88, touch tablets). Text floor 11 px.
+		-- Saved Level from the Loadout payload (m4-spec 7.4, 7.6): "Level 7". 58 du fits "Level 25".
 		local tag = Ui.new("Frame", {
-			Size = UDim2.fromOffset(36, 16),
+			Size = UDim2.fromOffset(58, 16),
 			Position = UDim2.fromOffset(33, 9),
 			BackgroundColor3 = Ui.INK,
 			Parent = card,
 		})
 		Ui.corner(tag, 6)
-		Ui.text(tag, { Size = UDim2.fromScale(1, 1), Text = "Lv.1", TextSize = 13, NoStroke = true })
+		Ui.text(tag, { Name = "Level", Size = UDim2.fromScale(1, 1), Text = "Level 1", TextSize = 13, NoStroke = true })
 		local rarityText = Ui.text(card, {
 			Size = UDim2.new(1, -8, 0, 12),
 			Position = UDim2.new(0, 6, 1, -52),
@@ -610,7 +612,7 @@ end
 
 local levelRow = Ui.new("Frame", { Size = UDim2.fromOffset(272, 26), BackgroundColor3 = Ui.INK, Parent = right })
 Ui.corner(levelRow, 6)
-Ui.text(levelRow, { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(10, 0), Text = "LEVEL", Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
+Ui.text(levelRow, { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(10, 0), Text = "TIER", Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
 local vLevel = Ui.text(levelRow, { Size = UDim2.new(0.5, -10, 1, 0), Position = UDim2.fromScale(0.5, 0), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, RichText = true })
 local vDamage = row(32, "Damage", Color3.fromRGB(190, 40, 50), Color3.fromRGB(110, 20, 30))
 local vRange = row(62, "Range", Color3.fromRGB(190, 160, 30), Color3.fromRGB(110, 90, 10))
@@ -755,8 +757,10 @@ local function refreshPanel()
 	end
 	pCount.Text = `{n}/{unit.cap}`
 
-	vLevel.Text = if nxt then `Lv.{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">Lv.{level + 1}</font>` else `Lv.{level} (max)`
-	vDamage.Text = stat(cur.damage, nxt and nxt.damage)
+	-- In-match upgrade is a Tier; the saved Level scales damage (m4-spec 7.4, 7.6).
+	vLevel.Text = if nxt then `{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{level + 1}</font>` else `{level} (max)`
+	local lf = Progress.levelFactor(selected:GetAttribute("OwnerLevel"))
+	vDamage.Text = stat(Progress.round(cur.damage * lf), nxt and Progress.round(nxt.damage * lf))
 	vRange.Text = stat(cur.range, nxt and nxt.range)
 	vCooldown.Text = stat(cur.cooldown, nxt and nxt.cooldown) .. "s"
 	vTotal.Text = `Spent {selected:GetAttribute("Spent") or 0}`
@@ -1070,6 +1074,25 @@ task.spawn(function()
 end)
 
 refreshCards()
+
+-- The saved squad (m4-spec 7.6). In M4 the squad is the four starters in Config.HOTBAR order
+-- (no roster editing until M5, A88): the cards keep their units and take the saved Level.
+local loadoutLevels: { [string]: number } = {}
+remotes:WaitForChild("Loadout").OnClientEvent:Connect(function(slots)
+	table.clear(loadoutLevels)
+	for _, s in slots do
+		if type(s) == "table" and s.unitId ~= "" then
+			loadoutLevels[s.unitId] = s.level
+		end
+	end
+	for _, c in cards do
+		local lv = loadoutLevels[c.unit.id]
+		local label = c.tag:FindFirstChild("Level") :: TextLabel?
+		if label then
+			label.Text = `Level {lv or 1}`
+		end
+	end
+end)
 
 -- Studio only: lets Studio MCP checks open the manage panel and the range preview without a mouse.
 if RunService:IsStudio() then

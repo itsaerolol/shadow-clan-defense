@@ -1871,6 +1871,13 @@ end
 Checks.line = line
 Checks.player = player
 Checks.api = api
+Checks.helpers = {
+	state = state, waitFor = waitFor, realTime = realTime, towerFor = towerFor, newest = newest,
+	watchHits = watchHits, LANE3 = LANE3, team = team, spots = spots, coins = coins, SPOT = SPOT,
+	clearBots = function()
+		clearBots()
+	end,
+}
 function Checks.extend(mod)
 	for k, fn in mod.api or {} do
 		api[k] = fn

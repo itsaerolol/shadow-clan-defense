@@ -1,0 +1,190 @@
+-- The match side of saved progress (m4-spec 7.5, 7.6): the squad from the player's own profile
+-- (never the ticket), saved Level on placed units, rewards at match end and on early leave,
+-- a checkpoint save after each grant, and the MatchResult payload.
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Core = script.Parent.Parent.Core
+local Save = require(Core.Save)
+local Rewards = require(Core.Rewards)
+local Remotes = require(Core.Remotes)
+local Roster = require(script.Parent.Roster)
+local Towers = require(script.Parent.Towers)
+local Waves = require(script.Parent.Waves)
+
+local Progression = {}
+
+local Loadout = Remotes.event("Loadout") -- ({ { uid, unitId, level } } x 5)
+local MatchResult = Remotes.event("MatchResult") -- (payload, 7.5)
+local Toast = Remotes.event("Toast")
+
+local cur = {
+	id = "",
+	sold = {} :: { [number]: { [string]: number } }, -- [userId][uid] = damage of sold units
+	team = {} :: { number }, -- user ids when wave 1 started (friend bonus)
+	granted = {} :: { [number]: boolean },
+	started = os.clock(),
+}
+Progression.current = cur
+Progression.last = {} :: { [number]: any } -- [userId] = last MatchResult (checks read it)
+
+-- { [unitId] = { uid, level } } for a player, false with no profile, nil for a bot.
+function Progression.loadoutOf(entry: Instance): any
+	if not entry:IsA("Player") then
+		return nil
+	end
+	local prof = Save.of(entry)
+	if not prof then
+		return false
+	end
+	local map = {}
+	for _, uid in prof.data.loadout.slots do
+		local u = uid ~= "" and prof.data.units.owned[uid]
+		if u and not map[u.id] then
+			map[u.id] = { uid = uid, level = u.level }
+		end
+	end
+	return map
+end
+
+function Progression.sendLoadout(p: Player)
+	local prof = Save.of(p)
+	if not prof then
+		return
+	end
+	local out = {}
+	for i, uid in prof.data.loadout.slots do
+		local u = uid ~= "" and prof.data.units.owned[uid]
+		out[i] = if u then { uid = uid, unitId = u.id, level = u.level } else { uid = "", unitId = "", level = 0 }
+	end
+	Loadout:FireClient(p, out)
+end
+
+function Progression.newMatch()
+	cur.id = HttpService:GenerateGUID(false)
+	table.clear(cur.sold)
+	table.clear(cur.team)
+	table.clear(cur.granted)
+	cur.started = os.clock()
+	workspace:SetAttribute("MatchId", cur.id)
+	if workspace:GetAttribute("Difficulty") == nil then
+		workspace:SetAttribute("Difficulty", "normal")
+	end
+	if workspace:GetAttribute("MapId") == nil then
+		workspace:SetAttribute("MapId", "crow_pine_pass")
+	end
+end
+
+-- Damage per saved unit for a player: units still standing plus sold ones.
+local function placedFor(userId: number): { [string]: number }
+	local out = table.clone(cur.sold[userId] or {})
+	for _, t in Towers.list do
+		if t.ownerId == userId and t.uid then
+			out[t.uid] = (out[t.uid] or 0) + (t.damage or 0)
+		end
+	end
+	return out
+end
+
+-- Grants one player's reward from the server's own match state. won: the match result, or
+-- false for an early leave (loss rates for the waves cleared so far).
+function Progression.grant(entry: Instance, won: boolean, playtime: number?)
+	local uid = Save.userIdOf(entry)
+	if cur.granted[uid] then
+		return nil, "granted"
+	end
+	local prof = Save.of(entry)
+	if not prof then
+		return nil, "no profile"
+	end
+	local team = if #cur.team > 0 then cur.team else { uid }
+	local friends = if table.find(team, uid) then Rewards.countFriends(uid, team) else 0
+	local result, why = Rewards.grant(prof.data, {
+		matchId = cur.id,
+		mapId = workspace:GetAttribute("MapId"),
+		difficultyId = workspace:GetAttribute("Difficulty"),
+		wavesCleared = Waves.cleared,
+		waveMax = workspace:GetAttribute("WaveMax"),
+		won = won,
+		friends = friends,
+		placed = placedFor(uid),
+		playtime = playtime or workspace:GetAttribute("Playtime") or (os.clock() - cur.started),
+		kills = nil,
+	})
+	cur.granted[uid] = true
+	if not result then
+		return nil, why
+	end
+	Save.main:touch(prof)
+	Save.main:enqueue(prof, "checkpoint") -- 6.4: a crash after the results screen costs nothing
+	Progression.last[uid] = result
+	if entry:IsA("Player") then
+		MatchResult:FireClient(entry, result)
+		if result.clan.levelAfter > result.clan.levelBefore then
+			Toast:FireClient(entry, "reward", string.format(Strings["clan.levelUp"], result.clan.levelAfter))
+		end
+	end
+	return result
+end
+
+function Progression.finish(result: string)
+	local won = result == "Won"
+	for _, e in table.clone(Roster.list) do
+		if e:IsA("Player") then
+			Progression.grant(e, won)
+		end
+	end
+end
+
+function Progression.start()
+	Towers.loadoutOf = Progression.loadoutOf
+	Towers.onSold = function(t)
+		if t.uid then
+			cur.sold[t.ownerId] = cur.sold[t.ownerId] or {}
+			cur.sold[t.ownerId][t.uid] = (cur.sold[t.ownerId][t.uid] or 0) + (t.damage or 0)
+		end
+	end
+	local prevReset = Waves.onReset
+	Waves.onReset = function()
+		prevReset()
+		Progression.newMatch()
+	end
+	local prevWave = Waves.onWaveStart
+	Waves.onWaveStart = function(w)
+		prevWave(w)
+		if w == 1 then
+			table.clear(cur.team)
+			for _, e in Roster.list do
+				table.insert(cur.team, Roster.userId(e))
+			end
+		end
+	end
+	Waves.onFinished = Progression.finish
+	-- Leaving mid-match (7.1): loss-rate reward for the waves cleared, before the release write.
+	table.insert(Save.beforeRelease, function(_profile, entry)
+		local st = Waves.state()
+		if Roster.has(entry) and (st == "Wave" or st == "Break") then
+			Progression.grant(entry, false)
+		end
+	end)
+	-- The hotbar follows the saved squad once the profile is in.
+	local function watch(p: Player)
+		p:GetAttributeChangedSignal("ProfileReady"):Connect(function()
+			if p:GetAttribute("ProfileReady") then
+				Progression.sendLoadout(p)
+			end
+		end)
+		if p:GetAttribute("ProfileReady") then
+			Progression.sendLoadout(p)
+		end
+	end
+	local Players = game:GetService("Players")
+	Players.PlayerAdded:Connect(watch)
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	Progression.newMatch()
+end
+
+return Progression

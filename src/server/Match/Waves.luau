@@ -20,6 +20,8 @@ Waves.onBossWarn = function(_boss, _element: string, _spawnsAt: number) end
 Waves.onBossSpawned = function(_e) end
 Waves.onBonus = function(_wave: number, _paid: { [Instance]: number }) end
 Waves.onReset = function() end
+Waves.onFinished = function(_result: string) end -- M4: rewards (Match/Progression)
+Waves.cleared = 0 -- waves whose bonus was paid this match (m4-spec 7.1 wavesCleared)
 Waves.timeScale = function(): number
 	return 1
 end
@@ -157,6 +159,7 @@ local function payBonus()
 		return
 	end
 	bonusPaid = true
+	Waves.cleared += 1
 	local amount = WaveData[wave].bonus
 	if amount > 0 then
 		Waves.onBonus(wave, Economy.award("bonus", amount))
@@ -218,8 +221,12 @@ local function finish(result: string)
 	syncTimer()
 	queue = {}
 	set("Playtime", math.floor(clock - matchStart))
+	if result == "Won" then
+		Waves.cleared = #WaveData -- the last wave is cleared by winning; its bonus is not paid
+	end
 	setState(result)
 	Waves.onSkipWindow(false)
+	Waves.onFinished(result)
 end
 
 -- Studio tests: end the match now ("Won" or "Lost"), to look at the results screen.
@@ -249,6 +256,7 @@ function Waves.reset()
 	Waves.capWaits = 0
 	wave = 0
 	bonusPaid = false
+	Waves.cleared = 0
 	matchStart = clock
 	set("Wave", 0)
 	set("WaveMax", #WaveData)

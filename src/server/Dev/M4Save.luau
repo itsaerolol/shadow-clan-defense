@@ -94,12 +94,22 @@ function checks.save()
 	local main = Save.main
 	local p = me()
 
-	-- P1 first join.
+	-- P1 first join: a fresh test entry (the local player has earned rewards by now).
+	local entry1 = Instance.new("Folder")
+	entry1.Name = "P1Entry"
+	entry1:SetAttribute("UserId", fakeId())
+	entry1.Parent = game:GetService("ServerStorage")
+	local prof1 = main:join(entry1)
+	local env1 = prof1 and Store:dump(prof1.key)
+	local d1 = prof1 and prof1.data
+	table.insert(out, line(d1 ~= nil and d1.wallet.koban == 200 and d1.units.owned.u4.level == 1 and d1.loadout.slots[1] == "u1" and entry1:GetAttribute("ProfileReady") == true and env1.v == 1 and env1.lock and env1.lock.id == prof1.lockId,
+		"save/P1 first join", d1 and `koban {d1.wallet.koban}, ready {entry1:GetAttribute("ProfileReady")}, v {env1 and env1.v}, our lock {env1 and env1.lock and env1.lock.id == prof1.lockId}` or "no profile"))
+	if prof1 then
+		main:leave(entry1)
+	end
+	entry1:Destroy()
 	local prof = p and Save.of(p)
 	local env = prof and Store:dump(prof.key)
-	local d = prof and prof.data
-	table.insert(out, line(d ~= nil and d.wallet.koban == 200 and d.units.owned.u4.level == 1 and d.loadout.slots[1] == "u1" and p:GetAttribute("ProfileReady") == true and env.v == 1 and env.lock and env.lock.id == prof.lockId,
-		"save/P1 first join", d and `koban {d.wallet.koban}, ready {p:GetAttribute("ProfileReady")}, v {env and env.v}, our lock {env and env.lock and env.lock.id == prof.lockId}` or "no profile"))
 
 	-- P2, P3 save, release on leave, reload.
 	if prof then
@@ -114,7 +124,6 @@ function checks.save()
 		table.insert(out, line(now ~= nil and now.data.wallet.koban == 777 and now.data.ledger.matches[1] == "m-check" and now.lockId ~= oldLock and env2.n > oldN,
 			"save/P2 save and reload", `koban {now and now.data.wallet.koban}, new lock {now and now.lockId ~= oldLock}, n {oldN} -> {env2 and env2.n}`))
 		if now then
-			now.data.wallet.koban = 200
 			now.data.ledger.matches = {}
 			main:touch(now)
 		end
