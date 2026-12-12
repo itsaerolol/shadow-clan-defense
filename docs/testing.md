@@ -447,6 +447,13 @@ Done 2026-12-11 after the owner restored the window (captures in `testing/m3/`):
 - **Phone-S before S1** (`phone-s-*.jpg`): the M2 HUD is too big for 667 x 375; the wave banner overlaps the wave line. That is the S1 to S4 work.
 - **Frame baseline, gray map, Studio PC, Phone-S:** empty match dtMean 16.7 ms, p95 19.8, max 27 (60 fps, vsync). `stress 60 28 40`: client dtMean 20.4, p95 39.3, max 116; server heartbeat mean 6.3, max 19.8 (with the window rendering; 1.5 and 4.2 while minimized, so the minimized F6 pass does not stand). Over the PC guard and over 1.5 x the empty baseline on p95 and max. Studio runs server, client and editor in one process; the 7.4 fixes are applied after the art map, then F1, F2 and F6 are run again.
 
+### M5 harness notes, 2026-12-12
+
+- **Viewport 1 x 1: no tweens.** While the Play window reads `ViewportSize` 1, 1, the client fires Heartbeat but not RenderStepped, and TweenService does not advance (a 0.3 s tween on a NumberValue and on a Frame stayed at 0 after 0.6 s). `task.delay` beats run on time. So reveal beats (seal, tag, end card, skip, Reduced Motion) are checked by time; tweened values (colour fade, unroll, slam scale, Spend count) are owed to a capture with a real viewport. Code that must end on a true value sets it on a Heartbeat timer as well (the koban pill).
+- **Forced sizes in the client.** `execute_luau` gets its own copy of `Layout`, so forcing 667 x 375 must run inside the HUD: `DevLobby ninjasDev {"view","667x375"}` (and `nil` to clear). Touch sizes are read as du x `Ui.scale()`.
+- **Mixed-key tables over a remote.** A client `LoadoutSet` with a string key next to the array arrives with the string key dropped by the engine, so it is accepted as the plain array (A128).
+- **m4match/H2** failed once on the first full run after a Play start (S7) and has passed on every run since (S8, S9, S10 full suites 291/291). Watched, not fixed.
+
 ## 4. Results
 
 ### 2026-12-12, M4 acceptance (m4-spec 12), after S14

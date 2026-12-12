@@ -22,13 +22,14 @@ local function clock(s: number): string
 	return string.format("%02d:%02d:%02d", s // 3600, (s % 3600) // 60, s % 60)
 end
 
-function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet: any)
+function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet: any, RevealModule: any)
 	local T = Ui.T.color
 	local B = Ui.T.button
 	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local panel = {}
-	local st = { state = nil :: any, offset = 0, busy = false, token = 0, lastNext = "" }
+	-- holdPity, holdNext, holdKoban: what the Oath Card and pill show until the reveal's beats.
+	local st = { state = nil :: any, offset = 0, busy = false, token = 0, lastNext = "", holdPity = nil :: any, holdNext = nil :: string?, holdKoban = nil :: number? }
 	local odds = OddsSheet.build(Ui, scene)
 	panel.odds = odds
 
@@ -112,8 +113,6 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	Ui.text(firstTag, { Size = UDim2.fromScale(1, 1), Text = Strings["recruit.firstTag"], Font = Ui.DISPLAY, TextSize = 13, ZIndex = 6 })
 	local why = Ui.text(sheet, { Name = "Why", Text = "", TextSize = 13, TextColor3 = T.RED, TextXAlignment = Enum.TextXAlignment.Right })
 
-	-- Plain result cards until the reveal (S10) takes over: panel.reveal(data, count).
-	local results = Ui.new("Frame", { Name = "Results", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, Visible = false, ZIndex = 20, Parent = sheet })
 
 	-- ── Helpers ───────────────────────────────────────────────────────────────
 	local function koban(): number
@@ -213,14 +212,14 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	end
 
 	local function renderOath(state: any)
-		local p = state and state.pity or { oath = 0, legend = 0 }
+		local p = st.holdPity or (state and state.pity) or { oath = 0, legend = 0 }
 		for i, s in stamps do
 			local on = i <= p.oath
 			s.frame.BackgroundColor3 = if on then T.SEAL else T.PANEL_HI
 			s.stroke.Color = if on then T.PAPER else T.LINE
 		end
 		oathCount.Text = `{p.oath} / {Recruit.OATH_SIZE}`
-		local nextT = state and state.next or "standard"
+		local nextT = st.holdNext or (state and state.next) or "standard"
 		oathText.Text = if nextT == "oath" then "Next call: EPIC or better" elseif nextT == "legend" then "Next call: LEGENDARY" else Strings["recruit.oath"]
 		legendFill.Size = UDim2.fromScale(math.clamp(p.legend / Recruit.LEGEND_SIZE, 0, 1), 1)
 		legendText.Text = string.format(Strings["recruit.legendOath"], p.legend)
@@ -250,7 +249,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	end
 
 	local function render()
-		kobanText.Text = tostring(koban())
+		kobanText.Text = tostring(st.holdKoban or koban())
 		renderScroll(st.state)
 		renderPool(st.state)
 		renderOath(st.state)
@@ -280,34 +279,44 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	end
 
 	-- ── Calls ─────────────────────────────────────────────────────────────────
-	local function plainReveal(data: any, count: number)
-		for _, c in results:GetChildren() do
-			if c:IsA("GuiObject") then
-				c:Destroy()
-			end
+	-- The pill counts down with the Spend easing when the strip unrolls (ui-system 2.14).
+	local spendValue = Instance.new("NumberValue")
+	spendValue.Changed:Connect(function(v)
+		kobanText.Text = tostring(math.floor(v + 0.5))
+	end)
+	function panel.spendKoban()
+		local from = st.holdKoban
+		if not from then
+			return
 		end
-		local row = Ui.new("Frame", { Size = UDim2.fromOffset(5 * 150, 200), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), BackgroundTransparency = 1, ZIndex = 21, Parent = results })
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), Parent = row })
-		for i, r in data.results do
-			local u = Units.get(r.unitId)
-			local c = Ui.new("Frame", { Name = `Result{i}`, Size = UDim2.fromOffset(140, 190), BackgroundColor3 = T.PAPER, ZIndex = 21, LayoutOrder = i, Parent = row })
-			Ui.corner(c, 8)
-			Ui.stroke(c, Ui.RARITY[r.rarity], 3, true)
-			Ui.text(c, { Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 120), Text = u and u.name or r.unitId, Font = Ui.DISPLAY, TextSize = 18, TextColor3 = T.INK, NoStroke = true, ZIndex = 22 })
-			local tag = if r.kind == "new" then "NEW" elseif r.kind == "koban" then `+{r.koban} koban` elseif r.kind == "star" then "STAR!" else "COPY +1"
-			Ui.text(c, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 148), Text = tag, Font = Ui.DISPLAY, TextSize = 16, TextColor3 = T.SEAL, NoStroke = true, ZIndex = 22 })
-			if u then
-				Ui.portrait(c, u.id, { Size = UDim2.new(1, -8, 0, 110), Position = UDim2.fromOffset(4, 6), ZIndex = 22 })
-			end
+		st.holdKoban = nil
+		local to = koban()
+		if Ui.reducedMotion() then
+			kobanText.Text = tostring(to)
+			return
 		end
-		local ret = Ui.button(results, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(180, 56), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), TextSize = 20, ZIndex = 22 })
-		ret.Activated:Connect(function()
-			results.Visible = false
+		spendValue.Value = from
+		TweenService:Create(spendValue, TweenInfo.new(0.23, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Value = to }):Play()
+		-- The pill ends on the true balance even when the tween is cut short.
+		task.delay(0.3, function()
+			if not st.holdKoban then
+				kobanText.Text = tostring(koban())
+			end
 		end)
-		results.Visible = true
-		local _ = count
 	end
-	panel.reveal = plainReveal -- replaced by RecruitReveal (S10)
+	-- The reveal's stamp beat (or its close): the Oath Card shows the new pity.
+	function panel.releaseHeld()
+		panel.spendKoban()
+		if st.holdPity then
+			st.holdPity, st.holdNext = nil, nil
+			renderOath(st.state)
+		end
+	end
+	local reveal = RevealModule.build(Ui, ProfileView, scene, panel)
+	panel.revealer = reveal
+	function panel.reveal(data: any, count: number)
+		reveal.play(data, count)
+	end
 
 	function panel.call(count: number)
 		local state = st.state
@@ -337,6 +346,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			end
 			st.busy = false
 			if ok and type(data) == "table" then
+				st.holdPity, st.holdNext, st.holdKoban = state.pity, state.next, state.koban
 				setState(data.state)
 				panel.lastReply = data
 				panel.reveal(data, count)
@@ -392,7 +402,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	end)
 	player:GetAttributeChangedSignal("Koban"):Connect(function()
 		if sheet.Visible then
-			kobanText.Text = tostring(koban())
+			kobanText.Text = tostring(st.holdKoban or koban())
 			renderButtons()
 		end
 	end)
@@ -494,7 +504,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	function panel.close()
 		backdrop.Visible = false
 		sheet.Visible = false
-		results.Visible = false
+		reveal.close()
 		odds.close()
 	end
 	function panel.isOpen(): boolean
@@ -541,7 +551,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			timer = timer.Text, koban = kobanText.Text, call1 = call1.Text, call1Kind = call1:GetAttribute("Kind"), call5 = call5.Text, call5Kind = call5:GetAttribute("Kind"),
 			why = why.Text, firstTag = firstTag.Visible, oathCount = oathCount.Text, oathText = oathText.Text, legend = legendText.Text, stamped = stamped,
 			featured = sName.Text, flavour = sFlavour.Text, epic = sEpic.Text, owned = sOwned.Visible and sOwnedText.Text or nil, featuredMinis = feats,
-			scrollId = st.state and st.state.scrollId, next = st.state and st.state.next, busy = st.busy, results = results.Visible,
+			scrollId = st.state and st.state.scrollId, next = st.state and st.state.next, busy = st.busy, results = reveal.isOpen(),
 			small = small, worstPx = math.floor(worst * 10) / 10, scale = s, compact = Ui.compact(),
 		}
 	end

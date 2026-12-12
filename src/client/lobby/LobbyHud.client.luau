@@ -13,6 +13,7 @@ local Belt = require(UIFolder:WaitForChild("Belt"))
 local Ninjas = require(UIFolder:WaitForChild("panels"):WaitForChild("Ninjas"))
 local RecruitPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Recruit"))
 local OddsSheet = require(UIFolder:WaitForChild("panels"):WaitForChild("OddsSheet"))
+local RecruitReveal = require(UIFolder:WaitForChild("panels"):WaitForChild("RecruitReveal"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -161,7 +162,7 @@ end)
 local ninjas = Ninjas.build(Ui, ProfileView, SCENE)
 Ui.panels = Ui.panels or {}
 Ui.panels.ninjas = ninjas -- the Mission screen's CHANGE opens it too
-local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet)
+local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet, RecruitReveal)
 Ui.panels.recruit = recruit -- the Ninjas panel's RECRUIT opens it
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
 local tiles = {}
@@ -316,6 +317,24 @@ if RunService:IsStudio() then
 				return ninjas.snapshot()
 			elseif kind == "close" then
 				recruit.close()
+			elseif kind == "reveal" then
+				return recruit.revealer.snapshot()
+			elseif kind == "skip" then
+				recruit.revealer.skip()
+				return recruit.revealer.snapshot()
+			elseif kind == "revealButton" then -- "return" | "add" | "ninjas" | "again"
+				local r = recruit.revealer
+				if a == "add" then
+					r.addToSquad()
+				elseif a == "return" then
+					r.close()
+				end
+				return r.snapshot()
+			elseif kind == "reduce" then
+				Ui.prefs.reduceMotion = a
+			elseif kind == "rawResult" then
+				local reply = recruit.lastReply
+				return reply and reply.results
 			elseif kind == "badge" then
 				for _, t in tiles do
 					if t.id == "recruit" then
