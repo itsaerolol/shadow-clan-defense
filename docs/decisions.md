@@ -173,3 +173,7 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | A36 | Compact vote button is 150 x 56 du (card 150 x 106), not 150 x 50 | Auto | 50 du is 43 px on the Entry phone (s 0.857); 56 du keeps 44 px down to s 0.8 |
 | 2026-12-11 | A37 | Hotbar level tag reads `Lv.1` at 13 du and the rarity word is 13 du (were `Level 1` 12 and 11) | Auto | on a touch tablet (s 0.88) they fell to 10.6 and 9.7 px, under the 11 px floor; `Lv.1` is the manage panel's form and fits beside the key cap |
 | 2026-12-11 | A38 | Phone-N is `iphone_XR` and Entry is `samsung_galaxy_a06` from the simulator list | Auto | spec 8.1 says first preset with a cutout and first entry phone |
+| 2026-12-11 | A39 | `TouchTapInWorld` positions are treated as viewport pixels and the GUI inset is taken off before use | Auto | measured in Studio: a tap that activated a hotbar card reported a y inside the card only in viewport space |
+| 2026-12-11 | A40 | PLACE labels live in `Placement.SHORT` in `src/shared/Placement.luau`, not a new `Strings.luau` | Auto | the refusal codes and their long texts are already there; one table per code |
+| 2026-12-11 | A41 | PLACE stays tappable when the spot is bad and answers with the refusal toast | Auto | T7 expects a toast on a tap with 0 coins; a dead button would say nothing |
+| 2026-12-11 | A42 | The stick mode is set only by `StarterPlayer.DevTouchMovementMode` | Auto | a LocalScript gets 'Insufficient permissions' setting it on the player |

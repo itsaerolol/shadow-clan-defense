@@ -241,16 +241,37 @@ Devices: Phone-S (667 x 375), Phone-N = `iphone_XR` (896 x 414, first preset wit
 
 Compact set: wave pill, shrine bar and timer in the top bar strip (503 px wide on Phone-S, so the strip wins over the y 4 fallback), vote card on the right edge, hotbar 64 du cards with portrait, element and cost, cash 130 x 28, bank list hidden, boss bar at y 4 with the name inside. Regular set keeps the M2 look, now scaled by s (1.5 at 1080p). Billboards (oni bars, gate bars, pad labels) carry a UIScale of s; pad labels `MaxDistance` 90. Hit numbers capped at 8 compact, 12 regular.
 
+### S3 touch placing and selection, 2026-12-11
+
+Real input: `user_mouse_input` clicks arrive as `Touch` on Phone-S. Its x, y are viewport minus 38 px on Phone-S and minus 58 on Desk-HD (Studio's own offset). **`TouchTapInWorld` reports viewport pixels (top inset included)**; the handler takes the inset off before the reserve test and the ray.
+
+| Id | Result |
+|---|---|
+| T3 | **pass.** Real tap on card 1: ghost exactly on the ground point under (50%, 42%). PLACE 116 x 50 px and CANCEL 50 x 50 px visible, no key caps, no world menu, card lifted, vote card hidden (`t3-t5-phone-placing-on-path.jpg`) |
+| T4 | **pass.** Real tap on a legal ground point: ghost within 0.2 studs, PLACE reads PLACE, ring white |
+| T5 | **pass.** World taps: lane centre "ON THE PATH", pad "ON A PAD", (-4, 29) "BLOCKED", 1 stud from a unit "TOO CLOSE", ring red each time. The no-build centre (-10, 29) is on the lane, so it reads ON THE PATH |
+| T6 | **pass.** Real tap on PLACE: one Soyo at the tapped point, coins 500 to 200, placing ended. The flash inside 300 ms is owed to S8 (the capture landed under the wave banner) |
+| T7 | **pass.** 0 coins, PLACE reads NO COINS; a real tap leaves the ghost where it was, toast "Short on coins", no unit |
+| T8 | **pass.** CANCEL ends placing; card then the same card ends it too. No ghost, coins unchanged |
+| T9 | **pass.** Real tap inside the left reserve (viewport 60, 258) while placing: ghost did not move |
+| T11 | **pass.** World tap 30 px beside a unit opens its panel; 60 px beside it closes the panel |
+| T17 | **pass.** Press and hold card 2 for 0.6 s: stat card (damage, range, cooldown, matchups) and range ring; release hides both; no ghost (`t17-long-press.jpg`) |
+| T18 | **pass.** Desk-HD while placing: Mouse shows key caps and the hint strip, Touch hides them and shows PLACE and CANCEL, auto returns to Mouse. No errors |
+| T21 | **pass.** Desk-HD real mouse: card click, ghost follows the cursor, click places Kaen (coins 500 to 250); click on the lane refuses with a toast; click on the unit opens its panel |
+| T10, T13, T14 | with S4 (compact manage panel) |
+
+Suite 93 of 93 after S3.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
 
 | Check | From | Why owed |
 |---|---|---|
-| P4 Tablet, P5, P9 | M3 S0 | Tablet device and a real touch tap; S3 |
+| P9 | M3 S0 | top bar inset on a notch phone; S4 |
 | F1, F2, F3, F5 on the art map | M3 S11 | the art map (S5, S6) is not built yet; baseline below |
 | Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | needs a capture during a pad payment; S8 |
-| Place sound 130 ms after the flash; the mix by ear (owner) | M3 S10 | timing with S8 effects; ears |
+| Place sound 130 ms after the flash, T6 flash within 300 ms; the mix by ear (owner) | M3 S10, S3 | timing with S8 effects; ears |
 
 Done 2026-12-11 after the owner restored the window (captures in `testing/m3/`):
 
