@@ -493,6 +493,31 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 - **Mixed-key tables over a remote.** A client `LoadoutSet` with a string key next to the array arrives with the string key dropped by the engine, so it is accepted as the plain array (A128).
 - **m4match/H2** failed once on the first full run after a Play start (S7) and has passed on every run since (S8, S9, S10 full suites 291/291). Watched, not fixed.
 
+## 3d. UI v2: motion, surfaces, art kit (branch v1-ui-motion)
+
+Not run in Studio yet. Build check only (all three `rojo build`).
+
+Server (`datamodel_type = "Server"`, match or default place):
+
+```lua
+return game.ServerStorage.DevChecks:Invoke("run", "v1motion")
+```
+
+Expect 10 lines, all pass: 7 presets, driver lands, retarget is smooth, reduce motion fades only.
+
+Then look at the Output window: no errors from `Motion`, `Spring`, `Ui`, `LobbyHud`, `Hud`, `Deploy`, `Settings`.
+
+Captures (1920 x 1080 and 667 x 375):
+
+1. Lobby HUD with the belt: DEPLOY has gloss, white text and a sweep about every 4 s.
+2. Settings open: lacquer plate, slate header plaque with seal, seal close. ON and OFF text is white. The plaque is not clipped at 667 x 375.
+3. Match vote card with READY. Then capture again during WAITING (steel).
+4. Results card: the seal close at top right, AGAIN with gloss.
+5. Recruit, Ninjas and Mission panels: buttons keep their text and fit (their code is unchanged).
+6. UiAudit on lobby, match HUD, Settings and results: no new `small`, `clipped`, `offSafe` or `overlap`.
+
+Feel (by hand): belt tile, hotbar card and any button press down and spring back; koban counts up with a coin stamp after a match; the vote card drops away; the zone prompt and clan tip rise in. Turn Reduce motion on: fades only, no sweep.
+
 ## 4. Results
 
 ### 2026-12-12, M5 review fixes (`reviews/m5-review.md`, `design/m5-balance-call.md`)
