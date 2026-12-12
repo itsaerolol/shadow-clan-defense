@@ -26,7 +26,7 @@ do
 			v = probe.AbsoluteSize
 		end
 	end
-	if UserInputService.TouchEnabled and math.min(v.X, v.Y) < 500 then
+	if UserInputService.TouchEnabled and math.min(v.X, v.Y) < require(game:GetService("ReplicatedStorage").Shared.Config).UI.compactBelow then
 		values.lowDetail = true
 	end
 end

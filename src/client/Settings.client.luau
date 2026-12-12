@@ -28,7 +28,7 @@ end)
 -- ── System button ──────────────────────────────────────────────────────────
 local sysBtn = Ui.new("TextButton", {
 	Name = "SystemButton",
-	Size = UDim2.fromOffset(52, 52),
+	Size = UDim2.fromOffset(56, 56),
 	BackgroundColor3 = Ui.INK,
 	BackgroundTransparency = 0.25,
 	Text = "",
@@ -45,11 +45,11 @@ end
 local function layoutSys()
 	if Ui.compact() then
 		sysBtn.Parent = Ui.layer("Topbar")
-		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(52, 52), Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0)
+		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(56, 56), Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0)
 	else
 		sysBtn.Parent = Ui.layer("Hud")
-		-- 52 du keeps 44 px at the Tablet scale (0.88); 46 was 40 px (T1).
-		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(52, 52), Vector2.new(1, 0), UDim2.new(1, -12, 0, 8)
+		-- 56 du keeps 44 px down to the lowest compact s 0.8 (review M5); 46 was 40 px on Tablet (T1).
+		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(56, 56), Vector2.new(1, 0), UDim2.new(1, -12, 0, 8)
 	end
 end
 Ui.onLayout(layoutSys)
@@ -79,7 +79,7 @@ local sheet = Ui.new("Frame", {
 Ui.corner(sheet, 14)
 Ui.stroke(sheet, Ui.LINE, 2, true)
 local title = Ui.text(sheet, { Text = "SETTINGS", Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(18, 8), TextXAlignment = Enum.TextXAlignment.Left })
-local closeSeal = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), TextSize = 22 })
+local closeSeal = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), TextSize = 22 })
 closeSeal:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
 
 local list = Ui.new("ScrollingFrame", {
@@ -97,7 +97,7 @@ Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.La
 local rows = {} -- every row frame, so the height can follow the layout
 local order = 0
 local function rowHeight(): number
-	return if Ui.compact() then 56 else 64
+	return if Ui.compact() then 62 else 66
 end
 
 local function header(text: string)
@@ -115,11 +115,11 @@ local function row(label: string): Frame
 	return r
 end
 
--- 10 step level: [-] ten pips [+]. Buttons 52 du keep 44 px at the lowest compact s.
+-- 10 step level: [-] ten pips [+]. Buttons 56 du keep 44 px at the lowest compact s (0.8).
 local function level(r: Frame, key: string)
-	local holder = Ui.new("Frame", { Name = "Level", Size = UDim2.fromOffset(262, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), BackgroundTransparency = 1, Parent = r })
-	local minus = Ui.button(holder, "-", T.button.steel and T.button.steel[1] or Ui.GREY, T.button.steel and T.button.steel[2] or Ui.GREY, { Name = "Minus", Size = UDim2.fromOffset(52, 52), TextSize = 28 })
-	local plus = Ui.button(holder, "+", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Plus", Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), TextSize = 28 })
+	local holder = Ui.new("Frame", { Name = "Level", Size = UDim2.fromOffset(262, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), BackgroundTransparency = 1, Parent = r })
+	local minus = Ui.button(holder, "-", T.button.steel and T.button.steel[1] or Ui.GREY, T.button.steel and T.button.steel[2] or Ui.GREY, { Name = "Minus", Size = UDim2.fromOffset(56, 56), TextSize = 28 })
+	local plus = Ui.button(holder, "+", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Plus", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), TextSize = 28 })
 	local pips = {}
 	for i = 1, 10 do
 		pips[i] = Ui.new("Frame", { Size = UDim2.fromOffset(11, 22), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 60 + (i - 1) * 14.4, 0.5, 0), BackgroundColor3 = Ui.WHITE, Parent = holder })
@@ -143,7 +143,7 @@ local function level(r: Frame, key: string)
 end
 
 local function toggle(r: Frame, key: string, read: (() -> boolean)?)
-	local b = Ui.button(r, "", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Toggle", Size = UDim2.fromOffset(96, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 20 })
+	local b = Ui.button(r, "", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Toggle", Size = UDim2.fromOffset(96, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 20 })
 	local function value(): boolean
 		if read then
 			return read()

@@ -2,7 +2,6 @@
 -- Wave banner: brush banner 520 x 64 at 24% of the screen height, "WAVE 5" plus the element
 -- marks of that wave's oni. Sweeps in from the left (0.22 s), holds 1.2 s, leaves right (0.18 s).
 -- The last wave reads "LAST WAVE" on a seal-red fill. Never blocks input.
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -11,11 +10,9 @@ local WaveData = require(ReplicatedStorage.Shared.Waves)
 local T = Ui.T
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
+-- The session setting or the Roblox setting (m3 review M3): one source, Ui.reducedMotion.
 local function reduced(): boolean
-	local ok, v = pcall(function()
-		return GuiService.ReducedMotionEnabled
-	end)
-	return ok and v == true
+	return Ui.reducedMotion()
 end
 
 local holder = Ui.new("Frame", {

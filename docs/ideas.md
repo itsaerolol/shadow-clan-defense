@@ -104,3 +104,6 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-12 | Darker, more varied boulder tones (two greys plus moss on more of them) so rocks do not read pale next to the cobble path | M3 S5/S6 loop | new |
 | 2026-12-12 | Ninja (unit) heads: a classic head with a built-in face decal would save another 50k triangles in the stress scene, at the cost of the dynamic face look; only if a new rig detail tips the 500k cap | M3 S11 | new |
 | 2026-12-12 | `stress` spawns at 4 a second, so its instance rate (154 a second) says nothing about a normal wave; add a `perf` window that starts after the spawner is done | M3 S11 | new |
+| 2026-12-12 | Hit stars face the camera from Heartbeat, one frame behind an orbiting camera; a `BindToRenderStep` for the facing only, if anyone notices (review L3, accepted for now) | M3 review | new |
+| 2026-12-12 | Give each pooled emitter anchor a fixed offset instead of moving it, if R5 ever shows a burst at the wrong oni when more than 8 fire in one frame (review L9; not seen in Studio) | M3 review | new |
+| 2026-12-12 | R1 placement parity grid (client `Placement.check` against the server over `Config.PLACE.bounds`): both call the same function today, so it only guards a future split | M3 review | new |

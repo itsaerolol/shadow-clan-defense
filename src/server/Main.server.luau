@@ -8,6 +8,7 @@ local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 local Match = script.Parent.Match
 local Map = require(Match.Map)
 local Enemies = require(Match.Enemies)
+local HitBatch = require(Match.HitBatch)
 local Economy = require(Match.Economy)
 local Towers = require(Match.Towers)
 local Roster = require(Match.Roster)
@@ -77,7 +78,8 @@ local function toastAll(kind: string, text: string)
 	Toast:FireAllClients(kind, text)
 end
 
--- Damage numbers go out in batches, at most HITS_PER_SECOND times a second.
+-- Damage numbers go out in batches, at most HITS_PER_SECOND times a second, and at most
+-- Config.FX_BATCH.maxHits entries a batch (m3 review M1): strong hits first, then the newest.
 local hitBatch = {}
 Enemies.onHit = function(pos, amount, matchup, element, oniId)
 	table.insert(hitBatch, { pos, amount, matchup, element or "", oniId or 0 })
@@ -88,7 +90,7 @@ task.spawn(function()
 		if #hitBatch > 0 then
 			local batch = hitBatch
 			hitBatch = {}
-			Hits:FireAllClients(batch)
+			Hits:FireAllClients(HitBatch.trim(batch))
 		end
 	end
 end)

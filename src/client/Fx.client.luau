@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Config = require(ReplicatedStorage.Shared.Config)
 local Ui = require(script.Parent.Ui)
 
 local FxPool = require(script.Parent.FxPool)
@@ -120,15 +121,74 @@ local function rootPos(p: Player?): Vector3?
 end
 
 -- Damage numbers (ui-system 2.9): size and colour by matchup. Pop in ~130 ms, float up, fade, gone at ~0.9 s.
--- Strong hits are large and gold, normal white, weak small and muted. At most MAX_NUMBERS on screen.
-local MAX_NUMBERS = 12
+-- Strong hits are large and gold, normal white, weak small and muted. At most Ui.maxHitNumbers() on
+-- screen (Config.PERF.hitNumbers). The numbers are a fixed pool of slots driven by one FxPool job each:
+-- no Part, BillboardGui or Tween is made per hit (m3 review M1).
 local STYLE = {
 	strong = { size = 26, color = Color3.fromRGB(255, 196, 48), font = Enum.Font.LuckiestGuy, w = 110 },
 	normal = { size = 20, color = Color3.new(1, 1, 1), font = Enum.Font.LuckiestGuy, w = 90 },
 	weak = { size = 15, color = Color3.fromRGB(200, 200, 210), font = Enum.Font.LuckiestGuy, w = 70 },
 }
-local live = {}
-local recent = {} -- [oniId] = { at, label, total }
+local HIDE_NUMBER = CFrame.new(0, -500, 0)
+type Slot = {
+	a: Part,
+	g: BillboardGui,
+	t: TextLabel,
+	stroke: UIStroke,
+	scale: UIScale,
+	marks: { [string]: GuiObject },
+	token: number,
+	busy: boolean,
+	born: number,
+}
+local slots: { Slot } = {}
+local recent = {} -- [oniId] = { at, slot, token, total }
+
+local function newSlot(): Slot
+	local a = anchor(Vector3.zero)
+	a.CFrame = HIDE_NUMBER
+	local g = Instance.new("BillboardGui")
+	g.Name = "HitNumber"
+	g.AlwaysOnTop = true
+	g.LightInfluence = 0
+	g.Adornee = a
+	g.Enabled = false
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Parent = g
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(12, 12, 16)
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Parent = t
+	local scale = Instance.new("UIScale")
+	scale.Parent = t
+	g.Parent = a
+	return { a = a, g = g, t = t, stroke = stroke, scale = scale, marks = {}, token = 0, busy = false, born = 0 }
+end
+
+-- A free slot, a new one while under the cap, or the oldest busy one.
+local function takeSlot(): Slot
+	local max = Ui.maxHitNumbers()
+	local busy, oldest = 0, nil
+	for i, sl in slots do
+		if i > max then
+			break
+		end
+		if not sl.busy then
+			return sl
+		end
+		busy += 1
+		if not oldest or sl.born < oldest.born then
+			oldest = sl
+		end
+	end
+	if #slots < max then
+		local sl = newSlot()
+		table.insert(slots, sl)
+		return sl
+	end
+	return oldest :: Slot
+end
 
 local Prefs = require(script.Parent.Prefs)
 local function number(pos: Vector3, amount: number, matchup: string, element: string?, oniId: number?)
@@ -137,34 +197,43 @@ local function number(pos: Vector3, amount: number, matchup: string, element: st
 	end
 	-- Extra hits on the same oni within 0.1 s merge into one number.
 	local r = oniId and oniId ~= 0 and recent[oniId]
-	if r and os.clock() - r.at <= 0.1 and r.label.Parent then
+	if r and os.clock() - r.at <= 0.1 and r.slot.token == r.token then
 		r.total += amount
-		r.label.Text = tostring(r.total)
+		r.slot.t.Text = tostring(r.total)
 		return
 	end
-	while #live > 0 and #live >= math.min(MAX_NUMBERS, Ui.maxHitNumbers()) do
-		local old = table.remove(live, 1)
-		if old then
-			old:Destroy()
-		end
-	end
 	local st = STYLE[matchup] or STYLE.normal
-	local a = anchor(pos + Vector3.new(math.random(-6, 6) / 10, 0, 0))
-	table.insert(live, a)
-	local g = Instance.new("BillboardGui")
-	g.Name = "HitNumber"
-	g.Size = UDim2.fromOffset(st.w, st.size * 1.6)
-	g.AlwaysOnTop = true
-	g.LightInfluence = 0
-	g.Adornee = a
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Font = st.font
-	t.TextSize = st.size
-	t.TextColor3 = st.color
-	t.Text = tostring(amount)
-	t.Parent = g
+	local sl = takeSlot()
+	sl.token += 1
+	local token = sl.token
+	sl.busy = true
+	sl.born = os.clock()
+	local start = CFrame.new(pos + Vector3.new(math.random(-6, 6) / 10, 0, 0))
+	sl.a.CFrame = start
+	sl.g.Size = UDim2.fromOffset(st.w, st.size * 1.6)
+	sl.t.Font = st.font
+	sl.t.TextSize = st.size
+	sl.t.TextColor3 = st.color
+	sl.t.TextTransparency = 0
+	sl.t.Text = tostring(amount)
+	sl.t.Size = UDim2.fromScale(1, 1)
+	sl.stroke.Thickness = if st.size >= 26 then 3 elseif st.size >= 18 then 2.5 else 1.6
+	sl.stroke.Transparency = 0
+	sl.scale.Scale = 0
+	for _, m in sl.marks do
+		m.Visible = false
+	end
+	if matchup == "strong" and element and Ui.T.element[element] then
+		-- The attacker's element mark beside a strong hit (one per element per slot, made once).
+		sl.t.Size = UDim2.new(1, -16, 1, 0)
+		local m = sl.marks[element]
+		if not m then
+			m = Ui.mark(sl.g, element, 14, Ui.T.element[element].bright, { Position = UDim2.new(1, -16, 0.5, -7) })
+			sl.marks[element] = m
+		end
+		m.Visible = true
+	end
+	sl.g.Enabled = true
 	if oniId and oniId ~= 0 then
 		-- Drop stale merge entries so the table stays small over a long match.
 		for id, old in recent do
@@ -172,41 +241,37 @@ local function number(pos: Vector3, amount: number, matchup: string, element: st
 				recent[id] = nil
 			end
 		end
-		recent[oniId] = { at = os.clock(), label = t, total = amount }
+		recent[oniId] = { at = os.clock(), slot = sl, token = token, total = amount }
 	end
-	if matchup == "strong" and element and Ui.T.element[element] then
-		-- The attacker's element mark beside a strong hit.
-		t.Size = UDim2.new(1, -16, 1, 0)
-		Ui.mark(g, element, 14, Ui.T.element[element].bright, { Position = UDim2.new(1, -16, 0.5, -7) })
-	end
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(12, 12, 16)
-	stroke.Thickness = if st.size >= 26 then 3 elseif st.size >= 18 then 2.5 else 1.6
-	stroke.LineJoinMode = Enum.LineJoinMode.Round
-	stroke.Parent = t
-	local scale = Instance.new("UIScale")
-	scale.Scale = 0
-	scale.Parent = t
-	g.Parent = a
-	TweenService:Create(scale, TweenInfo.new(0.13, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	TweenService:Create(a, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = a.CFrame + Vector3.new(0, 2, 0) }):Play()
-	task.delay(0.6, function()
-		TweenService:Create(t, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-		TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-	end)
-	task.delay(0.95, function()
-		local i = table.find(live, a)
-		if i then
-			table.remove(live, i)
+	-- 0 to 0.13 s pop (Back out), 0 to 0.9 s rise 2 studs (Quad out), 0.6 to 0.9 s fade, gone at 0.95 s.
+	FxPool.run(0.95, function(k)
+		if sl.token ~= token then
+			return
 		end
-		a:Destroy()
+		local s = k * 0.95
+		sl.scale.Scale = TweenService:GetValue(math.min(1, s / 0.13), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		sl.a.CFrame = start + Vector3.new(0, 2 * TweenService:GetValue(math.min(1, s / 0.9), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), 0)
+		local fade = math.clamp((s - 0.6) / 0.3, 0, 1)
+		sl.t.TextTransparency = fade
+		sl.stroke.Transparency = fade
+	end, function()
+		if sl.token ~= token then
+			return
+		end
+		sl.busy = false
+		sl.g.Enabled = false
+		sl.a.CFrame = HIDE_NUMBER
 	end)
 end
 
 local hitEffect -- defined with the M3 effects below
 remotes.Hits.OnClientEvent:Connect(function(batch)
-	for _, h in batch do
-		number(h[1], h[2], h[3], h[4], h[5])
+	-- Only the last few entries can show a number before the cap recycles them, so only those try.
+	local first = math.max(1, #batch - Ui.maxHitNumbers() + 1)
+	for i, h in batch do
+		if i >= first then
+			number(h[1], h[2], h[3], h[4], h[5])
+		end
 		hitEffect(h[1], h[4], h[3])
 	end
 end)
@@ -326,7 +391,7 @@ local function hitAllowed(): boolean
 	while hitTimes[1] and now - hitTimes[1] > 0.5 do
 		table.remove(hitTimes, 1)
 	end
-	if #hitTimes >= (if FxPool.low() then 6 else 12) then
+	if #hitTimes >= (if FxPool.low() then Config.PERF.hitEffects.low else Config.PERF.hitEffects.full) then
 		return false
 	end
 	table.insert(hitTimes, now)
@@ -406,34 +471,69 @@ hitEffect = function(pos: Vector3, element: string?, matchup: string?)
 end
 
 -- Gold "+N" that rises 2 studs and fades over 0.5 s (D7: no ground coins).
+-- Gold reward numbers: a pool of Config.PERF.goldNumbers slots (m3 review M2), oldest reused.
+type GoldSlot = { a: Part, t: TextLabel, stroke: UIStroke, g: BillboardGui, token: number, busy: boolean, born: number }
+local goldSlots: { GoldSlot } = {}
+local function goldSlot(): GoldSlot
+	local oldest
+	for _, sl in goldSlots do
+		if not sl.busy then
+			return sl
+		end
+		if not oldest or sl.born < oldest.born then
+			oldest = sl
+		end
+	end
+	if #goldSlots < Config.PERF.goldNumbers then
+		local a = anchor(Vector3.zero)
+		local g = Instance.new("BillboardGui")
+		g.AlwaysOnTop = true
+		g.LightInfluence = 0
+		g.Adornee = a
+		g.Enabled = false
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.LuckiestGuy
+		t.TextColor3 = GOLD
+		t.Parent = g
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(12, 12, 16)
+		stroke.Thickness = 2.5
+		stroke.Parent = t
+		g.Parent = a
+		local sl = { a = a, t = t, stroke = stroke, g = g, token = 0, busy = false, born = 0 }
+		table.insert(goldSlots, sl)
+		return sl
+	end
+	return oldest
+end
+
 local function goldNumber(pos: Vector3, n: number, big: boolean?)
-	local a = anchor(pos)
+	local sl = goldSlot()
+	sl.token += 1
+	local token = sl.token
+	sl.busy, sl.born = true, os.clock()
 	local size = if big then 30 else 22
-	local g = Instance.new("BillboardGui")
-	g.Size = UDim2.fromOffset(120, size * 1.6)
-	g.AlwaysOnTop = true
-	g.LightInfluence = 0
-	g.Adornee = a
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.LuckiestGuy
-	t.TextSize = size
-	t.TextColor3 = GOLD
-	t.Text = "+" .. tostring(n)
-	t.Parent = g
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(12, 12, 16)
-	stroke.Thickness = 2.5
-	stroke.Parent = t
-	g.Parent = a
+	sl.g.Size = UDim2.fromOffset(120, size * 1.6)
+	sl.t.TextSize = size
+	sl.t.Text = "+" .. tostring(n)
+	sl.g.Enabled = true
 	run(0.5, function(k)
-		a.CFrame = CFrame.new(pos + Vector3.new(0, 2 * (1 - (1 - k) ^ 2), 0))
+		if sl.token ~= token then
+			return
+		end
+		sl.a.CFrame = CFrame.new(pos + Vector3.new(0, 2 * (1 - (1 - k) ^ 2), 0))
 		local fade = math.max(0, (k - 0.6) / 0.4)
-		t.TextTransparency = fade
-		stroke.Transparency = fade
+		sl.t.TextTransparency = fade
+		sl.stroke.Transparency = fade
 	end, function()
-		a:Destroy()
+		if sl.token ~= token then
+			return
+		end
+		sl.busy = false
+		sl.g.Enabled = false
+		sl.a.CFrame = CFrame.new(0, -500, 0)
 	end)
 end
 
@@ -537,7 +637,11 @@ local function ringIn(model: Model)
 		return
 	end
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local t0 = root and placedAt[key(onGround(root.Position))]
+	local k0 = root and key(onGround(root.Position))
+	local t0 = k0 and placedAt[k0]
+	if k0 then
+		placedAt[k0] = nil -- read once (L5)
+	end
 	if not t0 or FxPool.now() - t0 > 0.5 then
 		r.stroke.Transparency = 0.15
 		return
@@ -701,6 +805,7 @@ local function bossDeathFx(model: Model, root: BasePart)
 	end
 end
 
+local deathWindow = { at = 0, n = 0 }
 local function deathFx(model: Model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -721,6 +826,26 @@ local function deathFx(model: Model)
 			table.insert(parts, d)
 			table.insert(colors, d.Color)
 		end
+	end
+	local reward = model:GetAttribute("Reward")
+	if typeof(reward) == "number" and reward > 0 then
+		goldNumber(pos + Vector3.new(0, 3 * m, 0), reward, m > 1)
+	end
+	-- Budget (m3 review M2): at most Config.PERF.fullDeathsPerTenth full deaths each 0.1 s. The rest,
+	-- and every death in Low detail, only fade: no flash, smoke or Model:ScaleTo, which rescales
+	-- every part and joint each frame.
+	local now = os.clock()
+	if now - deathWindow.at > 0.1 then
+		deathWindow.at, deathWindow.n = now, 0
+	end
+	deathWindow.n += 1
+	if FxPool.low() or deathWindow.n > Config.PERF.fullDeathsPerTenth then
+		run(0.29, function(k)
+			for _, p in parts do
+				p.LocalTransparencyModifier = k
+			end
+		end)
+		return
 	end
 	-- 0 to 60: white flash (a colour tween on the parts, not a Highlight).
 	run(0.06, function(k)
@@ -753,10 +878,6 @@ local function deathFx(model: Model)
 			end
 		end)
 	end)
-	local reward = model:GetAttribute("Reward")
-	if typeof(reward) == "number" and reward > 0 then
-		goldNumber(pos + Vector3.new(0, 3 * m, 0), reward, m > 1)
-	end
 end
 
 local function watchOni(model: Instance)

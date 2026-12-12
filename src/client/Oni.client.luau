@@ -12,8 +12,9 @@ local Ui = require(script.Parent.Ui)
 local T = Ui.T
 
 local LARGE = { dozan = true, boss = true }
-type Bar = { gui: BillboardGui, head: BasePart, boss: boolean, dead: boolean }
+type Bar = { gui: BillboardGui, head: BasePart, boss: boolean, dead: boolean, d: number }
 local bars: { Bar } = {}
+local dirty = false -- a new bar waits for the next budget pass
 
 local function attach(model: Model)
 	local head = model:WaitForChild("Head", 5) :: BasePart?
@@ -28,9 +29,10 @@ local function attach(model: Model)
 	gui.Size = UDim2.fromOffset(disc + 4 + w + 16, disc)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, head.Size.Y / 2 + 1.6, 0)
 	gui.LightInfluence = 0
-	gui.MaxDistance = 140
+	gui.MaxDistance = Config.PERF.oniBarDistance
 	gui.AlwaysOnTop = false
 	gui.Adornee = head
+	gui.Enabled = false -- the budget tick below turns it on if it is among the nearest (L8)
 	Ui.billboardScale(gui, disc + 4 + w + 16, disc)
 	Ui.elementDisc(gui, model:GetAttribute("Element") or "Fire", disc)
 	local track = Ui.new("Frame", {
@@ -53,8 +55,9 @@ local function attach(model: Model)
 		Visible = false,
 	})
 	gui.Parent = model
-	local bar: Bar = { gui = gui, head = head, boss = model:GetAttribute("Type") == "boss", dead = false }
+	local bar: Bar = { gui = gui, head = head, boss = model:GetAttribute("Type") == "boss", dead = false, d = 0 }
 	table.insert(bars, bar)
+	dirty = true
 	model.Destroying:Connect(function()
 		bar.dead = true
 	end)
@@ -98,28 +101,32 @@ workspace.ChildAdded:Connect(function(c)
 	end
 end)
 
--- Nearest-first bar budget, 4 times a second.
+-- Nearest-first bar budget, 4 times a second, plus once on the next frame after a spawn so a new
+-- bar never waits hidden or shows over budget (L8). Sorts the bar list in place: no tables per tick.
 local acc = 0
-RunService.Heartbeat:Connect(function(dt)
-	acc += dt
-	if acc < 0.25 then
-		return
-	end
-	acc = 0
+local function budget()
 	local cam = workspace.CurrentCamera.CFrame.Position
-	local live = {}
 	for i = #bars, 1, -1 do
 		local b = bars[i]
 		if b.dead or not b.gui.Parent then
+			b.gui.Enabled = false
 			table.remove(bars, i)
 		else
-			table.insert(live, { b = b, d = if b.boss then -1 else (b.head.Position - cam).Magnitude })
+			b.d = if b.boss then -1 else (b.head.Position - cam).Magnitude
 		end
 	end
-	table.sort(live, function(x, y)
+	table.sort(bars, function(x, y)
 		return x.d < y.d
 	end)
-	for i, e in live do
-		e.b.gui.Enabled = i <= Config.PERF.maxOniBars
+	for i, b in bars do
+		b.gui.Enabled = i <= Config.PERF.maxOniBars
 	end
+end
+RunService.Heartbeat:Connect(function(dt)
+	acc += dt
+	if acc < 0.25 and not dirty then
+		return
+	end
+	acc, dirty = 0, false
+	budget()
 end)

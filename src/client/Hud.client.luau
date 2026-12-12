@@ -442,7 +442,7 @@ local function layoutResults()
 	end
 end
 closeX = Ui.button(holder, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
-	Size = UDim2.fromOffset(52, 52),
+	Size = UDim2.fromOffset(56, 56),
 	Position = UDim2.new(1, -8, 0, 8),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	TextSize = 24,
@@ -517,6 +517,17 @@ local function hide(instant: boolean?)
 		return
 	end
 	local token = runToken
+	if Ui.reducedMotion() then
+		-- Reduce motion (m3 review M3): a plain fade, no tilt, drop or stripes.
+		TweenService:Create(card, TweenInfo.new(0.2), { GroupTransparency = 1 }):Play()
+		TweenService:Create(border, TweenInfo.new(0.2), { Transparency = 1 }):Play()
+		task.delay(0.2, function()
+			if token == runToken then
+				holder.Visible = false
+			end
+		end)
+		return
+	end
 	local color = border.Color
 	for i, s in stripes do
 		s.BackgroundColor3 = color
@@ -543,8 +554,30 @@ local function show(state: string)
 	local accent = if won then Color3.fromRGB(150, 245, 40) else Ui.RED
 	local bars = fill_(state)
 
-	-- 1. Pop in: translucent white card, tilted, scale 0.94 to 1 in 170 ms. Whoosh at 0 and at the wipe.
 	Ui.audio.play("results")
+	if Ui.reducedMotion() then
+		-- Reduce motion (m3 review M3): the finished card fades in, no tilt, pop or stripe wipe.
+		holder.Visible = true
+		holder.Rotation = 0
+		holder.Position = if Ui.compact() then UDim2.fromScale(0.5, 0.5) else UDim2.fromScale(0.5, 0.47)
+		popScale.Scale = 1
+		card.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
+		card.GroupTransparency = 1
+		border.Color = accent
+		border.Transparency = 1
+		content.Visible = true
+		closeX.Visible = true
+		for _, s in stripes do
+			s.Visible = false
+		end
+		for _, b in bars do
+			b[1].Size = UDim2.fromScale(b[2], 1)
+		end
+		TweenService:Create(card, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
+		TweenService:Create(border, TweenInfo.new(0.2), { Transparency = 0 }):Play()
+		return
+	end
+	-- 1. Pop in: translucent white card, tilted, scale 0.94 to 1 in 170 ms. Whoosh at 0 and at the wipe.
 	holder.Visible = true
 	holder.Rotation = -3
 	holder.Position = if Ui.compact() then UDim2.fromScale(0.5, 0.5) else UDim2.fromScale(0.5, 0.47)

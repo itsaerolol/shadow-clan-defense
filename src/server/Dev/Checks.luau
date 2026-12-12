@@ -28,6 +28,7 @@ local Roster = require(Match.Roster)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Gates = require(Match.Gates)
 local Rig = require(script.Parent.Parent.Rig)
+local HitBatch = require(Match.HitBatch)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 
 local ENABLED = RunService:IsStudio()
@@ -135,7 +136,7 @@ function api.snapshot()
 			level = t.level,
 			damage = t.damage,
 			spent = t.spent,
-			owner = Roster.name(t.owner),
+			owner = t.ownerId,
 			target = Config.TARGET_MODES[t.target],
 			x = math.floor(t.pos.X * 10 + 0.5) / 10,
 			z = math.floor(t.pos.Z * 10 + 0.5) / 10,
@@ -218,7 +219,7 @@ end
 
 local checks = {}
 local clearBots -- defined with the co-op checks
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "looks", "waves", "votes", "gates", "boss", "coop", "review", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "looks", "waves", "votes", "gates", "boss", "coop", "review", "m3review", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -762,7 +763,7 @@ function checks.forged()
 	Debug.setCoins(bot, 1000)
 	local ok = call(bot, "PlaceUnit", "kaen", nextSpot(), 0)
 	local bt = Towers.list[#Towers.list]
-	table.insert(out, line(ok and bt.owner == bot, "forged/bot placed", `owner {bt and Roster.name(bt.owner)}`))
+	table.insert(out, line(ok and bt.ownerId == Roster.userId(bot), "forged/bot placed", `owner {bt and bt.ownerId}`))
 	expect("F11 upgrade bot's", "NOT_OWNER", function() return call(p, "UpgradeUnit", bt.id) end)
 	expect("F12 sell bot's", "NOT_OWNER", function() return call(p, "SellUnit", bt.id) end)
 	expect("target bot's", "NOT_OWNER", function() return call(p, "TargetUnit", bt.id) end)
@@ -1411,7 +1412,7 @@ function checks.coop()
 	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -40), 0)
 	local mine = {}
 	for _, t in Towers.list do
-		if t.owner == b10 then
+		if t.ownerId == Roster.userId(b10) then
 			table.insert(mine, t)
 		end
 	end
@@ -1638,6 +1639,67 @@ end
 function api.stressReport()
 	return { running = stressJob.running, text = stressJob.text }
 end
+
+-- M3 review R2, R3, R4: forged tower ids, a missing template costs nothing, Hits batches capped.
+function checks.m3review()
+	local p = assert(player(), "no player")
+	local out = {}
+	local call = Debug.call
+	api.newMatch()
+	api.coins(5000)
+
+	-- R2: a real sold id is an honest double tap; fractional, negative, NaN and huge ids are forged.
+	local placed = call(p, "PlaceUnit", "kaen", SPOT, 0)
+	local sold = placed and newest().id
+	if sold then
+		call(p, "SellUnit", sold)
+	end
+	local function forged(): number
+		return p:GetAttribute("Forged") or 0
+	end
+	local f0 = forged()
+	local _, codeGone = call(p, "SellUnit", sold)
+	table.insert(out, line(codeGone == "GONE_TOWER" and forged() == f0, "m3review/R2 sold id is not forged", `-> {codeGone}, forged +{forged() - f0}`))
+	for _, case in { { "UpgradeUnit", 2.5 }, { "SellUnit", -1 }, { "TargetUnit", 1e9 }, { "UpgradeUnit", 0 / 0 }, { "SellUnit", (sold or 1) + 0.5 } } do
+		local before = forged()
+		local ok, code = call(p, case[1], case[2])
+		table.insert(out, line(not ok and forged() == before + 1, `m3review/R2 {case[1]} {case[2]}`, `-> {code or "ACCEPTED"}, forged +{forged() - before}`))
+	end
+
+	-- R3: with the Kaen template gone, PlaceUnit refuses NO_TEMPLATE and the bank is untouched.
+	local folder = ReplicatedStorage:FindFirstChild("UnitTemplates")
+	local tpl = folder and folder:FindFirstChild("kaen")
+	if tpl then
+		api.coins(1000)
+		tpl.Parent = nil
+		task.wait(Config.SELL_LINGER + 0.1)
+		local ok, code = call(p, "PlaceUnit", "kaen", SPOT, 0)
+		local after = coins(p)
+		tpl.Parent = folder
+		table.insert(out, line(not ok and code == "NO_TEMPLATE" and after == 1000, "m3review/R3 no template costs nothing", `-> {code or "ACCEPTED"}, coins {after} (had 1000)`))
+	else
+		table.insert(out, line(false, "m3review/R3 no template costs nothing", "no kaen template to hide"))
+	end
+
+	-- R4: a 60 hit batch keeps maxHits entries, every strong hit first, then the newest.
+	local batch = {}
+	for i = 1, 60 do
+		table.insert(batch, { Vector3.zero, i, if i % 6 == 0 then "strong" else "normal", "Fire", i })
+	end
+	local kept = HitBatch.trim(batch)
+	local strong, newestOk = 0, true
+	for _, h in kept do
+		if h[3] == "strong" then
+			strong += 1
+		elseif h[2] < 60 - Config.FX_BATCH.maxHits then
+			newestOk = false
+		end
+	end
+	table.insert(out, line(#kept == Config.FX_BATCH.maxHits and strong == 10 and newestOk, "m3review/R4 Hits batch capped", `kept {#kept} of 60, strong {strong} of 10, rest newest {newestOk}`))
+	api.newMatch()
+	return out
+end
+
 
 -- F4: team of 4, wave 11, gates hold everything: never more than the cap alive, and
 -- every oni of the wave still spawns (once room is made by killing the pile).

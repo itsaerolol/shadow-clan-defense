@@ -5,6 +5,8 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+
 local Layout = {}
 
 local forced: string? = nil
@@ -44,10 +46,10 @@ function Layout.viewport(): Vector2
 	return camera().ViewportSize
 end
 
--- Compact when the shorter screen side is under 500 px.
+-- Compact when the shorter screen side is under Config.UI.compactBelow (500 px).
 function Layout.compact(): boolean
 	local v = Layout.viewport()
-	return math.min(v.X, v.Y) < 500
+	return math.min(v.X, v.Y) < Config.UI.compactBelow
 end
 
 -- "Touch" | "Mouse" | "Gamepad", live from PreferredInput unless forced by a test.
@@ -73,9 +75,9 @@ end
 function Layout.scale(): number
 	local v = Layout.viewport()
 	if Layout.compact() then
-		return math.clamp(math.min(v.Y / 420, v.X / 740), 0.8, 1.1)
+		return math.clamp(math.min(v.Y / 420, v.X / 740), Config.UI.compactScale[1], Config.UI.compactScale[2])
 	end
-	local smin = if Layout.input() == "Touch" then 0.88 else 0.6
+	local smin = if Layout.input() == "Touch" then Config.UI.touchMinScale else Config.UI.mouseMinScale
 	return math.clamp(math.min(v.X / 1280, v.Y / 720), smin, 2)
 end
 

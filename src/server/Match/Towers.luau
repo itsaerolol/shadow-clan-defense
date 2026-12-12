@@ -119,14 +119,8 @@ local function owned(e: Instance): number
 end
 Towers.owned = owned
 
--- A player rejoined: hand their units back to the new instance.
+-- A player rejoined: their units are keyed on UserId (ownerId), so only the count needs setting.
 function Towers.rebind(e: Instance)
-	local uid = Roster.userId(e)
-	for _, t in Towers.list do
-		if t.ownerId == uid then
-			t.owner = e
-		end
-	end
 	e:SetAttribute("UnitCount", owned(e))
 end
 
@@ -158,13 +152,13 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	if owned(p) >= cap then
 		return false, "TOTAL_CAP", `total cap {cap}`, `Team limit reached ({cap})`
 	end
-	if not Economy.spend(p, unit.cost) then
-		return false, "NO_COINS", `need {unit.cost} have {Economy.coins(p)}`
-	end
-
+	-- The template first (m3 review M4): a failed rig build must never cost coins.
 	local template = templates:FindFirstChild(unitId)
 	if not template then
 		return false, "NO_TEMPLATE", `unit {unitId} has no model`, "This ninja is not ready yet"
+	end
+	if not Economy.spend(p, unit.cost) then
+		return false, "NO_COINS", `need {unit.cost} have {Economy.coins(p)}`
 	end
 	local model = template:Clone()
 	nextId += 1
@@ -182,7 +176,6 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 		id = nextId,
 		unit = unit,
 		level = 1,
-		owner = p,
 		ownerId = Roster.userId(p),
 		pos = pos,
 		cd = Config.FIRST_SHOT,
@@ -201,7 +194,7 @@ local function mine(p: Instance, id: number)
 	local t = find(id)
 	if not t then
 		-- An id this server issued is a unit already sold or cleared (a double tap): not forged.
-		if id >= 1 and id <= nextId then
+		if id == math.floor(id) and id >= 1 and id <= nextId then -- only a whole id was ever issued (L1)
 			return nil, "GONE_TOWER", `tower {id}`
 		end
 		return nil, "UNKNOWN_TOWER", `tower {id}`

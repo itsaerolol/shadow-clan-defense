@@ -7,10 +7,11 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local Audio = {}
-Audio.MAX_VOICES = 12
-Audio.ROLL_OFF = 120
+Audio.MAX_VOICES = Config.PERF.sfxVoices
+Audio.ROLL_OFF = Config.PERF.sfxRollOff
 Audio.counts = {} -- [name] = plays started (test hook, m3-spec 8.6 A3)
 Audio.onPlay = function(_name: string) end -- test hook
 

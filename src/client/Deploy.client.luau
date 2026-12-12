@@ -246,7 +246,7 @@ for i = 1, Config.HOTBAR_SLOTS do
 				held = false
 				local token = {}
 				card:SetAttribute("HoldToken", tostring(token))
-				task.delay(0.4, function()
+				task.delay(Config.UI.longPress, function()
 					if card:GetAttribute("HoldToken") == tostring(token) then
 						held = true
 						showPreview(unit)
@@ -470,11 +470,16 @@ local function confirm()
 	end
 	placing.busy = true
 	refreshPlaceBtn()
-	local ok, reason = remotes.PlaceUnit:InvokeServer(placing.unit.id, placing.pos, placing.facing)
-	if not placing then
+	-- The reply can be slow: if the player picked another card meanwhile, leave that one alone (L2).
+	local mine = placing
+	local ok, reason = remotes.PlaceUnit:InvokeServer(mine.unit.id, mine.pos, mine.facing)
+	mine.busy = false
+	if placing ~= mine then
+		if not ok then
+			Ui.toast(reason or "Can't place here")
+		end
 		return
 	end
-	placing.busy = false
 	refreshPlaceBtn()
 	if ok then
 		stopPlacing()
@@ -497,12 +502,18 @@ function startPlacing(unit)
 		stopPlacing()
 		return
 	end
+	-- A failed rig build leaves no template (m3 review M4): say so and change nothing.
+	local template = templates:FindFirstChild(unit.id)
+	if not template then
+		Ui.toast("This ninja is not ready yet")
+		return
+	end
 	Ui.audio.play("hotbarSelect")
 	stopPlacing()
 	closePanel()
 	hidePreview()
 
-	local ghost = templates:FindFirstChild(unit.id):Clone()
+	local ghost = template:Clone()
 	for _, d in ghost:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanCollide = false
@@ -638,8 +649,8 @@ local function fillMatchups(element: string)
 	word(string.upper(weak), Ui.T.element[weak].bright)
 end
 
-local upLabel = Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 140), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-local vTotal = Ui.text(right, { Size = UDim2.fromOffset(140, 18), Position = UDim2.fromOffset(130, 140), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Right })
+local upLabel = Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 122), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+local vTotal = Ui.text(right, { Size = UDim2.fromOffset(140, 18), Position = UDim2.fromOffset(130, 122), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Right })
 local upgradeBtn = Ui.button(right, "UPGRADE", Ui.LIME, Color3.fromRGB(60, 160, 20), { Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 22 })
 local targetBtn = Ui.button(right, "TARGET", Color3.fromRGB(60, 120, 255), Color3.fromRGB(170, 60, 230), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(0, 206), TextSize = 16 })
 local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fromRGB(200, 20, 60), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(140, 206), TextSize = 20 })
@@ -697,10 +708,11 @@ local function layoutPanel()
 		for i, r in statRows do
 			r.Size, r.Position = UDim2.fromOffset(272, 26), UDim2.fromOffset(0, if i == 1 then 0 else 32 + (i - 2) * 30)
 		end
-		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(272, 40), UDim2.fromOffset(0, 160), 22
-		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(132, 40), UDim2.fromOffset(0, 206), 16
-		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(132, 40), UDim2.fromOffset(140, 206), 20
-		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(272, 40), UDim2.fromOffset(0, 160)
+		-- 50 du keeps 44 px at the touch floor scale 0.88 (Tablet); 40 du was 35 px (m3 review M5).
+		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(272, 50), UDim2.fromOffset(0, 142), 22
+		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(132, 50), UDim2.fromOffset(0, 196), 16
+		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(132, 50), UDim2.fromOffset(140, 196), 20
+		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(272, 50), UDim2.fromOffset(0, 142)
 	end
 end
 Ui.onLayout(layoutPanel)
@@ -894,7 +906,7 @@ local function selectAt(screen: Vector2)
 	if not model then
 		-- Near miss: the unit drawn within 44 px of the tap, nearest first; own units win ties
 		-- (m3-spec 2.6). Pixels, so it does not shrink on a zoomed-out phone.
-		local best, bestOwn = 44, false
+		local best, bestOwn = Config.UI.pickRadius, false
 		for _, m in f:GetChildren() do
 			if m:IsA("Model") and m:GetAttribute("TowerId") and not m:GetAttribute("Sold") then
 				local sp, onScreen = camera:WorldToScreenPoint(m:GetPivot().Position + Vector3.new(0, 1.5, 0))

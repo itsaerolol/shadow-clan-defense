@@ -157,7 +157,8 @@ end
 
 -- Hit numbers on screen at once: 8 compact, 12 regular (m3-spec 2.10).
 function Ui.maxHitNumbers(): number
-	return if Layout.compact() then 8 else 12
+	local n = require(game:GetService("ReplicatedStorage").Shared.Config).PERF.hitNumbers
+	return if Layout.compact() then n.compact else n.regular
 end
 
 -- Reduce motion: the session setting (S4) or the Roblox setting.
@@ -319,7 +320,8 @@ local toastList = Ui.new("Frame", {
 })
 local toastY = 74
 local function toastMax(): number
-	return if Layout.compact() then 2 else 4
+	local n = require(game:GetService("ReplicatedStorage").Shared.Config).UI.toasts
+	return if Layout.compact() then n.compact else n.regular
 end
 local function toastPos(): UDim2
 	return UDim2.new(0.5, 0, 0, if Layout.compact() then 20 else toastY)

@@ -11,6 +11,7 @@
 local RunService = game:GetService("RunService")
 
 local Prefs = require(script.Parent.Prefs)
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Ui = require(script.Parent.Ui)
 
 local FxPool = {}
@@ -113,7 +114,7 @@ local KIND_LIST = { "ember", "streak", "droplet", "smoke", "spark", "gold" }
 
 type Anchor = { part: Part, em: { [string]: ParticleEmitter } }
 local anchors: { Anchor } = {}
-for i = 1, 8 do
+for i = 1, Config.PERF.fxAnchors do
 	local p = Instance.new("Part")
 	p.Name = "FxAnchor" .. i
 	p.Anchored = true
@@ -209,7 +210,7 @@ end
 ---------------------------------------------------------------------------
 -- Debris: thrown parts that spin, fall and shrink to 0. At most 40 alive; none in Low detail.
 
-local MAX_DEBRIS = 40
+local MAX_DEBRIS = Config.PERF.maxDebris
 local debrisAlive = 0
 
 function FxPool.debris(pos: Vector3, count: number, size: Vector3, color: Color3, speed: NumberRange, life: number, up: number?)
@@ -252,7 +253,7 @@ end
 type Slash = { beam: Beam, a0: Attachment, a1: Attachment }
 local slashes: { Slash } = {}
 local slashBusy = 0
-for _ = 1, 6 do
+for _ = 1, Config.PERF.slashes do
 	local a0 = Instance.new("Attachment")
 	local a1 = Instance.new("Attachment")
 	local b = Instance.new("Beam")
@@ -347,7 +348,7 @@ end
 FxPool.newRing = newRing
 
 function FxPool.ring(pos: Vector3, d0: number, d1: number, duration: number, color: Color3, stroke: number?, t0: number?, rise: number?)
-	local cap = if FxPool.low() then 3 else 6
+	local cap = if FxPool.low() then Config.PERF.rings.low else Config.PERF.rings.full
 	if ringBusy >= cap then
 		return
 	end
@@ -435,7 +436,11 @@ RunService.Heartbeat:Connect(function(dt)
 				warn("[fx] " .. tostring(err))
 			end
 			if j.done then
-				j.done()
+				-- Guarded (L4): one failing callback must not skip the other jobs or strand a pooled part.
+				local okDone, errDone = pcall(j.done)
+				if not okDone then
+					warn("[fx] " .. tostring(errDone))
+				end
 			end
 		else
 			if k >= 0 then

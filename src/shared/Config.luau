@@ -39,7 +39,7 @@ return {
 	HITS_PER_SECOND = 10, -- Hits batches sent to clients
 	-- Shot and Pay effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one
 	-- batch are dropped (visual only). Pay: one batch per 1/payPerSecond s with coins per player.
-	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, payPerSecond = 8 },
+	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, payPerSecond = 8, maxHits = 24 }, -- maxHits: per Hits batch (m3 review M1)
 	-- Seconds a dead oni or a sold unit stays for its client effect before the server destroys
 	-- it (m3-spec 6.1). The oni stops and no longer counts the moment it dies.
 	DEATH_LINGER = { normal = 0.4, brute = 0.6, boss = 1.1, leak = 0.1 },
@@ -52,5 +52,31 @@ return {
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
 	DEV = { timeScale = 1 },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive.
-	PERF = { maxOniAlive = 60, maxOniBars = 20 }, -- bars: the nearest 20 to the camera (7.4 fix 4)
+	PERF = {
+		maxOniAlive = 60,
+		maxOniBars = 20, -- bars: the nearest 20 to the camera (7.4 fix 4)
+		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
+		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
+		hitNumbers = { regular = 12, compact = 8 }, -- damage numbers alive at once (spec 7.2)
+		-- Client effect budgets (spec 7.2 rows; m3 review M6 moved them here from the client scripts).
+		maxDebris = 40, -- debris parts alive; none in Low detail
+		rings = { full = 6, low = 3 }, -- ground rings alive
+		slashes = 6, -- slash beams in the pool
+		fxAnchors = 8, -- emitter anchors, used round robin
+		hitEffects = { full = 12, low = 6 }, -- element hit effects per 0.5 s
+		sfxVoices = 12, -- pooled SFX voices
+		sfxRollOff = 120, -- studs, world sounds
+		oniBarDistance = 120, -- studs, BillboardGui MaxDistance (spec 7.2)
+		swayDistance = 120, -- studs: no cloth sway beyond this
+	},
+	-- Touch and layout numbers (m3-spec 2; review M6).
+	UI = {
+		compactBelow = 500, -- px: compact layout when the shorter screen side is under this
+		compactScale = { 0.8, 1.1 }, -- s clamp in compact
+		touchMinScale = 0.88, -- regular layout with touch: s never under this (44 px floor)
+		mouseMinScale = 0.6,
+		longPress = 0.4, -- seconds: press and hold a hotbar card for the stat card
+		pickRadius = 44, -- px: a tap this close to a unit selects it
+		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
+	},
 }
