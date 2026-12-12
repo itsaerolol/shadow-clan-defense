@@ -12,6 +12,7 @@ local Save = require(Core.Save)
 local Template = require(Core.Profile.Template)
 
 local line = Checks.line
+local H = Checks.helpers
 local api, checks = {}, {}
 local Store, Clock = Services.Store, Services.Clock
 
@@ -304,6 +305,66 @@ function checks.save()
 		end
 	end
 	table.insert(out, line(pending == 0 and unlocked == 3 and took < 25, "save/P16 shutdown", `{unlocked} of 3 unlocked in {string.format("%.1f", took)} s`))
+
+	-- R1 (review H1) shutdown order, case 1: PlayerRemoving queued all three releases first (latency
+	-- 1 s); closeAll must still wait for those writes before it returns.
+	local other1 = main:otherServer()
+	local ids1 = { fakeId(), fakeId(), fakeId() }
+	local profs1 = {}
+	for _, id in ids1 do
+		table.insert(profs1, (other1:load(id, nil)))
+	end
+	Store:setLatency(1)
+	for _, pr in profs1 do
+		task.spawn(function()
+			other1:_leave(pr, nil)
+		end)
+	end
+	task.wait(0.05)
+	local t1 = os.clock()
+	local pending1 = other1:closeAll()
+	local took1 = os.clock() - t1
+	local unlockedAtReturn = 0
+	for _, id in ids1 do
+		local e = Store:dump(Save.key(id))
+		if e and e.lock == nil then
+			unlockedAtReturn += 1
+		end
+	end
+	Store:setLatency(0)
+	table.insert(out, line(pending1 == 0 and unlockedAtReturn == 3 and took1 >= 0.5, "save/R1 shutdown after leave",
+		`unlocked when closeAll returned {unlockedAtReturn} of 3, closeAll waited {string.format("%.1f", took1)} s`))
+
+	-- Case 2: BindToClose first, then PlayerRemoving, with an early-leave grant hook. The grant is
+	-- in the stored envelope and the hook ran once.
+	local other2 = main:otherServer()
+	local id2 = fakeId()
+	local prof2 = other2:load(id2, nil)
+	local k0 = prof2.data.wallet.koban
+	local calls = 0
+	local hook = function(pr)
+		if pr == prof2 then
+			calls += 1
+			pr.data.wallet.koban += 55
+		end
+	end
+	table.insert(Save.beforeRelease, hook)
+	Store:setLatency(0.5)
+	local done2 = false
+	task.spawn(function()
+		other2:closeAll()
+		done2 = true
+	end)
+	task.wait(0.05)
+	local r2 = other2:_leave(prof2, nil) -- PlayerRemoving arrives while closeAll is releasing
+	H.waitFor(function()
+		return done2
+	end, 10)
+	Store:setLatency(0)
+	table.remove(Save.beforeRelease, table.find(Save.beforeRelease, hook))
+	local e2 = Store:dump(Save.key(id2))
+	table.insert(out, line(r2 == "ok" and calls == 1 and e2 and e2.lock == nil and e2.data.wallet.koban == k0 + 55, "save/R1 close then leave",
+		`second leave {r2}, hook ran {calls}, stored koban {e2 and e2.data.wallet.koban} want {k0 + 55}, unlocked {e2 and e2.lock == nil}`))
 	return out
 end
 

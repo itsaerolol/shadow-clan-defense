@@ -155,7 +155,15 @@ function Save:load(userId: number, entry: Instance?)
 			end, ids)
 		end)
 		if ok and env then
-			return self:_adopt(userId, entry, key, lockId, env, status, trace), nil, trace
+			local adopted = self:_adopt(userId, entry, key, lockId, env, status, trace)
+			if self.closing then
+				-- L9: closeAll already scanned; give the lock back now instead of holding it.
+				task.spawn(function()
+					self:release(adopted)
+				end)
+				return nil, "closing", trace
+			end
+			return adopted, nil, trace
 		elseif ok and status == "newer" then
 			self:_kick(entry, userId, Strings["kick.updated"])
 			return nil, "newer", trace
@@ -227,9 +235,10 @@ function Save:enqueue(profile, kind: string)
 		finish(job, "lost")
 		return job
 	end
-	if profile.releaseQueued then
-		finish(job, if kind == "release" then "released" else "released")
-		return job
+	if profile.releaseQueued and profile.releaseJob then
+		-- H1: one release per profile. Anyone asking later waits on that same write, so
+		-- BindToClose cannot count a release as done while its write is still in flight.
+		return profile.releaseJob
 	end
 	for i = #profile.queue, 1, -1 do
 		local j = profile.queue[i]
@@ -244,6 +253,7 @@ function Save:enqueue(profile, kind: string)
 	end
 	if kind == "release" then
 		profile.releaseQueued = true
+		profile.releaseJob = job
 	end
 	table.insert(profile.queue, job)
 	if not profile.working then
@@ -441,22 +451,31 @@ function Save:_onRelease(msg: any)
 end
 
 -- BindToClose (6.4): release everything in parallel, wait at most shutdownWait.
+-- H1: every profile goes through `_leave` (the beforeRelease hooks once, then the release), and
+-- the wait lasts until each release write has landed, including releases PlayerRemoving queued
+-- earlier and loads that finished after the scan (they release themselves, L9).
 function Save:closeAll(): number
 	self.closing = true
-	local pending = 0
-	for _, profile in self.profiles do
-		pending += 1
+	for _, profile in table.clone(self.profiles) do
 		task.spawn(function()
-			self:release(profile)
-			pending -= 1
+			self:_leave(profile, profile.entry)
 		end)
 	end
 	local t0 = os.clock()
-	while pending > 0 and os.clock() - t0 < CFG.shutdownWait do
+	local function pending(): number
+		local n = 0
+		for _, profile in self.profiles do
+			if not profile.released and not profile.lost then
+				n += 1
+			end
+		end
+		return n
+	end
+	while pending() > 0 and os.clock() - t0 < CFG.shutdownWait do
 		task.wait(0.1)
 	end
 	self.closed = true
-	return pending
+	return pending()
 end
 
 ---------------------------------------------------------------------------
@@ -521,18 +540,28 @@ function Save:join(entry: Instance)
 	return profile, why
 end
 
+-- The one way a profile ends on this server (H1): the beforeRelease hooks run exactly once, before
+-- the release is queued, whether PlayerRemoving or BindToClose gets here first. A second caller
+-- waits on the same release write.
+function Save:_leave(profile, entry: Instance?)
+	if not profile.leaving then
+		profile.leaving = true
+		for _, fn in Save.beforeRelease do
+			local ok, err = pcall(fn, profile, entry)
+			if not ok then
+				warn(`[save] beforeRelease: {err}`)
+			end
+		end
+	end
+	return self:release(profile)
+end
+
 function Save:leave(entry: Instance)
 	local profile = self.profiles[Save.userIdOf(entry)]
 	if not profile then
 		return "none"
 	end
-	for _, fn in Save.beforeRelease do
-		local ok, err = pcall(fn, profile, entry)
-		if not ok then
-			warn(`[save] beforeRelease: {err}`)
-		end
-	end
-	return self:release(profile)
+	return self:_leave(profile, entry)
 end
 
 function Save.start()
