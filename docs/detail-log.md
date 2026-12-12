@@ -74,3 +74,9 @@ Rejected on sight: uploads named after other games (ULTRAKILL, Zelda, One Piece,
 - `Gates.client.luau`: gate hit, break, fortify and rebuild as colour tweens, pooled debris and emitters instead of Highlights and loose Parts.
 - `Fx.client.luau`: boss death with three ink slashes, burst, ring and a large gold number.
 - `FxPool`: `tint` for colour flashes, `setTimeScale`, slash width, rings fade in place with Reduce motion.
+
+## Performance on the art map (M3 S11, 2026-12-12)
+
+- Oni bars: only the 20 nearest the camera show (bosses always). 60 bars were about a third of the stress draw calls.
+- Oni heads: classic `Head` mesh on a Part instead of the dynamic head, 846 triangles in place of 1,800. Horns, eyes and tusks sit where they did (`docs/testing/m3/s11-oni-classic-heads.jpg`).
+- Stress scene: 1,043 draw calls and 552k triangles before, 760 and 495k after.

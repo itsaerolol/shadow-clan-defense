@@ -52,5 +52,5 @@ return {
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
 	DEV = { timeScale = 1 },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive.
-	PERF = { maxOniAlive = 60 },
+	PERF = { maxOniAlive = 60, maxOniBars = 20 }, -- bars: the nearest 20 to the camera (7.4 fix 4)
 }

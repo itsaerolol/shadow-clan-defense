@@ -206,6 +206,58 @@ Server `DevChecks`: `stress oni units seconds` (background, poll `stressReport`)
 
 Note: the stress run starts wave 1, so wave spawns share the 60 cap with the stress spawns (41 stress oni + wave 1 reached 60 alive).
 
+### S11 on the art map: F1, F2, F3, F6, 2026-12-12
+
+`stress 60 28 40`, Phone-S, evaluation camera (focus 5, 0, -30 plus 0, 38, 46, held by a render-step bind), `perf start 30` after 8 s. Empty art map at the same camera: 66 draw calls, 56k triangles, `dtMean` 16.7, `dtP95` 17.9, `dtMax` 18.9 ms.
+
+First run failed two hard caps: **1,043 draw calls** (cap 900) and **552k triangles** (cap 500k). Measured by hiding one thing at a time with `LocalTransparencyModifier`:
+
+| What | Triangles | Draw calls |
+|---|---|---|
+| 60 oni | 330k | 449 |
+| 28 units | 168k | 134 |
+| 100 enabled `BillboardGui` (60 oni bars) | 0 | about 345 |
+| dynamic heads, 88 rigs | 158k (1,800 each) | 90 |
+| rig shadows (`CastShadow` off on 1,408 rig parts) | 0 | 11 |
+| oni cuffs and wrap (7.4 fix 2) | 2k | 79 |
+
+Fix 1 (shadows) buys nothing here. Applied: 7.4 fix 4, oni bars only on the 20 nearest the camera (bosses always), and a classic `Head` mesh on oni in place of the dynamic head (A70). Tried a cylinder head (450k triangles) and a sphere (470k): both cost about 60 more draw calls and the cylinder lies on its side, so the classic head stays (`s11-oni-classic-heads.jpg`). Fix 2 not needed.
+
+| Id | Result |
+|---|---|
+| F1 | **pass, triangles tight.** Every row at or under its hard cap; 16 of 21 at or under budget. Table below |
+| F2 | **pass by the baseline rule (A71).** `dtMean` 16.66, `dtP95` 21.8 (1.22 x the empty map, limit 1.5 x), `dtMax` 35.2 (under 50; 1.86 x the empty map's 18.9). The PC does not hold `dtP95` 16.7 on the empty map, so the 7.3 baseline applies |
+| F3 | **pass.** Low detail on: debris 25 then 0, emits halved (X5: 40 then 20), `dtMean` 16.66, same as F2 |
+| F6 | **pass.** Art map: `HeartbeatTimeMs` mean 1.6 to 1.9, max 4.2 to 5.4 over four runs (limit 4 and 16) |
+
+F1 rows (peaks over the run):
+
+| Row | Measured | Budget | Cap |
+|---|---|---|---|
+| Static map parts | 848 | 1,800 | 2,500 |
+| Shadow-casting map parts | 298 | 400 | 600 |
+| Oni alive | 60 | 60 | 60 |
+| Parts per oni | 29 seen + invisible root | 29 | 39 |
+| Units placed | 28 | 28 | 28 |
+| Moving parts (oni and heroes) | 1,761 | 1,850 | 2,200 |
+| `ParticleEmitter` instances | 49 | 60 | 80 |
+| Emitters with Rate above 0 | 1 | 2 | 3 |
+| Particles alive | no engine counter; Emit caps hold (X5) | 300 | 400 |
+| Debris Parts alive | 25 | 40 | 40 |
+| `Highlight` alive | 0 | 4 | 6 |
+| `BillboardGui` enabled | 32 | 100 | 130 |
+| Hit numbers | 8 (compact cap in code) | 8 | |
+| Lights | 8 | 8 | 10 |
+| Beams and trails | 6 | 8 | 12 |
+| SFX voices | 12 | 12 | 12 |
+| `Hits` remote | 10 per second (M2 code) | 10 | |
+| Draw calls | 760 | **600, over** | 900 |
+| Triangles | 495k | **350k, over** | 500k |
+| Memory growth over a match | F5, with T19 in S13 | 50 MB | 100 MB |
+| Instances created per second | 154 under stress (the stress spawns oni at 4 a second); a normal wave in S13 | 30 | |
+
+Triangle margin is 1%: any new rig detail must come out of somewhere else. The next steps if it tips over are the 7.4 list (fix 6) or the catalog shortlist (S12) picking lower-poly bodies. Unit heads keep the dynamic head because the ninja face lives in its texture.
+
 ### S10 sound results, 2026-12-11
 
 DevClient: `audio load | counts | reset | step group n | play name`. DevDeploy gains `pick slot`, `cancel`, `sell id`, `toast text` (the same paths the hotbar, Sell button and refusals use).

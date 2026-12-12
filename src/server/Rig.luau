@@ -155,6 +155,47 @@ local function create(desc: HumanoidDescription): Model
 	return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 end
 
+-- Faceless rigs (oni) swap the dynamic head MeshPart (about 1,800 triangles, a WrapTarget and
+-- FaceControls) for a classic Head mesh on a Part of the same size (m3 S11, A70). 60 oni save
+-- about 100k triangles. Joints and attachments move across, so the neck and the animations hold.
+local function classicHead(model: Model, old: BasePart): BasePart
+	local new = Instance.new("Part")
+	new.Name = "Head"
+	new.Size = old.Size
+	new.CFrame = old.CFrame
+	new.Color = old.Color
+	new.Material = old.Material
+	new.CanCollide = old.CanCollide
+	new.CanQuery = old.CanQuery
+	new.CanTouch = old.CanTouch
+	new.CastShadow = old.CastShadow
+	new.Massless = old.Massless
+	new.TopSurface = Enum.SurfaceType.Smooth
+	new.BottomSurface = Enum.SurfaceType.Smooth
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Parent = new
+	for _, c in old:GetChildren() do
+		if not (c:IsA("WrapTarget") or c:IsA("FaceControls") or c:IsA("Decal")) then
+			c.Parent = new
+		end
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("NoCollisionConstraint") or d:IsA("WeldConstraint") or d:IsA("JointInstance") then
+			local j = d :: any
+			if j.Part0 == old then
+				j.Part0 = new
+			end
+			if j.Part1 == old then
+				j.Part1 = new
+			end
+		end
+	end
+	new.Parent = model
+	old:Destroy()
+	return new
+end
+
 function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: Instance, opts: Options?): Model
 	local o: Options = opts or {}
 	local ok, made = pcall(create, describe(look, false))
@@ -174,6 +215,10 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 		hum:SetStateEnabled(st, false)
 	end
 	root.Anchored = true
+	local dynamicHead = model:FindFirstChild("Head")
+	if look.noFace and dynamicHead and dynamicHead:IsA("MeshPart") then
+		classicHead(model, dynamicHead) -- before parenting, so clients never see the old head
+	end
 
 	local function place()
 		local y = hum.HipHeight + root.Size.Y / 2
