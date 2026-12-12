@@ -141,6 +141,7 @@ return {
 		mouseMinScale = 0.6,
 		longPress = 0.4, -- seconds: press and hold a hotbar card for the stat card
 		pickRadius = 44, -- px: a tap this close to a unit selects it
+		gatePick = 30, -- px: the slack around a gate that still counts as a tap on it (world-pass 3.5.1)
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},
@@ -150,4 +151,7 @@ return {
 		lateReply = 15, -- s: a call reply this late still plays its reveal (review L3)
 	},
 	REVEAL = { dim = 0.1, unroll = 0.25, slam = 0.9, tag = 1.6, total = 3.2, legendExtra = 0.4, legendTotal = 3.8, batchStagger = 0.12, batchTotal = 3.6, reducedEnd = 0.6 },
+	-- World pass (world-pass-spec 6.0): empty until the roads and motion streams fill them.
+	ROAD = {},
+	MOTION = {},
 }

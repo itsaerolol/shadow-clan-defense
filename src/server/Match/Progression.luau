@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Squad = require(ReplicatedStorage.Shared.Squad)
+local Gear = require(ReplicatedStorage.Shared.Gear)
 local Core = script.Parent.Parent.Core
 local Save = require(Core.Save)
 local Rewards = require(Core.Rewards)
@@ -25,6 +26,7 @@ local cur = {
 	id = "",
 	sold = {} :: { [number]: { [string]: number } }, -- [userId][uid] = damage of sold units
 	team = {} :: { number }, -- user ids when wave 1 started (friend bonus)
+	bosses = {} :: { string }, -- element of each boss killed this match (M6 horns)
 	friends = {} :: { [number]: number }, -- [userId] = friends in the team, looked up at wave 1 (7.1)
 	granted = {} :: { [number]: boolean },
 	present = {} :: { [number]: boolean }, -- [userId] = joined this match's roster (review M2)
@@ -32,6 +34,12 @@ local cur = {
 }
 Progression.current = cur
 Progression.last = {} :: { [number]: any } -- [userId] = last MatchResult (checks read it)
+
+-- The worn pieces of one saved ninja (m6-spec 10.3): damage share, range studs and the tag.
+local function gearOf(data: any, u: any): any
+	local damage, range, tag = Gear.worn(data.items, u.gear)
+	return { damage = damage, range = range, tag = tag }
+end
 
 -- { [unitId] = { uid, level } } for a player, false with no profile, nil for a bot.
 function Progression.loadoutOf(entry: Instance): any
@@ -46,7 +54,7 @@ function Progression.loadoutOf(entry: Instance): any
 	for _, uid in prof.data.loadout.slots do
 		local u = uid ~= "" and prof.data.units.owned[uid]
 		if u and not map[u.id] then
-			map[u.id] = { uid = uid, level = u.level, stars = u.stars or 0 }
+			map[u.id] = { uid = uid, level = u.level, stars = u.stars or 0, gear = gearOf(prof.data, u) }
 		end
 	end
 	return map
@@ -78,7 +86,9 @@ local function payloadOf(p: Player): { any }?
 	for i = 1, Squad.SIZE do
 		local uid = prof.data.loadout.slots[i] or ""
 		local u = uid ~= "" and prof.data.units.owned[uid]
-		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0 } else false
+		local g = u and gearOf(prof.data, u)
+		-- `gear` is for the ghost ring and the manage panel only: the server never reads it back.
+		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0, gear = { damage = g.damage, range = g.range } } else false
 	end
 	return out
 end
@@ -114,6 +124,7 @@ function Progression.newMatch()
 	cur.id = HttpService:GenerateGUID(false)
 	table.clear(cur.sold)
 	table.clear(cur.team)
+	table.clear(cur.bosses)
 	table.clear(cur.friends)
 	table.clear(cur.granted)
 	table.clear(cur.present)
@@ -171,6 +182,8 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		won = won,
 		friends = friends,
 		placed = placedFor(uid),
+		bosses = table.clone(cur.bosses),
+		bossKills = #cur.bosses,
 		playtime = playtime or workspace:GetAttribute("Playtime") or (os.clock() - cur.started),
 		kills = nil,
 	})
@@ -206,6 +219,15 @@ end
 
 function Progression.start()
 	Towers.loadoutOf = Progression.loadoutOf
+	-- M6 horns (m6-spec 9.2): a boss that dies pays its element's horn, a leak does not.
+	local Enemies = require(script.Parent.Enemies)
+	local prevDeath = Enemies.onDeath
+	Enemies.onDeath = function(e)
+		prevDeath(e)
+		if e.boss then
+			table.insert(cur.bosses, e.element)
+		end
+	end
 	Towers.onSold = function(t)
 		if t.uid then
 			cur.sold[t.ownerId] = cur.sold[t.ownerId] or {}

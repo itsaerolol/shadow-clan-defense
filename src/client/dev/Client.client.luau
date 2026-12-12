@@ -21,6 +21,7 @@
 --   D:Invoke("oniPerf", 3)               -- WO1, WO2: yields about 20 s, draw calls with each layer off
 --   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
 --   D:Invoke("oniPool", "report")
+--   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -623,6 +624,16 @@ function api.oniPool(op: string, seconds: number?)
 		run.running = false
 	end)
 	return "sampling"
+end
+
+-- D:Invoke("remote", name, ...) calls a lobby RemoteFunction from the real client (m6-spec F6, F7).
+function api.remote(name: string, ...)
+	local r = game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):FindFirstChild(name)
+	if not r then
+		return `no remote {name}`
+	end
+	local ok, code, text, data = (r :: RemoteFunction):InvokeServer(...)
+	return { ok = ok, code = code, text = text, data = data }
 end
 
 local bf = Instance.new("BindableFunction")

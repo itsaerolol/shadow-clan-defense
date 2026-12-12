@@ -53,6 +53,15 @@ Marks.shapes = {
 	-- Locked card (ui-system 2.4) and the empty slot's plus.
 	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },
 	Plus = { bar(10, 3, 4, 18, 0, 2), bar(3, 10, 18, 4, 0, 2) },
+	-- M6 forge: the belt's hammer, the two gear slots and the materials (m6-spec 9.2, 9.3).
+	Hammer = { bar(3, 3, 13, 8, 45, 2), bar(12, 10, 4, 14, -45, 1) },
+	Kunai = { diamond(14, 8, 9), bar(6, 12, 4, 8, 45, 1), circle(2, 17, 6), { kind = "circle", x = 3.5, y = 18.5, w = 3, h = 3, cut = true } },
+	Charm = { bar(7, 8, 10, 15, 0, 2), bar(10, 1, 4, 8, 0, 1), { kind = "bar", x = 10, y = 12, w = 4, h = 7, rot = 0, r = 0, cut = true } },
+	Iron = { diamond(7, 15, 8), diamond(17, 15, 8), diamond(12, 8, 8), bar(2, 20, 20, 3, 0, 1) },
+	Cord = { circle(3, 3, 18), { kind = "circle", x = 7, y = 7, w = 10, h = 10, cut = true }, bar(15, 16, 4, 8, -40, 1) },
+	Reed = { bar(5, 4, 3, 19, -10, 1), bar(11, 2, 3, 21, 0, 1), bar(17, 4, 3, 19, 10, 1), bar(4, 3, 5, 7, -10, "full"), bar(16, 3, 5, 7, 10, "full") },
+	Coal = { bar(3, 9, 11, 12, 15, 3), bar(11, 7, 10, 10, -20, 3), diamond(12, 17, 9) },
+	Horn = { bar(5, 15, 12, 7, 0, 3), bar(9, 8, 8, 11, 20, 3), bar(14, 2, 5, 11, 40, 2) },
 	-- Ninja (belt tile NINJAS): a four point throwing star with a hole.
 	Ninja = {
 		diamond(12, 12, 9),

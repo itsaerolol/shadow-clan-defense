@@ -12,6 +12,7 @@ local Elements = require(ReplicatedStorage.Shared.Elements)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local UnitTemplates = require(script.Parent.Parent.Core.UnitTemplates)
+local GearLook = require(script.Parent.Parent.Core.GearLook)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -125,6 +126,9 @@ function Towers.record(model: Model, unit, ownerId: number, pos: Vector3, slot: 
 		hits = 0, kills = 0, burnDamage = 0, jumps = 0, stuns = 0, soaks = 0,
 		rally = 1, -- x (1 + the strongest rally aura within reach), worked out on place, upgrade, sell
 		ownerStars = if slot then slot.stars or 0 else 0, -- saved stars (M5): damage x Progress.power
+		-- M6 gear (m6-spec 10.3), read from the owner's profile at placement and fixed here.
+		gearDamage = if slot and slot.gear then slot.gear.damage else 0,
+		gearRange = if slot and slot.gear then slot.gear.range else 0,
 	}
 end
 
@@ -213,6 +217,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	model:SetAttribute("OwnerLevel", if slot then slot.level else 1)
 	model:SetAttribute("OwnerStars", if slot then slot.stars or 0 else 0)
 	model.Parent = folder
+	GearLook.apply(model, unitId, slot and slot.gear) -- M6: attributes and look parts
 	Rig.animate(model)
 
 	local t = Towers.record(model, unit, Roster.userId(p), pos, slot)
@@ -325,7 +330,7 @@ local function pick(t, stats)
 	local prefer = t.unit.prefer and PREFER[t.unit.prefer]
 	local best, bestScore = nil, -math.huge
 	for _, e in Enemies.list do
-		if e.alive and inRange(t, e, stats.range) then
+		if e.alive and inRange(t, e, stats.range + (t.gearRange or 0)) then
 			local score = if mode == "First" then e.d elseif mode == "Last" then -e.d else e.hp
 			if prefer and prefer(e) then
 				score += 1e7
@@ -343,7 +348,7 @@ local clock = 0
 
 -- The unit's power factor (m5-spec 3.3, 5): saved Level and stars, fixed at placement.
 function Towers.power(t): number
-	return Progress.power(t.ownerLevel, t.ownerStars)
+	return Progress.power(t.ownerLevel, t.ownerStars, t.gearDamage)
 end
 
 -- One hit on one oni, then the unit's traits on it (m5-spec 3.3):

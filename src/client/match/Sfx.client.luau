@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(script.Parent.Parent.Core.Audio)
+local Scene = require(script.Parent.Parent.Core.Scene)
 local Oni = require(ReplicatedStorage.Shared.Oni)
 
 local player = Players.LocalPlayer
@@ -76,7 +77,7 @@ remotes:WaitForChild("Fortified").OnClientEvent:Connect(function(id)
 	Audio.play("fortify", gatePos(id))
 end)
 remotes:WaitForChild("GateRebuilt").OnClientEvent:Connect(function(id)
-	Audio.play("fortify", gatePos(id))
+	Audio.play("rebuild", gatePos(id))
 end)
 remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function()
 	Audio.play("bossBanner")
@@ -151,6 +152,9 @@ end)
 -- Match flow and music.
 local lastState = workspace:GetAttribute("MatchState")
 local function music()
+	if Scene.current() == "Lobby" then
+		return -- the lobby HUD owns the music there (Dev place runs both)
+	end
 	local st = workspace:GetAttribute("MatchState")
 	if (workspace:GetAttribute("BossName") or "") ~= "" and st == "Wave" then
 		Audio.music("musicBoss")
@@ -190,3 +194,4 @@ workspace:GetAttributeChangedSignal("BossName"):Connect(function()
 	music()
 end)
 music()
+Scene.when("Match", music)

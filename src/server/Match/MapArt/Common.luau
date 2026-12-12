@@ -1,0 +1,228 @@
+-- Shared pieces of the map art: palette, part counts, the part, light and folder helpers, rocks,
+-- the ground and the cliff ring. MapArt (init) builds a map from this, Roads, Flora and Clan.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local C = Color3.fromRGB
+local M = Enum.Material
+local rad = math.rad
+local V = Vector3.new
+
+local PAL = {
+	grass = C(58, 158, 52),
+	grassLight = C(84, 178, 58),
+	grassDark = C(40, 132, 50),
+	tuft = C(120, 210, 60),
+	path = C(196, 188, 170),
+	pathEdge = C(150, 144, 132),
+	chevron = C(70, 230, 255),
+	rock1 = C(122, 144, 184),
+	rock2 = C(98, 118, 160),
+	-- Cliffs alternate blue-grey and grey blocks: all blue-grey read as sky in the top quarter
+	-- (gap.py sky_frac 0.73, band to 0.693), all grey dropped it to 0.42 (band from 0.472).
+	-- The mix scores 0.52 (pass 8).
+	cliffBlue = C(112, 122, 148),
+	cliffGrey = C(122, 126, 140),
+	cliffTop = C(100, 104, 118),
+	trunk = C(112, 74, 50),
+	leafSun = C(150, 206, 60),
+	leafShade = C(56, 136, 60),
+	pine = C(44, 118, 66),
+	fence = C(206, 160, 110),
+	stake = C(214, 170, 120),
+	bamboo = C(148, 168, 78),
+	tie = C(38, 34, 30),
+	stone = C(128, 132, 142),
+	joint = C(92, 96, 108),
+	plaster = C(236, 232, 222),
+	door = C(74, 52, 40),
+	iron = C(52, 54, 60),
+	beam = C(60, 42, 34),
+	roof = C(46, 50, 62),
+	vermilion = C(206, 52, 40),
+	black = C(34, 32, 36),
+	yard = C(214, 204, 184),
+	frame = C(60, 44, 36),
+	paper = C(246, 240, 224),
+	lanternGlow = C(255, 214, 150),
+	gold = C(232, 186, 60),
+	charcoal = C(44, 40, 48),
+	bone = C(226, 214, 190),
+	rift = C(150, 70, 220),
+	riftBack = C(60, 20, 100),
+	scorch = C(50, 44, 58),
+	shard = C(70, 40, 110),
+}
+
+local stats = { parts = 0, shadows = 0, lights = 0 }
+
+-- One anchored Part. opts: shape ("Ball" | "Cylinder"), kind ("Part" | "Wedge" | "CornerWedge"),
+-- collide (hero collision), shadow (force on or off), transparency, name.
+local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, opts: { [string]: any }?): BasePart
+	opts = opts or {}
+	local p: BasePart
+	if opts.kind == "Wedge" then
+		p = Instance.new("WedgePart")
+	elseif opts.kind == "CornerWedge" then
+		p = Instance.new("CornerWedgePart")
+	else
+		local q = Instance.new("Part")
+		if opts.shape == "Ball" then
+			q.Shape = Enum.PartType.Ball
+		elseif opts.shape == "Cylinder" then
+			q.Shape = Enum.PartType.Cylinder
+		end
+		p = q
+	end
+	p.Name = opts.name or "Art"
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or M.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CanCollide = opts.collide == true
+	p.CanTouch = false
+	p.CanQuery = opts.query == true
+	if opts.transparency then
+		p.Transparency = opts.transparency
+	end
+	-- Tall things cast shadows, small things do not (art-direction 2.3, m3-spec 4.5).
+	local tall = math.max(size.X, size.Y, size.Z) >= 2 and (size.Y >= 2 or opts.shape == "Ball")
+	if opts.shadow ~= nil then
+		tall = opts.shadow
+	end
+	p.CastShadow = tall
+	p.Parent = parent
+	stats.parts += 1
+	if tall then
+		stats.shadows += 1
+	end
+	return p
+end
+
+local function light(parent: Instance, color: Color3, range: number, brightness: number): PointLight
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Parent = parent
+	stats.lights += 1
+	return l
+end
+
+local function folder(parent: Instance, name: string): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+local DISC = CFrame.Angles(0, 0, rad(90)) -- a Cylinder lying flat (its axis turned to Y)
+
+-- ── Ground ─────────────────────────────────────────────────────────────────
+local function ground(f: Instance, y: number)
+	part(f, V(200, 4, 220), CFrame.new(-10, y - 2, -30), PAL.grass, M.Grass, { name = "Plateau", collide = true, shadow = false, query = true })
+	-- The old grey baseplate and spawn pad stay for collision and spawning, out of sight.
+	local base = workspace:FindFirstChild("Baseplate")
+	if base and base:IsA("BasePart") then
+		base.Transparency = 1
+		base.CanCollide = true -- Bamboo Marsh turns it off so the hero wades
+		for _, t in base:GetChildren() do
+			if t:IsA("Texture") or t:IsA("Decal") then
+				t:Destroy()
+			end
+		end
+	end
+	for _, s in workspace:GetChildren() do
+		if s:IsA("SpawnLocation") then
+			s.Transparency = 1
+			for _, t in s:GetChildren() do
+				if t:IsA("Decal") then
+					t:Destroy()
+				end
+			end
+		end
+	end
+end
+
+-- ── Cliff ring ─────────────────────────────────────────────────────────────
+local function cliffs(f: Instance, y: number, bounds: any?, tones: { Color3 }?)
+	local rng = Random.new(7)
+	local b = bounds or Config.PLACE.bounds
+	local blue, grey, top = PAL.cliffBlue, PAL.cliffGrey, PAL.cliffTop
+	if tones then
+		blue, grey, top = tones[1], tones[2], tones[3]
+	end
+	local x0, x1, z0, z1 = b.minX - 8, b.maxX + 8, b.minZ - 8, b.maxZ + 8
+	-- Each side: inner face on the ring line, blocks stepping along it, overlapping 25%.
+	local sides = {
+		{ a = V(x0, 0, z0), b = V(x1, 0, z0), out = V(0, 0, -1) },
+		{ a = V(x1, 0, z0), b = V(x1, 0, z1), out = V(1, 0, 0) },
+		{ a = V(x1, 0, z1), b = V(x0, 0, z1), out = V(0, 0, 1) },
+		{ a = V(x0, 0, z1), b = V(x0, 0, z0), out = V(-1, 0, 0) },
+	}
+	local blocks = 0
+	for si, s in sides do
+		local len = (s.b - s.a).Magnitude
+		local u = (s.b - s.a).Unit
+		local d = -6
+		while d < len + 6 do
+			local w = rng:NextNumber(20, 30)
+			local h = rng:NextNumber(24, 40)
+			-- The near side (behind the evaluation camera) stays lower so it never fills the view.
+			if si == 3 then
+				h = rng:NextNumber(12, 18)
+			end
+			local depth = rng:NextNumber(14, 20)
+			local p = s.a + u * (d + w / 2) + s.out * (depth / 2)
+			local face = CFrame.lookAt(V(p.X, y + h / 2 - 2, p.Z), V(p.X, y + h / 2 - 2, p.Z) - s.out)
+			local tilt = CFrame.Angles(rad(-rng:NextNumber(4, 12)), rad(rng:NextNumber(-6, 6)), rad(rng:NextNumber(-4, 4)))
+			blocks += 1
+			local tone = if blocks % 2 == 0 then grey else blue
+			local core = part(f, V(w, h, depth), face * tilt, tone, M.SmoothPlastic, { name = "Cliff", collide = true })
+			-- A wedge on top breaks the skyline.
+			local ww = w * rng:NextNumber(0.5, 0.8)
+			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), top, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop" })
+			d += w * 0.75
+		end
+	end
+end
+
+-- ── Dressing ───────────────────────────────────────────────────────────────
+local function boulder(f: Instance, it, y: number)
+	local rng = Random.new(math.floor(it.x * 13 + it.z * 7))
+	local s = it.scale
+	-- `it.colors` = { tone 1, tone 2 } lets another map tint its rocks (Bamboo Marsh teal-grey).
+	local r1, r2 = PAL.rock1, PAL.rock2
+	if it.colors then
+		r1, r2 = it.colors[1], it.colors[2]
+	end
+	local tone = if it.tone == 2 then r2 else r1
+	local base = CFrame.new(it.x, (it.y or y) + s * 0.22, it.z) * CFrame.Angles(0, rad(it.rot), 0)
+	local core = part(f, V(s, s * 0.7, s * 0.85), base * CFrame.Angles(rad(rng:NextNumber(10, 20)), 0, rad(rng:NextNumber(-12, 12))), tone, M.SmoothPlastic, { name = "Boulder", collide = s * 0.7 > 2 })
+	for k = 1, 3 do
+		local kind = if k == 3 then "CornerWedge" else "Wedge"
+		local ws = s * rng:NextNumber(0.45, 0.7)
+		local off = V(rng:NextNumber(-0.4, 0.4) * s, rng:NextNumber(-0.1, 0.25) * s, rng:NextNumber(-0.4, 0.4) * s)
+		part(f, V(ws, ws * 0.8, ws), core.CFrame * CFrame.new(off) * CFrame.Angles(rad(rng:NextNumber(-25, 25)), rad(rng:NextNumber(20, 50) * (if k % 2 == 0 then 1 else -1)), rad(rng:NextNumber(-20, 20))), if k == 2 then (if tone == r1 then r2 else r1) else tone, M.SmoothPlastic, { kind = kind, name = "BoulderFacet" })
+	end
+	if it.moss then
+		part(f, V(s * 0.7, 0.4, s * 0.6), core.CFrame * CFrame.new(0, s * 0.35 + 0.15, 0), PAL.grass, M.Grass, { name = "Moss", shadow = false })
+	end
+end
+
+local function ledge(f: Instance, it, y: number)
+	local base = CFrame.new(it.x, y + 1.2, it.z) * CFrame.Angles(0, rad(it.rot), 0)
+	local slab = part(f, V(10, 3, 12), base * CFrame.Angles(rad(4), 0, rad(-3)), PAL.rock1, M.SmoothPlastic, { name = "Ledge", collide = true })
+	part(f, V(9.4, 0.5, 11.2), slab.CFrame * CFrame.new(0, 1.6, 0), PAL.grass, M.Grass, { name = "LedgeGrass", shadow = false })
+	part(f, V(5, 2.4, 6), slab.CFrame * CFrame.new(3, -0.4, -3) * CFrame.Angles(0, rad(30), 0), PAL.rock2, M.SmoothPlastic, { kind = "Wedge", name = "LedgeFacet" })
+end
+
+return {
+	PAL = PAL, stats = stats, part = part, light = light, folder = folder, DISC = DISC,
+	ground = ground, cliffs = cliffs, boulder = boulder, ledge = ledge,
+}

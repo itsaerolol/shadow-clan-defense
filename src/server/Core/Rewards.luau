@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Forge = require(ReplicatedStorage.Shared.Forge)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Services = require(script.Parent.Services)
 
 local Rewards = {}
@@ -26,7 +28,7 @@ function Rewards.countFriends(userId: number, team: { number }): number
 end
 
 -- info: { matchId, mapId, difficultyId, wavesCleared, waveMax, won, friends, placed = { [uid] = damage },
---         playtime, kills?, bossKills? }
+--         playtime, kills?, bossKills?, bosses? = { element of each boss killed } }
 -- Returns the MatchResult payload, or nil and "duplicate" / "nothing".
 function Rewards.grant(data: any, info: any): (any, string?)
 	local ledger = data.ledger
@@ -111,12 +113,27 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		table.remove(ledger.matches, 1)
 	end
 
+	-- M6 materials (m6-spec 9.2): fixed amounts, paid in the same step behind the same ledger.
+	-- What does not fit under the stack cap is not added; `mats` shows what was.
+	local mats = {}
+	local drops = Forge.drops(info.wavesCleared, info.won == true, f, m, if mapRow then mapRow.material else "cord", diff.horns, info.bosses or {})
+	for id, n in drops do
+		local added = Forge.add(data.items.stacks, id, n, Config.FORGE.stackCap)
+		if added > 0 then
+			mats[id] = added
+		end
+	end
+	if next(mats) then
+		data.flags.forgeNew = true -- the belt badge (9.6), cleared by ForgeGet
+	end
+
 	local result = {
 		matchId = info.matchId, won = info.won == true, mapId = mapId, difficultyId = diff.id,
 		wavesCleared = info.wavesCleared, waveMax = info.waveMax or 0, playtime = math.floor(info.playtime or 0),
 		koban = koban, kobanBase = r.kobanBase, friendBonus = r.friendBonus, firstClear = firstClear,
 		clan = { xp = r.clanXp, levelBefore = cl0, xpBefore = cx0, levelAfter = c.level, xpAfter = c.xp, need = Progress.clanNeed(c.level) },
 		units = units,
+		mats = mats,
 	}
 	ledger.last = { matchId = info.matchId, won = result.won, mapId = mapId, difficultyId = diff.id, koban = koban, t = math.floor(info.now or os.time()), shown = false }
 	return result, nil
