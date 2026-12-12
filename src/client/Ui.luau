@@ -43,13 +43,96 @@ Ui.RARITY = {
 	Legendary = Color3.fromRGB(255, 190, 40),
 }
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "Hud"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+-- Layers (ui-system 7.2). Each is a ScreenGui with one root Frame sized 1/s of the screen
+-- and a UIScale of s, so children use screen fractions for scale and du for offset.
+local LAYERS = {
+	Hud = { order = 10, insets = Enum.ScreenInsets.CoreUISafeInsets },
+	Topbar = { order = 11, insets = Enum.ScreenInsets.TopbarSafeInsets },
+	Backdrop = { order = 19, insets = Enum.ScreenInsets.None },
+	Panels = { order = 20, insets = Enum.ScreenInsets.CoreUISafeInsets },
+	Overlay = { order = 30, insets = Enum.ScreenInsets.CoreUISafeInsets },
+	Curtain = { order = 100, insets = Enum.ScreenInsets.None },
+}
+local screens: { [string]: ScreenGui } = {}
+local roots: { [string]: Frame } = {}
+
+local function screen(name: string): ScreenGui
+	if screens[name] then
+		return screens[name]
+	end
+	local def = assert(LAYERS[name], `no layer {name}`)
+	local g = Instance.new("ScreenGui")
+	g.Name = name
+	g.ResetOnSpawn = false
+	g.ScreenInsets = def.insets
+	g.DisplayOrder = def.order
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	screens[name] = g
+	return g
+end
+
+-- The ScreenGui of a layer. M2 code still builds straight on Ui.gui (the Hud layer) with Ui.fit.
+function Ui.screen(name: string): ScreenGui
+	return screen(name)
+end
+
+-- Root Frame of a layer, scaled by s.
+function Ui.layer(name: string): Frame
+	if roots[name] then
+		return roots[name]
+	end
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.BackgroundTransparency = 1
+	root.BorderSizePixel = 0
+	local scale = Instance.new("UIScale")
+	scale.Parent = root
+	local function update()
+		local s = Layout.scale()
+		scale.Scale = s
+		root.Size = UDim2.fromScale(1 / s, 1 / s)
+	end
+	update()
+	Layout.onLayout(update)
+	root.Parent = screen(name)
+	roots[name] = root
+	return root
+end
+
+local gui = screen("Hud")
 Ui.gui = gui
+
+-- Applies a placement set { anchor: Vector2?, pos: UDim2?, size: UDim2? } for the current
+-- layout (compact or regular) and again on every layout change. One set means both.
+function Ui.place(obj: GuiObject, regular, compact)
+	local function apply()
+		local set = if Layout.compact() and compact then compact else regular
+		if set.anchor then
+			obj.AnchorPoint = set.anchor
+		end
+		if set.pos then
+			obj.Position = set.pos
+		end
+		if set.size then
+			obj.Size = set.size
+		end
+	end
+	apply()
+	Layout.onLayout(apply)
+end
+
+-- Reduce motion: the session setting (S4) or the Roblox setting.
+Ui.prefs = { reduceMotion = nil :: boolean? }
+function Ui.reducedMotion(): boolean
+	if Ui.prefs.reduceMotion ~= nil then
+		return Ui.prefs.reduceMotion
+	end
+	local ok, v = pcall(function()
+		return game:GetService("GuiService").ReducedMotionEnabled
+	end)
+	return ok and v == true
+end
 
 -- Instance builder: Ui.new("Frame", { Size = ..., Parent = ... }).
 function Ui.new(class: string, props: { [string]: any }?): any
@@ -185,6 +268,8 @@ end
 
 -- Toasts (ui-system 2.5): strips 420 x 32 under the top bar, hard left edge with a 4 du spine,
 -- right 30% fades to clear. Newest on top, at most 4, 2.9 s each. Kinds: error, info, reward, team.
+-- Toasts live on the Overlay layer (du). Regular: y 74, or 134 under the vote card and boss
+-- bar, up to 4. Compact: y 20, up to 2 (m3-spec 2.4).
 local toastList = Ui.new("Frame", {
 	Name = "Toasts",
 	Size = UDim2.fromOffset(420, 200),
@@ -192,14 +277,26 @@ local toastList = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
 	ZIndex = 20,
-	Parent = gui,
+	Parent = Ui.layer("Overlay"),
 })
+local toastY = 74
+local function toastMax(): number
+	return if Layout.compact() then 2 else 4
+end
+local function toastPos(): UDim2
+	return UDim2.new(0.5, 0, 0, if Layout.compact() then 20 else toastY)
+end
+Ui.place(toastList, { size = UDim2.fromOffset(420, 4 * 36) }, { size = UDim2.fromOffset(420, 2 * 36) })
+Layout.onLayout(function()
+	toastList.Position = toastPos()
+end)
 Ui.new("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = toastList })
 local toastOrder = 0
 
 -- Moves the toast stack down while the vote card or boss bar shows (y 134), back to y 74.
 function Ui.setToastOffset(y: number)
-	TweenService:Create(toastList, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, y) }):Play()
+	toastY = y
+	TweenService:Create(toastList, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = toastPos() }):Play()
 end
 
 function Ui.toast(message: string, kind: string?)
@@ -259,7 +356,7 @@ function Ui.toast(message: string, kind: string?)
 	table.sort(frames, function(x, y)
 		return x.LayoutOrder < y.LayoutOrder
 	end)
-	for i = 5, #frames do
+	for i = toastMax() + 1, #frames do
 		frames[i]:Destroy()
 	end
 end

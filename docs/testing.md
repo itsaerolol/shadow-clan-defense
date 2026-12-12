@@ -220,13 +220,24 @@ DevClient: `audio load | counts | reset | step group n | play name`. DevDeploy g
 
 Notes: the suite runs place and upgrade in one server frame, so no client sees the level change; the direct run spaces them. Oni now keep their model 0.2 s with `Dying` after death so every client sees Hp reach 0.
 
+### S1 layout core, 2026-12-11
+
+| Check | Result |
+|---|---|
+| `audit` Phone-S (667 x 375, Touch, s 0.893) | **offSafe empty.** `inReserve` lists hotbar slots 1 and 5 (S2 resizes the hotbar) |
+| `audit` Desk-HD (1920 x 1080, Mouse, s 1.5) | **offSafe empty**, `inReserve` empty |
+| Fixed stick (P4) | `ClassicThumbstickFrame` at x 25, y 207, 70 x 70 and `JumpButton` 572, 207, 70 x 70 on Phone-S (AbsolutePosition space). Reserves now read them live: Left x 0 to 106, y 196 to 317; Right x 561 to 667, y 196 to 317 |
+| Start camera | 30.0 studs from the focus, pitch 38.0 degrees after spawn |
+| Orientation | `PlayerGui.ScreenOrientation` LandscapeSensor |
+| Toasts on Overlay | Phone-S: 2 shown at most, y 20. Desk-HD: 4 at most, y 201 under the vote card (134 du x 1.5) |
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
 
 | Check | From | Why owed |
 |---|---|---|
-| P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | done in S1 with the real layout |
+| P4 Tablet, P5, P9 | M3 S0 | Tablet device and a real touch tap; S3 |
 | F1, F2, F3, F5 on the art map | M3 S11 | the art map (S5, S6) is not built yet; baseline below |
 | Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | needs a capture during a pad payment; S8 |
 | Place sound 130 ms after the flash; the mix by ear (owner) | M3 S10 | timing with S8 effects; ears |

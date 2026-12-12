@@ -124,7 +124,9 @@ local function touchControl(name: string): GuiObject?
 		return nil
 	end
 	if name == "Left" then
-		return frame:FindFirstChild("ThumbstickFrame") or frame:FindFirstChild("DynamicThumbstickFrame")
+		return frame:FindFirstChild("ClassicThumbstickFrame")
+			or frame:FindFirstChild("ThumbstickFrame")
+			or frame:FindFirstChild("DynamicThumbstickFrame")
 	end
 	return frame:FindFirstChild("JumpButton")
 end
@@ -141,7 +143,16 @@ function Layout.reserve(side: string)
 	local h = v.Y - inset.Y -- AbsolutePosition space starts under the top inset
 	local ctl = touchControl(side)
 	if ctl and ctl.Visible and ctl.AbsoluteSize.X > 1 then
-		local p, z = ctl.AbsolutePosition, ctl.AbsoluteSize
+		-- Bounds of the control and its visible images (the stick ring can be larger than its frame).
+		local a, b = ctl.AbsolutePosition, ctl.AbsolutePosition + ctl.AbsoluteSize
+		for _, d in ctl:GetDescendants() do
+			if d:IsA("GuiObject") and d.Visible and d.AbsoluteSize.X > 1 then
+				a = Vector2.new(math.min(a.X, d.AbsolutePosition.X), math.min(a.Y, d.AbsolutePosition.Y))
+				local e = d.AbsolutePosition + d.AbsoluteSize
+				b = Vector2.new(math.max(b.X, e.X), math.max(b.Y, e.Y))
+			end
+		end
+		local p, z = a, b - a
 		local pad = 12 * s
 		if side == "Left" then
 			return { x0 = 0, y0 = math.max(0, p.Y - pad), x1 = p.X + z.X + pad, y1 = h }
