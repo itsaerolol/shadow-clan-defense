@@ -56,9 +56,8 @@ end
 -- Press feedback: down to 0.96 on press, `pop` back on release.
 function Motion.press(button: GuiButton)
 	local scale = Motion.scaleOf(button)
-	button.InputBegan:Connect(function(input)
-		local kind = input.UserInputType
-		if (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch) and not Motion.reduced() then
+	button.MouseButton1Down:Connect(function()
+		if not Motion.reduced() then
 			Spring.stop(scale)
 			tween(scale, M.press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = M.pressScale })
 		end
@@ -68,7 +67,7 @@ function Motion.press(button: GuiButton)
 			Motion.to(scale, "pop", { Scale = 1 })
 		end
 	end
-	button.InputEnded:Connect(up)
+	button.MouseButton1Up:Connect(up)
 	button.MouseLeave:Connect(up)
 end
 
@@ -148,18 +147,19 @@ function Motion.open(root: GuiObject, preset: string?, from: number?)
 	Motion.to(scale, preset or "morph", { Scale = 1 })
 end
 
--- A surface leaves in 180 ms (`dismiss`), then hides. A later open cancels the hiding.
-function Motion.close(root: GuiObject, done: (() -> ())?)
+-- A surface leaves in 180 ms (`dismiss`, or `seconds`), then hides. A later open cancels the hiding.
+function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?)
+	local leave = seconds or M.dismiss
 	ticket[root] = (ticket[root] or 0) + 1
 	local mine = ticket[root]
 	local reduced = Motion.reduced()
 	if not reduced then
 		local scale = Motion.scaleOf(root)
 		Spring.stop(scale)
-		tween(scale, M.dismiss, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
+		tween(scale, leave, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
 	end
-	Motion.fade(root, false, M.dismiss)
-	task.delay(M.dismiss, function()
+	Motion.fade(root, false, leave)
+	task.delay(leave, function()
 		if ticket[root] ~= mine then
 			return
 		end
@@ -248,7 +248,7 @@ function Motion.shine(button: GuiObject)
 	band.Size = UDim2.fromScale(1, 1)
 	band.BackgroundColor3 = Color3.new(1, 1, 1)
 	band.BorderSizePixel = 0
-	band.ZIndex = button.ZIndex + 1
+	band.ZIndex = 2 -- under the label
 	band.Visible = false
 	local corner = button:FindFirstChildOfClass("UICorner")
 	if corner then

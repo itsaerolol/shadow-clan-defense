@@ -1,0 +1,490 @@
+-- The panel over a tapped gate (world-pass 3.5.1, 3.5.2): name and level, HP, what the next
+-- action gives, and one button with its price. Deploy owns input: it asks `pick` which gate is
+-- under a tap, then opens or closes. Gates.client draws the gate's own reaction through `onTap`
+-- and `onPaid`. The server decides everything (Match/GateRequests); this only reads attributes.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Maps = require(ReplicatedStorage.Shared.Maps)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local Client = script.Parent.Parent.Parent:WaitForChild("Client")
+local Ui = require(Client.Core.Ui)
+local Motion = require(Client.Core.Motion)
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local camera = workspace.CurrentCamera
+local T = Ui.T
+local P = Config.UI.gatePanel
+local MUTED = Color3.fromRGB(190, 190, 200)
+local GREEN = { Ui.LIME, Color3.fromRGB(60, 160, 20) }
+local GREY = { Color3.fromRGB(150, 150, 156), Color3.fromRGB(96, 96, 104) }
+local GOLD = { T.button.gold[1], T.button.gold[2] } -- the paid flash
+
+local GatePanel = {}
+-- Set by Gates.client: the gate answers the finger, then the coins fly.
+GatePanel.onTap = function(_model: Model) end
+GatePanel.onPaid = function(_model: Model, _from: Vector2, _action: string) end
+
+local current: Model? = nil
+local conns: { RBXScriptConnection } = {}
+local avoid: { GuiObject } = {}
+
+local function coins(): number
+	return player:GetAttribute("Coins") or 0
+end
+
+local function levels(): number
+	local id = workspace:GetAttribute("MapId")
+	return Maps.data(if Maps.row(id) then id else Maps.first).gate.levels
+end
+
+local function gates(): { Instance }
+	local match = workspace:FindFirstChild("Match")
+	local folder = match and match:FindFirstChild("Gates")
+	return if folder then folder:GetChildren() else {}
+end
+
+-- ── Pick: a 30 px band round the line from the gate's base to its roof ridge ──
+local ridges = setmetatable({}, { __mode = "k" }) :: any
+
+local function line(model: Instance): (Vector3?, Vector3?)
+	local standing = model:FindFirstChild("Standing")
+	local wall = standing and standing:FindFirstChild("Wall") :: BasePart?
+	if not (standing and wall) or not model:GetAttribute("GateId") then
+		return nil, nil
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local top = ridges[model]
+	if not top then
+		top = wall.Position.Y
+		for _, p in standing:GetChildren() do
+			if p:IsA("BasePart") then
+				top = math.max(top, p.Position.Y + p.Size.Y / 2)
+			end
+		end
+		ridges[model] = top
+	end
+	return Vector3.new(wall.Position.X, ground, wall.Position.Z), Vector3.new(wall.Position.X, top, wall.Position.Z)
+end
+
+local function project(p: Vector3): (Vector2, boolean)
+	local v = camera:WorldToScreenPoint(p)
+	return Vector2.new(v.X, v.Y), v.Z > 0
+end
+
+-- The gate under a screen point, and how far the point is from that gate's projected centre
+-- (the tie break against a ninja). nil: no gate.
+function GatePanel.pick(screen: Vector2): (Model?, number)
+	local best: Model?, bestEdge, bestCentre = nil, math.huge, math.huge
+	for _, m in gates() do
+		local base, ridge = line(m)
+		if not (base and ridge) then
+			continue
+		end
+		local a, seenA = project(base)
+		local b, seenB = project(ridge)
+		if not (seenA and seenB) then
+			continue
+		end
+		local ab = b - a
+		local t = if ab.Magnitude > 0 then math.clamp((screen - a):Dot(ab) / ab:Dot(ab), 0, 1) else 0
+		local edge = (screen - (a + ab * t)).Magnitude
+		if edge <= Config.UI.gatePick and edge < bestEdge then
+			best, bestEdge, bestCentre = m :: Model, edge, (screen - (a + ab / 2)).Magnitude
+		end
+	end
+	return best, bestCentre
+end
+
+-- Mouse only: the gate under the pointer is tinted and the pointer turns into a hand.
+local highlight: Highlight? = nil
+local hovered: Model? = nil
+function GatePanel.hover(model: Model?)
+	if hovered == model then
+		return
+	end
+	hovered = model
+	if not highlight then
+		local h = Instance.new("Highlight")
+		h.Name = "GateHover"
+		h.FillColor = Color3.new(1, 1, 1)
+		h.FillTransparency = 0.9
+		h.OutlineTransparency = 1
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Parent = camera
+		highlight = h
+	end
+	local h = highlight :: Highlight
+	h.Adornee = model
+	h.Enabled = model ~= nil
+	UserInputService.MouseIcon = if model then "rbxasset://SystemCursors/PointingHand" else ""
+end
+
+-- ── The panel ──────────────────────────────────────────────────────────────
+local holder = Ui.new("Frame", {
+	Name = "GatePanel",
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = Ui.layer("Panels", "Match"),
+})
+local sheet = Ui.new("Frame", { Name = "Sheet", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08, Active = true, Parent = holder })
+Ui.corner(sheet, 12)
+Ui.stroke(sheet, Ui.LINE, 2, true)
+
+local title = Ui.text(sheet, { Name = "Title", Font = Ui.DISPLAY, TextSize = 16, Position = UDim2.fromOffset(10, 5), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+local levelText = Ui.text(sheet, { Name = "Level", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 3), Size = UDim2.fromOffset(80, 14), TextXAlignment = Enum.TextXAlignment.Right })
+local pipRow = Ui.new("Frame", { Name = "Pips", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 19), Size = UDim2.fromOffset(80, 6), BackgroundTransparency = 1, Parent = sheet })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 5), Parent = pipRow })
+
+local track = Ui.new("Frame", { Name = "HpBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(P.button[1], 10), BackgroundColor3 = T.color.INK, Parent = sheet })
+Ui.corner(track, 4)
+local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), Parent = track })
+Ui.corner(fill, 4)
+local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Visible = false, ZIndex = 2, Parent = track })
+Ui.corner(flash, 4)
+local hpText = Ui.text(sheet, { Name = "Hp", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 35), Size = UDim2.fromOffset(P.button[1], 14), ZIndex = 3 })
+local info = Ui.text(sheet, { Name = "Next", TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 43), Size = UDim2.new(1, -10, 0, 16), TextColor3 = MUTED })
+Ui.new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 10, Parent = info })
+
+local buy = Ui.button(sheet, "", GREEN[1], GREEN[2], { Name = "Buy", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(P.button[1], P.button[2]) })
+local row = Ui.new("Frame", { Name = "Price", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4, Parent = buy })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = row })
+local function word(name: string, order: number): TextLabel
+	return Ui.text(row, { Name = name, Font = Ui.DISPLAY, TextSize = 22, LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26) })
+end
+local verb = word("Verb", 1)
+local coin = Ui.coin(row, 20)
+coin.LayoutOrder = 2
+local price = word("Amount", 3)
+
+local function place()
+	local s = if Ui.compact() then P.compact else P.regular
+	holder.Size = UDim2.fromOffset(s[1], s[2])
+	title.Size = UDim2.fromOffset(s[1] - 96, 18)
+end
+place()
+Ui.onLayout(place)
+
+-- What the button does now: the action for the request, its price, the two texts, and whether
+-- there is nothing left to buy.
+function GatePanel.next(model: Instance): (string, number, string, string, boolean)
+	local hp, max = model:GetAttribute("Hp") or 0, model:GetAttribute("Max") or 0
+	if model:GetAttribute("Broken") then
+		return "rebuild", model:GetAttribute("RebuildPrice") or 0, Strings["gate.rebuild"], Strings["gate.nextRebuild"]:format(max), false
+	end
+	local cost = model:GetAttribute("Price") or 0
+	if model:GetAttribute("Repair") then
+		if hp >= max then
+			return "repair", cost, Strings["gate.max"], Strings["gate.nextNone"], true
+		end
+		return "repair", cost, Strings["gate.repair"], Strings["gate.nextRepair"], false
+	end
+	return "fortify", cost, Strings["gate.fortify"], Strings["gate.next"]:format((model:GetAttribute("NextMax") or max) - max), false
+end
+
+local shown = { price = 0, level = 0, hp = 0 }
+local rolling = Instance.new("NumberValue")
+rolling.Changed:Connect(function(v)
+	price.Text = tostring(math.floor(v + 0.5))
+end)
+local noteToken, note = 0, nil :: string? -- a refusal from the server, shown for 2 s
+
+local function refresh(animate: boolean?)
+	local model = current
+	if not model then
+		return
+	end
+	local still = Ui.reducedMotion() or not animate
+	local broken = model:GetAttribute("Broken") == true
+	local hp, max = model:GetAttribute("Hp") or 0, math.max(1, model:GetAttribute("Max") or 1)
+	local level, top = model:GetAttribute("Level") or 0, levels()
+	title.Text = model:GetAttribute("GateName") or "Gate"
+	levelText.Text = Strings["gate.level"]:format(level, top)
+	for _, c in pipRow:GetChildren() do
+		if c:IsA("Frame") then
+			c.BackgroundColor3 = if c.LayoutOrder <= level then T.color.GOLD else T.color.STEEL_DK
+			if c.LayoutOrder == level and level > shown.level and not still then
+				local s = Motion.scaleOf(c)
+				s.Scale = 1.15
+				Motion.to(s, "pop", { Scale = 1 })
+			end
+		end
+	end
+
+	local frac = if broken then 0 else math.clamp(hp / max, 0, 1)
+	local health = if frac > 0.5 then T.health.healthy elseif frac > 0.25 then T.health.hurt else T.health.critical
+	fill.BackgroundColor3 = health[1]
+	if still then
+		fill.Size = UDim2.fromScale(frac, 1)
+	else
+		TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(frac, 1) }):Play()
+		if hp < shown.hp then
+			flash.Visible = true
+			task.delay(0.06, function()
+				flash.Visible = false
+			end)
+		end
+	end
+	hpText.Text = if broken then Strings["gate.broken"] else Strings["gate.hp"]:format(math.ceil(hp), max)
+	hpText.TextColor3 = if broken then Ui.RED else Ui.WHITE
+
+	local _, cost, label, gives, maxed = GatePanel.next(model)
+	verb.Text = label
+	price.Visible, coin.Visible = not maxed, not maxed
+	if still or cost == shown.price then
+		rolling.Value = cost
+		price.Text = tostring(cost)
+	else
+		rolling.Value = shown.price
+		TweenService:Create(rolling, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = cost }):Play()
+	end
+	local short = not maxed and coins() < cost
+	price.TextColor3 = if short then Ui.RED else Ui.WHITE
+	info.Text = note or (if short then Strings["gate.need"]:format(cost - coins()) else gives)
+	info.TextColor3 = if note or short then Color3.fromRGB(255, 120, 120) else MUTED
+	local dim = maxed or short
+	buy.BackgroundTransparency = if dim then 0.5 else 0
+	buy:SetAttribute("Sfx", if dim then "invalid" else "click")
+	local gold = animate and level > shown.level and not still
+	local colors = if gold then GOLD else (if maxed then GREY else GREEN)
+	Ui.setButtonColors(buy, colors[1], colors[2])
+	if gold then
+		task.delay(0.15, function()
+			refresh()
+		end)
+	end
+	shown.price, shown.level, shown.hp = cost, level, hp
+end
+
+local function visible(obj: GuiObject): boolean
+	local o: Instance? = obj
+	while o and o:IsA("GuiObject") do
+		if not o.Visible then
+			return false
+		end
+		o = o.Parent
+	end
+	local screen = obj:FindFirstAncestorWhichIsA("ScreenGui")
+	return screen ~= nil and screen.Enabled
+end
+
+-- Bottom edge 14 du above the roof. No room up there: it flips under the gate. It slides
+-- sideways off the hotbar and the wave banner (`avoid`).
+local function follow()
+	local model = current
+	if not model then
+		return
+	end
+	local base, ridge = line(model)
+	if not (base and ridge) then
+		return
+	end
+	local roofAt, seen = project(ridge)
+	local footAt = project(base)
+	holder.Visible = seen
+	local root = holder.Parent :: GuiObject
+	local k = Ui.scale()
+	local at = root.AbsolutePosition
+	local screenW, screenH = root.AbsoluteSize.X / k, root.AbsoluteSize.Y / k
+	local size = if Ui.compact() then P.compact else P.regular
+	local w, h = size[1], size[2]
+	local x = math.clamp((roofAt.X - at.X) / k, w / 2 + 8, math.max(w / 2 + 8, screenW - w / 2 - 8))
+	local y0 = (roofAt.Y - at.Y) / k - P.gap - h
+	local under = y0 < 8
+	if under then
+		y0 = (footAt.Y - at.Y) / k + P.gap
+	end
+	y0 = math.clamp(y0, 8, math.max(8, screenH - h - 8))
+	for _, obj in avoid do
+		if not visible(obj) then
+			continue
+		end
+		local ox, oy = (obj.AbsolutePosition.X - at.X) / k, (obj.AbsolutePosition.Y - at.Y) / k
+		local ow, oh = obj.AbsoluteSize.X / k, obj.AbsoluteSize.Y / k
+		if x + w / 2 > ox and x - w / 2 < ox + ow and y0 + h > oy and y0 < oy + oh then
+			local left, right = ox - 8 - w / 2, ox + ow + 8 + w / 2
+			local fitsLeft, fitsRight = left >= w / 2 + 8, right <= screenW - w / 2 - 8
+			if fitsLeft and (not fitsRight or x - left <= right - x) then
+				x = left
+			elseif fitsRight then
+				x = right
+			else
+				y0 = math.max(8, oy - h - 8)
+			end
+		end
+	end
+	holder.AnchorPoint = Vector2.new(0.5, if under then 0 else 1)
+	holder.Position = UDim2.fromOffset(x, if under then y0 else y0 + h)
+end
+RunService.RenderStepped:Connect(follow)
+
+-- Frames the panel must not cover.
+function GatePanel.avoid(obj: GuiObject)
+	table.insert(avoid, obj)
+end
+
+function GatePanel.current(): Model?
+	return current
+end
+
+local function disconnect()
+	for _, c in conns do
+		c:Disconnect()
+	end
+	table.clear(conns)
+end
+
+function GatePanel.close()
+	if not current then
+		return
+	end
+	current = nil
+	disconnect()
+	Ui.setState("panel", false)
+	Ui.audio.play("panelClose")
+	local reduced = Ui.reducedMotion()
+	local seconds = if reduced then 0.1 else 0.14
+	Motion.close(holder, nil, seconds)
+	if not reduced then
+		TweenService:Create(Motion.scaleOf(holder), TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
+	end
+end
+
+function GatePanel.open(model: Model)
+	if current == model then
+		return
+	end
+	local switching = current ~= nil
+	disconnect()
+	current = model
+	note = nil
+	Ui.setState("panel", true)
+	Ui.audio.play("panelOpen")
+	shown.price, shown.level, shown.hp = 0, 0, 0
+	for _, c in pipRow:GetChildren() do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	for i = 1, levels() do
+		local pip = Ui.new("Frame", { Size = UDim2.fromOffset(6, 6), Rotation = 45, LayoutOrder = i, Parent = pipRow })
+		Ui.corner(pip, 1)
+	end
+	table.insert(conns, model.AttributeChanged:Connect(function()
+		note = nil
+		refresh(true)
+	end))
+	table.insert(conns, model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) then
+			GatePanel.close()
+		end
+	end))
+	refresh(false)
+	local wasVisible = holder.Visible -- still closing: pick up from the scale it has
+	follow()
+	if (switching or not wasVisible) and not Ui.reducedMotion() then
+		Motion.scaleOf(holder).Scale = 0.6
+	end
+	Motion.open(holder, "gate", 0.6)
+	if Ui.reducedMotion() then
+		Motion.fade(holder, true, 0.12)
+	end
+	task.delay(0.2, function()
+		refresh() -- the fade must not undo the dimmed button
+	end)
+end
+
+-- A tap on the panel itself must not fall through to the world behind it.
+function GatePanel.covers(screen: Vector2): boolean
+	if not (current and holder.Visible) then
+		return false
+	end
+	local p, s = holder.AbsolutePosition, holder.AbsoluteSize
+	local pad = 8 * Ui.scale()
+	return screen.X >= p.X - pad and screen.X <= p.X + s.X + pad and screen.Y >= p.Y - pad and screen.Y <= p.Y + s.Y + pad
+end
+
+local busy = false -- one request at a time (a double tap sends one)
+function GatePanel.buy()
+	local model = current
+	if not model or busy then
+		return
+	end
+	local action, cost, _, _, maxed = GatePanel.next(model)
+	if maxed or coins() < cost then
+		if not maxed and not Ui.reducedMotion() then
+			task.spawn(function() -- the price shakes 4 du
+				for i = 1, 4 do
+					row.Position = UDim2.fromOffset(if i % 2 == 0 then -4 else 4, 0)
+					task.wait(0.04)
+				end
+				row.Position = UDim2.new()
+			end)
+		end
+		return
+	end
+	busy = true
+	local from = buy.AbsolutePosition + buy.AbsoluteSize / 2
+	GatePanel.onTap(model)
+	local reply = remotes:WaitForChild("GateAction"):InvokeServer(model:GetAttribute("GateId"), action)
+	busy = false
+	if type(reply) ~= "table" then
+		return
+	end
+	if reply.ok then
+		GatePanel.onPaid(model, from, action)
+	else
+		noteToken += 1
+		local token = noteToken
+		note = reply.text
+		refresh()
+		task.delay(2, function()
+			if token == noteToken then
+				note = nil
+				refresh()
+			end
+		end)
+	end
+end
+
+buy.Activated:Connect(GatePanel.buy)
+player:GetAttributeChangedSignal("Coins"):Connect(function()
+	refresh()
+end)
+
+-- Studio checks: what the panel reads, how big its button draws, and each gate's pick area (WG7).
+function GatePanel.debug(): any
+	local out: { [string]: any } = { open = false, gates = {} }
+	for _, m in gates() do
+		local base, ridge = line(m)
+		if base and ridge then
+			local a, b = project(base), project(ridge)
+			local r = Config.UI.gatePick
+			table.insert(out.gates, { id = m:GetAttribute("GateId"), pickW = math.abs(a.X - b.X) + 2 * r, pickH = math.abs(a.Y - b.Y) + 2 * r, centre = { (a.X + b.X) / 2, (a.Y + b.Y) / 2 } })
+		end
+	end
+	local model = current
+	if model then
+		out.open = model:GetAttribute("GateId")
+		out.visible = holder.Visible
+		out.title, out.level, out.hp, out.line = title.Text, levelText.Text, hpText.Text, info.Text
+		out.button = if price.Visible then `{verb.Text} {price.Text}` else verb.Text
+		out.panel = { holder.AbsolutePosition.X, holder.AbsolutePosition.Y, holder.AbsoluteSize.X, holder.AbsoluteSize.Y }
+		out.buttonPx = { buy.AbsoluteSize.X, buy.AbsoluteSize.Y }
+		out.avoid = {}
+		for _, obj in avoid do
+			if visible(obj) then
+				table.insert(out.avoid, { obj.Name, obj.AbsolutePosition.X, obj.AbsolutePosition.Y, obj.AbsoluteSize.X, obj.AbsoluteSize.Y })
+			end
+		end
+	end
+	return out
+end
+
+return GatePanel

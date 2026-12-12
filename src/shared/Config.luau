@@ -48,7 +48,9 @@ return {
 	SELL_LINGER = 0.3,
 	FIRST_SHOT = 0.3, -- seconds from placing to the first throw
 	MAX_SHOTS_PER_FRAME = 3, -- a unit with a very short cooldown catches up at most this many
-	GATE_BAR_RADIUS = 30, -- studs; gate HP bars show within this distance
+	-- The gate as a tap target (world-pass 3.5.3): the dip and door rattle on a tap, the coins that
+	-- fly on an accepted one, and the one time coach line.
+	GATE_TAP = { dip = 0.15, rattle = 2, seconds = 0.12, coins = 6, coinsLow = 3, flight = 0.25, fill = 0.3, coachBelow = 0.7, coachSeconds = 4 },
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns.
@@ -133,6 +135,7 @@ return {
 			stamp = { ratio = 0.50, freq = 3.37 }, -- badges, seals, counters
 			hop = { ratio = 0.55, freq = 2.68 }, -- a portrait reacting
 			cheer = { ratio = 0.50, freq = 2.53 }, -- victory, a Legendary
+			gate = { ratio = 0.80, freq = 3.57 }, -- the gate panel growing out of its gate (response 0.28 s)
 		},
 		exit = 0.16, dismiss = 0.18, fade = 0.18,
 		press = 0.06, pressScale = 0.96,
@@ -149,7 +152,9 @@ return {
 		mouseMinScale = 0.6,
 		longPress = 0.4, -- seconds: press and hold a hotbar card for the stat card
 		pickRadius = 44, -- px: a tap this close to a unit selects it
-		gateTapMin = 56, -- px: a far gate's tap target is never smaller than this square (44 px floor)
+		gatePick = 30, -- px: a tap this close to a gate's base to ridge line selects it (3.5.1)
+		-- du. The button is 56 tall so it is 44.8 px at the compact floor scale 0.8.
+		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14 },
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},

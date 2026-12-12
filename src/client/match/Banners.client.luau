@@ -32,6 +32,7 @@ local holder = Ui.new("Frame", {
 	ZIndex = 30,
 	Parent = Ui.layer("Overlay", "Match"),
 })
+require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel")).avoid(holder)
 local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
 -- Brush banner: body plus a dry-brush tail of three bars on the right.
 local body = Ui.new("Frame", { Name = "Body", Size = UDim2.new(1, -60, 1, 0), BackgroundColor3 = T.color.INK, BackgroundTransparency = 0.1, Rotation = -3, Parent = group })

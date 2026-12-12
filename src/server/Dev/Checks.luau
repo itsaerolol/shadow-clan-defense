@@ -205,6 +205,14 @@ function api.target(id: number, name: string?)
 	return { ok = ok, code = code, reason = reason }
 end
 
+-- One GateAction, as a tap on the panel's button sends it (world-pass 3.5.1; it replaces walking
+-- onto a pad). `who` is a player name or a roster entry such as a bot.
+function api.gate(id: string, action: string, who: any)
+	local e = if typeof(who) == "Instance" then who else assert(player(who), "no player")
+	local ok, code = Debug.call(e, "GateAction", id, action)
+	return { ok = ok, code = code }
+end
+
 -- Moves the player's character to (x, z), or back to spawn.
 function api.moveTo(x: number?, z: number?, name: string?)
 	local p = assert(player(name), "no player")
@@ -569,7 +577,7 @@ local function referenceRun(size: number, opts: any?)
 				-- A runner with a gate to pay for saves until it can; no build steps meanwhile.
 				local price = if g.broken then g.rebuild.cost else g.fortify.cost
 				if coins(r.e) >= price then
-					Debug.call(r.e, "GateAct", g.id, if g.broken then "Rebuild" else "Fortify", price)
+					api.gate(g.id, if g.broken then "rebuild" elseif g.model:GetAttribute("Repair") then "repair" else "fortify", r.e)
 				end
 			else
 				for _ = 1, 3 do
@@ -1190,17 +1198,18 @@ function checks.gates()
 
 	-- A12: rebuild from the gate panel with 1000 coins.
 	api.coins(1000)
-	local rebuilt = Debug.call(p, "GateAct", "outer", "Rebuild", gate("outer").rebuildPrice)
+	local rebuilt = api.gate("outer", "rebuild").ok
 	g = gate("outer")
 	table.insert(out, line(rebuilt and not g.broken and coins(p) == 700 and g.hp == g.max and g.rebuildPrice == 380, "gates/A12 rebuild",
 		`bank 1000 -> {coins(p)}, hp {g.hp}/{g.max}, rebuild price {g.rebuildPrice}`))
 
 	-- A13: the whole price or nothing: 100 coins buy nothing, 500 buy level 1 for 250.
 	api.coins(100)
-	local early, why = Debug.call(p, "GateAct", "outer", "Fortify", gate("outer").price)
+	local first = api.gate("outer", "fortify")
+	local early, why = first.ok, first.code
 	local short = coins(p)
 	api.coins(500)
-	local paid = Debug.call(p, "GateAct", "outer", "Fortify", gate("outer").price)
+	local paid = api.gate("outer", "fortify").ok
 	g = gate("outer")
 	table.insert(out, line(not early and why == "NO_COINS" and short == 100 and paid and g.level == 1 and g.max == 400 and g.hp == 400 and g.price == 350 and coins(p) == 250, "gates/A13 whole price",
 		`with 100: {why}, bank {short}; then level {g.level}, max {g.max}, price {g.price}, bank {coins(p)}`))
@@ -1408,15 +1417,14 @@ function checks.coop()
 	Debug.call(p, "Vote", "Start")
 	table.insert(out, line(needNow == 2 and stillVote and state() == "Wave", "coop/M6 voter leaves", `need {needNow}, still open {stillVote}, then {state()}`))
 
-	-- M7: a teammate buys first; the player's tap at the old price is refused and costs nothing.
+	-- M7: two taps, one after the other. Each payer pays the whole price of the level they bought.
 	local b7 = team(2)[1]
 	api.coins(1000)
 	Debug.setCoins(b7, 1000)
-	local seen = Debug.state().gates.outer.price
-	local first = Debug.call(b7, "GateAct", "outer", "Fortify", seen)
-	local late, why7 = Debug.call(p, "GateAct", "outer", "Fortify", seen)
-	table.insert(out, line(first and not late and why7 == "GATE_CHANGED" and coins(b7 :: any) == 750 and coins(p) == 1000, "coop/M7 stale price",
-		`teammate {first}, then {why7}; banks {coins(b7 :: any)} and {coins(p)}`))
+	local first = api.gate("outer", "fortify", b7).ok
+	local second = api.gate("outer", "fortify").ok
+	table.insert(out, line(first and second and coins(b7 :: any) == 750 and coins(p) == 650 and b7:GetAttribute("GatePaid") == 250 and p:GetAttribute("GatePaid") == 350, "coop/M7 one payer each",
+		`teammate {first}, then {second}; banks {coins(b7 :: any)} and {coins(p)}, level {Debug.state().gates.outer.level}`))
 
 	-- M8: bot places a Kaen; the player cannot sell it.
 	Debug.setCoins(b7, 1000)
@@ -1558,11 +1566,12 @@ function checks.review()
 		Gates.fortify(g, bot)
 	end
 	Debug.setCoins(bot, 3000)
-	local okFull, why4 = Debug.call(bot, "GateAct", "outer", "Fortify", g.fortify.cost)
+	local atFull = api.gate("outer", "repair", bot)
+	local okFull, why4 = atFull.ok, atFull.code
 	local full = coins(bot :: any)
 	Gates.damage(g, 50)
 	local price = g.fortify.cost
-	local okHurt = Debug.call(bot, "GateAct", "outer", "Fortify", price)
+	local okHurt = api.gate("outer", "repair", bot).ok
 	local hurt = coins(bot :: any)
 	table.insert(out, line(not okFull and why4 == "MAX_LEVEL" and full == 3000 and okHurt and hurt == 3000 - price and g.hp == g.max, "review/R4 repair at full HP",
 		`level {g.level}, full gate: {why4}, hurt gate: {3000 - hurt} taken`))
@@ -1930,7 +1939,7 @@ end
 
 function api.help()
 	return "snapshot | timeScale n | hold bool | skipBuild (start vote passes) | newMatch | coins n [player] | place x z [facing unit player]"
-		.. " | upgrade id | sell id | target id | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
+		.. " | upgrade id | sell id | target id | gate id fortify|repair|rebuild [player] | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
 		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1), oniCap"

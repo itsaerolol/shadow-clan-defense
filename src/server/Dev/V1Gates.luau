@@ -1,5 +1,6 @@
--- v1 owner round: the gate panel request (grill Q3) and the team limit (grill Q2).
---   D:Invoke("run", "v1gate,v1refuse,v1team")
+-- v1 owner round: GateAction (grill Q3; world-pass 3.5.1, WG9) and the team limit (grill Q2).
+--   D:Invoke("run", "v1gate,wg9,v1team")
+--   D:Invoke("gate", "outer", "fortify")   -- one tap on the panel's button
 --   D:Invoke("v1fill", 12)   -- the player's team filled to 12, for the counter captures
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -64,24 +65,37 @@ function checks.v1gate()
 	A.newMatch()
 	A.coins(2000)
 	local price = gate("outer").price
-	local ok, code = Debug.call(p, "GateAct", "outer", "Fortify", price)
+	local r = A.gate("outer", "fortify")
 	local g = gate("outer")
-	table.insert(out, line(ok and g.level == 1 and g.hp == g.max and H.coins(p) == 2000 - price and (p:GetAttribute("GatePaid") or 0) == price, "v1gate/fortify",
-		`{ok} {code or ""}, level {g.level}, hp {g.hp}/{g.max}, paid {2000 - H.coins(p)} of {price}`))
+	table.insert(out, line(r.ok and g.level == 1 and g.hp == g.max and H.coins(p) == 2000 - price and (p:GetAttribute("GatePaid") or 0) == price, "v1gate/fortify",
+		`{r.ok} {r.code or ""}, level {g.level}, hp {g.hp}/{g.max}, paid {2000 - H.coins(p)} of {price}`))
 
+	-- A hurt gate below the last level: fortify, which also heals it.
 	Gates.damage(Gates.byId.outer, 120)
 	local bank, price2 = H.coins(p), gate("outer").price
-	local ok2 = Debug.call(p, "GateAct", "outer", "Fortify", price2)
+	local r2 = A.gate("outer", "fortify")
 	g = gate("outer")
-	table.insert(out, line(ok2 and g.level == 2 and g.hp == g.max and H.coins(p) == bank - price2, "v1gate/repair hurt",
+	table.insert(out, line(r2.ok and g.level == 2 and g.hp == g.max and H.coins(p) == bank - price2, "v1gate/fortify heals",
 		`level {g.level}, hp {g.hp}/{g.max}, paid {bank - H.coins(p)} of {price2}`))
 
 	Gates.damage(Gates.byId.outer, 1e6)
 	bank, price = H.coins(p), gate("outer").rebuildPrice
-	local ok3 = Debug.call(p, "GateAct", "outer", "Rebuild", price)
+	local r3 = A.gate("outer", "rebuild")
 	g = gate("outer")
-	table.insert(out, line(ok3 and not g.broken and g.level == 2 and g.hp == g.max and H.coins(p) == bank - price, "v1gate/rebuild",
+	table.insert(out, line(r3.ok and not g.broken and g.level == 2 and g.hp == g.max and H.coins(p) == bank - price, "v1gate/rebuild",
 		`broken {g.broken}, level {g.level}, hp {g.hp}/{g.max}, paid {bank - H.coins(p)} of {price}`))
+
+	-- At the last level the action is repair, and it costs the last price.
+	A.coins(5000)
+	while not Gates.byId.outer.model:GetAttribute("Repair") do
+		Gates.fortify(Gates.byId.outer, nil)
+	end
+	Gates.damage(Gates.byId.outer, 90)
+	bank, price = H.coins(p), gate("outer").price
+	local r4 = A.gate("outer", "repair")
+	g = gate("outer")
+	table.insert(out, line(r4.ok and g.hp == g.max and H.coins(p) == bank - price, "v1gate/repair",
+		`level {g.level}, hp {g.hp}/{g.max}, paid {bank - H.coins(p)} of {price}`))
 
 	local pads = {}
 	for _, m in workspace.Match.Gates:GetChildren() do
@@ -95,8 +109,8 @@ function checks.v1gate()
 	return out
 end
 
--- Refused requests: nothing charged, no gate changed, one log line with the code.
-function checks.v1refuse()
+-- WG9: every refusal has its code, charges nothing, changes no gate and writes one log line.
+function checks.wg9()
 	local p = me()
 	local out = {}
 	A.newMatch()
@@ -110,51 +124,56 @@ function checks.v1refuse()
 		local ok, code = fn()
 		local last = Guard.log[#Guard.log]
 		local same = snap() == before
-		table.insert(out, line(not ok and code == want and same and Guard.logged == logged + 1 and last.code == want, `v1refuse/{name}`,
+		table.insert(out, line(not ok and code == want and same and Guard.logged == logged + 1 and last.code == want, `wg9/{name}`,
 			`-> {code or "ACCEPTED"}{if same then "" else ", state changed"}`))
 	end
-	local price = gate("outer").price
 	local function act(...)
-		return Debug.call(p, "GateAct", ...)
+		return Debug.call(p, "GateAction", ...)
 	end
-	expect("unknown gate", "UNKNOWN_GATE", function() return act("moon", "Fortify", price) end)
-	expect("bad kind", "BAD_KIND", function() return act("outer", "Steal", price) end)
-	expect("rebuild a standing gate", "GATE_CHANGED", function() return act("outer", "Rebuild", price) end)
-	expect("wrong price", "GATE_CHANGED", function() return act("outer", "Fortify", 1) end)
-	expect("price as text", "BAD_ARGS", function() return act("outer", "Fortify", tostring(price)) end)
-	expect("price NaN", "BAD_ARGS", function() return act("outer", "Fortify", 0 / 0) end)
-	expect("extra arg", "BAD_ARGS", function() return act("outer", "Fortify", price, 1) end)
-	expect("no gate id", "BAD_ARGS", function() return act() end)
-	A.coins(price - 1)
-	expect("short on coins", "NO_COINS", function() return act("outer", "Fortify", price) end)
-	A.coins(5000)
+	expect("bad gate id", "UNKNOWN_GATE", function() return act("moon", "fortify") end)
+	expect("bad action", "BAD_KIND", function() return act("outer", "steal") end)
+	expect("rebuild a standing gate", "GATE_CHANGED", function() return act("outer", "rebuild") end)
+	expect("repair below the last level", "GATE_CHANGED", function() return act("outer", "repair") end)
+	expect("number as id", "BAD_ARGS", function() return act(1, "fortify") end)
+	expect("extra arg", "BAD_ARGS", function() return act("outer", "fortify", 1) end)
+	expect("no args", "BAD_ARGS", function() return act() end)
+	A.coins(0)
+	expect("0 coins", "NO_COINS", function() return act("outer", "fortify") end)
 
+	-- 20 calls in a second, with no refill between them: the burst answers, the rest are RATE.
+	Guard.refill(p)
+	local before, limited, other = snap(), 0, 0
+	for _ = 1, 20 do
+		local ok, code = Debug.callRaw(p, "GateAction", "outer", "fortify")
+		if code == "RATE" then
+			limited += 1
+		elseif ok or code ~= "NO_COINS" then
+			other += 1
+		end
+	end
+	Guard.refill(p)
+	table.insert(out, line(other == 0 and limited >= 20 - Config.RATE_LIMIT.burst - 1 and snap() == before, "wg9/20 calls in a second", `{limited} of 20 refused RATE, {other} unexpected`))
+
+	A.coins(5000)
 	local g = Gates.byId.outer
+	Gates.damage(g, 1e6)
+	expect("fortify a broken gate", "GATE_CHANGED", function() return act("outer", "fortify") end)
+	Gates.rebuildDone(g, nil)
 	while not g.model:GetAttribute("Repair") do
 		Gates.fortify(g, nil)
 	end
-	expect("full at the last level", "MAX_LEVEL", function() return act("outer", "Fortify", g.fortify.cost) end)
+	expect("fortify at the last level", "GATE_CHANGED", function() return act("outer", "fortify") end)
+	expect("repair a full gate", "MAX_LEVEL", function() return act("outer", "repair") end)
 
+	Gates.damage(g, 50)
 	local state = workspace:GetAttribute("MatchState")
 	workspace:SetAttribute("MatchState", "Won")
-	expect("after the match", "BAD_STATE", function() return act("outer", "Fortify", g.fortify.cost) end)
+	expect("in Won", "BAD_STATE", function() return act("outer", "repair") end)
 	workspace:SetAttribute("MatchState", state)
 
 	local bot = Debug.addBot("Aki")
 	Debug.removeBot(bot)
-	expect("not in the match", "NOT_IN_MATCH", function() return Debug.call(bot, "GateAct", "outer", "Fortify", g.fortify.cost) end)
-
-	-- Rate: a flood without refills runs out of tokens.
-	Guard.refill(p)
-	local limited = 0
-	for _ = 1, 40 do
-		local _, code = Debug.callRaw(p, "GateAct", "outer", "Fortify", 1)
-		if code == "RATE" then
-			limited += 1
-		end
-	end
-	Guard.refill(p)
-	table.insert(out, line(limited >= 40 - Config.RATE_LIMIT.burst - 1, "v1refuse/rate limit", `{limited} of 40 refused RATE`))
+	expect("not in the match", "NOT_IN_MATCH", function() return Debug.call(bot, "GateAction", "outer", "repair") end)
 	return out
 end
 
@@ -203,4 +222,4 @@ function checks.v1team()
 	return out
 end
 
-return { api = api, checks = checks, order = { "v1gate", "v1refuse", "v1team" } }
+return { api = api, checks = checks, order = { "v1gate", "wg9", "v1team" } }

@@ -20,7 +20,7 @@ end
 local Units = require(ReplicatedStorage.Shared.Units)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Strings = require(ReplicatedStorage.Shared.Strings)
-local GatePanel = require(script.Parent.GatePanel)
+local GatePanel = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel"))
 local Prefs = require(script.Parent.Parent.Core.Prefs)
 local Ui = require(script.Parent.Parent.Core.Ui)
 
@@ -55,6 +55,7 @@ local bottom = Ui.new("Frame", {
 	BackgroundTransparency = 1,
 	Parent = Ui.layer("Hud", "Match"),
 })
+GatePanel.avoid(bottom) -- the gate panel slides off the hotbar
 
 local cashStrip = Ui.new("Frame", {
 	Name = "Cash",
@@ -949,12 +950,18 @@ local function openGate(model: Model)
 	end
 end
 
--- Tap or click a unit to manage it, or a gate to open its panel. A near miss on touch still finds
--- the closest unit.
-local function selectAt(screen: Vector2)
+local function centreOf(m: Instance): (Vector2, boolean)
+	local sp, onScreen = camera:WorldToScreenPoint((m :: Model):GetPivot().Position + Vector3.new(0, 1.5, 0))
+	return Vector2.new(sp.X, sp.Y), onScreen
+end
+
+-- The unit a tap means and how far the tap is from its centre: the one under the ray, else the
+-- one drawn within 44 px, nearest first, own units winning ties (m3-spec 2.6). Pixels, so it
+-- does not shrink on a zoomed-out phone.
+local function unitAt(screen: Vector2): (Instance?, number)
 	local f = towersFolder()
-	if not f or GatePanel.covers(screen) then
-		return
+	if not f then
+		return nil, math.huge
 	end
 	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
 	local params = RaycastParams.new()
@@ -965,33 +972,46 @@ local function selectAt(screen: Vector2)
 	while model and not (model:IsA("Model") and model:GetAttribute("TowerId")) do
 		model = model.Parent
 	end
-	local gate, exact = nil, false
-	if not model then
-		gate, exact = GatePanel.pick(screen)
+	if model then
+		return model, (centreOf(model) - screen).Magnitude
 	end
-	if gate and exact then
-		openGate(gate)
-		return
-	end
-	if not model then
-		-- Near miss: the unit drawn within 44 px of the tap, nearest first; own units win ties
-		-- (m3-spec 2.6). Pixels, so it does not shrink on a zoomed-out phone.
-		local best, bestOwn = Config.UI.pickRadius, false
-		for _, m in f:GetChildren() do
-			if m:IsA("Model") and m:GetAttribute("TowerId") and not m:GetAttribute("Sold") then
-				local sp, onScreen = camera:WorldToScreenPoint(m:GetPivot().Position + Vector3.new(0, 1.5, 0))
-				if onScreen then
-					local d = (Vector2.new(sp.X, sp.Y) - screen).Magnitude
-					local own = m:GetAttribute("Owner") == player.UserId
-					if d < best - 0.5 or (math.abs(d - best) <= 0.5 and own and not bestOwn) then
-						model, best, bestOwn = m, d, own
-					end
+	local best, bestOwn = Config.UI.pickRadius, false
+	for _, m in f:GetChildren() do
+		if m:IsA("Model") and m:GetAttribute("TowerId") and not m:GetAttribute("Sold") then
+			local at, onScreen = centreOf(m)
+			if onScreen then
+				local d = (at - screen).Magnitude
+				local own = m:GetAttribute("Owner") == player.UserId
+				if d < best - 0.5 or (math.abs(d - best) <= 0.5 and own and not bestOwn) then
+					model, best, bestOwn = m, d, own
 				end
 			end
 		end
 	end
-	if model then
-		openPanel(model)
+	return model, if model then best else math.huge
+end
+
+local function targetAt(screen: Vector2): (Instance?, Model?)
+	local unit, unitD = unitAt(screen)
+	local gate, gateD = GatePanel.pick(screen)
+	if unit and gate then
+		if unitD <= Config.UI.pickRadius and gateD < unitD - 0.5 then
+			unit = nil
+		else
+			gate = nil
+		end
+	end
+	return unit, gate
+end
+
+-- Tap or click a unit to manage it, or a gate to open its panel. A tap anywhere else closes.
+local function selectAt(screen: Vector2)
+	if not towersFolder() or GatePanel.covers(screen) then
+		return
+	end
+	local unit, gate = targetAt(screen)
+	if unit then
+		openPanel(unit :: Model)
 	elseif gate then
 		openGate(gate)
 	else
@@ -999,10 +1019,26 @@ local function selectAt(screen: Vector2)
 	end
 end
 
+-- Mouse hover: the gate under the pointer lights up (3.5.1). Touch has the tap.
+RunService.RenderStepped:Connect(function()
+	local model: Model? = nil
+	if Ui.input() == "Mouse" and not placing and player:GetAttribute("Scene") == "Match" and live() then
+		local at = UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
+		if not GatePanel.covers(at) then
+			local _, gate = targetAt(at)
+			model = gate
+		end
+	end
+	GatePanel.hover(model)
+end)
+
 -- ── Input ──────────────────────────────────────────────────────────────────
 local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
 
 UserInputService.InputBegan:Connect(function(input, processed)
+	if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+		GatePanel.close() -- Esc reaches us as processed: the Roblox menu takes it too
+	end
 	if processed or player:GetAttribute("Scene") ~= "Match" then -- no placing from the lobby
 		return
 	end
@@ -1240,6 +1276,15 @@ if RunService:IsStudio() then
 			return false
 		elseif op == "gate" then
 			return GatePanel.debug()
+		elseif op == "gatePixels" then -- WG7: each gate's pick area, and its open panel
+			local out = {}
+			for _, g in workspace.Match.Gates:GetChildren() do
+				openGate(g)
+				task.wait(0.3)
+				table.insert(out, GatePanel.debug())
+			end
+			closePanel()
+			return out
 		elseif op == "gateBuy" then -- the big button's path
 			GatePanel.buy()
 			return GatePanel.debug()

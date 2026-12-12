@@ -1,6 +1,8 @@
--- Gate bars and gate effects (m2-spec §12, ui-system 2.8). The tap panel is GatePanel.
--- Bar: billboard 120 x 14 over each gate with the fill, "HP / max" and fortify level pips.
--- Shown while below full HP or while the player is within Config.GATE_BAR_RADIUS studs. A broken gate shows no bar.
+-- Gate bars and gate effects (m2-spec §12, ui-system 2.8, world-pass 3.5.1 and 3.5.3). The tap
+-- panel is UI/panels/GatePanel.
+-- Bar: billboard 120 x 14 over each gate with the fill, "HP / max" and fortify level pips. It is
+-- always shown: the hammer at its left end says the gate can be tapped, and turns gold when the
+-- player can pay for the next action.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +12,11 @@ local Ui = require(script.Parent.Parent.Core.Ui)
 local FxPool = require(script.Parent.FxPool)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local ProfileView = require(script.Parent.Parent.Core.ProfileView)
+local Motion = require(script.Parent.Parent.Core.Motion)
+local GatePanel = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel"))
+local TAP = Config.GATE_TAP
 local T = Ui.T
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -23,7 +30,8 @@ workspace:GetAttributeChangedSignal("MapId"):Connect(function()
 	LEVELS = levels()
 end)
 
-local views = {} -- [gateId] = { model, wall, bar, fill, grad, text, pips }
+local views = {} -- [gateId] = { model, wall, bar, fill, grad, text, pips, hammer }
+local coachFor: (Instance) -> () -- the one time hint, set up below
 
 local function healthFill(frac: number)
 	if frac > 0.5 then
@@ -49,7 +57,7 @@ local function build(model: Model)
 		StudsOffsetWorldSpace = Vector3.new(0, 7.5, 0),
 		AlwaysOnTop = true,
 		LightInfluence = 0,
-		MaxDistance = 220,
+		MaxDistance = 1000,
 		Adornee = wall,
 		Parent = model,
 	})
@@ -61,7 +69,8 @@ local function build(model: Model)
 	local grad = Ui.gradient(fill, T.health.healthy[1], T.health.healthy[2])
 	Ui.billboardScale(bar, 150, 30)
 	local text = Ui.text(track, { TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
-	Ui.mark(bar, "Gate", 14, T.color.STEEL, { Position = UDim2.fromOffset(0, 8) })
+	local hammer = Ui.mark(bar, "Hammer", 14, T.color.STEEL, { Position = UDim2.fromOffset(0, 8) })
+	local hammerScale = Ui.new("UIScale", { Parent = hammer })
 	local pips = Ui.new("Frame", { Size = UDim2.fromOffset(120, 6), Position = UDim2.fromOffset(16, 0), BackgroundTransparency = 1, Parent = bar })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), Parent = pips })
 	local pipList = {}
@@ -78,6 +87,9 @@ local function build(model: Model)
 		grad = grad,
 		text = text,
 		pips = pipList,
+		hammer = hammer,
+		hammerScale = hammerScale,
+		gold = false,
 	}
 	views[id] = v
 
@@ -85,29 +97,67 @@ local function build(model: Model)
 		local hp, max = model:GetAttribute("Hp") or 0, model:GetAttribute("Max") or 1
 		local level = model:GetAttribute("Level") or 0
 		local frac = math.clamp(hp / max, 0, 1)
-		TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(frac, 1) }):Play()
+		local broken = model:GetAttribute("Broken") == true
+		TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(if broken then 0 else frac, 1) }):Play()
+		fill.Visible = not broken
 		local c = healthFill(frac)
 		grad.Color = ColorSequence.new(c[1], c[2])
-		text.Text = `{hp} / {max}`
+		text.Text = if broken then Strings["gate.broken"] else `{hp} / {max}`
 		for i, p in pipList do
 			p.BackgroundColor3 = if i <= level then T.color.GOLD else T.color.STEEL_DK
 		end
 	end
-	model.AttributeChanged:Connect(refresh)
+	model.AttributeChanged:Connect(function()
+		refresh()
+		coachFor(model)
+	end)
 	refresh()
 end
 
--- Bar visibility: below full HP, or the player within Config.GATE_BAR_RADIUS studs. Never on a broken gate.
+-- The hammer: gold while the player can pay for the next action, with one pulse every 2 s
+-- (Reduce motion: gold, no pulse).
+local LIVE = { Vote = true, Wave = true, Break = true }
 RunService.Heartbeat:Connect(function()
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local coins = player:GetAttribute("Coins") or 0
+	local live = LIVE[workspace:GetAttribute("MatchState") or ""] == true
+	local beat = os.clock() % 2
 	for _, v in views do
-		local broken = v.model:GetAttribute("Broken") == true
-		local hurt = (v.model:GetAttribute("Hp") or 0) < (v.model:GetAttribute("Max") or 0)
-		local near = root ~= nil and (root.Position - v.wall.Position).Magnitude <= Config.GATE_BAR_RADIUS
-		v.bar.Enabled = not broken and (hurt or near)
+		local _, price, _, _, maxed = GatePanel.next(v.model)
+		local gold = live and not maxed and coins >= price
+		if gold ~= v.gold then
+			v.gold = gold
+			for _, d in v.hammer:GetDescendants() do
+				if d:IsA("Frame") then
+					d.BackgroundColor3 = if gold then T.color.GOLD else T.color.STEEL
+				end
+			end
+		end
+		v.hammerScale.Scale = if gold and beat < 0.3 and not Ui.reducedMotion() then 1 + 0.3 * math.sin(beat / 0.3 * math.pi) else 1
 	end
 end)
+
+-- The coach line: once, in a player's first match, the first time a gate drops under 70%.
+local coach = Ui.text(Ui.layer("Overlay", "Match"), { Name = "GateCoach", Text = Strings["gate.coach"], Font = Ui.DISPLAY, TextSize = 20, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.3, 0), Size = UDim2.fromOffset(320, 40), BackgroundColor3 = T.color.INK, BackgroundTransparency = 0.2, Visible = false })
+Ui.corner(coach, 10)
+local firstTime: boolean? = nil -- read once, from the profile as it arrived
+local function readFirst(view)
+	if firstTime == nil and type(view) == "table" and view.flags then
+		firstTime = view.flags.gateTip == nil and ((view.progress and view.progress.stats and view.progress.stats.matches) or 0) == 0
+	end
+end
+readFirst(ProfileView.data)
+ProfileView.changed:Connect(readFirst)
+coachFor = function(model: Instance)
+	local hp, max = model:GetAttribute("Hp") or 0, model:GetAttribute("Max") or 0
+	if not firstTime or max <= 0 or hp >= max * TAP.coachBelow or workspace:GetAttribute("MatchState") ~= "Wave" then
+		return
+	end
+	firstTime = false
+	Motion.open(coach, "rise")
+	task.delay(TAP.coachSeconds, function()
+		Motion.close(coach)
+	end)
+end
 
 ---------------------------------------------------------------------------
 -- Gate effects (art-direction 4.3). Colour flashes are tweens on the parts, not Highlights.
@@ -372,8 +422,119 @@ local function rebuild(id: string)
 	emit("smoke", CFrame.new(g + Vector3.new(0, 1, 0)), 10, { Color = cs(DUST), Size = ns(2, 4, 0) })
 end
 
+-- A tap the panel accepted: the gate dips and springs back and its doors rattle, before the
+-- server answers (world-pass 3.5.3). Client only; Reduce motion shows nothing.
+local function tapped(model: Model)
+	local id = model:GetAttribute("GateId")
+	local v = views[id]
+	if not v or shaking[id] or FxPool.reduced() then
+		return
+	end
+	shaking[id] = true
+	local saved = {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 1 then
+			saved[p] = p.CFrame
+		end
+	end
+	local doors = {}
+	for _, set in doorSets(v) do
+		for _, p in set.parts do
+			doors[p] = set.door
+		end
+	end
+	run(TAP.seconds, function(k)
+		local s = math.sin(k * math.pi)
+		local down = Vector3.new(0, -TAP.dip * s, 0)
+		for p, cf in saved do
+			local door = doors[p]
+			if door and saved[door] then
+				local pivot = saved[door]
+				cf = pivot * CFrame.Angles(0, math.rad(TAP.rattle) * math.sin(k * math.pi * 2), 0) * pivot:Inverse() * cf
+			end
+			p.CFrame = cf + down
+		end
+	end, function()
+		for p, cf in saved do
+			p.CFrame = cf
+		end
+		shaking[id] = nil
+	end)
+end
+
+local function newCoin(): BasePart
+	local c = Instance.new("Part")
+	c.Shape = Enum.PartType.Cylinder
+	c.Size = Vector3.new(0.12, 0.7, 0.7)
+	c.Color = GOLD
+	c.Material = Enum.Material.Neon
+	c.Anchored = true
+	c.CanCollide = false
+	c.CanQuery = false
+	c.CanTouch = false
+	c.CastShadow = false
+	return c
+end
+
+-- The server said yes: gold coins arc from the panel's button to the gate's lintel.
+local function paid(model: Model, from: Vector2, _action: string)
+	local v = views[model:GetAttribute("GateId")]
+	if not v or FxPool.reduced() then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local ray = camera:ScreenPointToRay(from.X, from.Y)
+	local start = ray.Origin + ray.Direction * 24
+	local lintel = v.wall.Position + Vector3.new(0, v.wall.Size.Y / 2, 0)
+	for i = 1, if FxPool.low() then TAP.coinsLow else TAP.coins do
+		local coin = FxPool.part("gatecoin", newCoin)
+		local side = Vector3.new((i - 3.5) * 0.4, 0, 0)
+		coin.CFrame = CFrame.new(start)
+		run(TAP.flight, function(k)
+			local e = k * k
+			coin.CFrame = CFrame.new(start:Lerp(lintel + side, e) + Vector3.new(0, math.sin(e * math.pi) * (1 + i * 0.3), 0)) * CFrame.Angles(0, k * 12, math.pi / 2)
+		end, function()
+			FxPool.free(coin)
+		end)
+	end
+end
+GatePanel.onTap = tapped
+GatePanel.onPaid = paid
+
+-- A repair at the last level: a pale ring and a white flash.
+local function repair(id: string)
+	local v = views[id]
+	if not v then
+		return
+	end
+	FxPool.tint(shown(v), WHITE, 0.3, 0.8)
+	FxPool.ring(groundAt(v), 3, 10, 0.3, Color3.fromRGB(244, 236, 220), 0.08, 0)
+end
+
+-- The payer sees the gate answer as their last coin lands; everyone else at once.
+local function fortified(id: string, by: Player?, repaired: boolean?)
+	local function land()
+		local v = views[id]
+		if v and not FxPool.reduced() then
+			local frac = math.clamp((v.model:GetAttribute("Hp") or 0) / math.max(1, v.model:GetAttribute("Max") or 1), 0, 1)
+			v.fill.Size = UDim2.fromScale(0, 1)
+			TweenService:Create(v.fill, TweenInfo.new(TAP.fill, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(frac, 1) }):Play()
+		end
+		if repaired then
+			repair(id)
+		else
+			fortify(id)
+		end
+	end
+	if by == player and not FxPool.reduced() then
+		after(TAP.flight, land)
+	else
+		land()
+	end
+end
+
 remotes:WaitForChild("GateHit").OnClientEvent:Connect(gateHit)
-remotes:WaitForChild("Fortified").OnClientEvent:Connect(fortify)
+remotes:WaitForChild("Fortified").OnClientEvent:Connect(fortified)
 remotes:WaitForChild("GateRebuilt").OnClientEvent:Connect(rebuild)
 remotes:WaitForChild("GateBroken").OnClientEvent:Connect(gateBreak)
 

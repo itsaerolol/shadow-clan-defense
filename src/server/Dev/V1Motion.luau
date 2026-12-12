@@ -11,7 +11,7 @@ local line = Checks.line
 local checks = {}
 
 -- ms for 90% of the distance (ui-v2 section 5).
-local LOOKS_DONE = { morph = 225, settle = 214, rise = 183, pop = 76, stamp = 101, hop = 133, cheer = 134 }
+local LOOKS_DONE = { morph = 225, settle = 214, rise = 183, pop = 76, stamp = 101, hop = 133, cheer = 134, gate = 133 }
 
 function checks.v1motion()
 	local out = {}

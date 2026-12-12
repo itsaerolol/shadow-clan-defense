@@ -46,7 +46,7 @@ local Fortified = event("Fortified") -- (gateId, player?)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt)
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
-for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAct" } do
+for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction" } do
 	func(name)
 end
 
@@ -233,7 +233,7 @@ Gates.onRebuilt = function(g, by)
 	toastAll("team", `{Gates.who(by)} rebuilt the {g.name}`)
 end
 Gates.onFortified = function(g, by)
-	Fortified:FireAllClients(g.id, if by and by:IsA("Player") then by else nil)
+	Fortified:FireAllClients(g.id, if by and by:IsA("Player") then by else nil, g.repaired == true)
 	toastAll("team", `{Gates.who(by)} {if g.repaired then "repaired" else "fortified"} the {g.name}`)
 end
 
@@ -254,13 +254,17 @@ local handlers = {
 	UpgradeUnit = Guard.wrap("UpgradeUnit", { args = { "number" }, states = LIVE }, Towers.upgrade),
 	SellUnit = Guard.wrap("SellUnit", { args = { "number" }, states = LIVE }, Towers.sell),
 	TargetUnit = Guard.wrap("TargetUnit", { args = { "number" }, states = LIVE }, Towers.cycleTarget),
-	-- (gateId, "Fortify" | "Rebuild", the price the player saw)
-	GateAct = Guard.wrap("GateAct", { args = { "string", "string", "number" }, states = LIVE }, GateRequests.act),
+	-- (gateId, "fortify" | "repair" | "rebuild"), world-pass 3.5.1
+	GateAction = Guard.wrap("GateAction", { args = { "string", "string" }, states = LIVE }, GateRequests.act),
 }
 Debug.handlers = handlers
 for name, h in handlers do
 	(remotes:FindFirstChild(name) :: RemoteFunction).OnServerInvoke = function(p, ...)
-		local ok, _, text = h(p, ...)
+		local ok, code, text = h(p, ...)
+		if name == "GateAction" then
+			local gate = (...)
+			return { ok = ok, code = code, text = text, gate = gate }
+		end
 		return ok, text
 	end
 end
@@ -451,6 +455,14 @@ end
 local Progression = require(Match.Progression) -- M4: saved squad, levels, rewards (m4-spec 7.5, 7.6)
 Progression.start()
 Debug.hooks.progression = Progression
+-- world-pass 3.5.1: remember who has been shown the gate coach line.
+local hit = Gates.onHit
+Gates.onHit = function(g)
+	hit(g)
+	if g.hp < g.max * Config.GATE_TAP.coachBelow then
+		Progression.gateTip()
+	end
+end
 local Arrival = require(Match.Arrival) -- M4: tickets, RETURN, auto return (m4-spec 9.3, 9.5)
 Arrival.start()
 Debug.hooks.arrival = Arrival

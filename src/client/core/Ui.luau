@@ -9,7 +9,9 @@ local Tokens = require(UIFolder:WaitForChild("Tokens"))
 local Marks = require(UIFolder:WaitForChild("Marks"))
 local Layout = require(UIFolder:WaitForChild("Layout"))
 local Audio = require(script.Parent.Audio)
+local Motion = require(script.Parent.Motion)
 Ui.T = Tokens
+Ui.motion = Motion
 Ui.audio = Audio
 
 -- Layout state (src/ui/Layout.luau).
@@ -185,6 +187,7 @@ function Ui.reducedMotion(): boolean
 	end)
 	return ok and v == true
 end
+Motion.reduced = Ui.reducedMotion
 
 -- Instance builder: Ui.new("Frame", { Size = ..., Parent = ... }).
 function Ui.new(class: string, props: { [string]: any }?): any
