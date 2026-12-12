@@ -14,6 +14,9 @@ local Ninjas = require(UIFolder:WaitForChild("panels"):WaitForChild("Ninjas"))
 local RecruitPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Recruit"))
 local OddsSheet = require(UIFolder:WaitForChild("panels"):WaitForChild("OddsSheet"))
 local RecruitReveal = require(UIFolder:WaitForChild("panels"):WaitForChild("RecruitReveal"))
+local ForgePanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Forge")) -- M6
+local Gear = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gear"))
+local Forge = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Forge"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -164,9 +167,11 @@ Ui.panels = Ui.panels or {}
 Ui.panels.ninjas = ninjas -- the Mission screen's CHANGE opens it too
 local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet, RecruitReveal)
 Ui.panels.recruit = recruit -- the Ninjas panel's RECRUIT opens it
+local forge = ForgePanel.build(Ui, ProfileView, SCENE)
+Ui.panels.forge = forge -- the Ninjas detail's gear slots open it
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
 local tiles = {}
-local actions = { ninjas = ninjas.open, recruit = recruit.open }
+local actions = { ninjas = ninjas.open, recruit = recruit.open, forge = forge.open }
 for i, t in Belt.enabled() do
 	local tile = Ui.new("TextButton", { Name = t.label, BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = belt })
 	Ui.corner(tile, 12)
@@ -187,12 +192,39 @@ for i, t in Belt.enabled() do
 	Ui.stroke(badge, T.PAPER, 2, true)
 	table.insert(tiles, { tile = tile, seal = seal, label = label, mark = mark, badge = badge, id = t.id })
 end
+-- Can anything be crafted or tempered now (m6-spec 9.6 badge)?
+local function forgeReady(d: any, koban: number): boolean
+	local items = d.items
+	if not items then
+		return false
+	end
+	local n = 0
+	for _, g in items.gear do
+		n += 1
+		local cost = Forge.cost(g.id, g.level + 1)
+		if cost and Forge.can(items.stacks, koban, cost) then
+			return true
+		end
+	end
+	if n >= 40 then
+		return false
+	end
+	for _, p in Gear.list do
+		if Forge.can(items.stacks, koban, Forge.cost(p.id, 0) :: any) then
+			return true
+		end
+	end
+	return false
+end
 local function refreshBadges()
 	local d = ProfileView.data
 	local k = player:GetAttribute("Koban") or (d and d.wallet.koban) or 0
 	for _, t in tiles do
 		if t.id == "recruit" then
 			t.badge.Visible = d ~= nil and not d.flags.firstCall and k >= 100
+		elseif t.id == "forge" then
+			-- After a match that paid materials, or before the first visit once something is ready.
+			t.badge.Visible = d ~= nil and (d.flags.forgeNew == true or (not d.flags.forgeSeen and forgeReady(d, k)))
 		end
 	end
 end
@@ -374,6 +406,44 @@ if RunService:IsStudio() then
 				ninjas.tapTier(a)
 			end
 			return ninjas.snapshot()
+		elseif op == "forgeDev" then -- the same functions the Forge's buttons call (m6-spec F16)
+			local kind, a = arg[1], arg[2]
+			if kind == "view" then -- "WxH" under touch, or nil for the real screen
+				local Layout = require(UIFolder:WaitForChild("Layout"))
+				if a then
+					local w, h = string.match(a, "(%d+)x(%d+)")
+					Layout.forceInput("Touch")
+					Layout.forceViewport(Vector2.new(tonumber(w) :: number, tonumber(h) :: number))
+				else
+					Layout.forceViewport(nil)
+					Layout.forceInput(nil)
+				end
+				task.wait()
+			elseif kind == "open" then
+				forge.open(a)
+			elseif kind == "tab" then
+				forge.tapTab(a)
+			elseif kind == "row" then
+				forge.tapRow(a)
+			elseif kind == "action" then
+				forge.tapAction()
+			elseif kind == "worn" then
+				forge.tapWorn()
+			elseif kind == "pick" then
+				forge.picker.close()
+				forge.pick(a)
+			elseif kind == "materials" then
+				forge.tapMaterials()
+			elseif kind == "close" then
+				forge.close()
+			elseif kind == "badge" then
+				for _, t in tiles do
+					if t.id == "forge" then
+						return { badge = t.badge.Visible, tiles = #tiles }
+					end
+				end
+			end
+			return forge.snapshot()
 		elseif op == "closeNinjas" then
 			ninjas.close()
 			return true

@@ -8,7 +8,7 @@ local Belt = {}
 Belt.TILES = {
 	{ id = "ninjas", label = "NINJAS", mark = "Ninja", color = C(196, 36, 48), group = 1, enabled = true }, -- lite in M4, full M5
 	{ id = "recruit", label = "RECRUIT", mark = "Pip", color = C(60, 200, 230), group = 1, enabled = true }, -- M5
-	{ id = "forge", label = "FORGE", mark = "Fire", color = C(240, 120, 40), group = 1, enabled = false }, -- M6
+	{ id = "forge", label = "FORGE", mark = "Hammer", color = C(240, 120, 40), group = 1, enabled = true }, -- M6
 	{ id = "orders", label = "ORDERS", mark = "Check", color = C(70, 200, 150), group = 2, enabled = false }, -- M7
 	{ id = "clan", label = "CLAN", mark = "Gate", color = C(90, 90, 210), group = 2, enabled = false }, -- M7
 	{ id = "market", label = "MARKET", mark = "Pip", color = C(255, 196, 48), group = 2, enabled = false }, -- M7
