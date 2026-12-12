@@ -1,6 +1,6 @@
 -- Oni that walk the lane. The server moves them along the path by distance `d` (no physics).
 -- Each oni model in workspace.Match.Oni carries attributes the client reads for bars and marks:
--- Type, Element, Hp, MaxHp, Slowed, Boss.
+-- Type, Element, Hp, MaxHp, Slowed, Burning, Boss.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
@@ -131,6 +131,8 @@ function Enemies.spawn(spec)
 		side = (math.random() * 2 - 1) * Config.SIDE_OFFSET,
 		slow = 0,
 		slowUntil = 0,
+		burn = nil, -- { base, untilT, nextT, by, element, matchup }: one burn per oni (m5-spec 3.3)
+		fixedPos = nil, -- Studio dummies: a flat spot off the lane
 		stopped = nil, -- gate id while stopped
 		gateTimer = 0,
 		alive = true,
@@ -158,6 +160,7 @@ function Enemies.spawn(spec)
 	model:SetAttribute("Element", spec.element)
 	model:SetAttribute("Boss", e.boss)
 	model:SetAttribute("Slowed", false)
+	model:SetAttribute("Burning", false)
 	e.model = model
 	attr(e)
 	local pos, dir = sample(0)
@@ -198,11 +201,15 @@ Enemies.remove = remove
 
 -- Flat world position on the lane centre line (rules use this; the side offset is visual).
 function Enemies.position(e): Vector3
+	if e.fixedPos then
+		return e.fixedPos
+	end
 	return (sample(e.d))
 end
 
--- Returns the damage actually dealt (0 if it was already dead).
-function Enemies.damage(e, amount: number, matchup: string?, element: string?): number
+-- Returns the damage actually dealt (0 if it was already dead). by: the placed unit's record,
+-- whose `kills` counter goes up when this hit or tick kills (m5-spec 13.1 unitStats).
+function Enemies.damage(e, amount: number, matchup: string?, element: string?, by: any?): number
 	if not e.alive then
 		return 0
 	end
@@ -212,10 +219,58 @@ function Enemies.damage(e, amount: number, matchup: string?, element: string?): 
 	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount, matchup or "normal", element, e.id)
 	attr(e)
 	if e.hp <= 0 then
+		if by then
+			by.kills = (by.kills or 0) + 1
+		end
 		remove(e, true)
 		Enemies.onDeath(e)
 	end
 	return dealt
+end
+
+-- Burn (m5-spec 3.3): `base` is the damage of one tick before soak (burn x tick x power x wheel,
+-- fixed when applied). A new burn replaces the old one only if it is as strong or stronger; then
+-- the time resets. Bosses burn in full. A kill by burn pays through the usual kill award.
+function Enemies.applyBurn(e, base: number, seconds: number, by: any?, element: string?, matchup: string?)
+	if not e.alive then
+		return
+	end
+	local b = e.burn
+	local now = Enemies.time
+	if b and b.untilT > now and base < b.base then
+		return
+	end
+	e.burn = { base = base, untilT = now + seconds, nextT = if b and b.untilT > now then b.nextT else now + Config.BURN_TICK, by = by, element = element, matchup = matchup }
+	e.model:SetAttribute("Burning", true)
+end
+
+function Enemies.burning(e): boolean
+	return e.burn ~= nil and e.burn.untilT > Enemies.time
+end
+
+-- Damage taken is multiplied by this (soak, S3).
+function Enemies.takeFactor(_e): number
+	return 1
+end
+
+local function tickBurn(e)
+	local b = e.burn
+	if not b then
+		return
+	end
+	while e.alive and b.nextT <= b.untilT + 1e-6 and b.nextT <= Enemies.time do
+		b.nextT += Config.BURN_TICK
+		local amount = math.floor(b.base * Enemies.takeFactor(e) + 0.5)
+		local dealt = Enemies.damage(e, amount, b.matchup, b.element, b.by)
+		if b.by then
+			b.by.burnDamage = (b.by.burnDamage or 0) + dealt
+			b.by.damage += dealt
+		end
+	end
+	if e.alive and b.untilT <= Enemies.time and e.burn == b then
+		e.burn = nil
+		e.model:SetAttribute("Burning", false)
+	end
 end
 
 -- A slow replaces the current one only if it is as strong or stronger; then the time resets.
@@ -259,6 +314,12 @@ function Enemies.update(dt: number)
 			e.slow = 0
 			e.model:SetAttribute("Slowed", false)
 		end
+		if e.burn then
+			tickBurn(e)
+			if not e.alive then
+				continue
+			end
+		end
 		if e.stopped then
 			-- Stopped at a gate: hit it on its own timer. The gate module clears `stopped` when it breaks.
 			e.gateTimer -= dt
@@ -268,7 +329,7 @@ function Enemies.update(dt: number)
 			end
 			continue
 		end
-		local step = if Enemies.frozen then 0 else Enemies.speed(e) * dt
+		local step = if Enemies.frozen or e.fixedPos then 0 else Enemies.speed(e) * dt
 		local stop, arrive = Enemies.stopAt(e, step)
 		if stop and e.d + step >= stop then
 			e.d = math.max(e.d, stop)

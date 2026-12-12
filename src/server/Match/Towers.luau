@@ -1,6 +1,8 @@
 -- Units deployed from the hotbar. The server validates, charges, places, upgrades and sells.
 -- Each placed unit is a Model in workspace.Match.Towers with attributes the client reads:
 -- TowerId, UnitId, Level, Owner (UserId), Target, Spent, Damage.
+-- M5 (m5-spec 3.3): every oni a hit touches (main target, splash, chain jumps) goes through
+-- `applyHit`, which applies the unit's traits to it. Counters per unit for `unitStats`.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -142,6 +144,48 @@ Towers.loadoutOf = function(_p: Instance): any
 end
 Towers.onSold = function(_t) end -- M4: the sold unit's damage still counts for its XP
 
+-- The record of a placed unit. The default target mode comes from the unit row (Oroshi and
+-- Tsubute start on Strongest); TARGET still cycles.
+function Towers.record(model: Model, unit, ownerId: number, pos: Vector3, slot: any?)
+	return {
+		model = model,
+		id = model:GetAttribute("TowerId"),
+		unit = unit,
+		level = 1,
+		ownerId = ownerId,
+		pos = pos,
+		cd = Config.FIRST_SHOT,
+		target = (unit.target and table.find(Config.TARGET_MODES, unit.target)) or 1,
+		spent = unit.cost,
+		damage = 0,
+		uid = slot and slot.uid, -- the saved unit this came from (XP goes to it)
+		ownerLevel = if slot then slot.level else 1, -- saved Level: damage x Progress.levelFactor
+		hits = 0, kills = 0, burnDamage = 0, jumps = 0, stuns = 0, soaks = 0,
+	}
+end
+
+-- Studio only (trait checks, m5-spec 13.5): a unit of any id at a spot and tier for an owner,
+-- skipping squad, placement and price checks. Returns the record.
+function Towers.devPlace(ownerId: number, unitId: string, pos: Vector3, tier: number?)
+	local unit = assert(Units.get(unitId), unitId)
+	local template = assert(templates:FindFirstChild(unitId), "no template " .. unitId)
+	local model = template:Clone()
+	nextId += 1
+	pos = Vector3.new(pos.X, ground, pos.Z)
+	model:PivotTo(CFrame.new(pos + Vector3.new(0, model:GetAttribute("StandY"), 0)))
+	model:SetAttribute("TowerId", nextId)
+	model:SetAttribute("UnitId", unitId)
+	model:SetAttribute("Element", unit.element)
+	model:SetAttribute("Owner", ownerId)
+	model:SetAttribute("OwnerLevel", 1)
+	model.Parent = folder
+	local t = Towers.record(model, unit, ownerId, pos, nil)
+	t.level = math.clamp(tier or 1, 1, #unit.levels)
+	table.insert(Towers.list, t)
+	sync(t)
+	return t
+end
+
 -- Request handlers. Each returns ok, code?, detail?, text? (see Guard).
 function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	local unit = Units.get(unitId)
@@ -186,20 +230,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	model.Parent = folder
 	Rig.animate(model)
 
-	local t = {
-		model = model,
-		id = nextId,
-		unit = unit,
-		level = 1,
-		ownerId = Roster.userId(p),
-		pos = pos,
-		cd = Config.FIRST_SHOT,
-		target = 1,
-		spent = unit.cost,
-		damage = 0,
-		uid = slot and slot.uid, -- the saved unit this came from (XP goes to it)
-		ownerLevel = if slot then slot.level else 1, -- saved Level: damage x Progress.levelFactor
-	}
+	local t = Towers.record(model, unit, Roster.userId(p), pos, slot)
 	table.insert(Towers.list, t)
 	sync(t)
 	p:SetAttribute("UnitCount", owned(p))
@@ -283,14 +314,26 @@ local function inRange(t, e, range: number): boolean
 	return (flat(Enemies.position(e)) - flat(t.pos)).Magnitude <= range
 end
 
--- Target by mode. Shizuku (a slow unit) prefers oni that are not slowed, then applies her mode.
+-- Does this oni suit the unit's `prefer` field (m5-spec 3.3)?
+local PREFER = {
+	unslowed = function(e)
+		return not Enemies.slowed(e)
+	end,
+	unburned = function(e)
+		return not Enemies.burning(e)
+	end,
+}
+Towers.PREFER = PREFER
+
+-- Target by mode. A unit with `prefer` picks among the oni it prefers first, then its mode.
 local function pick(t, stats)
 	local mode = Config.TARGET_MODES[t.target]
+	local prefer = t.unit.prefer and PREFER[t.unit.prefer]
 	local best, bestScore = nil, -math.huge
 	for _, e in Enemies.list do
 		if e.alive and inRange(t, e, stats.range) then
 			local score = if mode == "First" then e.d elseif mode == "Last" then -e.d else e.hp
-			if stats.slow and not Enemies.slowed(e) then
+			if prefer and prefer(e) then
 				score += 1e7
 			end
 			if score > bestScore then
@@ -304,20 +347,39 @@ end
 local pending = {} -- hits in flight: { at, t, target, stats, aim }
 local clock = 0
 
-local function hitOne(t, e, stats): number
-	local amount = Elements.damage(stats.damage * Progress.levelFactor(t.ownerLevel), t.unit.element, e.element)
+-- The unit's power factor (m5-spec 3.3, 5): saved Level now, stars from S5.
+function Towers.power(t): number
+	return Progress.levelFactor(t.ownerLevel)
+end
+
+-- One hit on one oni, then the unit's traits on it (m5-spec 3.3):
+-- floor(tierDamage x power x rally x soak x chainStep x wheel + 0.5). With every factor at 1 this
+-- is M2's hit, bit for bit.
+local function applyHit(t, e, stats, step: number?): number
+	local wheel = Elements.matchup(t.unit.element, e.element)
+	local power = Towers.power(t)
+	local amount = Elements.damage(stats.damage * power * (step or 1) * Enemies.takeFactor(e), t.unit.element, e.element)
 	if Debug.god then
 		amount *= 100
 	end
 	if Debug.noDamage then
 		amount = 0 -- stress runs: hits and effects fire, nothing dies
 	end
-	local dealt = Enemies.damage(e, amount, Elements.matchup(t.unit.element, e.element), t.unit.element)
+	t.hits += 1
+	local dealt = Enemies.damage(e, amount, wheel, t.unit.element, t)
+	if not e.alive then
+		return dealt
+	end
 	if stats.slow then
 		Enemies.applySlow(e, stats.slow, stats.slowTime)
 	end
+	if stats.burn then
+		local base = if Debug.noDamage then 0 else stats.burn * Config.BURN_TICK * power * Elements.multiplier(t.unit.element, e.element)
+		Enemies.applyBurn(e, base, stats.burnTime, t, t.unit.element, wheel)
+	end
 	return dealt
 end
+Towers.applyHit = applyHit
 
 local function land(h)
 	local t = h.t
@@ -326,20 +388,46 @@ local function land(h)
 	end
 	local stats = h.stats
 	local dealt = 0
+	local touched = {}
+	local from = if h.target.alive then flat(Enemies.position(h.target)) else h.aim
 	if stats.splash then
 		-- Every oni within the splash radius of the target (flat distance) takes the full hit.
-		local centre = if h.target.alive then flat(Enemies.position(h.target)) else h.aim
 		local hit = {}
 		for _, e in Enemies.list do
-			if e.alive and (flat(Enemies.position(e)) - centre).Magnitude <= stats.splash then
+			if e.alive and (flat(Enemies.position(e)) - from).Magnitude <= stats.splash then
 				table.insert(hit, e)
 			end
 		end
 		for _, e in hit do
-			dealt += hitOne(t, e, stats)
+			touched[e] = true
+			dealt += applyHit(t, e, stats)
 		end
 	elseif h.target.alive then
-		dealt = hitOne(t, h.target, stats)
+		touched[h.target] = true
+		dealt = applyHit(t, h.target, stats)
+	end
+	-- Chain: from the oni just hit, the nearest living oni within CHAIN_RANGE that this shot has
+	-- not touched takes the hit x falloff^jump. The wheel applies per oni.
+	if stats.chain and next(touched) then
+		local falloff = t.unit.chainFalloff or 0.7
+		for j = 1, stats.chain do
+			local best, bestD = nil, Config.CHAIN_RANGE
+			for _, e in Enemies.list do
+				if e.alive and not touched[e] then
+					local d = (flat(Enemies.position(e)) - from).Magnitude
+					if d <= bestD then
+						best, bestD = e, d
+					end
+				end
+			end
+			if not best then
+				break
+			end
+			touched[best] = true
+			from = flat(Enemies.position(best))
+			t.jumps += 1
+			dealt += applyHit(t, best, stats, falloff ^ j)
+		end
 	end
 	t.damage += dealt
 	t.model:SetAttribute("Damage", t.damage)
