@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="jade1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8f7c8"/><stop offset="1" stop-color="#148a5a"/></linearGradient><clipPath id="jade2"><path d="M150 30 C204 36 230 86 220 134 C206 204 140 240 56 224 C110 212 134 188 134 162 C92 170 58 138 62 100 C66 58 104 26 150 30 Z"/></clipPath></defs>
+<path d="M150 30 C204 36 230 86 220 134 C206 204 140 240 56 224 C110 212 134 188 134 162 C92 170 58 138 62 100 C66 58 104 26 150 30 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M150 30 C204 36 230 86 220 134 C206 204 140 240 56 224 C110 212 134 188 134 162 C92 170 58 138 62 100 C66 58 104 26 150 30 Z" fill="url(#jade1)"/>
+<g clip-path="url(#jade2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M110 86 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z" fill="#0c0c10" opacity="1"/>
+<path d="M103 86 a27 27 0 1 0 54 0 a27 27 0 1 0 -54 0 Z" fill="none" stroke="#d8ffe8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+<path d="M182 76 C204 112 196 160 156 190" fill="none" stroke="#e8fff2" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+<path d="M92 53 Q95.3 64.7 107 68 Q95.3 71.3 92 83 Q88.7 71.3 77 68 Q88.7 64.7 92 53 Z" fill="#fff" opacity="0.95"/>
+</svg>

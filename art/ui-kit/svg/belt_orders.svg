@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="belt_orders1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e4"/><stop offset="1" stop-color="#d5c093"/></linearGradient><clipPath id="belt_orders2"><path d="M58 40 H198 Q208 40 208 50 V210 Q208 220 198 220 H58 Q48 220 48 210 V50 Q48 40 58 40 Z"/></clipPath><linearGradient id="belt_orders3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9824c"/><stop offset="1" stop-color="#6b4020"/></linearGradient><clipPath id="belt_orders4"><path d="M45 24 H211 Q226 24 226 39 V39 Q226 54 211 54 H45 Q30 54 30 39 V39 Q30 24 45 24 Z"/></clipPath><linearGradient id="belt_orders5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9824c"/><stop offset="1" stop-color="#6b4020"/></linearGradient><clipPath id="belt_orders6"><path d="M45 206 H211 Q226 206 226 221 V221 Q226 236 211 236 H45 Q30 236 30 221 V221 Q30 206 45 206 Z"/></clipPath><linearGradient id="belt_orders7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a48"/><stop offset="1" stop-color="#981814"/></linearGradient><clipPath id="belt_orders8"><path d="M94 168 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z"/></clipPath></defs>
+<path d="M58 40 H198 Q208 40 208 50 V210 Q208 220 198 220 H58 Q48 220 48 210 V50 Q48 40 58 40 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M58 40 H198 Q208 40 208 50 V210 Q208 220 198 220 H58 Q48 220 48 210 V50 Q48 40 58 40 Z" fill="url(#belt_orders1)"/>
+<g clip-path="url(#belt_orders2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M76 78 H180" fill="none" stroke="#8a7650" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+<path d="M76 102 H180" fill="none" stroke="#8a7650" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+<path d="M76 126 H180" fill="none" stroke="#8a7650" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+<path d="M45 24 H211 Q226 24 226 39 V39 Q226 54 211 54 H45 Q30 54 30 39 V39 Q30 24 45 24 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M45 24 H211 Q226 24 226 39 V39 Q226 54 211 54 H45 Q30 54 30 39 V39 Q30 24 45 24 Z" fill="url(#belt_orders3)"/>
+<g clip-path="url(#belt_orders4)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M45 206 H211 Q226 206 226 221 V221 Q226 236 211 236 H45 Q30 236 30 221 V221 Q30 206 45 206 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M45 206 H211 Q226 206 226 221 V221 Q226 236 211 236 H45 Q30 236 30 221 V221 Q30 206 45 206 Z" fill="url(#belt_orders5)"/>
+<g clip-path="url(#belt_orders6)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M48 156 C90 172 166 172 208 156" fill="none" stroke="#0c0c10" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M48 156 C90 172 166 172 208 156" fill="none" stroke="#d63026" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M48 156 C90 172 166 172 208 156" fill="none" stroke="#fff" stroke-width="3.52" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+<path d="M94 168 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="12" stroke-linejoin="round"/>
+<path d="M94 168 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z" fill="url(#belt_orders7)"/>
+<g clip-path="url(#belt_orders8)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M112 170 L124 182 L146 156" fill="none" stroke="#f4ecdc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs></defs>
+<g transform="rotate(-45 92 164)">
+<path d="M64 130 H120 Q154 130 154 164 V164 Q154 198 120 198 H64 Q30 198 30 164 V164 Q30 130 64 130 Z" fill="none" stroke="#0c0c10" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M64 130 H120 Q154 130 154 164 V164 Q154 198 120 198 H64 Q30 198 30 164 V164 Q30 130 64 130 Z" fill="none" stroke="#8b95ac" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M64 130 H120 Q154 130 154 164 V164 Q154 198 120 198 H64 Q30 198 30 164 V164 Q30 130 64 130 Z" fill="none" stroke="#eef2fa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+</g>
+<g transform="rotate(-45 164 92)">
+<path d="M136 58 H192 Q226 58 226 92 V92 Q226 126 192 126 H136 Q102 126 102 92 V92 Q102 58 136 58 Z" fill="none" stroke="#0c0c10" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M136 58 H192 Q226 58 226 92 V92 Q226 126 192 126 H136 Q102 126 102 92 V92 Q102 58 136 58 Z" fill="none" stroke="#8b95ac" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M136 58 H192 Q226 58 226 92 V92 Q226 126 192 126 H136 Q102 126 102 92 V92 Q102 58 136 58 Z" fill="none" stroke="#eef2fa" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+</g>
+<path d="M206 26 Q210.4 41.6 226 46 Q210.4 50.4 206 66 Q201.6 50.4 186 46 Q201.6 41.6 206 26 Z" fill="#fff" opacity="0.95"/>
+<path d="M52 80 Q54.64 89.36 64 92 Q54.64 94.64 52 104 Q49.36 94.64 40 92 Q49.36 89.36 52 80 Z" fill="#fff" opacity="0.95"/>
+</svg>

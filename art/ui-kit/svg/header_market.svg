@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="160" viewBox="0 0 512 160">
+<defs><linearGradient id="header_market1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b230"/><stop offset="1" stop-color="#825408"/></linearGradient></defs>
+<path d="M34 10 H478 Q504 10 504 36 V122 Q504 148 478 148 H34 Q8 148 8 122 V36 Q8 10 34 10 Z" fill="#0c0c10" opacity="1"/>
+<path d="M36 18 H476 Q496 18 496 38 V120 Q496 140 476 140 H36 Q16 140 16 120 V38 Q16 18 36 18 Z" fill="url(#header_market1)" opacity="1"/>
+<path d="M36 18 H476 Q496 18 496 38 V66 C360 80 160 80 16 66 V38 Q16 18 36 18 Z" fill="#fff" opacity="0.18"/>
+<path d="M40 28 H472 Q486 28 486 42 V116 Q486 130 472 130 H40 Q26 130 26 116 V42 Q26 28 40 28 Z" fill="none" stroke="#d6ac60" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+<path d="M37 44 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M37 114 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M461 44 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M461 114 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+</svg>

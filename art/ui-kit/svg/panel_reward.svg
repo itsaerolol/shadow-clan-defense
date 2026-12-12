@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><linearGradient id="panel_reward1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a14"/><stop offset="1" stop-color="#120c06"/></linearGradient></defs>
+<path d="M56 4 H456 Q508 4 508 56 V456 Q508 508 456 508 H56 Q4 508 4 456 V56 Q4 4 56 4 Z" fill="#0c0c10" opacity="1"/>
+<path d="M56 10 H456 Q502 10 502 56 V456 Q502 502 456 502 H56 Q10 502 10 456 V56 Q10 10 56 10 Z" fill="#ffc430" opacity="1"/>
+<path d="M58 18 H454 Q494 18 494 58 V454 Q494 494 454 494 H58 Q18 494 18 454 V58 Q18 18 58 18 Z" fill="url(#panel_reward1)" opacity="1"/>
+<path d="M60 30 H452 Q482 30 482 60 V452 Q482 482 452 482 H60 Q30 482 30 452 V60 Q30 30 60 30 Z" fill="none" stroke="#ffe588" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+<path d="M30 76 V44 Q30 30 44 30 H76" fill="none" stroke="#ffe588" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M42 48 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#ffe588" opacity="1"/>
+<path d="M482 76 V44 Q482 30 468 30 H436" fill="none" stroke="#ffe588" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M458 48 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#ffe588" opacity="1"/>
+<path d="M30 436 V468 Q30 482 44 482 H76" fill="none" stroke="#ffe588" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M42 464 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#ffe588" opacity="1"/>
+<path d="M482 436 V468 Q482 482 468 482 H436" fill="none" stroke="#ffe588" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M458 464 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#ffe588" opacity="1"/>
+</svg>
