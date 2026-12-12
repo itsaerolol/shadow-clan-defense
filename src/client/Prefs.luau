@@ -1,7 +1,6 @@
 -- Session settings (m3-spec 2.10). Kept for the session; saving them is M4 (DataStore).
 -- Scripts read Prefs.get(key) and listen with Prefs.onChange(fn(key, value)).
 local UserInputService = game:GetService("UserInputService")
-local Players = game:GetService("Players")
 
 local Prefs = {}
 
@@ -15,20 +14,9 @@ local values = {
 }
 local listeners = {}
 
--- Low detail starts on for compact touch screens (the shorter side under 500 px).
-do
-	local cam = workspace.CurrentCamera
-	local v = cam and cam.ViewportSize or Vector2.new(1920, 1080)
-	local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
-	if pg then
-		local probe = pg:FindFirstChild("LayoutProbe")
-		if probe and probe:IsA("ScreenGui") and probe.AbsoluteSize.X > 2 then
-			v = probe.AbsoluteSize
-		end
-	end
-	if UserInputService.TouchEnabled and math.min(v.X, v.Y) < require(game:GetService("ReplicatedStorage").Shared.Config).UI.compactBelow then
-		values.lowDetail = true
-	end
+-- Every touch device starts in Low detail (7.4 fix 3, A83); the player can turn it off.
+if UserInputService.TouchEnabled then
+	values.lowDetail = true
 end
 
 function Prefs.get(key: string): any

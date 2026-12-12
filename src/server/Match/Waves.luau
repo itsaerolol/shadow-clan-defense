@@ -44,6 +44,12 @@ local function set(name: string, value: any)
 	workspace:SetAttribute(name, value)
 end
 
+-- Oni alive at once for the current team size (Config.PERF.maxOniAlive, A82).
+function Waves.oniCap(): number
+	local caps = Config.PERF.maxOniAlive
+	return caps[math.clamp(Roster.count(), 1, #caps)]
+end
+
 function Waves.state(): string
 	return state
 end
@@ -324,7 +330,7 @@ function Waves.update(dt: number)
 		end
 		-- Oni cap (m3-spec 7.2, M3-6): while the cap is reached the spawner waits.
 		-- The schedule slides later; order and totals do not change.
-		local cap = Config.PERF.maxOniAlive
+		local cap = Waves.oniCap()
 		if queue[1] and queue[1].at <= t and Enemies.count() + pendingSpawns >= cap then
 			for _, item in queue do
 				item.at += dt

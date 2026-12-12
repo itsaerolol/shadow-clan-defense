@@ -107,3 +107,5 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-12 | Hit stars face the camera from Heartbeat, one frame behind an orbiting camera; a `BindToRenderStep` for the facing only, if anyone notices (review L3, accepted for now) | M3 review | new |
 | 2026-12-12 | Give each pooled emitter anchor a fixed offset instead of moving it, if R5 ever shows a burst at the wrong oni when more than 8 fire in one frame (review L9; not seen in Studio) | M3 review | new |
 | 2026-12-12 | R1 placement parity grid (client `Placement.check` against the server over `Config.PLACE.bounds`): both call the same function today, so it only guards a future split | M3 review | new |
+| 2026-12-12 | Client-built oni models (the server sends type, element and position only): a normal wave replicates about 167 instances a second from oni rigs against a 30 a second budget; effects and UI make 0.6 | M3 review M7 | new |
+| 2026-12-12 | Unit marks shown only for the nearest units, like oni bars, if the 4 player draw calls read over 600 (A84) | M3 review H1 | new |

@@ -51,9 +51,11 @@ return {
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
 	DEV = { timeScale = 1 },
-	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive.
+	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,
+	-- by team size: each player character costs what about 3 to 5 oni do, so a full team gets
+	-- 45 (7.4 fix 6, m3 review H1, A82).
 	PERF = {
-		maxOniAlive = 60,
+		maxOniAlive = { 60, 60, 50, 45 },
 		maxOniBars = 20, -- bars: the nearest 20 to the camera (7.4 fix 4)
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)

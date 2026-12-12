@@ -1563,11 +1563,17 @@ function checks.review()
 	return out
 end
 
-function api.stress(oni: number?, units: number?, seconds: number?)
+-- stress oni units seconds [damage] [rigs]: damage "on" lets the units kill oni (normal hp, so
+-- death effects run all through); rigs (default 3) are extra player-like R15 rigs with their
+-- accessories beside the hero, so the scene holds 4 player characters (m3 review H1).
+function api.stress(oni: number?, units: number?, seconds: number?, damage: string?, rigs: number?)
 	if stressJob.running then
 		return "already running"
 	end
 	oni, units, seconds = oni or 60, units or 28, seconds or 40
+	local lethal = damage == "on"
+	local extraRigs = rigs or 3
+	local rigModels = {}
 	stressJob.running = true
 	stressJob.text = ""
 	task.spawn(function()
@@ -1602,19 +1608,33 @@ function api.stress(oni: number?, units: number?, seconds: number?)
 					end
 				end
 			end
-			Debug.noDamage = true
+			Debug.noDamage = not lethal
 			ctx.waves.hold = true
 			Debug.startMatch()
 			Enemies.clear()
 			gatesHuge()
+			-- Three more player characters near the hero (they stand where players gather).
+			local Looks = require(ReplicatedStorage.Shared.Looks)
+			local char = p.Character
+			local base = if char and char.PrimaryPart then char.PrimaryPart.Position else Vector3.new(5, 0, -30)
+			for i = 1, extraRigs do
+				local m = Rig.trySpawn(Looks.hero(), Vector3.new(base.X + i * 4, 0, base.Z + 3), math.pi, workspace)
+				if m then
+					m.Name = `StressPlayer{i}`
+					Rig.animate(m)
+					table.insert(rigModels, m)
+				end
+			end
 			local done = heartbeatSampler()
 			local types = { "gaki", "gaki", "gaki", "gaki", "gaki", "gaki", "kakeri", "kakeri", "kakeri", "dozan" }
 			local elements = { "Fire", "Wind", "Earth", "Water" }
 			local spawned, maxAlive = 0, 0
+			local kills0 = workspace:GetAttribute("Kills") or 0
 			local t0 = os.clock()
 			while os.clock() - t0 < seconds do
-				if spawned < oni and Enemies.count() < Config.PERF.maxOniAlive then
-					Debug.spawn(types[(spawned % #types) + 1], elements[(spawned % 4) + 1], 1000)
+				-- With damage on, keep the field topped up: new oni replace the dead all run long.
+				if (spawned < oni or lethal) and Enemies.count() < ctx.waves.oniCap() then
+					Debug.spawn(types[(spawned % #types) + 1], elements[(spawned % 4) + 1], if lethal then 3 else 1000)
 					spawned += 1
 				end
 				maxAlive = math.max(maxAlive, Enemies.count())
@@ -1622,9 +1642,12 @@ function api.stress(oni: number?, units: number?, seconds: number?)
 				task.wait(0.25)
 			end
 			local hb = done()
-			stressJob.text = HttpService:JSONEncode({ units = placed, oniSpawned = spawned, maxAlive = maxAlive, heartbeatMs = hb, seconds = seconds })
+			stressJob.text = HttpService:JSONEncode({ units = placed, oniSpawned = spawned, maxAlive = maxAlive, heartbeatMs = hb, seconds = seconds, kills = (workspace:GetAttribute("Kills") or 0) - kills0, rigs = #rigModels, lethal = lethal })
 		end)
 		Debug.noDamage = false
+		for _, m in rigModels do
+			m:Destroy()
+		end
 		clearBots()
 		api.newMatch()
 		ctx.waves.hold = false
@@ -1706,6 +1729,7 @@ end
 function checks.oniCap()
 	team(4)
 	local W = ctx.waves
+	local capF4 = W.oniCap()
 	W.hold = true
 	Debug.startMatch()
 	local count11 = 0
@@ -1751,7 +1775,7 @@ function checks.oniCap()
 	end
 	Enemies.spawn = oldSpawn
 	local out = {
-		line(atCap == Config.PERF.maxOniAlive and maxAlive <= Config.PERF.maxOniAlive and waited > 0, "oniCap/F4 cap", `max alive {maxAlive}, pile reached {atCap} (cap {Config.PERF.maxOniAlive}), spawner waited {string.format("%.1f", waited)} s`),
+		line(atCap == capF4 and maxAlive <= capF4 and capF4 == Config.PERF.maxOniAlive[4] and waited > 0, "oniCap/F4 cap", `max alive {maxAlive}, pile reached {atCap} (cap {capF4} for a team of 4), spawner waited {string.format("%.1f", waited)} s`),
 		line(ok and count11 == expected and expected == 115, "oniCap/F4 all spawn", `{count11} of {expected} wave 11 oni spawned (want 115)`),
 	}
 	clearBots()

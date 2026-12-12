@@ -245,7 +245,7 @@ Fix 1 (shadows) buys nothing here. Applied: 7.4 fix 4, oni bars only on the 20 n
 
 | Id | Result |
 |---|---|
-| F1 | **pass, triangles tight.** Every row at or under its hard cap; 16 of 21 at or under budget. Table below |
+| F1 | **partial (one hero).** Every row at or under its hard cap with one player character; 13 of 21 rows measured at or under budget (3 more are code caps, not measurements). The 4 player scene is in "M3 review fixes" below: its render numbers are owed |
 | F2 | **pass by the baseline rule (A71).** `dtMean` 16.66, `dtP95` 21.8 (1.22 x the empty map, limit 1.5 x), `dtMax` 35.2 (under 50; 1.86 x the empty map's 18.9). The PC does not hold `dtP95` 16.7 on the empty map, so the 7.3 baseline applies |
 | F3 | **pass.** Low detail on: debris 25 then 0, emits halved (X5: 40 then 20), `dtMean` 16.66, same as F2 |
 | F6 | **pass.** Art map: `HeartbeatTimeMs` mean 1.6 to 1.9, max 4.2 to 5.4 over four runs (limit 4 and 16) |
@@ -266,7 +266,7 @@ F1 rows (peaks over the run):
 | Debris Parts alive | 25 | 40 | 40 |
 | `Highlight` alive | 0 | 4 | 6 |
 | `BillboardGui` enabled | 32 | 100 | 130 |
-| Hit numbers | 8 (compact cap in code) | 8 | |
+| Hit numbers | 8 compact, 12 regular (pool size, not measured) | 8 | |
 | Lights | 8 | 8 | 10 |
 | Beams and trails | 6 | 8 | 12 |
 | SFX voices | 12 | 12 | 12 |
@@ -274,9 +274,9 @@ F1 rows (peaks over the run):
 | Draw calls | 760 | **600, over** | 900 |
 | Triangles | 495k | **350k, over** | 500k |
 | Memory growth over a match | F5, with T19 in S13 | 50 MB | 100 MB |
-| Instances created per second | 154 under stress (the stress spawns oni at 4 a second); a normal wave in S13 | 30 | |
+| Instances created per second | 154 under stress. Normal wave 6 (review M7): effects and UI 0.6, oni rigs replicating from the server 167 (about 330 instances per oni) | 30 | |
 
-Triangle margin is 1%: any new rig detail must come out of somewhere else. The next steps if it tips over are the 7.4 list (fix 6) or the catalog shortlist (S12) picking lower-poly bodies. Unit heads keep the dynamic head because the ninja face lives in its texture.
+These numbers are for one player character (m3 review H1): the 4 player run and its fixes are in "M3 review fixes" below. Triangle margin was 1%: any new rig detail must come out of somewhere else. The next steps if it tips over are the 7.4 list (fix 6) or the catalog shortlist (S12) picking lower-poly bodies. Unit heads keep the dynamic head because the ninja face lives in its texture.
 
 ### S10 sound results, 2026-12-11
 
@@ -287,7 +287,7 @@ DevClient: `audio load | counts | reset | step group n | play name`. DevDeploy g
 | A1 | **pass.** Every tier 1 row has an id. Hover (tier 3), loading and ambience are 0. Gong and roar layers of rows 20, 28, 29 listed in `waiting-on-you.md` |
 | A2 | **pass.** All 37 ids `IsLoaded` on the client. Files longer than the target are cut by `stop` (lengths in `detail-log.md`) |
 | A3 | **pass except click.** After the suite plus a direct run (place, upgrade after 1 s, Soyo and Iwao shooting, Gaki and Dozan killed, sell through the panel): every tier 1 row played at least once except `click`, which needs a real button press (owed). Delay timing (place +130 ms) not measured: owed with the frame checks |
-| A4 | **pass.** `maxPlaying` peaked at 12 during the 93-check suite at 4x and never above |
+| A4 | **pass, rerun in the M3 review fixes.** The first run read `Audio.playing()`, which cannot pass 12. Rerun with `audio voices` (every playing Sound, split by SoundGroup): see below |
 | A5 | **pass.** `step SFX 0` gives group volume 0, `step Music 0` gives 0, 5 gives 0.5, 10 gives 1. The Settings panel sliders come with S4 |
 
 Notes: the suite runs place and upgrade in one server frame, so no client sees the level change; the direct run spaces them. Oni now keep their model 0.2 s with `Dying` after death so every client sees Hp reach 0.
@@ -338,7 +338,7 @@ Suite 93 of 93 after S3.
 
 | Id | Result |
 |---|---|
-| T2 | **pass.** Audit clean on Phone-S and Desk-HD in all seven states: placing, manage panel, vote card + manage panel, boss bar + toasts, results won, results lost, Settings. Captures: `t2-*.jpg`, `t10-t14-*.jpg` (9 of the 14 named; the rest match the clean audits). Fixed on the way: compact boss bar text 14 du, compact vote title "SEND EARLY", Settings under a modal closes the manage panel, compact Settings sits between the thumb reserves, compact results 316 du tall with the buttons bottom centre and a dim behind |
+| T2 | **partial.** Audit clean on Phone-S and Desk-HD in all seven states: placing, manage panel, vote card + manage panel, boss bar + toasts, results won, results lost, Settings. Captures: `t2-*.jpg`, `t10-t14-*.jpg` (7 of the 14 exist. Missing captures: Phone-S placing, Phone-S manage panel, Desk-HD placing, Desk-HD manage panel, Desk-HD vote card + manage panel, Desk-HD boss bar + toasts, Desk-HD results won. Owed while the Studio window is visible). Fixed on the way: compact boss bar text 14 du, compact vote title "SEND EARLY", Settings under a modal closes the manage panel, compact Settings sits between the thumb reserves, compact results 316 du tall with the buttons bottom centre and a dim behind |
 | T10 | **pass.** Real tap on a unit: compact panel at x 370 to 655, y 7 to 190 (Phone-S), UPGRADE, TARGET, SELL each 85 x 50 px |
 | T12 | **pass.** Real taps with 5,000 coins: level 1 to 2, target First to Last, sell removed the unit and paid 275 (half of 550 before the first wave). No keyboard |
 | T13 | passed by a real READY tap in the owed-checks run (M2 layout); repeated in S13 on the compact card |
@@ -386,9 +386,9 @@ Effects slowed with the client bridge (`fxScale 0.05`), then frozen (`fxScale 0.
 
 | Id | Result |
 |---|---|
-| X1 (S8 rows) | **pass.** `x1-hits-fire-wind-earth-water.jpg` (star, embers, scorch; crescents and streaks; chips and dust ring; droplets and blue ring), `x1-hits-strong-weak.jpg` (white second star at 1.6; weak at 0.6 with no star), `x1-place-beam-slash.jpg` (beam with the ink slash across it), `x1-place-ring.jpg` (white ground ring and sparks), `x1-oni-death-gaki-dozan.jpg` (mid fade, purple smoke, dust ring under the dozan), `x1-upgrade.jpg` (element ring rising round the unit), `x1-sell.jpg` (sinking, grey puff), `x1-gold-number.jpg` ("+14") |
+| X1 (S8 rows) | **partial (with S9: 19 files for 22 rows).** Missing: Place invalid, Runner (kakeri) death. The four element hits share one image, portal idle and oni spawn share one. `x1-hits-fire-wind-earth-water.jpg` (star, embers, scorch; crescents and streaks; chips and dust ring; droplets and blue ring), `x1-hits-strong-weak.jpg` (white second star at 1.6; weak at 0.6 with no star), `x1-place-beam-slash.jpg` (beam with the ink slash across it), `x1-place-ring.jpg` (white ground ring and sparks), `x1-oni-death-gaki-dozan.jpg` (mid fade, purple smoke, dust ring under the dozan), `x1-upgrade.jpg` (element ring rising round the unit), `x1-sell.jpg` (sinking, grey puff), `x1-gold-number.jpg` ("+14") |
 | X2 | **pass**, sampled every frame at `timeScale` 0.2 (A65). Place flash: beam full to 60, thins to 0.56 at 200, clear by 300, removed by 500; slash 33 to 203; ring 163 to 300 (6 studs at 300). Hit star: grows to 2.4 at 30, gone at 100. Oni death: white flash 0 to 60, scale and fade from 60, 0.81 and 47% at 200, 0.60 and fully clear at 400 |
-| X4 | **pass.** 4 units against 40 oni, cleared in 30 s. Peak: 5 rings, 21 debris, 30 jobs, 48 particle emitters (all pooled), frame 19 ms. 5 s later: emittersOn 0, debris 0, rings 0, slashes 0, jobs 0, beams 0, highlights 0, oni 0 |
+| X4 | **pass, rerun in the M3 review fixes (below).** S8 run: 4 units against 40 oni, cleared in 30 s. Peak: 5 rings, 21 debris, 30 jobs, 48 particle emitters (all pooled), frame 19 ms. 5 s later: emittersOn 0, debris 0, rings 0, slashes 0, jobs 0, beams 0, highlights 0, oni 0 |
 | Suite | **94 of 95**, then 95. `upgradeSell/sell` expected the sold model gone at once; it now lingers with `Sold` (A63). The check waits the real-time linger and asserts `Sold` then removal: passes. Output clean apart from the known 203785492 lines |
 
 Found on the way:
@@ -540,3 +540,22 @@ Client forged remotes: on path, unknown unit, string position and an unknown upg
 Normal play at timeScale 1, fresh Play: the wave started on time when the countdown ended, oni spawned one per 1.8 s (5 alive after 8 s), Output clean apart from the known avatar warning. Screenshot: `testing/m1-normal-play.jpg`.
 
 Note: one L1 Kaen in the best bend wins with only 6 of 12 kills. That is a balance fact for the M2 designers, not a bug.
+
+### M3 review fixes, 2026-12-12
+
+Review: `docs/reviews/m3-review.md`. Commits 400bcba (M1 to M6, lows, R2 to R4), de59bab (L6), then H1 and M7.
+
+| Id | Result |
+|---|---|
+| H1 | **partial: render numbers owed.** `stress 60 28 40 on 3`: three extra R15 rigs with the hero's accessories (kasa, mask, scarf, belt, pack) beside the player, damage on. Server: 149 kills in 40 s, at most 44 alive (the units kill faster than 4 spawns a second), Heartbeat mean 3.1 ms, max 5.6. With damage off the pile stops at 45. Draw calls and triangles could not be read: the Studio window was minimized (viewport 1 x 1, `Stats` 0, `screen_capture` times out). Fixes taken from 7.4 on the earlier measurements (60 oni = 449 calls and 330k triangles, cuffs and wraps = 79 calls, 3 avatars about 18k to 60k triangles): fix 2 (A81), fix 3 (A83), fix 6 by team size (A82). Projection for 4 players: about 590 to 650 draw calls (the 600 budget is not sure, see A84) and 430k to 470k triangles (under the 500k cap); measure with `stress 60 28 40 off 3` while the window is visible |
+| R2 | pass. A sold id answers `GONE_TOWER` and is not forged; 2.5, -1, 1e9, NaN and a sold id + 0.5 are forged |
+| R3 | pass. With the Kaen template gone `PlaceUnit` answers `NO_TEMPLATE` and the bank keeps 1,000 |
+| R4 | pass. A 60 hit batch goes out as 24: all 10 strong hits, then the newest |
+| R6 | the stress command now takes `damage` and `rigs`; the render assert waits on a visible window (H1) |
+| F4 | pass. `oniCap`: a team of 4 piles to 45 and waits 2.1 s; all 115 wave 11 oni still spawn |
+| X4 | **pass.** After a 15 s lethal stress run with 4 rigs, a boss spawned and killed, and the outer gate broken, 8 s on: `emittersOn` 1 (the portal idle, as the spec says), debris 0, rings 0, slashes 0, jobs 0, beams 0, highlights 0, oni 0. 30 `BillboardGui` are the pooled hit and gold slots and the gate and unit labels |
+| A4 | **pass.** `audio voices 45` over a 40 s lethal stress run with 4 rigs: one-shot SFX playing peaked at 12 (cap 12), SFX Sound instances stayed at the pool's 24 (12 voices, a world and a flat Sound each), music and loops 1, total 13. Fails if a play makes a Sound outside the pool or more than 12 voices play |
+| M1, M2 | 20 oni killed in one frame leave 12 hit slots and 8 gold slots (the pool sizes) |
+| Instances a second | Normal wave 6 with 6 Kaen, 30 s: effects and UI 0.6 a second (pools work). Oni rigs replicating from the server: 167 a second (15 oni, about 330 instances each). The 30 a second row can only be met by client-built oni models, which spec 7.4 leaves out of M3 (ideas) |
+| Suite | 103 of 103 (95 plus 8 `m3review` checks) |
+

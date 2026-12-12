@@ -229,6 +229,8 @@ local function eyes(p: { Piece }, width: number)
 	table.insert(p, { name = "EyeR", on = "Head", size = V(width, 0.08, 0.04), at = CFrame.new(0.19, 0.06, -0.51) * A(0, 0, rad(10)), color = EYE, mat = "Neon" })
 end
 
+-- Regular oni carry no cuffs or wraps (7.4 fix 2, m3 review H1, A81): 3 parts and about
+-- 80 draw calls fewer on a 60 oni scene. The boss keeps its full set.
 local function grunt(label: string, element: string): Look
 	local skin = Looks.OniSkin[element]
 	local p: { Piece } = {}
@@ -238,9 +240,6 @@ local function grunt(label: string, element: string): Look
 	table.insert(p, { name = "TuskL", on = "Head", shape = "Wedge", size = V(0.08, 0.08, 0.24), at = CFrame.new(-0.18, -0.22, -0.52) * UP, color = BONE })
 	table.insert(p, { name = "TuskR", on = "Head", shape = "Wedge", size = V(0.08, 0.08, 0.24), at = CFrame.new(0.18, -0.22, -0.52) * UP, color = BONE })
 	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.16, 1.25, 1.08), at = A(0, 0, rad(40)), color = Looks.Element[element], mat = "Fabric" })
-	table.insert(p, { name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 1.1, 1.08), at = CFrame.new(0, -0.15, 0), color = HIDE, mat = "Fabric" })
-	table.insert(p, { name = "CuffL", on = "LeftLowerArm", fit = true, size = V(1.12, 0.32, 1.12), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
-	table.insert(p, { name = "CuffR", on = "RightLowerArm", fit = true, size = V(1.12, 0.32, 1.12), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
 	-- Club held low in the right hand: shaft and a thicker head at the bottom end.
 	-- Club raised in the right hand, head up (held low, it sank into the ground).
 	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(2.0, 0.26, 0.26), at = CFrame.new(0, 2.4, -0.6) * A(rad(-25), 0, 0) * VERTICAL, color = WOOD, mat = "Wood" })
@@ -270,7 +269,6 @@ local function runner(label: string, element: string): Look
 	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.12, 1.25, 1.08), at = A(0, 0, rad(-40)), color = Looks.Element[element], mat = "Fabric" })
 	-- Long thin tail streaming behind: the speed read.
 	table.insert(p, { name = "SashTail", on = "LowerTorso", size = V(0.25, 1.8, 0.06), at = CFrame.new(0.25, -2.2, 0.58) * A(rad(18), 0, 0), color = Looks.Element[element], mat = "Fabric", sway = 12 })
-	table.insert(p, { name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 0.9, 1.08), at = CFrame.new(0, -0.1, 0), color = C(40, 34, 32), mat = "Fabric" })
 	table.insert(p, { name = "DaggerL", on = "LeftHand", shape = "Wedge", size = V(0.06, 0.18, 0.8), at = CFrame.new(0, -1.8, -0.1) * DOWN, color = BONE })
 	table.insert(p, { name = "DaggerR", on = "RightHand", shape = "Wedge", size = V(0.06, 0.18, 0.8), at = CFrame.new(0, -1.8, -0.1) * DOWN, color = BONE })
 	return look({
@@ -297,9 +295,6 @@ local function brute(label: string, element: string): Look
 	table.insert(p, { name = "PadL", on = "LeftUpperArm", fit = true, size = V(1.3, 0.4, 1.3), at = CFrame.new(0, 0.42, 0), color = IRON, mat = "Metal", unless = "Shoulders" })
 	table.insert(p, { name = "PadR", on = "RightUpperArm", fit = true, size = V(1.3, 0.4, 1.3), at = CFrame.new(0, 0.42, 0), color = IRON, mat = "Metal", unless = "Shoulders" })
 	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.3, 1.25, 1.08), at = A(0, 0, rad(40)), color = Looks.Element[element], mat = "Fabric" })
-	table.insert(p, { name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 1.1, 1.08), at = CFrame.new(0, -0.15, 0), color = HIDE, mat = "Fabric" })
-	table.insert(p, { name = "CuffL", on = "LeftLowerArm", fit = true, size = V(1.14, 0.34, 1.14), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
-	table.insert(p, { name = "CuffR", on = "RightLowerArm", fit = true, size = V(1.14, 0.34, 1.14), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
 	-- Two-handed kanabo: long shaft, a heavy head, an iron cap band.
 	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(2.6, 0.3, 0.3), at = CFrame.new(0, 3.0, -0.6) * A(rad(-30), 0, rad(-25)) * VERTICAL, color = WOOD, mat = "Wood" })
 	table.insert(p, { name = "KanaboHead", on = "Shaft", shape = "Cylinder", size = V(1.6, 0.8, 0.8), at = CFrame.new(0.7, 0, 0), color = C(60, 42, 34), mat = "Wood" })

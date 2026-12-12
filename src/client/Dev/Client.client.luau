@@ -188,6 +188,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Audio = Ui.audio
 local maxPlaying = 0
+local voiceRun: any = { running = false }
 local playTimes: { [string]: number } = {} -- last play time per sound name
 local placedTimes: { number } = {}
 Audio.onPlay = function(name: string)
@@ -246,6 +247,64 @@ function api.audio(op: string, a: any, b: any)
 		return { placedAgo = placed and (os.clock() - placed) * 1000, soundAfterPlacedMs = (placed and snd) and (snd - placed) * 1000 or nil }
 	elseif op == "counts" then
 		return { counts = Audio.counts, maxPlaying = maxPlaying, playing = Audio.playing() }
+	elseif op == "voices" then
+		-- A4 (m3 review M7): every playing Sound anywhere the client can see, split by SoundGroup,
+		-- sampled each Heartbeat for `a` seconds. Fails if SFX voices pass the cap or a play made
+		-- a Sound outside the pool (SFX instances over the pool size). `voices report` reads it.
+		if a == "report" then
+			return voiceRun
+		end
+		local roots = { workspace, game:GetService("SoundService"), Players.LocalPlayer:WaitForChild("PlayerGui"), ReplicatedStorage }
+		local sounds: { [Sound]: boolean } = {}
+		local conns = {}
+		for _, r in roots do
+			for _, d in r:GetDescendants() do
+				if d:IsA("Sound") then
+					sounds[d] = true
+				end
+			end
+			table.insert(conns, r.DescendantAdded:Connect(function(d)
+				if d:IsA("Sound") then
+					sounds[d] = true
+				end
+			end))
+		end
+		voiceRun = { running = true, maxSfx = 0, maxOther = 0, maxTotal = 0, sfxInstances = 0, frames = 0, cap = Audio.MAX_VOICES, pool = 2 * Audio.MAX_VOICES }
+		local run = voiceRun
+		table.insert(conns, RunService.Heartbeat:Connect(function()
+			local sfx, other, sfxInst = 0, 0, 0
+			for snd in sounds do
+				if snd.Parent == nil then
+					sounds[snd] = nil
+					continue
+				end
+				-- One-shot SFX: the 12 pooled voices (a world and a flat Sound each). Loops and music
+				-- count as other.
+				local isSfx = snd.SoundGroup ~= nil and snd.SoundGroup.Name == "SFX" and not snd.Looped
+				if isSfx then
+					sfxInst += 1
+				end
+				if snd.Playing then
+					if isSfx then
+						sfx += 1
+					else
+						other += 1
+					end
+				end
+			end
+			run.frames += 1
+			run.maxSfx = math.max(run.maxSfx, sfx)
+			run.maxOther = math.max(run.maxOther, other)
+			run.maxTotal = math.max(run.maxTotal, sfx + other)
+			run.sfxInstances = math.max(run.sfxInstances, sfxInst)
+		end))
+		task.delay(a or 30, function()
+			for _, c in conns do
+				c:Disconnect()
+			end
+			run.running = false
+		end)
+		return "sampling"
 	elseif op == "reset" then
 		table.clear(Audio.counts)
 		maxPlaying = 0
