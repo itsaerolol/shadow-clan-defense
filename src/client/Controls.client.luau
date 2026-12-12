@@ -1,6 +1,6 @@
 -- Touch controls and the start camera (m3-spec 2.1, 2.2; decision M3-1).
--- The fixed thumbstick and the zoom range are also set in default.project.json (StarterPlayer);
--- this script sets them on the player too so a place file without them still behaves.
+-- The fixed thumbstick is StarterPlayer.DevTouchMovementMode in default.project.json (a client
+-- cannot set it: "Insufficient permissions"). Zoom range and orientation are also set here.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -9,9 +9,6 @@ local player = Players.LocalPlayer
 local ZOOM_START, ZOOM_MIN, ZOOM_MAX = 30, 12, 70
 local PITCH = math.rad(38)
 
-pcall(function()
-	player.DevTouchMovementMode = Enum.DevTouchMovementMode.Thumbstick
-end)
 player.CameraMinZoomDistance = ZOOM_MIN
 player.CameraMaxZoomDistance = ZOOM_MAX
 

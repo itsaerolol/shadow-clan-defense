@@ -188,11 +188,18 @@ voteBtn:SetAttribute("Sfx", "vote")
 -- Regular: 330 x 58 top centre y 70, button 120 x 50 on the right.
 -- Compact: 150 x 106 on the right edge, centre at 42% height, button 150 x 56 under the title
 -- (m3-spec 2.4, 2.7 say 50 du; 56 keeps 44 px at the lowest compact s, 0.8).
+-- Compact with the manage panel open: docked to the left edge, top at 30% height, above the
+-- left reserve (M3-12). Compact while placing: hidden (refreshVote).
 local function layoutVote()
 	if Ui.compact() then
-		voteCard.Size, voteCard.AnchorPoint, voteCard.Position = UDim2.fromOffset(150, 106), Vector2.new(1, 0.5), UDim2.new(1, -8, 0.42, 0)
+		voteCard.Size = UDim2.fromOffset(150, 106)
+		if Ui.state.panel then
+			voteCard.AnchorPoint, voteCard.Position = Vector2.new(0, 0), UDim2.new(0, 8, 0.3, 0)
+		else
+			voteCard.AnchorPoint, voteCard.Position = Vector2.new(1, 0.5), UDim2.new(1, -8, 0.42, 0)
+		end
 		voteTitle.Size, voteTitle.Position, voteTitle.TextSize = UDim2.fromOffset(134, 22), UDim2.fromOffset(8, 4), 17
-		voteBonus.Position = UDim2.fromOffset(98, 4)
+		voteBonus.Position = UDim2.fromOffset(96, 26) -- right of the pips, under the title
 		voteBtn.Size, voteBtn.AnchorPoint, voteBtn.Position = UDim2.fromOffset(150, 56), Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, 0)
 	else
 		voteCard.Size, voteCard.AnchorPoint, voteCard.Position = UDim2.fromOffset(330, 58), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70)
@@ -203,6 +210,13 @@ local function layoutVote()
 end
 Ui.onLayout(layoutVote)
 layoutVote()
+local refreshVoteFwd
+Ui.onState(function()
+	layoutVote()
+	if refreshVoteFwd then
+		refreshVoteFwd()
+	end
+end)
 
 voteBtn.Activated:Connect(function()
 	local k = attr("VoteKind", "")
@@ -224,7 +238,7 @@ local function refreshVote()
 	local k = attr("VoteKind", "")
 	local text = VOTE_TEXT[k]
 	local show = text ~= nil and not (k == "Replay" and holder and holder.Visible)
-	voteCard.Visible = show
+	voteCard.Visible = show and not (Ui.compact() and Ui.state.placing)
 	Ui.setToastOffset(if show or attr("BossName", "") ~= "" then 134 else 74)
 	if not text then
 		return
@@ -253,6 +267,7 @@ local function refreshVote()
 		pipRow.Position = UDim2.fromOffset(if bonus > 0 then 64 else 16, 36)
 	end
 end
+refreshVoteFwd = refreshVote
 for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers", "MatchState", "BossName" } do
 	workspace:GetAttributeChangedSignal(a):Connect(refreshVote)
 end

@@ -23,6 +23,22 @@ Ui.scale = Layout.scale
 Ui.reserve = Layout.reserve
 Ui.inReserve = Layout.inReserve
 
+-- HUD state shared between scripts: placing (a ghost is out), panel (manage panel open).
+Ui.state = { placing = false, panel = false }
+local stateListeners = {}
+function Ui.setState(key: string, value: any)
+	if Ui.state[key] == value then
+		return
+	end
+	Ui.state[key] = value
+	for _, fn in stateListeners do
+		task.spawn(fn, key, value)
+	end
+end
+function Ui.onState(fn)
+	table.insert(stateListeners, fn)
+end
+
 -- Handlers scripts expose for Studio checks (DevClient): tapWorld(pos), tapScreen(pt).
 Ui.hooks = {}
 

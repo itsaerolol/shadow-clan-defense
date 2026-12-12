@@ -26,6 +26,18 @@ function Placement.pads(): { Vector3 }
 	return PADS
 end
 
+-- PLACE button labels while the spot is bad (m3-spec 2.5).
+Placement.SHORT = {
+	ON_PATH = "ON THE PATH",
+	ON_PAD = "ON A PAD",
+	TOO_CLOSE = "TOO CLOSE",
+	BLOCKED = "BLOCKED",
+	OUT_OF_BOUNDS = "OUT OF BOUNDS",
+	NO_COINS = "NO COINS",
+	UNIT_CAP = "UNIT LIMIT",
+	TEAM_CAP = "TEAM LIMIT",
+}
+
 Placement.TEXT = {
 	OUT_OF_BOUNDS = "Out of bounds",
 	ON_PATH = "Can't place on the path",

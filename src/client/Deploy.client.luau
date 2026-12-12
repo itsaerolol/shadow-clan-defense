@@ -92,7 +92,8 @@ local cards = {}
 local slots = {} -- every hotbar slot: { card, key }
 local startPlacing -- forward
 local showPreview, hidePreview -- forward
-local placing = nil -- { unit, ghost, standY, ring, menu, highlight, facing, pos, valid, busy }
+local placing = nil -- { unit, ghost, standY, ring, highlight, facing, pos, valid, code, busy, slot }
+local refreshPlaceBtn, layoutPlacing -- forward
 
 -- Range ring around the player while a card is hovered or held (before buying).
 local preview: { unit: any, ring: Model }? = nil
@@ -119,6 +120,38 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
+
+-- Stat card for a hotbar unit: mouse hover, or a 0.4 s long press on touch (m3-spec 2.6, 2.9).
+local tip = Ui.new("Frame", {
+	Name = "UnitTip",
+	Size = UDim2.fromOffset(230, 62),
+	AnchorPoint = Vector2.new(0.5, 1),
+	BackgroundColor3 = Ui.INK,
+	BackgroundTransparency = 0.1,
+	Visible = false,
+	ZIndex = 40,
+	Parent = Ui.layer("Overlay"),
+})
+Ui.corner(tip, 10)
+Ui.stroke(tip, Ui.LINE, 2, true)
+local tipTitle = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 4), Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
+local tipStats = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 24), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
+local tipMatch = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 41), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
+local function hideTip()
+	tip.Visible = false
+end
+local function showTip(unit, card: GuiObject)
+	local l = unit.levels[1]
+	tipTitle.Text = string.upper(unit.name)
+	tipStats.Text = `Damage {l.damage} . Range {l.range} . Cooldown {l.cooldown}s`
+	tipMatch.Text = `strong vs {string.upper(Elements.beats[unit.element])} . weak vs {string.upper(Elements.weakTo[unit.element])}`
+	local s = Ui.scale()
+	local root = tip.Parent :: GuiObject
+	local cx = (card.AbsolutePosition.X + card.AbsoluteSize.X / 2 - root.AbsolutePosition.X) / s
+	local w = root.AbsoluteSize.X / s
+	tip.Position = UDim2.fromOffset(math.clamp(cx, 119, w - 119), (card.AbsolutePosition.Y - root.AbsolutePosition.Y) / s - 8)
+	tip.Visible = true
+end
 
 for i = 1, Config.HOTBAR_SLOTS do
 	local unit = Units.get(Config.HOTBAR[i])
@@ -198,22 +231,25 @@ for i = 1, Config.HOTBAR_SLOTS do
 		end)
 		-- Range preview before buying: hover with a mouse, or press and hold on touch.
 		card.MouseEnter:Connect(function()
-			if UserInputService.MouseEnabled and not UserInputService.TouchEnabled then
+			if Ui.input() == "Mouse" then
 				showPreview(unit)
+				showTip(unit, card)
 			end
 		end)
 		card.MouseLeave:Connect(function()
 			hidePreview(unit)
+			hideTip()
 		end)
 		card.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.Touch then
 				held = false
 				local token = {}
 				card:SetAttribute("HoldToken", tostring(token))
-				task.delay(0.35, function()
+				task.delay(0.4, function()
 					if card:GetAttribute("HoldToken") == tostring(token) then
 						held = true
 						showPreview(unit)
+						showTip(unit, card)
 					end
 				end)
 			end
@@ -222,6 +258,7 @@ for i = 1, Config.HOTBAR_SLOTS do
 			if input.UserInputType == Enum.UserInputType.Touch then
 				card:SetAttribute("HoldToken", nil)
 				hidePreview(unit)
+				hideTip()
 			end
 		end)
 	else
@@ -257,6 +294,9 @@ local function layoutHotbar()
 		s.card.Size = UDim2.fromOffset(c, c)
 		s.card.Position = UDim2.fromOffset((i - 1) * (c + gap), top)
 		s.key.Visible = not compact and Ui.input() == "Mouse"
+		if placing and placing.slot == i then
+			s.card.Position -= UDim2.fromOffset(0, 6) -- the lifted card while placing
+		end
 		local d = cards[i]
 		if d then
 			d.tag.Visible = not compact
@@ -302,25 +342,102 @@ local function groundHit(ray: Ray): Vector3?
 	return ray.Origin + ray.Direction * t
 end
 
+-- ── Placing controls ───────────────────────────────────────────────────────
+-- Touch: PLACE over CANCEL on the right edge, centre at 45% height (m3-spec 2.4, 2.5). The
+-- ghost moves where the ground is tapped; only PLACE confirms. 56 du keeps 44 px at s 0.8.
+-- Mouse: the ghost follows the cursor, click places, R turns, Q cancels, key-cap hint strip.
+local cluster = Ui.new("Frame", {
+	Name = "PlaceCluster",
+	Size = UDim2.fromOffset(130, 120),
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -8, 0.45, 0),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = Ui.layer("Hud"),
+})
+local placeBtn = Ui.button(cluster, "PLACE", Ui.LIME, Color3.fromRGB(60, 160, 20), {
+	Name = "Place",
+	Size = UDim2.fromOffset(130, 56),
+	TextSize = 22,
+})
+local cancelBtn = Ui.button(cluster, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
+	Name = "Cancel",
+	Size = UDim2.fromOffset(56, 56),
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.fromScale(1, 1),
+	TextSize = 26,
+})
+local hint = Ui.text(Ui.layer("Hud"), {
+	Name = "PlaceHint",
+	Size = UDim2.fromOffset(420, 26),
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -170),
+	Text = "[CLICK] PLACE    [R] TURN    [Q] CANCEL",
+	TextSize = 16,
+	Visible = false,
+})
+
+function refreshPlaceBtn()
+	if not placing then
+		return
+	end
+	local label, good
+	if placing.busy then
+		label, good = "...", true
+	elseif not placing.valid then
+		label, good = Placement.SHORT[placing.code or ""] or "CAN'T PLACE", false
+	elseif coins() < placing.unit.cost then
+		label, good = Placement.SHORT.NO_COINS, false
+	else
+		label, good = "PLACE", true
+	end
+	placeBtn.Text = label
+	placeBtn.TextSize = if #label > 9 then 16 else 22
+	placeBtn:SetAttribute("Disabled", not good)
+	if good then
+		Ui.setButtonColors(placeBtn, Ui.LIME, Color3.fromRGB(60, 160, 20))
+	else
+		Ui.setButtonColors(placeBtn, Color3.fromRGB(120, 124, 136), Color3.fromRGB(72, 76, 88))
+	end
+end
+
+function layoutPlacing()
+	local on = placing ~= nil
+	cluster.Visible = on and Ui.input() == "Touch"
+	hint.Visible = on and Ui.input() == "Mouse" and not Ui.compact()
+	hint.Position = UDim2.new(0.5, 0, 1, -(bottom.Size.Y.Offset + 16))
+end
+Ui.onInput(function()
+	layoutPlacing()
+end)
+Ui.onLayout(function()
+	layoutPlacing()
+end)
+
 local function setGhost(pos: Vector3)
 	if not placing then
 		return
 	end
 	placing.pos = pos
-	placing.valid = (Placement.check(pos, otherPositions()))
+	local ok, code = Placement.check(pos, otherPositions())
+	placing.valid = ok
+	placing.code = code
 	local color = if placing.valid then GHOST_OK else GHOST_BAD
 	placing.highlight.FillColor = color
 	Ui.tintRing(placing.ring, if placing.valid then Ui.WHITE else GHOST_BAD)
 	placing.ghost:PivotTo(CFrame.new(pos + Vector3.new(0, placing.standY, 0)) * CFrame.Angles(0, placing.facing, 0))
 	placing.ring:PivotTo(CFrame.new(pos))
+	refreshPlaceBtn()
 end
 
 local function stopPlacing()
 	if placing then
 		placing.ghost:Destroy()
 		placing.ring:Destroy()
-		placing.menu:Destroy()
 		placing = nil
+		Ui.setState("placing", false)
+		layoutPlacing()
+		layoutHotbar()
 	end
 end
 
@@ -341,15 +458,17 @@ local function confirm()
 		return
 	end
 	if coins() < placing.unit.cost then
-		Ui.toast("Not enough coins")
+		Ui.toast("Short on coins")
 		return
 	end
 	placing.busy = true
+	refreshPlaceBtn()
 	local ok, reason = remotes.PlaceUnit:InvokeServer(placing.unit.id, placing.pos, placing.facing)
 	if not placing then
 		return
 	end
 	placing.busy = false
+	refreshPlaceBtn()
 	if ok then
 		stopPlacing()
 	else
@@ -357,23 +476,8 @@ local function confirm()
 	end
 end
 
-local function menuButton(parent, order, key, label, color, onTap)
-	local b = Ui.new("TextButton", {
-		Size = UDim2.new(1, 0, 0, 30),
-		BackgroundColor3 = Ui.PANEL,
-		BackgroundTransparency = 0.1,
-		AutoButtonColor = true,
-		Text = "",
-		LayoutOrder = order,
-		Parent = parent,
-	})
-	Ui.corner(b, 6)
-	local icon = Ui.new("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = color, Parent = b })
-	Ui.corner(icon, 5)
-	Ui.text(icon, { Size = UDim2.fromScale(1, 1), Text = key, TextSize = 14 })
-	Ui.text(b, { Size = UDim2.new(1, -32, 1, 0), Position = UDim2.fromOffset(32, 0), Text = label, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
-	b.Activated:Connect(onTap)
-end
+placeBtn.Activated:Connect(confirm)
+cancelBtn.Activated:Connect(stopPlacing)
 
 local selected -- forward: closes the manage panel when placing starts
 local closePanel
@@ -410,37 +514,31 @@ function startPlacing(unit)
 	ghost.Parent = workspace
 	local ring = Ui.rangeRing(unit.levels[1].range, workspace)
 
-	local menu = Ui.new("BillboardGui", {
-		Size = UDim2.fromOffset(120, 102),
-		SizeOffset = Vector2.new(0.85, -0.1),
-		AlwaysOnTop = true,
-		Active = true,
-		ResetOnSpawn = false,
-		Adornee = ghost:FindFirstChild("HumanoidRootPart"),
-		Parent = player:WaitForChild("PlayerGui"),
-	})
-	local list = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = menu })
-	Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
-	menuButton(list, 1, "E", "Place", Color3.fromRGB(60, 190, 70), confirm)
-	menuButton(list, 2, "R", "Rotate", Color3.fromRGB(230, 170, 30), rotate)
-	menuButton(list, 3, "Q", "Cancel", Color3.fromRGB(220, 50, 60), stopPlacing)
-
 	placing = {
 		unit = unit,
 		ghost = ghost,
 		standY = ghost:GetAttribute("StandY") or 0,
 		ring = ring,
-		menu = menu,
 		highlight = highlight,
+		slot = table.find(Config.HOTBAR, unit.id),
 		facing = 0,
 		valid = false,
 		busy = false,
 	}
-	-- Start in front of the player; on touch the ghost then moves where you tap.
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local start = if root then root.Position + root.CFrame.LookVector * 8 else Vector3.zero
+	-- Start on the ground under the screen point (50%, 42%); if that ray misses the map,
+	-- 8 studs in front of the hero (m3-spec 2.5 step 1). Taps then move it.
+	local v = camera.ViewportSize
+	local start = groundHit(camera:ViewportPointToRay(v.X * 0.5, v.Y * 0.42))
+	local b = Config.PLACE.bounds
+	if not start or start.X < b.minX or start.X > b.maxX or start.Z < b.minZ or start.Z > b.maxZ then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		start = if root then root.Position + root.CFrame.LookVector * 8 else Vector3.zero
+	end
 	setGhost(Vector3.new(start.X, workspace:GetAttribute("GroundY") or 0, start.Z))
+	Ui.setState("placing", true)
+	layoutPlacing()
+	layoutHotbar()
 end
 
 local function usingMouse(): boolean
@@ -449,7 +547,7 @@ local function usingMouse(): boolean
 end
 
 RunService.RenderStepped:Connect(function()
-	if placing and usingMouse() and UserInputService.MouseEnabled then
+	if placing and Ui.input() == "Mouse" and usingMouse() and UserInputService.MouseEnabled then
 		local m = UserInputService:GetMouseLocation()
 		local hit = groundHit(camera:ViewportPointToRay(m.X, m.Y))
 		if hit then
@@ -634,6 +732,7 @@ function closePanel()
 	selected = nil
 	panel.Visible = false
 	closeBtn.Visible = false
+	Ui.setState("panel", false)
 	for _, c in portraitHolder:GetChildren() do
 		c:Destroy()
 	end
@@ -645,6 +744,7 @@ local function openPanel(model: Model)
 	end
 	closePanel()
 	selected = model
+	Ui.setState("panel", true)
 	Ui.audio.play("panelOpen")
 	Ui.portrait(portraitHolder, model:GetAttribute("UnitId"), { Size = UDim2.fromScale(1, 1) })
 	local unit = Placement.unit(model:GetAttribute("UnitId"))
@@ -718,13 +818,19 @@ local function selectAt(screen: Vector2)
 		model = model.Parent
 	end
 	if not model then
-		local g = groundHit(ray)
-		local best = 3.5
-		for _, m in (if g then f:GetChildren() else {}) do
-			local p = m:GetPivot().Position
-			local d = (Vector3.new(p.X, 0, p.Z) - Vector3.new(g.X, 0, g.Z)).Magnitude
-			if d < best then
-				model, best = m, d
+		-- Near miss: the unit drawn within 44 px of the tap, nearest first; own units win ties
+		-- (m3-spec 2.6). Pixels, so it does not shrink on a zoomed-out phone.
+		local best, bestOwn = 44, false
+		for _, m in f:GetChildren() do
+			if m:IsA("Model") and m:GetAttribute("TowerId") then
+				local sp, onScreen = camera:WorldToScreenPoint(m:GetPivot().Position + Vector3.new(0, 1.5, 0))
+				if onScreen then
+					local d = (Vector2.new(sp.X, sp.Y) - screen).Magnitude
+					local own = m:GetAttribute("Owner") == player.UserId
+					if d < best - 0.5 or (math.abs(d - best) <= 0.5 and own and not bestOwn) then
+						model, best, bestOwn = m, d, own
+					end
+				end
 			end
 		end
 	end
@@ -766,19 +872,38 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
-UserInputService.TouchTap:Connect(function(positions, processed)
-	if processed or #positions == 0 then
-		return
+-- A world tap (screen point, AbsolutePosition space). Taps that start in a thumb reserve are
+-- ignored. Placing: the ghost moves there. Otherwise: pick a unit or close the panel.
+local function tapScreen(p: Vector2)
+	if Ui.inReserve(p) then
+		return "reserve"
 	end
-	local p = positions[1]
 	if placing then
 		local hit = groundHit(camera:ScreenPointToRay(p.X, p.Y))
 		if hit then
 			setGhost(hit)
 		end
-	else
-		selectAt(Vector2.new(p.X, p.Y))
+		return if placing.pos then { placing.pos.X, placing.pos.Z } else nil
 	end
+	selectAt(p)
+	return if selected then selected:GetAttribute("TowerId") else false
+end
+Ui.hooks.tapScreen = tapScreen
+Ui.hooks.tapWorld = function(pos: Vector3)
+	local sp = camera:WorldToScreenPoint(pos)
+	return tapScreen(Vector2.new(sp.X, sp.Y))
+end
+
+-- TouchTapInWorld does not fire for taps on our buttons, so PLACE never moves the ghost,
+-- and camera drags are not taps (m3-spec 2.5).
+-- Its position is in viewport pixels (top inset included; measured in Studio, S3), so the
+-- inset comes off before the reserve test and the screen ray.
+UserInputService.TouchTapInWorld:Connect(function(position, processedByUI)
+	if processedByUI then
+		return
+	end
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	tapScreen(position - inset)
 end)
 
 player:GetAttributeChangedSignal("Coins"):Connect(function()
@@ -898,6 +1023,21 @@ if RunService:IsStudio() then
 		elseif op == "toast" then
 			Ui.toast(arg or "Test")
 			return true
+		elseif op == "state" then -- placing and panel state for the S3 checks
+			local cr = cluster.AbsolutePosition
+			return {
+				placing = placing ~= nil,
+				pos = if placing and placing.pos then { placing.pos.X, placing.pos.Z } else nil,
+				valid = placing and placing.valid,
+				place = placeBtn.Text,
+				placeBtn = { placeBtn.AbsoluteSize.X, placeBtn.AbsoluteSize.Y },
+				cancelBtn = { cancelBtn.AbsoluteSize.X, cancelBtn.AbsoluteSize.Y },
+				cluster = cluster.Visible and { cr.X, cr.Y, cluster.AbsoluteSize.X, cluster.AbsoluteSize.Y } or false,
+				hint = hint.Visible,
+				tip = tip.Visible and tipStats.Text or false,
+				panel = selected and selected:GetAttribute("TowerId") or false,
+				ring = placing and placing.ring:FindFirstChildWhichIsA("BasePart") and placing.ring:FindFirstChildWhichIsA("BasePart").Color:ToHex() or nil,
+			}
 		end
 		return nil
 	end
