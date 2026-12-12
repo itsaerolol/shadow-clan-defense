@@ -138,6 +138,39 @@ function checks.m4match()
 	table.insert(out, line(fake.data.wallet.koban - k0 == 30 and fake.data.clan.xp - c0 == 15 and fake.data.units.owned.u1.xp - x0 == 30 and rel == "ok" and env13.lock == nil and env13.data.wallet.koban == fake.data.wallet.koban,
 		"m4match/T13 leave mid-match", `+{fake.data.wallet.koban - k0} koban, +{fake.data.clan.xp - c0} clan, +{fake.data.units.owned.u1.xp - x0} unit, release {rel}`))
 	Debug.removeBot(bot)
+
+	-- R2 (review H2): friend checks yield (mock 0.3 s each). They run at wave 1; the grant at the
+	-- end runs for everyone in one frame, so a leave right after it keeps the reward.
+	local Social = Services.Social
+	Social.latency = 0.3
+	local b1, b2 = Debug.addBot("Pal"), Debug.addBot("Quick")
+	b1:SetAttribute("UserId", 930001) -- positive ids: the friend count skips bots' negative ones
+	b2:SetAttribute("UserId", 930002)
+	local f1 = Save.main:load(b1:GetAttribute("UserId"), b1)
+	local f2 = Save.main:load(b2:GetAttribute("UserId"), b2)
+	Social.setFriends(p.UserId, b1:GetAttribute("UserId"), true)
+	A.newMatch()
+	Waves.startWave(1)
+	local looked = H.waitFor(function()
+		return Progression.current.friends[p.UserId] ~= nil and Progression.current.friends[b2:GetAttribute("UserId")] ~= nil
+	end, 5)
+	Waves.cleared = 12
+	local id2 = workspace:GetAttribute("MatchId")
+	local k2 = f2.data.wallet.koban
+	api.endMatch("won")
+	-- Straight after: every grant is done (no yield happened inside finish).
+	local lp, l1, l2 = Progression.last[p.UserId], Progression.last[b1:GetAttribute("UserId")], Progression.last[b2:GetAttribute("UserId")]
+	local sameFrame = lp ~= nil and l1 ~= nil and l2 ~= nil and lp.matchId == id2 and l1.matchId == id2 and l2.matchId == id2
+	local rel2 = Save.main:leave(b2)
+	local env2 = Services.Store:dump(f2.key)
+	table.insert(out, line(looked and sameFrame and (lp.friendBonus or 0) > 0 and (l2.friendBonus or 0) == 0 and rel2 == "ok" and env2.data.wallet.koban == k2 + l2.koban,
+		"m4match/H2 friend checks before the grant", `looked up {looked}, all granted in the end frame {sameFrame} ({lp and lp.matchId == id2}/{l1 and l1.matchId == id2}/{l2 and l2.matchId == id2}), friends {Progression.current.friends[p.UserId]}, bonus p {lp and lp.friendBonus} b2 {l2 and l2.friendBonus}, stored {env2.data.wallet.koban} want {k2 + (l2 and l2.koban or 0)}`))
+	Save.main:leave(b1)
+	Social.setFriends(p.UserId, b1:GetAttribute("UserId"), false)
+	Social.latency = 0.05
+	Debug.removeBot(b1)
+	Debug.removeBot(b2)
+	local _f = f1
 	local _ = Progression
 	local _g = Guard
 	A.newMatch()

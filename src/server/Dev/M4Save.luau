@@ -332,7 +332,7 @@ function checks.save()
 		end
 	end
 	Store:setLatency(0)
-	table.insert(out, line(pending1 == 0 and unlockedAtReturn == 3 and took1 >= 0.5, "save/R1 shutdown after leave",
+	table.insert(out, line(pending1 == 0 and unlockedAtReturn == 3 and took1 >= 0.5, "save/H1 shutdown after leave",
 		`unlocked when closeAll returned {unlockedAtReturn} of 3, closeAll waited {string.format("%.1f", took1)} s`))
 
 	-- Case 2: BindToClose first, then PlayerRemoving, with an early-leave grant hook. The grant is
@@ -363,7 +363,7 @@ function checks.save()
 	Store:setLatency(0)
 	table.remove(Save.beforeRelease, table.find(Save.beforeRelease, hook))
 	local e2 = Store:dump(Save.key(id2))
-	table.insert(out, line(r2 == "ok" and calls == 1 and e2 and e2.lock == nil and e2.data.wallet.koban == k0 + 55, "save/R1 close then leave",
+	table.insert(out, line(r2 == "ok" and calls == 1 and e2 and e2.lock == nil and e2.data.wallet.koban == k0 + 55, "save/H1 close then leave",
 		`second leave {r2}, hook ran {calls}, stored koban {e2 and e2.data.wallet.koban} want {k0 + 55}, unlocked {e2 and e2.lock == nil}`))
 	return out
 end

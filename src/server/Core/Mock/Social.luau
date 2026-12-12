@@ -1,7 +1,8 @@
 --!strict
 -- Mock friends (m4-spec 6.5): a table of pairs. failing(true) makes every check throw, as a
 -- web call can.
-local Social = { failingAll = false }
+-- latency: every check yields this long, as IsFriendsWithAsync does (review H2, M4).
+local Social = { failingAll = false, latency = 0.05 }
 local pairsOf: { [string]: boolean } = {}
 
 local function key(a: number, b: number): string
@@ -9,6 +10,9 @@ local function key(a: number, b: number): string
 end
 
 function Social.isFriend(a: number, b: number): boolean
+	if Social.latency > 0 then
+		task.wait(Social.latency)
+	end
 	if Social.failingAll then
 		error("mock friend check failed", 0)
 	end
@@ -34,6 +38,7 @@ end
 function Social.reset()
 	table.clear(pairsOf)
 	Social.failingAll = false
+	Social.latency = 0.05
 end
 
 return Social

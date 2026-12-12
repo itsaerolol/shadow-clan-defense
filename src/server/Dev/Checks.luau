@@ -892,7 +892,14 @@ function checks.units()
 		got[el] = hits[1] and hits[1].amount
 		Enemies.remove(e)
 	end
-	table.insert(out, line(got.Wind == 30 and got.Fire == 20 and got.Earth == 20 and got.Water == 15, "units/A5 wheel", `Wind {got.Wind}, Fire {got.Fire}, Earth {got.Earth}, Water {got.Water}`))
+	-- From M4 the saved Level scales damage (7.6); earlier wins may have levelled this Kaen.
+	local kt = towerFor(k.id)
+	local f = require(ReplicatedStorage.Shared.Progress).levelFactor(kt and kt.ownerLevel or 1)
+	local function want(m: number): number
+		return math.floor(20 * f * m + 0.5)
+	end
+	table.insert(out, line(got.Wind == want(1.5) and got.Fire == want(1) and got.Earth == want(1) and got.Water == want(0.75), "units/A5 wheel",
+		`Wind {got.Wind}, Fire {got.Fire}, Earth {got.Earth}, Water {got.Water} (Level {kt and kt.ownerLevel or 1})`))
 	api.sell(k.id)
 
 	-- A6: five Gaki piled at one spot inside one Iwao's range; one hit lowers all five.

@@ -77,7 +77,9 @@ function checks.rewards()
 	local Social = Services.Social
 	local a, b, c, e = 910001, 910002, 910003, 910004
 	Social.setFriends(a, b, true)
+	local t5 = os.clock()
 	local one = Rewards.countFriends(a, { a, b })
+	local yielded = os.clock() - t5 >= Social.latency * 0.8 -- the mock check yields like the web call
 	Social.setFriends(a, c, true)
 	Social.setFriends(a, e, true)
 	local three = Rewards.countFriends(a, { a, b, c, e })
@@ -92,7 +94,7 @@ function checks.rewards()
 	d5b.progress.maps.crow_pine_pass = { normal = { wins = 1 } }
 	local r5a = run(d5a, 12, true, "normal", { friends = one })
 	local r5b = run(d5b, 12, true, "normal", { friends = 5 })
-	table.insert(out, line(one == 1 and three == 3 and failed == 0 and r5a.koban == 660 and r5b.koban == 780, "rewards/R5 friend bonus", `friends {one}, {three}, failed check {failed}; koban {r5a.koban}, cap {r5b.koban}`))
+	table.insert(out, line(yielded and one == 1 and three == 3 and failed == 0 and r5a.koban == 660 and r5b.koban == 780, "rewards/R5 friend bonus", `friends {one}, {three}, failed check {failed}; koban {r5a.koban}, cap {r5b.koban}; check yields {yielded}`))
 	-- R7 unit level up (curve 7.2): +180 from new is Level 2 with 80; +405 more is Level 4 with 135
 	-- (the spec's 35 is an arithmetic slip, A87: 585 total XP less 450 for Level 4).
 	local d7 = Template.new()

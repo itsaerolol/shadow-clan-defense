@@ -23,6 +23,7 @@ local cur = {
 	id = "",
 	sold = {} :: { [number]: { [string]: number } }, -- [userId][uid] = damage of sold units
 	team = {} :: { number }, -- user ids when wave 1 started (friend bonus)
+	friends = {} :: { [number]: number }, -- [userId] = friends in the team, looked up at wave 1 (7.1)
 	granted = {} :: { [number]: boolean },
 	started = os.clock(),
 }
@@ -65,6 +66,7 @@ function Progression.newMatch()
 	cur.id = HttpService:GenerateGUID(false)
 	table.clear(cur.sold)
 	table.clear(cur.team)
+	table.clear(cur.friends)
 	table.clear(cur.granted)
 	cur.started = os.clock()
 	workspace:SetAttribute("MatchId", cur.id)
@@ -94,12 +96,17 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	if cur.granted[uid] then
 		return nil, "granted"
 	end
+	-- H2: nothing in here yields. The friend count was looked up at wave 1, so the profile read
+	-- below is the one the grant changes and the checkpoint writes, in the same frame.
 	local prof = Save.of(entry)
 	if not prof then
 		return nil, "no profile"
 	end
+	if prof.released or prof.lost or (prof.releaseJob and prof.releaseJob.started) then
+		return nil, "released" -- its last write is gone or going: never show a reward it will not keep
+	end
 	local team = if #cur.team > 0 then cur.team else { uid }
-	local friends = if table.find(team, uid) then Rewards.countFriends(uid, team) else 0
+	local friends = if table.find(team, uid) then (cur.friends[uid] or 0) else 0
 	local result, why = Rewards.grant(prof.data, {
 		matchId = cur.id,
 		mapId = workspace:GetAttribute("MapId"),
@@ -157,6 +164,17 @@ function Progression.start()
 			table.clear(cur.team)
 			for _, e in Roster.list do
 				table.insert(cur.team, Roster.userId(e))
+			end
+			-- 7.1: friends are counted when wave 1 starts. The lookups yield, so they run here,
+			-- once, and the grant only reads the result (H2).
+			local id, team = cur.id, table.clone(cur.team)
+			for _, u in team do
+				task.spawn(function()
+					local n = Rewards.countFriends(u, team)
+					if cur.id == id then
+						cur.friends[u] = n
+					end
+				end)
 			end
 		end
 	end
