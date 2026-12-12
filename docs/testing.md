@@ -449,6 +449,54 @@ Done 2026-12-11 after the owner restored the window (captures in `testing/m3/`):
 
 ## 4. Results
 
+### 2026-12-12, M4 acceptance (m4-spec 12), after S14
+
+**Builds.** One repo, three project files (m4-spec 3.1). Build all three after every slice:
+
+```
+R="$USERPROFILE/.rokit/bin/rojo.exe"; for p in default lobby match; do "$R" build $p.project.json -o build/$p.rbxlx; done
+```
+
+`default` is the Dev build (lobby and match on one server, mocks). `lobby` and `match` are the two published places. Rojo serve syncs `default.project.json` into `places/dev.rbxlx`. **Known gap:** a serve started before S11 does not pick up the new `ReplicatedFirst` node, so the first-frame curtain was put into the Dev place by hand (S11, S13). Restart the serve once, or rebuild the place, and it comes from `src/first/` again.
+
+**Hooks used** (all on `ServerStorage.DevChecks`, Studio only, m4-spec 12.1): `scene Lobby|Match [map] [difficulty]` (mock travel from S12), `profile`, `envelope`, `save`, `rejoin`, `store seed|fail|latency|budget|foreignLock|dump`, `clock`, `bus drop`, `travel fail|delay|dropTicket [strict]|reset|trips`, `joinData <json>`, `bot add|gate|ready|leave|invite|answer|invites|remove|clear`, `party`, `me <remote> ...`, `stand x z|free`, `grant`, `endMatch won|lost`, `difficulty`, `setLevel`. Client bridges: `DevLobby`, `DevMission`, `DevCurtain` (BindableFunctions under their LocalScripts, Studio only). Full suite: `start nil 4`, wait about 150 s, poll `report`. It takes 190 s now.
+
+**Suite: 197 of 197 pass**, Output clean (only expected refusals, forced-failure lines and mock store retries). M4 adds `services`, `save`, `settings`, `rewards`, `m4match`, `lobby`, `party`, `travel`.
+
+| Id | Result |
+|---|---|
+| P1 to P17 | **pass** (suite `save/*`). P1 uses a fresh fake user, since the local profile has earned rewards by then |
+| P18 | **pass** by the client `DevClient profileView`: keys hold `wallet` and `units`; no `ledger`, `shop` or lock |
+| P19 | **pass** (`party/P19`): `PartyCreate` with `store latency 5` refused `NO_PROFILE` |
+| P20 | **owner** (API access and `realStore`) |
+| L1 | **pass** (`lobby/L1 world`, `lobby/L1 spawn`); the curtain part by the `DevCurtain` log: first frame up 2.1 s, seal landed, then down |
+| L2 to L15 | **pass** (`party/*`). L2 and L3 had been flaky since S8: zone dwell used `Clock.now()` (whole seconds). Fixed in S12 (A100) |
+| L16 | **owed**: captures at 1920 x 1080 and 667 x 375 (viewport 1 x 1). Structure checked through `DevLobby` and `DevMission`: every button 44 du or more, text 13 du or more |
+| L17 | **pass** by `DevLobby state`: one tile, NINJAS, centred. Visual capture owed |
+| T1, T2 | **pass** (`travel/T1 arrive`, `T2 ticket`, `T1 return`): lock id changed, hotbar 4 of 4 from the squad, TeamSize 1, koban 200 + 600 + 300 = 1,100, welcome "Crow Pine Pass cleared  +900" |
+| T3, T12 | **pass**: party with bot Ben, TeamSize 2, both rewarded; after 90 s (mock clock) both back in one `toLobby` call, then re-formed as a party with `reformed` set |
+| T4 to T11 | **pass** (`travel/*`). T6 runs both paths: strict (sent back, "no ticket") and the Studio default ticket |
+| T13 | **pass** (`m4match/T13`) |
+| T14 | **pass, captures owed.** `DevCurtain` log after the travel check: 6 drops, shortest up 1.46 s, longest 4.66 s, every one after the seal. Back-to-back trips re-show a curtain that is already up (27 shows), which only restarts it |
+| T15 | **pass**: every M1 to M3 check runs after `scene Match`, now through mock travel |
+| T16, T17 | **owner** (published places, two accounts) |
+| R1 to R11 | **pass** (`rewards/*`, plus the ledger cap) |
+| R12, R14, R15, R17 | **pass** (`m4match/*`) |
+| R13 | **pass** by hand: `setLevel u1 7`, `scene Lobby`, `scene Match`; the hotbar's Slot1 reads "Level 7" |
+| R16 | **pass for numbers, captures owed**: Nightfall win +2,025 koban, +225 XP, bars 0.22, 0.77, 0.38 with roll-over; a 0-wave loss reads "+0" and "No XP this match" (S6). Count-ups run on `Heartbeat` so they finish while minimized |
+| S13 | **pass** (`travel/S13 places at 0`): the real adapter with `Config.PLACES` at 0 refuses START "Missions are not open yet", one log line, no error, the party stays Forming |
+
+**Owed visual checks for M4** (window minimized, viewport 1 x 1 at every check from S7 to S14):
+
+- S7: the hold from spawn.
+- L16: lobby HUD, zone prompt, Mission screen solo and with 4 flags, invite card, NINJAS lite, at both sizes.
+- T14: the curtain at both sizes.
+- R16: the results screen, win and loss, at both sizes.
+- The zone pill and gate ring colours.
+- Opening `build/lobby.rbxlx` and `build/match.rbxlx` on their own in Studio and pressing Play: not done in this pass (the Dev place stayed open for the suite).
+
+**M3 checks still owed** (same reason): H1 `stress 60 28 40 off 3` draw calls and triangles, which settle A84; the X1 and T2 captures; T19 and T20 by real taps.
+
 ### 2026-12-11, M2 acceptance (m2-spec 15), after S12
 
 Summary: 54 of 55 test ids pass. A24 is partial: checked on the client UI tree, not by screenshot. Screenshot parts of A3, A11, A19, A20, A21 and A24 are not done (Studio window minimized, see 1). No balance change was needed: the reference build lands inside 8 to 10 minutes solo and with 4.
