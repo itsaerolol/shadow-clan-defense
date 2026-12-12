@@ -300,12 +300,13 @@ Retry `screen_capture` at the start of each visual slice. When it works, do thes
 
 | Check | From | Why owed |
 |---|---|---|
-| P9 | M3 S0 | top bar inset on a notch phone; S4 |
 | F1, F2, F3, F5 on the art map | M3 S11 | art map built in S5/S6 (851 parts); run with the 7.4 fixes after S9 |
 | Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | needs a capture during a pad payment; S8 |
 | Place sound 130 ms after the flash, T6 flash within 300 ms; the mix by ear (owner) | M3 S10, S3 | timing with S8 effects; ears |
 
 Done 2026-12-11 after the owner restored the window (captures in `testing/m3/`):
+
+- **P9: pass** (2026-12-12, `p9-phone-n.jpg`). Phone-N (iphone_XR, 896 x 414): viewport 802 x 414 inside the safe area, GuiInset 58 top. The top bar strip sits on the Topbar layer at y 0 to 58 with the wave pill, shrine bar and timer clear of the notch side; system button at the right end. UI audit clean.
 
 - **M2 A19, A20, A21, A24 and boss bar on Desk-HD** (`m2-desk-*.jpg`): boss banner with element and "weak to", boss bar, gate fallen toast, oni bars after first hit, unit marks, manage panel with range ring, won and lost results. Two flaws for the S4 results pass: the "0x" counts sit on the REWARD label, and "No units deployed" shows next to a unit row on the lost screen.
 - **M2 A3 by input:** a real press on READY (`user_mouse_input`) passes the start vote and plays the button sound. **P3: yes**, on Phone-S a mouse click arrives as `UserInputType.Touch`. **S10 A3 click: pass.**
