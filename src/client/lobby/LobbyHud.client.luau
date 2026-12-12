@@ -1,0 +1,285 @@
+-- Lobby HUD (ui-system 4.5, m4-spec 4.5): clan plate, koban pill, DEPLOY, the gate zone prompt
+-- and the belt. All on Lobby scene layers, so it hides in the match. The system button is the
+-- core one from M3.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Core = script.Parent.Parent.Core
+local Ui = require(Core.Ui)
+local ProfileView = require(Core.ProfileView)
+local UIFolder = script.Parent.Parent.Parent:WaitForChild("UI")
+local Belt = require(UIFolder:WaitForChild("Belt"))
+local NinjasLite = require(UIFolder:WaitForChild("panels"):WaitForChild("NinjasLite"))
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local T = Ui.T.color
+local SCENE = "Lobby"
+local hud = Ui.layer("Hud", SCENE)
+
+local function fmt(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+-- ── Clan plate ───────────────────────────────────────────────────────────────
+local plate = Ui.new("TextButton", { Name = "ClanPlate", AnchorPoint = Vector2.new(0, 0), BackgroundColor3 = T.INK, BackgroundTransparency = 0.2, Text = "", AutoButtonColor = false, Parent = hud })
+Ui.corner(plate, 12)
+local crest = Ui.new("Frame", { Name = "Crest", BackgroundColor3 = T.SEAL, Rotation = 5, Parent = plate })
+Ui.corner(crest, 10)
+Ui.stroke(crest, T.PAPER, 2, true)
+local crestText = Ui.text(crest, { Name = "Level", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 20, TextColor3 = T.PAPER, Text = "1" })
+local nameText = Ui.text(plate, { Name = "PlayerName", Font = Enum.Font.FredokaOne, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Text = player.DisplayName })
+local xpTrack = Ui.new("Frame", { Name = "XpBar", BackgroundColor3 = Color3.fromRGB(44, 44, 52), Parent = plate })
+Ui.corner(xpTrack, 4)
+local xpFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 190, 255), Parent = xpTrack })
+Ui.corner(xpFill, 4)
+local xpText = Ui.text(plate, { Name = "Xp", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+local tip = Ui.text(hud, { Name = "ClanTip", Size = UDim2.fromOffset(240, 30), BackgroundTransparency = 0.15, BackgroundColor3 = T.INK, TextSize = 15, Visible = false, Text = "" })
+Ui.corner(tip, 8)
+
+local function refreshClan()
+	local lvl = player:GetAttribute("ClanLevel") or 1
+	local xp = player:GetAttribute("ClanXp") or 0
+	local need = player:GetAttribute("ClanXpNeed") or 150
+	crestText.Text = tostring(lvl)
+	xpFill.Size = UDim2.fromScale(math.clamp(xp / math.max(1, need), 0, 1), 1)
+	xpText.Text = `{fmt(xp)} / {fmt(need)}`
+	tip.Text = `Clan Level {lvl}. {fmt(xp)} / {fmt(need)} XP`
+end
+for _, a in { "ClanLevel", "ClanXp", "ClanXpNeed" } do
+	player:GetAttributeChangedSignal(a):Connect(refreshClan)
+end
+refreshClan()
+
+local tipToken = 0
+local function showTip()
+	tipToken += 1
+	local token = tipToken
+	tip.Visible = true
+	task.delay(3, function()
+		if token == tipToken then
+			tip.Visible = false
+		end
+	end)
+end
+plate.Activated:Connect(showTip)
+
+-- ── Koban pill ───────────────────────────────────────────────────────────────
+local pill = Ui.new("Frame", { Name = "KobanPill", Size = UDim2.fromOffset(150, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.2, Parent = hud })
+Ui.corner(pill, 22)
+Ui.stroke(pill, T.LINE, 2, true)
+Ui.coin(pill, 28, UDim2.fromOffset(8, 8))
+local kobanText = Ui.text(pill, { Name = "Amount", Size = UDim2.new(1, -48, 1, 0), Position = UDim2.fromOffset(42, 0), Font = Ui.DISPLAY, TextSize = 20, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
+local function refreshKoban()
+	kobanText.Text = fmt(player:GetAttribute("Koban") or 0)
+end
+player:GetAttributeChangedSignal("Koban"):Connect(refreshKoban)
+refreshKoban()
+
+-- ── DEPLOY ───────────────────────────────────────────────────────────────────
+local B = Ui.T.button
+local deploy = Ui.button(hud, "DEPLOY", B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 28 })
+local deployMark = Ui.mark(deploy, "Gate", 28, T.WHITE, { Position = UDim2.new(0, 12, 0.5, -14) })
+local inParty = false
+local busy = false
+local function onDeploy()
+	if busy or inParty then
+		return
+	end
+	busy = true
+	local ok, text = remotes:WaitForChild("PartyCreate"):InvokeServer()
+	busy = false
+	if not ok then
+		Ui.toast(text or "Can't deploy", "error")
+	end
+end
+deploy.Activated:Connect(onDeploy)
+
+-- ── Zone prompt ─────────────────────────────────────────────────────────────
+local zone = Ui.new("Frame", { Name = "ZonePrompt", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(230, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.15, Visible = false, Parent = hud })
+Ui.corner(zone, 22)
+Ui.stroke(zone, T.PAPER, 2, true)
+Ui.text(zone, { Size = UDim2.new(1, -52, 1, 0), Position = UDim2.fromOffset(46, 0), Font = Ui.DISPLAY, TextSize = 15, Text = "MISSION GATE", TextXAlignment = Enum.TextXAlignment.Left })
+-- Enso ring 28: 16 dabs that light up as the 0.6 s dwell fills.
+local enso = Ui.new("Frame", { Name = "Enso", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, Parent = zone })
+local dabs = {}
+for i = 1, 16 do
+	local a = (i - 1) / 16 * 2 * math.pi - math.pi / 2
+	local d = Ui.new("Frame", { Size = UDim2.fromOffset(5, 5), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.cos(a) * 11, 0.5, math.sin(a) * 11), BackgroundColor3 = T.GREY, Parent = enso })
+	Ui.corner(d, 3)
+	dabs[i] = d
+end
+local DWELL = 0.6
+local zoneSince = 0
+local zoneBase: UDim2 = UDim2.new()
+local function onZone()
+	local id = player:GetAttribute("Zone")
+	zone.Visible = id ~= nil and not inParty
+	zoneSince = os.clock()
+end
+player:GetAttributeChangedSignal("Zone"):Connect(onZone)
+player:GetAttributeChangedSignal("ZoneRefused"):Connect(function()
+	-- Shake (Reduce Motion: a red flash only).
+	zone.Visible = true
+	if Ui.reducedMotion() then
+		zone.BackgroundColor3 = T.SEAL
+		task.delay(0.3, function()
+			zone.BackgroundColor3 = T.INK
+		end)
+		return
+	end
+	task.spawn(function()
+		for i = 1, 6 do
+			zone.Position = zoneBase + UDim2.fromOffset(if i % 2 == 0 then -6 else 6, 0)
+			task.wait(0.04)
+		end
+		zone.Position = zoneBase
+	end)
+end)
+RunService.Heartbeat:Connect(function()
+	if not zone.Visible then
+		return
+	end
+	local k = if player:GetAttribute("Zone") then math.clamp((os.clock() - zoneSince) / DWELL, 0, 1) else 1
+	local lit = math.floor(k * 16 + 0.5)
+	for i, d in dabs do
+		d.BackgroundColor3 = if i <= lit then T.PAPER else T.GREY
+	end
+end)
+
+-- ── Belt ─────────────────────────────────────────────────────────────────────
+local ninjas = NinjasLite.build(Ui, ProfileView, SCENE)
+local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
+local tiles = {}
+local actions = { ninjas = ninjas.open }
+for i, t in Belt.enabled() do
+	local tile = Ui.new("TextButton", { Name = t.label, BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = belt })
+	Ui.corner(tile, 12)
+	Ui.stroke(tile, T.LINE, 2, true)
+	local seal = Ui.new("Frame", { Name = "Seal", AnchorPoint = Vector2.new(0.5, 0), Rotation = 5, BackgroundColor3 = t.color, Parent = tile })
+	Ui.corner(seal, 10)
+	local mark = Ui.mark(seal, t.mark, 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, t.color)
+	local label = Ui.text(tile, { Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 16), Font = Ui.DISPLAY, TextSize = 15, Text = t.label })
+	tile.Activated:Connect(function()
+		local fn = actions[t.id]
+		if fn then
+			fn()
+		end
+	end)
+	table.insert(tiles, { tile = tile, seal = seal, label = label, mark = mark })
+end
+
+local function layout()
+	local c = Ui.compact()
+	if c then
+		plate.Size, plate.Position = UDim2.fromOffset(150, 44), UDim2.fromOffset(12, 8)
+		crest.Size, crest.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(2, 2)
+		nameText.Visible = false
+		xpTrack.Size, xpTrack.Position = UDim2.fromOffset(96, 6), UDim2.fromOffset(48, 10)
+		xpText.Size, xpText.Position = UDim2.fromOffset(96, 14), UDim2.fromOffset(48, 20)
+		tip.Position = UDim2.fromOffset(12, 56)
+		pill.Parent = Ui.layer("Topbar", SCENE)
+		pill.AnchorPoint, pill.Position = Vector2.new(1, 0.5), UDim2.new(1, -66, 0.5, 0)
+		deploy.Size, deploy.Position = UDim2.fromOffset(130, 56), UDim2.new(1, -12, 1, -142)
+		deploy.TextSize = 22
+		deployMark.Visible = false
+		zone.Position = UDim2.new(0.5, 0, 1, -66)
+		local w, h, gap = 56, 52, 6
+		belt.Size, belt.Position = UDim2.fromOffset(#tiles * w + (#tiles - 1) * gap, h), UDim2.new(0.5, 0, 1, -6)
+		for i, t in tiles do
+			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset((i - 1) * (w + gap), 0)
+			t.seal.Size, t.seal.Position = UDim2.fromOffset(32, 32), UDim2.new(0.5, 0, 0, 10)
+			t.label.Visible = false -- no label under 56 wide (ui-system 4.5)
+		end
+	else
+		plate.Size, plate.Position = UDim2.fromOffset(220, 56), UDim2.fromOffset(12, 8)
+		crest.Size, crest.Position = UDim2.fromOffset(48, 48), UDim2.fromOffset(4, 4)
+		nameText.Visible = true
+		nameText.Size, nameText.Position = UDim2.fromOffset(156, 18), UDim2.fromOffset(60, 4)
+		xpTrack.Size, xpTrack.Position = UDim2.fromOffset(150, 8), UDim2.fromOffset(60, 26)
+		xpText.Size, xpText.Position = UDim2.fromOffset(150, 14), UDim2.fromOffset(60, 37)
+		tip.Position = UDim2.fromOffset(12, 70)
+		pill.Parent = hud
+		pill.AnchorPoint, pill.Position = Vector2.new(1, 0), UDim2.new(1, -76, 0, 10)
+		deploy.Size, deploy.Position = UDim2.fromOffset(200, 64), UDim2.new(1, -16, 1, -16)
+		deploy.TextSize = 28
+		deployMark.Visible = true
+		zone.Position = UDim2.new(0.5, 0, 1, -112)
+		local w, h, gap = 96, 84, 10
+		belt.Size, belt.Position = UDim2.fromOffset(#tiles * w + (#tiles - 1) * gap, h), UDim2.new(0.5, 0, 1, -12)
+		for i, t in tiles do
+			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset((i - 1) * (w + gap), 0)
+			t.seal.Size, t.seal.Position = UDim2.fromOffset(44, 44), UDim2.new(0.5, 0, 0, 8)
+			t.label.Visible = true
+		end
+	end
+	zoneBase = zone.Position
+end
+Ui.onLayout(layout)
+layout()
+
+-- In a party the Mission screen takes over (S10): DEPLOY and the zone prompt step aside.
+remotes:WaitForChild("PartyState").OnClientEvent:Connect(function(state)
+	inParty = state ~= nil
+	deploy.Visible = not inParty
+	if inParty then
+		zone.Visible = false
+	end
+end)
+
+-- Studio only: read and press the HUD without a mouse.
+if RunService:IsStudio() then
+	local dev = Instance.new("BindableFunction")
+	dev.Name = "DevLobby"
+	dev.OnInvoke = function(op: string, arg: any)
+		if op == "state" then
+			local beltTiles = {}
+			for _, t in tiles do
+				table.insert(beltTiles, { name = t.tile.Name, x = t.tile.AbsolutePosition.X, w = t.tile.AbsoluteSize.X })
+			end
+			return {
+				clanLevel = crestText.Text, clanXp = xpText.Text, koban = kobanText.Text, deploy = deploy.Visible,
+				zone = zone.Visible, belt = beltTiles, beltCentre = belt.AnchorPoint.X == 0.5 and belt.Position.X.Scale == 0.5,
+				enabled = hud.Parent and (hud.Parent :: ScreenGui).Enabled,
+			}
+		elseif op == "deploy" then
+			onDeploy()
+			return inParty
+		elseif op == "ninjas" then
+			ninjas.open()
+			local out = {}
+			for _, d in ninjas.sheet:GetDescendants() do
+				if d:IsA("TextLabel") and d.Text ~= "" and d.Visible then
+					table.insert(out, d.Text)
+				end
+			end
+			return out
+		elseif op == "card" then
+			-- The same detail a tap on squad slot `arg` shows.
+			local data = ProfileView.data
+			local uid = data and data.loadout.slots[arg]
+			local u = uid and data.units.owned[uid]
+			if u then
+				ninjas.showDetail(u)
+			end
+			local out = {}
+			for _, d in ninjas.sheet:FindFirstChild("Detail"):GetDescendants() do
+				if d:IsA("TextLabel") and d.Text ~= "" and d.Visible then
+					table.insert(out, d.Text)
+				end
+			end
+			return out
+		elseif op == "closeNinjas" then
+			ninjas.close()
+			return true
+		elseif op == "tip" then
+			showTip()
+			return tip.Text
+		end
+		return nil
+	end
+	dev.Parent = script
+end

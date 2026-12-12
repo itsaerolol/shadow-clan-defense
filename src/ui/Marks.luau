@@ -32,6 +32,13 @@ Marks.shapes = {
 	Gate = { bar(6, 7, 3, 16, 0, 1), bar(15, 7, 3, 16, 0, 1), bar(2, 3, 20, 3, 0, 1), bar(5, 9, 14, 3, 0, 1) },
 	Slow = { bar(10, 2, 4, 20, 0, 2), bar(10, 2, 4, 20, 60, 2), bar(10, 2, 4, 20, -60, 2) },
 	Pip = { diamond(12, 12, 14) },
+	-- Ninja (belt tile NINJAS): a four point throwing star with a hole.
+	Ninja = {
+		diamond(12, 12, 9),
+		bar(10, 1, 4, 22, 0, "full"),
+		bar(1, 10, 22, 4, 0, "full"),
+		{ kind = "circle", x = 9.5, y = 9.5, w = 5, h = 5, cut = true },
+	},
 }
 
 return Marks

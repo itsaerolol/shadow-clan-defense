@@ -104,6 +104,30 @@ function api.bot(op: string, name: string?, arg: any?)
 	error(`bot {op}?`)
 end
 
+-- me <remote> [args]: a lobby remote as the local player, through its Guard handler.
+function api.me(remote: string, ...)
+	local fn = H[remote]
+	assert(fn, `no lobby remote {remote}`)
+	return { call(me(), remote, ...) }
+end
+
+-- stand <x> <z>: the local player's root, anchored, at a lobby position (relative to the
+-- origin); `stand free` lets it go.
+function api.stand(x: any, z: number?)
+	local r = me().Character and me().Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if x == "free" then
+		if r then
+			r.Anchored = false
+		end
+		return "free"
+	end
+	if r then
+		r.Anchored = true
+	end
+	me().Character:PivotTo(CFrame.new(L.world(Vector3.new(tonumber(x) or 0, 0, z or 0)) + Vector3.new(0, 3, 0)))
+	return "ok"
+end
+
 function api.party(name: string?)
 	local e = if name and bots[name] then bots[name] else me()
 	local party = Party.of(e)
