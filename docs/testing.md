@@ -825,3 +825,34 @@ Captures arrive downscaled to 1074 x 514. In `art/m6/owed/`:
 | V12 match hotbar | `v12-match-hotbar.jpg` | 4 cards and an empty slot. The level number looks hidden under the key cap |
 
 R7 / A84 and R8 were settled earlier (A148, A149). **Still owed:** V1, V3, V4, V6, V8 to V11, V13 close up, X1, T2, T14, T19 and T20 by real taps, R16.
+
+## V1 balance log (v1-balance-spec 6, step 1): map 1 on today's numbers, gates working
+
+2026-12-12, `timeScale` 4, on `f8c4e9f` plus the owner bot (`V1Balance.luau`). Old lane, cap 14 (6 of one kind), start 500.
+V2: `m6gates` passed 2 of 2 in the same Play session, and every run printed `gates 2`.
+
+### Owner build (`start v1owner 4`): 0 of 5 won
+
+| Seed | State | Shrine after wave 5 | Gate breaks (first, wave) | Minutes | Ninjas (at Tier 2) | Coins left | Homura HP left of 3,600 |
+|---|---|---|---|---|---|---|---|
+| 1 | Lost, wave 12 | 18 / 20 | 5 (3) | 10.2 | 14 (6) | 180 | 2,670 |
+| 2 | Lost, wave 11 | 18 / 20 | 4 (3) | 8.4 | 12 (4) | 222 | not reached |
+| 3 | Lost, wave 12 | 20 / 20 | 4 (2) | 10.4 | 14 (9) | 10 | 1,757 |
+| 4 | Lost, wave 12 | 18 / 20 | 5 (3) | 10.2 | 14 (6) | 180 | 2,327 |
+| 5 | Lost, wave 12 | 20 / 20 | 4 (3) | 10.1 | 14 (8) | 90 | 1,899 |
+
+- Against V-B1 and V-B3 (not yet in force): no win, shrine damage before wave 5 in 3 seeds, a gate break in waves 2 or 3 in all 5.
+- At today's prices the bot leans on Kaen, the cheapest: "take the next it can afford" rarely waits for Iwao. The run does not print the squad mix. The refusals show it reaching the caps of 6 Kaen, 6 Soyo and 14 in all.
+
+### Scripted builds (`start m5balance 4`, `start m5solo 4`)
+
+| Run | Result |
+|---|---|
+| Reference, Kaen-led, Normal | Won, shrine 20 / 20, 8.1 min, no gate break, Homura 26.1 s |
+| B3 Hinowa-led | PASS. Won 20 / 20, no break, Homura 27.0 s |
+| B4 Rare-led | PASS. Won 20 / 20, no break, Homura 26.3 s |
+| B5, one run | PASS. Homura reached a gate. Kaen-led killed him sooner |
+| B6 Hard, Commons Level 25, 5 stars | PASS. Won 15 / 15, no break, Homura 23.9 s |
+| B2, each new unit alone | PASS 12 of 12: every one leaks, in waves 1 to 4 |
+
+So the gate bug did not hide a failure in M5: the scripted builds pass with gates proven. The careless build loses map 1 even with gates.

@@ -11,6 +11,7 @@ local Core = ServerScriptService.Server.Core
 local Save = require(Core.Save)
 local Schema = require(Core.Profile.Schema)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Gates = require(ServerScriptService.Server.Match.Gates)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local line = Checks.line
@@ -109,7 +110,7 @@ end
 
 local function summary(st, minutes, x): string
 	local b = x.boss
-	return `{st.state} at wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, {string.format("%.1f", minutes)} min,`
+	return `gates {#Gates.list}; {st.state} at wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, {string.format("%.1f", minutes)} min,`
 		.. ` gate damage in waves [{table.concat(x.damagedWaves, " ")}], first break {x.firstBreak or "none"},`
 		.. ` boss {if b.seen then (if x.bossSecs then string.format("%.1f s", x.bossSecs) else "alive") else "not seen"}`
 		.. `{if b.reachedGate then " (reached a gate)" else ""}`
@@ -228,7 +229,7 @@ function checks.m5solo()
 			setup(`kaen,{u.id},-,-,-`, 1, 0, "normal")
 			local st, _, _, _, _, refused, x = Checks.runBuild(1, { build = { { "place", u.id } }, coins = u.cost, stopWave = 5, stopOnLeak = true, noPads = true })
 			table.insert(out, line(x.leakWave ~= nil, `m5solo/B2 {u.id}`,
-				`{if x.leakWave then `leaked in wave {x.leakWave}` else `no leak through wave {st.wave}`}` .. (if #refused > 0 then `, refused {table.concat(refused, " ")}` else "")))
+				`gates {#Gates.list}; {if x.leakWave then `leaked in wave {x.leakWave}` else `no leak through wave {st.wave}`}` .. (if #refused > 0 then `, refused {table.concat(refused, " ")}` else "")))
 		end
 	end
 	Checks.api.scene("Lobby")
