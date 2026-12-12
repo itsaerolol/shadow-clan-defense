@@ -54,6 +54,15 @@ return {
 	-- player into the match; the scripted checks do that first.
 	-- realStore: Studio talks to the real data store `Profiles_studio` (needs API access, owner step 4).
 	-- realTravel: Studio test teleports in the Lobby or Match build (needs place ids). Both ignored live.
+	-- Parties in the lobby (m4-spec 5.1, 5.2, 5.4). Seconds on the mock-able clock.
+	PARTY = {
+		size = 4,
+		departSeconds = 3,
+		idleLeaderSeconds = 60,
+		inviteSeconds = 15, -- an invite card lives this long
+		inviteEvery = 10, -- 1 invite per target per 10 s
+		openInvites = 6, -- per party
+	},
 	DEV = { timeScale = 1, startScene = "Lobby", realStore = false, realTravel = false },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,
 	-- by team size: each player character costs what about 3 to 5 oni do, so a full team gets

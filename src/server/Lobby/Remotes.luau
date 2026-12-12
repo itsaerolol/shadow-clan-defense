@@ -1,0 +1,147 @@
+-- Lobby remotes (m4-spec 5.5). Every one goes through Core/Guard: C1 rate, C2 argument types,
+-- C3 a loaded profile (NO_PROFILE). The handlers return ok, code, detail, text.
+local Players = game:GetService("Players")
+
+local Core = script.Parent.Parent.Core
+local Guard = require(Core.Guard)
+local Remotes = require(Core.Remotes)
+local Party = require(script.Parent.Party)
+
+local LobbyRemotes = {}
+local W = function(name: string, args: { string }, fn)
+	return Guard.wrap(name, { args = args, member = false, profile = true }, fn)
+end
+
+local function need(e: Instance): (any, string?)
+	local party = Party.of(e)
+	if not party then
+		return nil, "NOT_IN_PARTY"
+	end
+	return party, nil
+end
+
+local function leader(e: Instance): (any, string?)
+	local party, code = need(e)
+	if not party then
+		return nil, code
+	end
+	if party.leader ~= Guard.roster.userId(e) then
+		return nil, "NOT_LEADER"
+	end
+	return party, nil
+end
+
+-- The entry for a user id in this lobby: a player in the Lobby scene or a Studio bot.
+local function target(uid: number): Instance?
+	local p = Players:GetPlayerByUserId(uid)
+	if p then
+		return p
+	end
+	return LobbyRemotes.botById and LobbyRemotes.botById(uid) or nil
+end
+
+local h = {}
+h.PartyCreate = W("PartyCreate", {}, function(e)
+	if Party.of(e) then
+		return false, "IN_PARTY"
+	end
+	Party.create(e, nil)
+	return true
+end)
+h.PartyLeave = W("PartyLeave", {}, function(e)
+	local party, code = need(e)
+	if not party then
+		return false, code
+	end
+	if party.state == "Traveling" then
+		return false, "BAD_STATE", "traveling"
+	end
+	Party.leave(e, "leave")
+	return true
+end)
+h.PartySetMap = W("PartySetMap", { "string" }, function(e, mapId)
+	local party, code = leader(e)
+	if not party then
+		return false, code
+	end
+	if party.state ~= "Forming" then
+		return false, "BAD_STATE", party.state
+	end
+	local ok, c = Party.setMap(party, mapId)
+	return ok, c, `map {mapId}`
+end)
+h.PartySetDifficulty = W("PartySetDifficulty", { "string" }, function(e, id)
+	local party, code = leader(e)
+	if not party then
+		return false, code
+	end
+	if party.state ~= "Forming" then
+		return false, "BAD_STATE", party.state
+	end
+	local ok, c = Party.setDifficulty(party, id)
+	return ok, c, `difficulty {id}`
+end)
+h.PartySetPrivacy = W("PartySetPrivacy", { "string" }, function(e, mode)
+	local party, code = leader(e)
+	if not party then
+		return false, code
+	end
+	local ok, c = Party.setPrivacy(party, mode)
+	return ok, c, `privacy {mode}`
+end)
+h.PartyReady = W("PartyReady", { "boolean" }, function(e, on)
+	local party, code = need(e)
+	if not party then
+		return false, code
+	end
+	if party.state ~= "Forming" and party.state ~= "Departing" then
+		return false, "BAD_STATE", party.state
+	end
+	Party.setReady(party, e, on)
+	return true
+end)
+h.PartyStart = W("PartyStart", {}, function(e)
+	local party, code = leader(e)
+	if not party then
+		return false, code
+	end
+	local ok, c, d = Party.start(party)
+	return ok, c, d or (c and `state {party.state}`)
+end)
+h.PartyInvite = W("PartyInvite", { "number" }, function(e, uid)
+	local party, code = need(e)
+	if not party then
+		return false, code
+	end
+	return Party.invite(party, e, target(uid))
+end)
+h.PartyAnswer = W("PartyAnswer", { "string64", "boolean" }, function(e, partyId, accept)
+	local ok, c = Party.answer(e, partyId, accept)
+	return ok, c, `party {string.sub(partyId, 1, 8)}`
+end)
+h.PartyKick = W("PartyKick", { "number" }, function(e, uid)
+	local party, code = leader(e)
+	if not party then
+		return false, code
+	end
+	if uid == party.leader or not table.find(party.members, uid) then
+		return false, "BAD_TARGET", `user {uid}`
+	end
+	local t = Party.entryOf(uid)
+	if t then
+		Party.leave(t, "kick")
+	end
+	return true
+end)
+LobbyRemotes.handlers = h
+
+function LobbyRemotes.start()
+	for name, fn in h do
+		Remotes.func(name).OnServerInvoke = function(p, ...)
+			local ok, _, text = fn(p, ...)
+			return ok, text
+		end
+	end
+end
+
+return LobbyRemotes

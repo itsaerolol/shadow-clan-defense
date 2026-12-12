@@ -9,7 +9,10 @@ local Config = require(ReplicatedStorage.Shared.Config)
 -- (Match/Guard sets them to the roster). Core never requires Match or Lobby (m4-spec 3.2).
 local Roster = {
 	userId = function(entry: Instance): number
-		return (entry :: any).UserId
+		if entry:IsA("Player") then
+			return entry.UserId
+		end
+		return entry:GetAttribute("UserId") or 0 -- Studio bots
 	end,
 	has = function(_entry: Instance): boolean
 		return true
@@ -61,6 +64,20 @@ Guard.TEXT = {
 	NO_PROFILE = "Still loading your clan",
 	BAD_KEY = "Bad request",
 	ALREADY_VOTED = "Already voted",
+	-- Lobby (m4-spec 5.5).
+	IN_PARTY = "Already in a party",
+	NOT_IN_PARTY = "Not in a party",
+	NOT_LEADER = "Only the leader can do that",
+	PARTY_FULL = "Party is full",
+	FRIENDS_ONLY = "Friends only",
+	LEAVING = "This party is leaving",
+	NOT_READY = "Not everyone is ready",
+	NO_TRAVEL = "Can't start a mission right now",
+	LOCKED = "Locked",
+	BAD_MAP = "Bad request",
+	BAD_DIFF = "Bad request",
+	BAD_TARGET = "Can't invite that player",
+	NO_INVITE = "That invite has expired",
 }
 
 Guard.roster = Roster
@@ -163,6 +180,12 @@ local function argOk(v: any, want: string): boolean
 		end
 		return false
 	end
+	-- "string64": a string under 64 characters (GUIDs are 36).
+	local cap = 32
+	local n = string.match(want, "^string(%d+)$")
+	if n then
+		want, cap = "string", tonumber(n) :: number
+	end
 	local t = typeof(v)
 	if t ~= want then
 		return false
@@ -172,7 +195,7 @@ local function argOk(v: any, want: string): boolean
 	elseif t == "Vector3" then
 		return finite(v.X) and finite(v.Y) and finite(v.Z)
 	elseif t == "string" then
-		return #v < 32
+		return #v < cap
 	end
 	return true
 end

@@ -5,6 +5,9 @@ local Players = game:GetService("Players")
 local Core = script.Parent.Parent.Core
 local Scene = require(Core.Scene)
 local World = require(script.Parent.World)
+local Party = require(script.Parent.Party)
+local Zones = require(script.Parent.Zones)
+local LobbyRemotes = require(script.Parent.Remotes)
 
 local Lobby = {}
 World.build()
@@ -38,7 +41,19 @@ end
 Scene.changed:Connect(function(p: Instance, scene: string)
 	if scene == "Lobby" and p:IsA("Player") then
 		Lobby.toSpawn(p)
+	elseif scene ~= "Lobby" then
+		Party.forget(p)
 	end
+end)
+
+-- Parties (S8): the gate zones, the remotes, cleanup on leave.
+Lobby.Party = Party
+Lobby.Zones = Zones
+Lobby.Remotes = LobbyRemotes
+LobbyRemotes.start()
+Zones.start()
+Players.PlayerRemoving:Connect(function(p)
+	Party.forget(p)
 end)
 
 return Lobby
