@@ -4,8 +4,8 @@
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
-local Ui = require(script.Parent.Ui)
-local Prefs = require(script.Parent.Prefs)
+local Ui = require(script.Parent.Parent.Core.Ui)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
 
 local PERIOD = 1.6
 local FAR = require(game:GetService("ReplicatedStorage").Shared.Config).PERF.swayDistance -- studs: beyond this nobody sees a tail move

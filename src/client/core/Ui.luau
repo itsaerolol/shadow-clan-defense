@@ -4,7 +4,7 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = {}
 
-local UIFolder = script.Parent.Parent:WaitForChild("UI")
+local UIFolder = script.Parent.Parent.Parent:WaitForChild("UI")
 local Tokens = require(UIFolder:WaitForChild("Tokens"))
 local Marks = require(UIFolder:WaitForChild("Marks"))
 local Layout = require(UIFolder:WaitForChild("Layout"))

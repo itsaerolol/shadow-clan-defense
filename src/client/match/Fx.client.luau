@@ -8,7 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Config = require(ReplicatedStorage.Shared.Config)
-local Ui = require(script.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 
 local FxPool = require(script.Parent.FxPool)
 local fx = FxPool.folder
@@ -190,7 +190,7 @@ local function takeSlot(): Slot
 	return oldest :: Slot
 end
 
-local Prefs = require(script.Parent.Prefs)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
 local function number(pos: Vector3, amount: number, matchup: string, element: string?, oniId: number?)
 	if not Prefs.get("damageNumbers") then
 		return

@@ -6,8 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FxPool = require(script.Parent.FxPool)
-local Prefs = require(script.Parent.Prefs)
-local Ui = require(script.Parent.Ui)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
+local Ui = require(script.Parent.Parent.Core.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local _player = Players.LocalPlayer
 

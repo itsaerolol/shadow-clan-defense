@@ -3,7 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Audio = require(script.Parent.Audio)
+local Audio = require(script.Parent.Parent.Core.Audio)
 local Oni = require(ReplicatedStorage.Shared.Oni)
 
 local player = Players.LocalPlayer

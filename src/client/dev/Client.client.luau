@@ -27,9 +27,10 @@ if not RunService:IsStudio() then
 	return
 end
 
-local Ui = require(script.Parent.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 local Audit = require(script.Parent.UiAudit)
-local FxPool = require(script.Parent.Parent.FxPool)
+local matchFolder = script.Parent.Parent:FindFirstChild("Match") -- absent in the Lobby build
+local FxPool = if matchFolder then require(matchFolder:WaitForChild("FxPool")) :: any else nil
 local player = Players.LocalPlayer
 
 local function rectOf(g: GuiObject?)
@@ -163,7 +164,7 @@ function api.fx(name: string, ...: any)
 end
 
 -- pref key value: set a session setting (lowDetail, reduceMotion) as the Settings panel would.
-local Prefs = require(script.Parent.Parent.Prefs)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
 function api.pref(key: string, value: any)
 	Prefs.set(key, value)
 	return Prefs.get(key)

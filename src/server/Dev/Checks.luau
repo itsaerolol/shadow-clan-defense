@@ -27,7 +27,7 @@ local Debug = require(Match.Debug)
 local Roster = require(Match.Roster)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Gates = require(Match.Gates)
-local Rig = require(script.Parent.Parent.Rig)
+local Rig = require(script.Parent.Parent.Core.Rig)
 local HitBatch = require(Match.HitBatch)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 

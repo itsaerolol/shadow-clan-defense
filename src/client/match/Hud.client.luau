@@ -7,7 +7,7 @@ local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 
-local Ui = require(script.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)

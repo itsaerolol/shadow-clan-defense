@@ -9,7 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Oni = require(ReplicatedStorage.Shared.Oni)
 local Elements = require(ReplicatedStorage.Shared.Elements)
-local Rig = require(script.Parent.Parent.Rig)
+local Rig = require(script.Parent.Parent.Core.Rig)
 
 local Enemies = {}
 Enemies.list = {}

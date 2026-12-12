@@ -7,7 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Ui = require(script.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 local FxPool = require(script.Parent.FxPool)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local Config = require(ReplicatedStorage.Shared.Config)

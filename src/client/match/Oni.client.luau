@@ -8,7 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Ui = require(script.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 local T = Ui.T
 
 local LARGE = { dozan = true, boss = true }

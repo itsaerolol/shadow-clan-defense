@@ -11,8 +11,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
-local Prefs = require(script.Parent.Prefs)
-local Ui = require(script.Parent.Ui)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
+local Ui = require(script.Parent.Parent.Core.Ui)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")

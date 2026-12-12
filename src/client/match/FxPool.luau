@@ -10,9 +10,9 @@
 --   (and the emitters) for frame-by-frame captures (X2).
 local RunService = game:GetService("RunService")
 
-local Prefs = require(script.Parent.Prefs)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
-local Ui = require(script.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 
 local FxPool = {}
 

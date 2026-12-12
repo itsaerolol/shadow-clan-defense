@@ -1,3 +1,4 @@
+-- Match/Start (was Main.server.luau before M4 S0; m4-spec calls it Match/Init, A85). Required once by Boot; the body runs then.
 -- Wires the match modules and remotes. The wave director (Match/Waves) runs the match:
 -- Vote > Wave > Break > ... > Won or Lost. The server owns oni, units, coins, gates, votes and the result.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -5,7 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
-local Match = script.Parent.Match
+local Match = script.Parent
 local Map = require(Match.Map)
 local Enemies = require(Match.Enemies)
 local HitBatch = require(Match.HitBatch)
@@ -17,7 +18,7 @@ local Debug = require(Match.Debug)
 local Waves = require(Match.Waves)
 local Votes = require(Match.Votes)
 local Gates = require(Match.Gates)
-local Dev = require(script.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
+local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
 local remotes = Instance.new("Folder")
@@ -409,3 +410,5 @@ end
 
 Dev.attach({ map = map, handlers = handlers, waves = Waves })
 Waves.reset()
+
+return {}

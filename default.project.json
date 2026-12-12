@@ -5,17 +5,41 @@
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      },
+      "PlaceRole": {
+        "$path": "src/place/dev/PlaceRole.luau"
       }
     },
     "ServerScriptService": {
       "Server": {
-        "$path": "src/server"
+        "$className": "Folder",
+        "Boot": {
+          "$path": "src/server/Boot.server.luau"
+        },
+        "Core": {
+          "$path": "src/server/Core"
+        },
+        "Dev": {
+          "$path": "src/server/Dev"
+        },
+        "Match": {
+          "$path": "src/server/Match"
+        }
       }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Client": {
-          "$path": "src/client"
+          "$className": "Folder",
+          "Core": {
+            "$path": "src/client/core"
+          },
+          "Dev": {
+            "$path": "src/client/Dev"
+          },
+          "Match": {
+            "$path": "src/client/match"
+          }
         },
         "UI": {
           "$path": "src/ui"
@@ -38,5 +62,6 @@
         "PrioritizeLightingQuality": true
       }
     }
-  }
+  },
+  "servePort": 34872
 }

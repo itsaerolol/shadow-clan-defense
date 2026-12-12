@@ -50,7 +50,9 @@ return {
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
-	DEV = { timeScale = 1 },
+	-- startScene: where a Dev build Play starts, "Lobby" or "Match" (m4-spec 3.4). "Match" until the
+	-- lobby exists (S7).
+	DEV = { timeScale = 1, startScene = "Match" },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,
 	-- by team size: each player character costs what about 3 to 5 oni do, so a full team gets
 	-- 45 (7.4 fix 6, m3 review H1, A82).

@@ -5,7 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Ui = require(script.Parent.Ui)
+local Ui = require(script.Parent.Parent.Core.Ui)
 local WaveData = require(ReplicatedStorage.Shared.Waves)
 local T = Ui.T
 local remotes = ReplicatedStorage:WaitForChild("Remotes")

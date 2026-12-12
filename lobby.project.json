@@ -1,0 +1,61 @@
+{
+  "name": "ShadowClanLobby",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "PlaceRole": {
+        "$path": "src/place/lobby/PlaceRole.luau"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$className": "Folder",
+        "Boot": {
+          "$path": "src/server/Boot.server.luau"
+        },
+        "Core": {
+          "$path": "src/server/Core"
+        },
+        "Dev": {
+          "$path": "src/server/Dev"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$className": "Folder",
+          "Core": {
+            "$path": "src/client/core"
+          },
+          "Dev": {
+            "$path": "src/client/Dev"
+          }
+        },
+        "UI": {
+          "$path": "src/ui"
+        }
+      },
+      "$properties": {
+        "DevTouchMovementMode": "Thumbstick",
+        "CameraMinZoomDistance": 12,
+        "CameraMaxZoomDistance": 70
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true
+      }
+    }
+  },
+  "servePort": 34873
+}

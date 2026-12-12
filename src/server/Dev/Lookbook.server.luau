@@ -9,7 +9,7 @@ if not Build.LOOKBOOK then
 end
 
 local Looks = require(ReplicatedStorage.Shared.Looks)
-local Rig = require(script.Parent.Rig)
+local Rig = require(script.Parent.Parent.Core.Rig)
 
 local lineup = {
 	Looks.hero(),
