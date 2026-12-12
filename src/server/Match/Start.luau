@@ -18,6 +18,7 @@ local Debug = require(Match.Debug)
 local Waves = require(Match.Waves)
 local Votes = require(Match.Votes)
 local Gates = require(Match.Gates)
+local GateRequests = require(Match.GateRequests)
 local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
@@ -36,7 +37,6 @@ local function func(name: string): RemoteFunction
 end
 local Hits = event("Hits") -- ({ { pos, amount, matchup, attackerElement, oniId } }), at most 10 per second
 local Shot = event("Shot") -- ({ { from, targetModel, element } }), at most FX_BATCH.shotsPerSecond per second
-local Pay = event("Pay") -- ({ { player, padPos, coins } }), at most FX_BATCH.payPerSecond per second
 local BaseHit = event("BaseHit") -- (pos, amount)
 local Placed = event("Placed") -- (pos)
 local GateHit = event("GateHit") -- (gateId), at most 5 per second per gate
@@ -46,7 +46,7 @@ local Fortified = event("Fortified") -- (gateId, player?)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt)
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
-for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit" } do
+for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAct" } do
 	func(name)
 end
 
@@ -62,7 +62,7 @@ if not towersOk then
 	warn(`[main] Towers.setup failed, units may be missing: {towersErr}`)
 end
 
--- The map in play reaches every module through here (m6-spec 14 S2): path, gates, pads, wave
+-- The map in play reaches every module through here (m6-spec 14 S2): path, gates, wave
 -- table, spawn point. A change of map happens only between matches (Arrival.open, Dev scene).
 local spawnHome: CFrame? = nil
 local function applyMap(m)
@@ -70,7 +70,6 @@ local function applyMap(m)
 	Enemies.setLanes(m.lanes)
 	workspace:SetAttribute("GroundY", m.ground)
 	Gates.setup(m.gateViews, m.data)
-	Economy.setPads(Gates.pads())
 	Waves.setMap(m.data, Maps.waves(m.data.id))
 	for _, s in workspace:GetChildren() do
 		if s:IsA("SpawnLocation") then
@@ -160,35 +159,6 @@ end)
 Towers.onPlaced = function(pos)
 	Placed:FireAllClients(pos)
 end
--- Pad payments: chunks add up per player and pad, sent a few times a second.
-local payBatch = {} -- [player] = { pos, coins }
-Economy.onPay = function(p, to)
-	if p:IsA("Player") then -- bots have no character to throw from
-		local b = payBatch[p]
-		if b and b[1] == to then
-			b[2] += 1
-		else
-			payBatch[p] = { to, 1 }
-		end
-	end
-end
-task.spawn(function()
-	while true do
-		task.wait(1 / Config.FX_BATCH.payPerSecond)
-		if next(payBatch) then
-			local out = {}
-			for p, b in payBatch do
-				if p.Parent then
-					table.insert(out, { p, b[1], b[2] })
-				end
-			end
-			table.clear(payBatch)
-			if #out > 0 then
-				Pay:FireAllClients(out)
-			end
-		end
-	end
-end)
 Waves.onBonus = function(w, paid)
 	for who, n in paid do
 		toastTo(who, "reward", `Wave {w} cleared  +{n}`)
@@ -284,6 +254,8 @@ local handlers = {
 	UpgradeUnit = Guard.wrap("UpgradeUnit", { args = { "number" }, states = LIVE }, Towers.upgrade),
 	SellUnit = Guard.wrap("SellUnit", { args = { "number" }, states = LIVE }, Towers.sell),
 	TargetUnit = Guard.wrap("TargetUnit", { args = { "number" }, states = LIVE }, Towers.cycleTarget),
+	-- (gateId, "Fortify" | "Rebuild", the price the player saw)
+	GateAct = Guard.wrap("GateAct", { args = { "string", "string", "number" }, states = LIVE }, GateRequests.act),
 }
 Debug.handlers = handlers
 for name, h in handlers do
@@ -365,7 +337,6 @@ RunService.Heartbeat:Connect(function(dt)
 	dt *= Debug.timeScale()
 	local s = Waves.state()
 	if s == "Vote" or s == "Wave" or s == "Break" then
-		Economy.update(dt, true)
 		Enemies.update(dt)
 		Towers.update(dt)
 	end
@@ -466,7 +437,7 @@ Debug.hooks.state = function()
 		gates = (function()
 			local out = {}
 			for _, g in Gates.list do
-				out[g.id] = { hp = g.hp, max = g.max, level = g.level, broken = g.broken, price = g.fortify.cost, paid = g.fortify.paid, rebuildPrice = g.rebuild.cost, rebuildPaid = g.rebuild.paid }
+				out[g.id] = { hp = g.hp, max = g.max, level = g.level, broken = g.broken, price = g.fortify.cost, rebuildPrice = g.rebuild.cost }
 			end
 			return out
 		end)(),

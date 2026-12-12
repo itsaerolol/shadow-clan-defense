@@ -38,14 +38,14 @@ Tables come back as JSON text. Errors come back as `error: ...`.
 | Command | Does |
 |---|---|
 | `snapshot` | State, wave, timeScale, hold, shrine HP and max, oni alive, team size, vote, gates, each bank, each unit (id, unit, level, damage, spent, owner, target, x, z) |
-| `timeScale n` | Sets `Config.DEV.timeScale` (0 to 20). Scales the director, oni, unit cooldowns, shot delay and pad ticks |
+| `timeScale n` | Sets `Config.DEV.timeScale` (0 to 20). Scales the director, oni, unit cooldowns, and shot delay |
 | `hold true/false` | Freezes the director (start vote never times out) |
 | `skipBuild` | Passes the start vote now |
 | `newMatch` | Ends the current match and starts a fresh one, held in `Vote`. Banks, units, gates and shrine reset |
 | `coins n [player]` | Sets a player's bank |
 | `place x z [facing unit player]` | Places a unit through the guarded `PlaceUnit` handler (`Debug.call`) |
 | `upgrade id`, `sell id`, `target id` | Same handlers as the remotes |
-| `moveTo x z` | Moves the character (onto a pad, or back to spawn with no args) |
+| `moveTo x z` | Moves the character (to a spot, or back to spawn with no args) |
 | `debug name ...` | Any `Debug` hook by name: `addBot`, `removeBot`, `gotoWave`, `spawn`, `killAll`, `damageGate`, `state`, ... |
 | `run [names] [timeScale]` | Runs checks and returns PASS/FAIL lines. Names: `all` or a comma list |
 | `start [names] [timeScale]` | Same, in the background. Poll with `report` |
@@ -92,10 +92,10 @@ Limits: one multiplayer session at a time. The client viewports read 1 x 1 while
 | `types` | A9: HP, speed, `Type`, Kakeri first to the Outer Gate |
 | `waves` | A15, A16: clear to break to next wave with bonus, timer advance |
 | `votes` | F14 to F16, A17 skip with early call, A22 replay, no skip on wave 12 |
-| `gates` | A10 to A14: gate stops, breaks, rebuild, partial payment stays, leak |
+| `gates` | A10 to A14: gate stops, breaks, rebuild, fortify at the whole price, leak |
 | `boss` | A18 no skip on boss, A19 banner 10 s before spawn, boss reward |
 | `coop` | M1 to M10 with Studio bots |
-| `review` | R1 to R5 from `reviews/m2-review.md`: rejoin keeps bank and units (and Replay drops them), a 5th player is refused, failed rig builds and oni spawns do not stall a wave, repair pad at full HP takes nothing, early call pays the co-op share the card shows |
+| `review` | R1 to R5 from `reviews/m2-review.md`: rejoin keeps bank and units (and Replay drops them), a 5th player is refused, failed rig builds and oni spawns do not stall a wave, a full level 5 gate takes nothing, early call pays the co-op share the card shows |
 | `won` | A20 god units at speed 10, state `Won` |
 | `lost` | A21 no units, state `Lost` |
 
@@ -103,7 +103,7 @@ Long, not in `all` (8 to 10 real minutes each at timeScale 1):
 
 | Check | Proves |
 |---|---|
-| `reference` | A23: the reference build (m2-spec 13.1) played solo through `Debug.call`. Units go on the legal spots with the best weighted lane coverage. Gates: rebuild when broken, fortify in a break under half HP |
+| `reference` | A23: the reference build (m2-spec 13.1) played solo through `Debug.call`. Units go on the legal spots with the best weighted lane coverage. Gates: rebuild when broken, fortify in a break under half HP, both through `GateAct` |
 | `coopReference` | M11: the same with the player and 3 bots |
 
 ### Run them
@@ -492,6 +492,31 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 - **Forced sizes in the client.** `execute_luau` gets its own copy of `Layout`, so forcing 667 x 375 must run inside the HUD: `DevLobby ninjasDev {"view","667x375"}` (and `nil` to clear). Touch sizes are read as du x `Ui.scale()`.
 - **Mixed-key tables over a remote.** A client `LoadoutSet` with a string key next to the array arrives with the string key dropped by the engine, so it is accepted as the plain array (A128).
 - **m4match/H2** failed once on the first full run after a Play start (S7) and has passed on every run since (S8, S9, S10 full suites 291/291). Watched, not fixed.
+
+## 3c. v1 gate panel and team limit
+
+Checks (Server): `return game.ServerStorage.DevChecks:Invoke("run", "v1gate,v1refuse,v1team")`
+
+| Check | Proves |
+|---|---|
+| `v1gate` | A `GateAct` request fortifies, repairs a hurt gate and rebuilds a broken one, and charges the shown price. No pad parts exist |
+| `v1refuse` | Unknown gate, bad kind, stale or wrong price, bad args, short on coins, full level 5 gate, ended match, not in the match and a flood are refused. Nothing is charged |
+| `v1team` | No ninja has a `cap`. 30 of one ninja go down, the 31st is refused with a line that names the counter, a teammate still places, selling frees a place |
+
+`Invoke("v1fill", n)` fills the player's team to `n` for captures.
+
+Client hooks (`execute_luau` on the client), on `Players.LocalPlayer.PlayerScripts.Client.Match.Deploy.DevDeploy`:
+`openGate "outer"`, `gate` (panel text and pixel sizes), `gateBuy`, `team` (counter text and red glow), `close`.
+A real tap goes through `DevClient:Invoke("tapWorld", x, z)` at a gate's position (map 1 outer gate: 5, -50).
+
+Captures owed, each at 1920 x 1080 and 667 x 375:
+
+1. Gate panel open on a fresh Outer Gate (FORTIFY 250).
+2. The same on a hurt gate (REPAIR) and on a broken gate (REPAIR at the rebuild price).
+3. Team counter at 12 / 30.
+4. Team counter at 30 / 30, red, with a ninja card picked (PLACE reads TEAM FULL) and the toast after a place try.
+
+Also by eye: a tap beside the panel closes it, a tap on a ninja next to a gate opens the ninja, and a far gate still opens on a tap.
 
 ## 4. Results
 

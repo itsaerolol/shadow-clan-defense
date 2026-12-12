@@ -1,4 +1,4 @@
--- Effects: damage numbers, thrown shuriken, coins paid into the gate pad, element hits, place
+-- Effects: damage numbers, thrown shuriken, element hits, place
 -- flash, unit rings, upgrade, sell, oni death (art-direction 4.2 and 4.3, m3-spec 6.1).
 -- All client-side; the server only says what happened. Pools and timing live in FxPool.
 local Players = game:GetService("Players")
@@ -28,7 +28,7 @@ local function anchor(pos: Vector3): Part
 	return p
 end
 
--- Pools: shuriken and coins are reused, never destroyed. Hidden parts wait far below the map.
+-- Pools: shuriken are reused, never destroyed. Hidden parts wait far below the map.
 local HIDE = CFrame.new(0, -500, 0)
 local pools = {} -- [kind] = { Part }
 
@@ -85,21 +85,6 @@ local function arc(part: BasePart, a: Vector3, getB: () -> Vector3, height: numb
 	table.insert(arcs, { part = part, a = a, getB = getB, height = height, time = time, t0 = os.clock(), done = done })
 end
 
-local function newCoin(): Part
-	local c = Instance.new("Part")
-	c.Shape = Enum.PartType.Cylinder
-	c.Size = Vector3.new(0.2, 1.0, 1.0)
-	c.Color = GOLD
-	c.Material = Enum.Material.SmoothPlastic
-	c.Anchored = true
-	c.CanCollide = false
-	c.CanQuery = false
-	c.CanTouch = false
-	c.CastShadow = false
-	c.CFrame = HIDE
-	return c
-end
-
 local function newShuriken(): Part
 	local s = Instance.new("Part")
 	s.Size = Vector3.new(0.6, 0.08, 0.6)
@@ -112,12 +97,6 @@ local function newShuriken(): Part
 	s.CastShadow = false
 	s.CFrame = HIDE
 	return s
-end
-
-local function rootPos(p: Player?): Vector3?
-	local char = p and p.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return root and root.Position + Vector3.new(0, 1.5, 0)
 end
 
 -- Damage numbers (ui-system 2.9): size and colour by matchup. Pop in ~130 ms, float up, fade, gone at ~0.9 s.
@@ -289,24 +268,6 @@ remotes.Shot.OnClientEvent:Connect(function(batch)
 				end
 				return last
 			end, 1.0, 0.15)
-		end
-	end
-end)
-
--- Coins from a player to the gate pad they stand on. A batch holds the chunks paid since
--- the last one; up to 3 coins are drawn per player, a little apart.
-remotes.Pay.OnClientEvent:Connect(function(batch)
-	for _, pay in batch do
-		local p, to, n = pay[1], pay[2], pay[3]
-		for k = 1, math.min(n, 3) do
-			task.delay((k - 1) * 0.04, function()
-				local from = rootPos(p)
-				if from then
-					arc(take("coin", newCoin), from, function()
-						return to + Vector3.new(0, 0.5, 0)
-					end, 3, 0.2)
-				end
-			end)
 		end
 	end
 end)

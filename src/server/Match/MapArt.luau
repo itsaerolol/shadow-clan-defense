@@ -641,17 +641,8 @@ function MapArt.gate(model: Model, look: CFrame, inner: boolean)
 	return { standing = standing, rubble = rubble, fortify = pieces }
 end
 
--- Pad disc with a rim and a gold fill disc that grows as it is paid (m3-spec 4.3).
-function MapArt.pad(parent: Instance, name: string, pos: Vector3, rim: Color3)
-	local s = Config.PAD_SIZE
-	local tile = part(parent, V(0.2, s, s), CFrame.new(pos + V(0, 0.1, 0)) * DISC, PAL.yard, M.SmoothPlastic, { shape = "Cylinder", name = name, shadow = false })
-	local ring = part(tile, V(0.18, s + 0.8, s + 0.8), CFrame.new(pos + V(0, 0.08, 0)) * DISC, rim, M.SmoothPlastic, { shape = "Cylinder", name = "Rim", shadow = false })
-	local fill = part(tile, V(0.05, 0.05, 0.05), CFrame.new(pos + V(0, 0.23, 0)) * DISC, PAL.gold, M.SmoothPlastic, { shape = "Cylinder", name = "Fill", transparency = 1, shadow = false })
-	return tile, fill, ring
-end
-
 -- ── Build ──────────────────────────────────────────────────────────────────
--- Everything except the gates and pads (Map.luau builds those through MapArt.gate / pad).
+-- Everything except the gates (Map.luau builds those through MapArt.gate).
 -- Returns the hut Part (named "Shrine") and the counts.
 function MapArt.build(parent: Instance, pts: { Vector3 }, y: number)
 	stats.parts, stats.shadows, stats.lights = 0, 0, 0

@@ -50,7 +50,6 @@ return {
 
 	-- Coins and gates
 	coinGain = s(130378474223829, 0.18, { tier = 1, voices = 3, stop = 0.2, rise = { step = 0.03, cap = 1.3, window = 1 } }),
-	padTick = s(130378474223829, 0.22, { tier = 1, voices = 3, stop = 0.12, rise = { step = 0.04, cap = 1.4, window = 0.5 } }),
 	fortify = s(9114756916, 0.60, { key = true, tier = 1, stop = 0.8 }),
 	gateHit = s(9113647302, 0.60, { tier = 1, voices = 2, pitch = { 0.92, 1.04 }, stop = 0.45, layer = "gateHitCrack" }),
 	gateHitCrack = s(9120964098, 0.60, { tier = 1, voices = 2, stop = 0.4 }),

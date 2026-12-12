@@ -274,7 +274,7 @@ function checks.m5hotbar()
 	table.insert(out, line(pay and pay[2] == false and pay[3] == false and pay[4] == false and not r12.ok and r12.code == "UNKNOWN_UNIT",
 		"m5hotbar/N12 empty cards", `slots 2 to 4 {tostring(pay and pay[2])}, soyo {r12.code}`))
 
-	-- N13: field limit, Hinowa cap 1.
+	-- N13: no per-ninja limit, a second Legendary goes down (v1 grill Q2).
 	A.scene("Lobby")
 	A.own("hinowa")
 	set("kaen,hinowa,-,-,-")
@@ -283,7 +283,7 @@ function checks.m5hotbar()
 	local sp = H.spots(H.SPOT)
 	local a = A.place(sp[1].X, sp[1].Z, 0, "hinowa")
 	local b = A.place(sp[9].X, sp[9].Z, 0, "hinowa")
-	table.insert(out, line(a.ok and not b.ok and b.code == "UNIT_CAP", "m5hotbar/N13 field limit", `first {a.ok} {a.code or ""}, second {b.code}`))
+	table.insert(out, line(a.ok and b.ok, "m5hotbar/N13 no unit limit", `first {a.ok} {a.code or ""}, second {b.ok} {b.code or ""}`))
 
 	-- N16: win with Okibi placed and Soyo never placed: Okibi gains XP, Soyo does not.
 	A.scene("Lobby")

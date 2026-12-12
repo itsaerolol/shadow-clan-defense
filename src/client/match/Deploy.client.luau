@@ -1,6 +1,7 @@
 -- Deploying units: cash counter, the 5-slot hotbar, the placement ghost, and the manage panel.
 -- Pick a card (or press 1-5): a green ghost with a dashed range ring follows the cursor
--- (or moves where you tap). Place, Rotate, Cancel. Tap a placed unit to manage it.
+-- (or moves where you tap). Place, Rotate, Cancel. Tap a placed unit to manage it, or a gate to
+-- fortify or repair it (GatePanel). The team counter sits by the cash.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +19,8 @@ local function mapInPlay(): any
 end
 local Units = require(ReplicatedStorage.Shared.Units)
 local Progress = require(ReplicatedStorage.Shared.Progress)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+local GatePanel = require(script.Parent.GatePanel)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
 local Ui = require(script.Parent.Parent.Core.Ui)
 
@@ -94,6 +97,39 @@ cashValue.Value = coins()
 cashValue.Changed:Connect(function(v)
 	cashText.Text = tostring(math.floor(v + 0.5))
 end)
+
+-- Team count (v1 grill Q2): always on screen, "12 / 30", with a red glow when the team is full.
+local function teamCount(): number
+	return player:GetAttribute("UnitCount") or 0
+end
+local function teamFull(): boolean
+	return teamCount() >= Config.TEAM_LIMIT
+end
+local FULL_RED = Color3.fromRGB(255, 84, 96)
+local teamChip = Ui.new("Frame", {
+	Name = "TeamCount",
+	Size = UDim2.fromOffset(92, 30),
+	AnchorPoint = Vector2.new(1, 0),
+	BackgroundColor3 = Ui.INK,
+	BackgroundTransparency = 0.45,
+	Parent = bottom,
+})
+Ui.corner(teamChip, 8)
+local teamLine = Ui.stroke(teamChip, Ui.LINE, 1.5, true)
+local teamGlow = Ui.new("Frame", { Name = "Glow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = teamChip })
+Ui.corner(teamGlow, 8)
+Ui.stroke(teamGlow, Ui.RED, 5, true).Transparency = 0.6
+local teamMark = Ui.mark(teamChip, "Ninja", 16, Ui.WHITE, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) })
+local teamText = Ui.text(teamChip, { Name = "Count", Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(25, 0), TextSize = 16 })
+local function refreshTeam()
+	local full = teamFull()
+	teamText.Text = `{teamCount()} / {Config.TEAM_LIMIT}`
+	teamText.TextColor3 = if full then FULL_RED else Ui.WHITE
+	teamLine.Color = if full then Ui.RED else Ui.LINE
+	Ui.tintMark(teamMark, if full then FULL_RED else Ui.WHITE)
+	teamGlow.Visible = full
+end
+refreshTeam()
 
 -- Unit cards.
 local cards = {}
@@ -319,6 +355,10 @@ local function layoutHotbar()
 	cashStrip.Size = UDim2.fromOffset(cashW, cashH)
 	cashStrip.Position = UDim2.new(0.5, 0, 0, 0)
 	cashText.TextSize = if compact then 22 else 26
+	-- Right end of the cash row, inside the hotbar's width.
+	teamChip.Size = UDim2.fromOffset(if compact then 82 else 92, if compact then 26 else 30)
+	teamChip.Position = UDim2.new(1, 0, 0, if compact then 1 else 2)
+	teamText.TextSize = if compact then 14 else 16
 	for i, s in slots do
 		s.card.Size = UDim2.fromOffset(c, c)
 		s.card.Position = UDim2.fromOffset((i - 1) * (c + gap), top)
@@ -413,6 +453,8 @@ function refreshPlaceBtn()
 	local label, good
 	if placing.busy then
 		label, good = "...", true
+	elseif teamFull() then
+		label, good = Placement.SHORT.TEAM_CAP, false
 	elseif not placing.valid then
 		label, good = Placement.SHORT[placing.code or ""] or "CAN'T PLACE", false
 	elseif coins() < placing.unit.cost then
@@ -485,6 +527,10 @@ end
 
 local function confirm()
 	if not placing or placing.busy then
+		return
+	end
+	if teamFull() then -- the server refuses it too
+		Ui.toast(Strings["team.full"]:format(teamCount(), Config.TEAM_LIMIT))
 		return
 	end
 	if not placing.valid then
@@ -603,18 +649,13 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ── Manage panel ───────────────────────────────────────────────────────────
-local panel = Ui.new("CanvasGroup", {
+local panel = Ui.sheet(Ui.layer("Panels", "Match"), {
 	Name = "Manage",
 	Size = UDim2.fromOffset(440, 262),
 	Position = UDim2.new(0, 16, 0.5, 0),
 	AnchorPoint = Vector2.new(0, 0.5),
-	BackgroundColor3 = Ui.PANEL,
-	BackgroundTransparency = 0.08,
 	Visible = false,
-	Parent = Ui.layer("Panels", "Match"),
 })
-Ui.corner(panel, 12)
-Ui.stroke(panel, Ui.LINE, 2, true)
 
 local pName = Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(116, 28), Position = UDim2.fromOffset(44, 8), TextXAlignment = Enum.TextXAlignment.Left })
 local pElement: Frame? = nil
@@ -686,26 +727,9 @@ local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fr
 -- Teammate's unit: stats show, the three buttons hide, one line names the owner (m3-spec 2.6).
 local ownerLine = Ui.text(right, { Name = "Owner", Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 16, TextColor3 = Color3.fromRGB(190, 190, 200), Visible = false })
 
--- Close seal: 56 du transparent hit with a 34 du round mark, on the Panels layer, pinned to the
--- panel's top right corner (outside the CanvasGroup so it is not clipped).
-local closeBtn = Ui.new("TextButton", {
-	Name = "Close",
-	Size = UDim2.fromOffset(56, 56),
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	BackgroundTransparency = 1,
-	Text = "",
-	Visible = false,
-	ZIndex = 5,
-	Parent = Ui.layer("Panels", "Match"),
-})
-local closeMark = Ui.new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = closeBtn })
-Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = closeMark })
-Ui.gradient(closeMark, Ui.RED, Color3.fromRGB(170, 20, 40))
-Ui.stroke(closeMark, Ui.INK, 2.5)
-Ui.text(closeMark, { Size = UDim2.fromScale(1, 1), Text = "X", Font = Ui.DISPLAY, TextSize = 20, ZIndex = 6 })
-closeBtn.Activated:Connect(function()
-	Ui.audio.play("click")
-end)
+-- The close seal, on the Panels layer, pinned to the panel's top right corner.
+local closeBtn = Ui.closeSeal(Ui.layer("Panels", "Match"))
+closeBtn.Visible = false
 
 -- Regular: ui-system 4.3, 440 x 262 du at left centre. Compact: 320 x 206 du at top right,
 -- no portrait, four stat rows, UPGRADE, TARGET, SELL in one row of 96 x 56 du (44 px at s 0.8).
@@ -781,7 +805,7 @@ local function refreshPanel()
 			n += 1
 		end
 	end
-	pCount.Text = `{n}/{unit.cap}`
+	pCount.Text = `x{n}` -- how many of this ninja you have out
 
 	-- In-match upgrade is a Tier; the saved Level scales damage (m4-spec 7.4, 7.6).
 	vLevel.Text = if nxt then `{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{level + 1}</font>` else `{level} (max)`
@@ -829,6 +853,7 @@ local function refreshPanel()
 end
 
 function closePanel()
+	GatePanel.close() -- one sheet at a time: every close path closes both
 	for _, c in selConns do
 		c:Disconnect()
 	end
@@ -873,8 +898,7 @@ local function openPanel(model: Model)
 	end))
 	refreshPanel()
 	panel.Visible = true
-	panel.GroupTransparency = 1
-	TweenService:Create(panel, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
+	Ui.fadeIn(panel)
 	closeBtn.Visible = true
 end
 
@@ -918,10 +942,18 @@ sellBtn.Activated:Connect(function()
 end)
 closeBtn.Activated:Connect(closePanel)
 
--- Tap or click a unit to manage it. A near miss on touch still finds the closest unit.
+local function openGate(model: Model)
+	if GatePanel.current() ~= model then
+		closePanel()
+		GatePanel.open(model)
+	end
+end
+
+-- Tap or click a unit to manage it, or a gate to open its panel. A near miss on touch still finds
+-- the closest unit.
 local function selectAt(screen: Vector2)
 	local f = towersFolder()
-	if not f then
+	if not f or GatePanel.covers(screen) then
 		return
 	end
 	local ray = camera:ScreenPointToRay(screen.X, screen.Y)
@@ -932,6 +964,14 @@ local function selectAt(screen: Vector2)
 	local model = hit and hit.Instance
 	while model and not (model:IsA("Model") and model:GetAttribute("TowerId")) do
 		model = model.Parent
+	end
+	local gate, exact = nil, false
+	if not model then
+		gate, exact = GatePanel.pick(screen)
+	end
+	if gate and exact then
+		openGate(gate)
+		return
 	end
 	if not model then
 		-- Near miss: the unit drawn within 44 px of the tap, nearest first; own units win ties
@@ -952,6 +992,8 @@ local function selectAt(screen: Vector2)
 	end
 	if model then
 		openPanel(model)
+	elseif gate then
+		openGate(gate)
 	else
 		closePanel()
 	end
@@ -1002,6 +1044,10 @@ local function tapScreen(p: Vector2)
 		return if placing.pos then { placing.pos.X, placing.pos.Z } else nil
 	end
 	selectAt(p)
+	local gate = GatePanel.current()
+	if gate then
+		return "gate:" .. gate:GetAttribute("GateId")
+	end
 	return if selected then selected:GetAttribute("TowerId") else false
 end
 Ui.hooks.tapScreen = tapScreen
@@ -1032,6 +1078,11 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	TweenService:Create(cashValue, TweenInfo.new(time, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out), { Value = n }):Play()
 	refreshCards()
 	refreshPanel()
+end)
+
+player:GetAttributeChangedSignal("UnitCount"):Connect(function()
+	refreshTeam()
+	refreshPlaceBtn()
 end)
 
 workspace:GetAttributeChangedSignal("MatchState"):Connect(function()
@@ -1179,6 +1230,21 @@ if RunService:IsStudio() then
 		elseif op == "close" then
 			closePanel()
 			return true
+		elseif op == "openGate" then -- the panel of gate `arg`, as a tap on it would
+			for _, g in workspace.Match.Gates:GetChildren() do
+				if g:GetAttribute("GateId") == arg then
+					openGate(g)
+					return GatePanel.debug()
+				end
+			end
+			return false
+		elseif op == "gate" then
+			return GatePanel.debug()
+		elseif op == "gateBuy" then -- the big button's path
+			GatePanel.buy()
+			return GatePanel.debug()
+		elseif op == "team" then -- the counter: text, red glow, size in px
+			return { text = teamText.Text, full = teamGlow.Visible, visible = teamChip.Visible, size = { teamChip.AbsoluteSize.X, teamChip.AbsoluteSize.Y }, pos = { teamChip.AbsolutePosition.X, teamChip.AbsolutePosition.Y } }
 		elseif op == "preview" then
 			local c = cards[arg]
 			if c then

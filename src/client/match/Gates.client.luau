@@ -1,7 +1,6 @@
--- Gate bars, pad labels and gate effects (m2-spec §12, ui-system 2.8).
+-- Gate bars and gate effects (m2-spec §12, ui-system 2.8). The tap panel is GatePanel.
 -- Bar: billboard 120 x 14 over each gate with the fill, "HP / max" and fortify level pips.
 -- Shown while below full HP or while the player is within Config.GATE_BAR_RADIUS studs. A broken gate shows no bar.
--- Pad labels: fortify pad shows its title, level "2/5" and coins left; the rebuild pad its coins left.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,7 +23,7 @@ workspace:GetAttributeChangedSignal("MapId"):Connect(function()
 	LEVELS = levels()
 end)
 
-local views = {} -- [gateId] = { model, bar, fill, text, pips, fortifyLabel, rebuildLabel }
+local views = {} -- [gateId] = { model, wall, bar, fill, grad, text, pips }
 
 local function healthFill(frac: number)
 	if frac > 0.5 then
@@ -33,27 +32,6 @@ local function healthFill(frac: number)
 		return T.health.hurt
 	end
 	return T.health.critical
-end
-
-local function padLabel(pad: BasePart, title: string)
-	local gui = Ui.new("BillboardGui", {
-		Name = "PadLabel",
-		Size = UDim2.fromOffset(150, 58),
-		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
-		AlwaysOnTop = true,
-		LightInfluence = 0,
-		MaxDistance = 90,
-		Adornee = pad,
-		Parent = pad,
-	})
-	local t = Ui.text(gui, { Name = "Title", Font = T.font.display, TextSize = 18, TextColor3 = T.color.PAPER, Size = UDim2.new(1, 0, 0, 20), Text = title })
-	Ui.billboardScale(gui, 150, 58)
-	local level = Ui.text(gui, { Name = "Level", TextSize = 14, TextColor3 = T.color.MUTE, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 20) })
-	local row = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 35), BackgroundTransparency = 1, Parent = gui })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), Parent = row })
-	Ui.coin(row, 16)
-	local cost = Ui.text(row, { Name = "Cost", Font = T.font.display, TextSize = 20, TextColor3 = T.color.GOLD, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22) })
-	return { gui = gui, title = t, level = level, cost = cost }
 end
 
 local function build(model: Model)
@@ -100,15 +78,12 @@ local function build(model: Model)
 		grad = grad,
 		text = text,
 		pips = pipList,
-		fortify = padLabel(model:WaitForChild("FortifyPad") :: BasePart, "FORTIFY"),
-		rebuild = padLabel(model:WaitForChild("RebuildPad") :: BasePart, "REBUILD"),
 	}
 	views[id] = v
 
 	local function refresh()
 		local hp, max = model:GetAttribute("Hp") or 0, model:GetAttribute("Max") or 1
 		local level = model:GetAttribute("Level") or 0
-		local broken = model:GetAttribute("Broken") == true
 		local frac = math.clamp(hp / max, 0, 1)
 		TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(frac, 1) }):Play()
 		local c = healthFill(frac)
@@ -117,14 +92,6 @@ local function build(model: Model)
 		for i, p in pipList do
 			p.BackgroundColor3 = if i <= level then T.color.GOLD else T.color.STEEL_DK
 		end
-		local repair = model:GetAttribute("Repair") == true
-		v.fortify.gui.Enabled = not broken
-		v.fortify.title.Text = if repair then "REPAIR" else "FORTIFY"
-		v.fortify.level.Text = if repair then `{v.model:GetAttribute("GateName")} . max level` else `{v.model:GetAttribute("GateName")} . level {level}/{LEVELS}`
-		v.fortify.cost.Text = tostring((model:GetAttribute("Price") or 0) - (model:GetAttribute("Paid") or 0))
-		v.rebuild.gui.Enabled = broken
-		v.rebuild.level.Text = v.model:GetAttribute("GateName") or ""
-		v.rebuild.cost.Text = tostring((model:GetAttribute("RebuildPrice") or 0) - (model:GetAttribute("RebuildPaid") or 0))
 	end
 	model.AttributeChanged:Connect(refresh)
 	refresh()

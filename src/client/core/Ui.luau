@@ -499,6 +499,47 @@ function Ui.tintRing(m: Model, color: Color3)
 	end
 end
 
+-- A match sheet: the dark rounded panel with a thin line, used by the ninja and gate panels.
+function Ui.sheet(parent: Instance, props: { [string]: any }): CanvasGroup
+	local s = Ui.new("CanvasGroup", { BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08, Parent = parent })
+	for k, v in props do
+		(s :: any)[k] = v
+	end
+	Ui.corner(s, 12)
+	Ui.stroke(s, Ui.LINE, 2, true)
+	return s
+end
+
+-- A sheet opens with a fade only (ui-system 3, manage panel). Closing is a one frame cut.
+function Ui.fadeIn(sheet: CanvasGroup)
+	sheet.GroupTransparency = 1
+	local info = if Ui.reducedMotion() then TweenInfo.new(0.15, Enum.EasingStyle.Linear) else TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(sheet, info, { GroupTransparency = 0 }):Play()
+end
+
+-- Close seal: a 56 du clear hit box (44 px at s 0.8) with a 34 du round mark. It sits outside the
+-- CanvasGroup so it is not clipped.
+function Ui.closeSeal(parent: Instance): TextButton
+	local b = Ui.new("TextButton", {
+		Name = "Close",
+		Size = UDim2.fromOffset(56, 56),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Text = "",
+		ZIndex = 5,
+		Parent = parent,
+	})
+	local mark = Ui.new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = b })
+	Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = mark })
+	Ui.gradient(mark, Ui.RED, Color3.fromRGB(170, 20, 40))
+	Ui.stroke(mark, Ui.INK, 2.5)
+	Ui.text(mark, { Size = UDim2.fromScale(1, 1), Text = "X", Font = Ui.DISPLAY, TextSize = 20, ZIndex = 6 })
+	b.Activated:Connect(function()
+		Audio.play("click")
+	end)
+	return b
+end
+
 -- Fits a fixed-size layout to small screens.
 function Ui.fit(target: GuiObject, w: number, h: number)
 	local scale = Ui.new("UIScale", { Parent = target })

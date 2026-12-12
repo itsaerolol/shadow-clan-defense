@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Checks = require(script.Parent.Checks)
 local Shared = ReplicatedStorage.Shared
 local Units = require(Shared.Units)
+local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Strings = require(Shared.Strings)
 
@@ -180,20 +181,14 @@ function checks.m5data()
 	end
 	table.insert(out, line(#shape == 0, "m5data/C3 cost shape", if #shape == 0 then "every upgrade costs more than the last" else table.concat(shape, ", ")))
 
-	-- C4 field limits
+	-- C4 no per-ninja limits (v1 grill Q2): one team limit in Config instead.
 	local lim = {}
-	local m2 = { kaen = 6, soyo = 6, iwao = 4, shizuku = 3 }
 	for _, u in Units.list do
-		local ok = if m2[u.id] then u.cap == m2[u.id]
-			elseif u.rarity == "Legendary" then u.cap == 1
-			elseif u.rarity == "Epic" then u.cap == (if u.role == "Rally" then 1 else 2)
-			elseif u.rarity == "Rare" then u.cap == 3 or u.cap == 4
-			else false
-		if not ok then
+		if u.cap ~= nil then
 			table.insert(lim, `{u.id} {u.cap}`)
 		end
 	end
-	table.insert(out, line(#lim == 0, "m5data/C4 field limits", if #lim == 0 then "Legendary 1, Epic 2 (Rally 1), Rare 3 or 4, M2's four unchanged" else table.concat(lim, ", ")))
+	table.insert(out, line(#lim == 0 and Config.TEAM_LIMIT == 30, "m5data/C4 no unit caps", if #lim == 0 then `team limit {Config.TEAM_LIMIT}` else table.concat(lim, ", ")))
 
 	-- C5 looks: a Look for all 16, every `on` is a body part or an earlier piece, inside the 4.1
 	-- budget (kit and trim add at most 6 / 6 / 9 / 12; Commons and Rares stay at 14), no Neon.

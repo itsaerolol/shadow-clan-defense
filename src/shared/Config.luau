@@ -23,11 +23,8 @@ return {
 		killShare = { 1, 0.5, 0.34, 0.26 },
 		bonusShare = { 1, 0.8, 0.75, 0.7 },
 	},
-	CAPS = { total = { 14, 10, 8, 7 } }, -- units per player, by team size
+	TEAM_LIMIT = 30, -- ninjas on the field per player, any team size (v1 grill Q2)
 
-	-- One chunk per tick; the tick starts at `first` and shrinks by `accel` down to `min`.
-	PAY = { first = 0.09, min = 0.03, accel = 0.85, stepOnDelay = 0.15, chunk = 10 },
-	PAD_SIZE = 8, -- pad square side; placement keeps this far from a pad centre
 	GATE_CLEAR = 5, -- placement keeps this far from a gate
 
 	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
@@ -42,9 +39,9 @@ return {
 	STUN_IMMUNE = 3.0, -- seconds an oni cannot be stunned after a stun ends
 	BURN_TICK = 0.5, -- a burn deals burn x tick every tick
 	HITS_PER_SECOND = 10, -- Hits batches sent to clients
-	-- Shot and Pay effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one
-	-- batch are dropped (visual only). Pay: one batch per 1/payPerSecond s with coins per player.
-	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, payPerSecond = 8, maxHits = 24 }, -- maxHits: per Hits batch (m3 review M1)
+	-- Shot effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one batch are
+	-- dropped (visual only).
+	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, maxHits = 24 }, -- maxHits: per Hits batch (m3 review M1)
 	-- Seconds a dead oni or a sold unit stays for its client effect before the server destroys
 	-- it (m3-spec 6.1). The oni stops and no longer counts the moment it dies.
 	DEATH_LINGER = { normal = 0.4, brute = 0.6, boss = 1.1, leak = 0.1 },
@@ -54,7 +51,7 @@ return {
 	GATE_BAR_RADIUS = 30, -- studs; gate HP bars show within this distance
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
-	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
+	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns.
 	-- startScene: where a Dev build Play starts, "Lobby" or "Match" (m4-spec 3.4). `scene Match` moves a
 	-- player into the match; the scripted checks do that first.
 	-- realStore: Studio talks to the real data store `Profiles_studio` (needs API access, owner step 4).
@@ -133,6 +130,7 @@ return {
 		mouseMinScale = 0.6,
 		longPress = 0.4, -- seconds: press and hold a hotbar card for the stat card
 		pickRadius = 44, -- px: a tap this close to a unit selects it
+		gateTapMin = 56, -- px: a far gate's tap target is never smaller than this square (44 px floor)
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},

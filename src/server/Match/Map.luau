@@ -1,5 +1,5 @@
--- Builds the map in play from its data (m6-spec 3, 14 S2): lanes, oni portals, gates with their
--- pads, and the Clan Shrine. Map 1 gets its M3 art; a map without art yet is built as a graybox
+-- Builds the map in play from its data (m6-spec 3, 14 S2): lanes, oni portals, gates, and the
+-- Clan Shrine. Map 1 gets its M3 art; a map without art yet is built as a graybox
 -- (plain blocks: ground, water or lava, lanes, portals, shrine). `Map.data` is the map in play.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -32,24 +32,8 @@ local function groundY(): number
 	return if hit then hit.Position.Y else 0
 end
 
-local function drawFill(tile: BasePart, fill: BasePart, frac: number, visible: boolean)
-	tile.Transparency = if visible then 0 else 1
-	local rim = tile:FindFirstChild("Rim") :: BasePart?
-	if rim then
-		rim.Transparency = tile.Transparency
-	end
-	local s = Config.PAD_SIZE * 0.92
-	if not visible or frac <= 0 then
-		fill.Transparency = 1
-	else
-		fill.Transparency = 0
-		local d = math.max(0.05, s * math.min(frac, 1))
-		fill.Size = Vector3.new(0.05, d, d)
-	end
-end
-
 -- One gate (m3-spec 4.3): stone bases, plaster towers, doors, roof, banners, one new piece per
--- fortify level, rubble for when it is broken, and its two pads.
+-- fortify level, and rubble for when it is broken.
 -- Returns a view { model, ground, show(g) } for the gate module.
 local function buildGate(folder: Instance, data, path, y: number)
 	local model = Instance.new("Model")
@@ -68,12 +52,6 @@ local function buildGate(folder: Instance, data, path, y: number)
 	-- The gate faces the oni (back towards the portal), so its front is at -look.LookVector.
 	local look = CFrame.lookAt(pos, pos - dir)
 	local art = MapArt.gate(model, look, data.id == "inner" or data.startHp >= 420)
-	local fPos = Vector3.new(data.fortifyPad.X, y, data.fortifyPad.Z)
-	local rPos = Vector3.new(data.rebuildPad.X, y, data.rebuildPad.Z)
-	local fTile, fFill = MapArt.pad(model, "FortifyPad", fPos, Color3.fromRGB(206, 52, 40))
-	local rTile, rFill = MapArt.pad(model, "RebuildPad", rPos, Color3.fromRGB(44, 40, 48))
-	fTile:SetAttribute("PadKind", "fortify")
-	rTile:SetAttribute("PadKind", "rebuild")
 	model.PrimaryPart = art.standing:FindFirstChild("Wall") :: BasePart
 	model.Parent = folder
 
@@ -98,8 +76,6 @@ local function buildGate(folder: Instance, data, path, y: number)
 		for _, p in art.rubble:GetChildren() do
 			(p :: BasePart).Transparency = if g.broken then 0 else 1
 		end
-		drawFill(fTile, fFill, g.fortify.paid / math.max(1, g.fortify.cost), not g.broken)
-		drawFill(rTile, rFill, g.rebuild.paid / math.max(1, g.rebuild.cost), g.broken)
 	end
 	return view
 end
