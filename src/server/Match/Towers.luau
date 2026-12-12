@@ -15,7 +15,9 @@ local Roster = require(script.Parent.Roster)
 local Debug = require(script.Parent.Debug)
 
 local Towers = {}
-Towers.list = {} -- { model, id, unit, level, owner, pos, cd, target, spent, damage }
+-- owner: the roster entry now playing it; ownerId: its UserId, which owns the unit for the
+-- whole match (a player who leaves and rejoins keeps their units and caps).
+Towers.list = {} -- { model, id, unit, level, owner, ownerId, pos, cd, target, spent, damage }
 Towers.onShot = function(_from: Vector3, _target: Model, _element: string) end
 Towers.onPlaced = function(_pos: Vector3) end
 
@@ -39,7 +41,11 @@ function Towers.setup(towerFolder: Instance, groundY: number)
 	templates = Instance.new("Folder")
 	templates.Name = "UnitTemplates"
 	for _, u in Units.list do
-		local model = Rig.spawn(LOOKS[u.id], Vector3.zero, 0, templates, { label = false, still = true })
+		local model = Rig.trySpawn(LOOKS[u.id], Vector3.zero, 0, templates, { label = false, still = true })
+		if not model then
+			warn(`[towers] no template for {u.id}; it cannot be placed this server`)
+			continue
+		end
 		model.Name = u.id
 		model:SetAttribute("StandY", model:GetPivot().Y)
 		-- Cyan ring under every placed unit. Doubles as a big tap target.
@@ -73,9 +79,10 @@ local function positions(): { Vector3 }
 end
 
 local function countFor(p: Instance, unitId: string): number
+	local uid = Roster.userId(p)
 	local n = 0
 	for _, t in Towers.list do
-		if t.owner == p and t.unit.id == unitId then
+		if t.ownerId == uid and t.unit.id == unitId then
 			n += 1
 		end
 	end
@@ -99,13 +106,26 @@ local function sync(t)
 end
 
 local function owned(e: Instance): number
+	local uid = Roster.userId(e)
 	local n = 0
 	for _, t in Towers.list do
-		if t.owner == e then
+		if t.ownerId == uid then
 			n += 1
 		end
 	end
 	return n
+end
+Towers.owned = owned
+
+-- A player rejoined: hand their units back to the new instance.
+function Towers.rebind(e: Instance)
+	local uid = Roster.userId(e)
+	for _, t in Towers.list do
+		if t.ownerId == uid then
+			t.owner = e
+		end
+	end
+	e:SetAttribute("UnitCount", owned(e))
 end
 
 local function totalCap(): number
@@ -140,7 +160,11 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 		return false, "NO_COINS", `need {unit.cost} have {Economy.coins(p)}`
 	end
 
-	local model = templates:FindFirstChild(unitId):Clone()
+	local template = templates:FindFirstChild(unitId)
+	if not template then
+		return false, "NO_TEMPLATE", `unit {unitId} has no model`, "This ninja is not ready yet"
+	end
+	local model = template:Clone()
 	nextId += 1
 	local standY = model:GetAttribute("StandY")
 	model:PivotTo(CFrame.new(pos + Vector3.new(0, standY, 0)) * CFrame.Angles(0, facing, 0))
@@ -157,8 +181,9 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 		unit = unit,
 		level = 1,
 		owner = p,
+		ownerId = Roster.userId(p),
 		pos = pos,
-		cd = 0.3,
+		cd = Config.FIRST_SHOT,
 		target = 1,
 		spent = unit.cost,
 		damage = 0,
@@ -173,10 +198,14 @@ end
 local function mine(p: Instance, id: number)
 	local t = find(id)
 	if not t then
+		-- An id this server issued is a unit already sold or cleared (a double tap): not forged.
+		if id >= 1 and id <= nextId then
+			return nil, "GONE_TOWER", `tower {id}`
+		end
 		return nil, "UNKNOWN_TOWER", `tower {id}`
 	end
-	if t.owner ~= p then
-		return nil, "NOT_OWNER", `tower {id} owner {Roster.userId(t.owner)}`
+	if t.ownerId ~= Roster.userId(p) then
+		return nil, "NOT_OWNER", `tower {id} owner {t.ownerId}`
 	end
 	return t
 end
@@ -301,7 +330,7 @@ function Towers.update(dt: number)
 	for _, t in Towers.list do
 		t.cd -= dt
 		local shots = 0
-		while t.cd <= 0 and shots < 3 do
+		while t.cd <= 0 and shots < Config.MAX_SHOTS_PER_FRAME do
 			local stats = t.unit.levels[t.level]
 			local target = pick(t, stats)
 			if not target then

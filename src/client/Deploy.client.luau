@@ -631,11 +631,14 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+local busy = false -- one manage request at a time (a double tap sends one)
 local function request(fn: RemoteFunction)
-	if not selected then
+	if not selected or busy then
 		return
 	end
+	busy = true
 	local ok, reason = fn:InvokeServer(selected:GetAttribute("TowerId"))
+	busy = false
 	if not ok and reason then
 		Ui.toast(reason)
 	end

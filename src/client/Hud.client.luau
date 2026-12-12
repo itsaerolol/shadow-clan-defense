@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 
 local Ui = require(script.Parent.Ui)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Config = require(ReplicatedStorage.Shared.Config)
+local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -68,7 +70,13 @@ local bankList = Ui.new("Frame", {
 	Parent = Ui.gui,
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bankList })
-local function refreshBanks()
+-- Rows are built when the player list changes; a coin change only sets that row's text.
+local bankConns = {}
+local function watchBanks()
+	for _, c in bankConns do
+		c:Disconnect()
+	end
+	table.clear(bankConns)
 	for _, c in bankList:GetChildren() do
 		if c:IsA("Frame") then
 			c:Destroy()
@@ -83,19 +91,11 @@ local function refreshBanks()
 		local row = Ui.new("Frame", { Size = UDim2.fromOffset(150, 22), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, LayoutOrder = i, Parent = bankList })
 		Ui.text(row, { Text = p.DisplayName, TextSize = 13, Size = UDim2.fromOffset(84, 22), Position = UDim2.fromOffset(6, 0), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = if p == player then Ui.GOLD else Ui.WHITE })
 		Ui.coin(row, 12, UDim2.fromOffset(92, 5))
-		Ui.text(row, { Text = tostring(p:GetAttribute("Coins") or 0), TextSize = 13, Size = UDim2.fromOffset(44, 22), Position = UDim2.fromOffset(106, 0), TextXAlignment = Enum.TextXAlignment.Left })
+		local coins = Ui.text(row, { Text = tostring(p:GetAttribute("Coins") or 0), TextSize = 13, Size = UDim2.fromOffset(44, 22), Position = UDim2.fromOffset(106, 0), TextXAlignment = Enum.TextXAlignment.Left })
+		table.insert(bankConns, p:GetAttributeChangedSignal("Coins"):Connect(function()
+			coins.Text = tostring(p:GetAttribute("Coins") or 0)
+		end))
 	end
-end
-local bankConns = {}
-local function watchBanks()
-	for _, c in bankConns do
-		c:Disconnect()
-	end
-	table.clear(bankConns)
-	for _, p in Players:GetPlayers() do
-		table.insert(bankConns, p:GetAttributeChangedSignal("Coins"):Connect(refreshBanks))
-	end
-	refreshBanks()
 end
 Players.PlayerAdded:Connect(watchBanks)
 Players.PlayerRemoving:Connect(function()
@@ -146,8 +146,9 @@ local function earlyCall(): number
 	if attr("MatchState", "") ~= "Wave" or attr("EnemiesLeft", 0) <= 0 then
 		return 0
 	end
-	local left = math.floor(math.max(0, attr("TimerEnds", 0) - workspace:GetServerTimeNow()))
-	return math.min(40, left)
+	-- Same sum the server pays each player: capped, then this team size's bonus share.
+	local left = attr("TimerEnds", 0) - workspace:GetServerTimeNow()
+	return EarlyCall.each(left, attr("TeamSize", 1))
 end
 
 local function refreshVote()

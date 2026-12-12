@@ -70,7 +70,7 @@ Re-scoped 2026-12-11 to the owner's latest direction: Aether-style bank income, 
 | Milestone | Design | Build | Accept | Review |
 |---|---|---|---|---|
 | M1 | done | done | done | n/a |
-| M2 | done (`design/m2-spec.md`, `design/ui-system.md`) | done (S1 to S12) | 54 of 55 pass, A24 partial (no screenshots); 2-client checks pass via StudioTestService (`testing.md` 4) | |
+| M2 | done (`design/m2-spec.md`, `design/ui-system.md`) | done (S1 to S12) | 54 of 55 pass, A24 partial (no screenshots); 2-client checks pass via StudioTestService (`testing.md` 4) | done (`reviews/m2-review.md`): H1 and M1 to M4 fixed, cheap lows fixed (L1 to L7, part of L8), rest in `ideas.md`; M5 moves to M3 S11 (F6 pass: 60 oni, server heartbeat mean 1.5 ms). R1 to R5 added; full suite 93 of 93 |
 | M3 | done (`design/m3-spec.md`, `design/art-direction.md`) | | | |
 | M4 | done (`design/m4-spec.md`) | | | |
 | M5 | done (`design/m5-spec.md`) | | | |

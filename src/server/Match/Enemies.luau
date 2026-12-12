@@ -3,6 +3,7 @@
 -- Type, Element, Hp, MaxHp, Slowed, Boss.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
@@ -14,6 +15,7 @@ local Enemies = {}
 Enemies.list = {}
 Enemies.time = 0 -- match time (scaled), for slows and gate hits
 Enemies.frozen = false -- Studio tests only: oni hold still
+Enemies.failNext = 0 -- Studio tests only: the next n spawns throw
 Enemies.onDeath = function(_e) end
 Enemies.onLeak = function(_e) end
 Enemies.onHit = function(_pos: Vector3, _amount: number, _matchup: string, _element: string?, _oniId: number?) end
@@ -71,12 +73,16 @@ function Enemies.setup(oniFolder: Instance)
 			for _, element in Elements.LIST do
 				local look = Looks.oni(def.name, Oni.skin[typeId], Looks.Element[element], def.brute)
 				look.scale = def.scale
-				local model = Rig.spawn(look, Vector3.new(0, 0, 0), 0, templates, { label = false, still = true })
-				model.Name = templateName(typeId, element)
-				model:SetAttribute("StandY", model:GetPivot().Y)
+				local model = Rig.trySpawn(look, Vector3.new(0, 0, 0), 0, templates, { label = false, still = true })
+				if model then
+					model.Name = templateName(typeId, element)
+					model:SetAttribute("StandY", model:GetPivot().Y)
+				else
+					warn(`[oni] no template for {typeId} {element}; another element's model stands in`)
+				end
 			end
 		end
-		ready = true
+		ready = true -- even with missing templates: spawn falls back, waves never stall
 	end)
 end
 
@@ -95,6 +101,10 @@ end
 function Enemies.spawn(spec)
 	local def = Oni.types[spec.type]
 	assert(def, `unknown oni type {spec.type}`)
+	if Enemies.failNext > 0 and RunService:IsStudio() then
+		Enemies.failNext -= 1
+		error("forced test failure")
+	end
 	while not ready do
 		task.wait()
 	end
@@ -120,7 +130,21 @@ function Enemies.spawn(spec)
 		alive = true,
 		dead = false,
 	}
-	local model = templates:FindFirstChild(templateName(spec.type, spec.element)):Clone()
+	-- Missing template (failed build): same type in another element, else any oni.
+	local template = templates:FindFirstChild(templateName(spec.type, spec.element))
+	if not template then
+		for _, other in Elements.LIST do
+			template = templates:FindFirstChild(templateName(spec.type, other))
+			if template then
+				break
+			end
+		end
+	end
+	template = template or templates:FindFirstChildOfClass("Model")
+	if not template then
+		error(`no oni template at all for {spec.type}`)
+	end
+	local model = template:Clone()
 	e.standY = model:GetAttribute("StandY")
 	model.Name = e.name
 	model:SetAttribute("OniId", e.id)

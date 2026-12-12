@@ -15,6 +15,7 @@ return {
 	BOSS_WARN_SECONDS = 10,
 	EARLY_CALL = { perSecond = 1, max = 40, minWaveSeconds = 10 },
 	VOTE = { need = { 1, 2, 2, 3 } }, -- by players in the match (1 to 4)
+	MAX_TEAM = 4, -- players in one match; a 5th is turned away (the server is not the lobby)
 
 	-- Co-op. Index is the team size.
 	COOP = {
@@ -36,6 +37,12 @@ return {
 	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together
 	BOSS = { slowFactor = 0.5 },
 	HITS_PER_SECOND = 10, -- Hits batches sent to clients
+	-- Shot and Pay effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one
+	-- batch are dropped (visual only). Pay: one batch per 1/payPerSecond s with coins per player.
+	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, payPerSecond = 8 },
+	FIRST_SHOT = 0.3, -- seconds from placing to the first throw
+	MAX_SHOTS_PER_FRAME = 3, -- a unit with a very short cooldown catches up at most this many
+	GATE_BAR_RADIUS = 30, -- studs; gate HP bars show within this distance
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.

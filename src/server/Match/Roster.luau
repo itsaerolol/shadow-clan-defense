@@ -6,20 +6,32 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
 local Roster = {}
 Roster.list = {} :: { Instance }
+Roster.FULL_TEXT = "This match is full. Try another server."
 Roster.onAdded = function(_entry: Instance) end
 Roster.onRemoved = function(_entry: Instance) end
 
 local botFolder: Folder? = nil
 local nextBotId = 0
 
-function Roster.add(entry: Instance)
+-- Adds a player or bot. A match holds at most Config.MAX_TEAM; a player past that is
+-- kicked with a plain message, a bot is refused. Returns true when the entry is in.
+function Roster.add(entry: Instance): boolean
 	if table.find(Roster.list, entry) then
-		return
+		return true
+	end
+	if #Roster.list >= Config.MAX_TEAM then
+		if entry:IsA("Player") then
+			entry:Kick(Roster.FULL_TEXT)
+		end
+		return false
 	end
 	table.insert(Roster.list, entry)
 	Roster.onAdded(entry)
+	return true
 end
 
 function Roster.remove(entry: Instance)
@@ -92,14 +104,35 @@ function Roster.addBot(name: string?): Instance?
 		f.Parent = ServerStorage
 		botFolder = f
 	end
+	if #Roster.list >= Config.MAX_TEAM then
+		return nil
+	end
 	nextBotId += 1
 	local bot = Instance.new("Folder")
 	bot.Name = name or `Bot{nextBotId}`
-	bot:SetAttribute("UserId", -nextBotId)
+	-- Below -1000 so bot ids never match Studio test players (UserIds -1, -2, ...).
+	bot:SetAttribute("UserId", -1000 - nextBotId)
 	bot:SetAttribute("Position", Vector3.new(0, -1000, 0))
 	bot.Parent = botFolder
 	Roster.add(bot)
 	return bot
+end
+
+-- Studio only: the bot leaves and comes back as a new instance with the same UserId,
+-- as a player who rejoins. Returns the new bot.
+function Roster.rejoinBot(bot: Instance): Instance?
+	if not RunService:IsStudio() or not Roster.isBot(bot) then
+		return nil
+	end
+	Roster.remove(bot)
+	local again = Instance.new("Folder")
+	again.Name = bot.Name
+	again:SetAttribute("UserId", bot:GetAttribute("UserId"))
+	again:SetAttribute("Position", bot:GetAttribute("Position"))
+	again.Parent = bot.Parent
+	bot:Destroy()
+	Roster.add(again)
+	return again
 end
 
 function Roster.removeBot(bot: Instance)

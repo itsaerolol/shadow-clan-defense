@@ -123,6 +123,30 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 	return model
 end
 
+-- Studio tests only: the next n spawns throw, as a failed avatar web call would.
+Rig.failNext = 0
+
+-- Rig.spawn that never throws: tries up to `tries` times (default 3), logs each failure.
+-- Returns the model, or nil and the last error.
+function Rig.trySpawn(look: Looks.Look, ground: Vector3, facing: number, parent: Instance, opts: Options?, tries: number?): (Model?, string?)
+	local err = ""
+	for attempt = 1, tries or 3 do
+		local ok, result = pcall(function()
+			if Rig.failNext > 0 and RunService:IsStudio() then
+				Rig.failNext -= 1
+				error("forced test failure")
+			end
+			return Rig.spawn(look, ground, facing, parent, opts)
+		end)
+		if ok then
+			return result
+		end
+		err = tostring(result)
+		warn(`[rig] build of {look.name} failed (try {attempt}): {err}`)
+	end
+	return nil, err
+end
+
 -- Plays a looped animation (default idle) on a rig.
 function Rig.animate(model: Model, animId: string?, speed: number?)
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid

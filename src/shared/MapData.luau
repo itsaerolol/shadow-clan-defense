@@ -20,4 +20,10 @@ return {
 	},
 	gate = { levels = 5, fortifyGrowth = 1.4, rebuildGrowth = 1.25 },
 	base = { name = "Clan Shrine", pos = V(-10, 0, 25) },
+	-- No-build circles over the shrine (lane end + 4 studs, 14 x 9 roof) and the portal
+	-- (2 studs before the first point, 10 wide). Keep in step with Map.build.
+	noBuild = {
+		{ pos = V(-10, 0, 29), radius = 9 },
+		{ pos = V(-40, 0, -92), radius = 6 },
+	},
 }

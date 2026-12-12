@@ -95,6 +95,7 @@ Limits: one multiplayer session at a time. The client viewports read 1 x 1 while
 | `gates` | A10 to A14: gate stops, breaks, rebuild, partial payment stays, leak |
 | `boss` | A18 no skip on boss, A19 banner 10 s before spawn, boss reward |
 | `coop` | M1 to M10 with Studio bots |
+| `review` | R1 to R5 from `reviews/m2-review.md`: rejoin keeps bank and units (and Replay drops them), a 5th player is refused, failed rig builds and oni spawns do not stall a wave, repair pad at full HP takes nothing, early call pays the co-op share the card shows |
 | `won` | A20 god units at speed 10, state `Won` |
 | `lost` | A21 no units, state `Lost` |
 
@@ -214,6 +215,7 @@ Retry `screen_capture` at the start of each visual slice. When it works, do thes
 | M2 A3, A11, A19, A20, A21, A24 screenshots | M2 | window minimized |
 | P3, P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | need real geometry or mouse input |
 | F2, F3, F5 frame times and memory over a match | M3 S11 | client does not render while minimized |
+| Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | client effects only; pooling checked by counts |
 
 ## 4. Results
 

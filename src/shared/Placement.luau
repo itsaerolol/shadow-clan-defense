@@ -16,14 +16,14 @@ local function xz(v: Vector3): Vector2
 	return Vector2.new(v.X, v.Z)
 end
 
--- Every pad position on the map (fortify and rebuild pads of each gate).
+-- Every pad position on the map (fortify and rebuild pads of each gate). Built once.
+local PADS = {}
+for _, g in MapData.gates do
+	table.insert(PADS, g.fortifyPad)
+	table.insert(PADS, g.rebuildPad)
+end
 function Placement.pads(): { Vector3 }
-	local out = {}
-	for _, g in MapData.gates do
-		table.insert(out, g.fortifyPad)
-		table.insert(out, g.rebuildPad)
-	end
-	return out
+	return PADS
 end
 
 Placement.TEXT = {
@@ -31,6 +31,7 @@ Placement.TEXT = {
 	ON_PATH = "Can't place on the path",
 	ON_PAD = "Can't place on a pad",
 	TOO_CLOSE = "Too close to another unit",
+	BLOCKED = "Can't place there",
 }
 
 -- others: list of Vector3 positions of units already placed.
@@ -51,6 +52,11 @@ function Placement.check(pos: Vector3, others: { Vector3 }): (boolean, string?, 
 	for _, pad in Placement.pads() do
 		if (p - xz(pad)).Magnitude < Config.PAD_SIZE then
 			return false, "ON_PAD", Placement.TEXT.ON_PAD
+		end
+	end
+	for _, zone in MapData.noBuild do
+		if (p - xz(zone.pos)).Magnitude < zone.radius then
+			return false, "BLOCKED", Placement.TEXT.BLOCKED
 		end
 	end
 	for _, g in MapData.gates do

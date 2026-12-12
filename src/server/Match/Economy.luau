@@ -14,6 +14,9 @@ Economy.onPay = function(_entry: Instance, _to: Vector3) end
 
 local payState = {} -- [entry][pad] = { timer, streak }
 local remainder = {} -- [entry] = { kill = hundredths, bonus = hundredths }
+-- Banks of players who left this match, by UserId. A rejoin gets its bank back
+-- (no fresh START_COINS). Cleared when a new match starts (Replay).
+local kept = {} -- [userId] = { coins, earned, gatePaid, remainder }
 
 function Economy.coins(e: Instance): number
 	return e:GetAttribute("Coins") or 0
@@ -88,7 +91,8 @@ function Economy.update(dt: number, open: boolean)
 			payState[e] = mine
 		end
 		for _, pad in Economy.pads do
-			if not (open and pad.active and onPad(e, pad)) then
+			-- skip: nothing to buy (a repair pad on a full gate) takes no coins.
+			if not (open and pad.active and onPad(e, pad)) or (pad.skip and pad.skip(pad)) then
 				mine[pad] = nil
 				continue
 			end
@@ -122,22 +126,33 @@ function Economy.update(dt: number, open: boolean)
 	end
 end
 
--- A new bank (match start, Replay, or a late joiner).
+-- A bank for a joining entry: the one it left with in this match, else a new one.
 function Economy.setup(e: Instance)
-	e:SetAttribute("Coins", Config.START_COINS)
-	e:SetAttribute("Earned", 0)
-	e:SetAttribute("GatePaid", 0)
+	local k = kept[Roster.userId(e)]
+	kept[Roster.userId(e)] = nil
+	e:SetAttribute("Coins", if k then k.coins else Config.START_COINS)
+	e:SetAttribute("Earned", if k then k.earned else 0)
+	e:SetAttribute("GatePaid", if k then k.gatePaid else 0)
 	e:SetAttribute("Voted", false)
-	remainder[e] = { kill = 0, bonus = 0 }
+	remainder[e] = if k then k.remainder else { kill = 0, bonus = 0 }
 end
 
+-- The entry left: keep its bank under its UserId until the match ends.
 function Economy.forget(e: Instance)
+	kept[Roster.userId(e)] = {
+		coins = Economy.coins(e),
+		earned = e:GetAttribute("Earned") or 0,
+		gatePaid = e:GetAttribute("GatePaid") or 0,
+		remainder = remainder[e] or { kill = 0, bonus = 0 },
+	}
 	payState[e] = nil
 	remainder[e] = nil
 end
 
+-- A new match: every bank starts again and banks of leavers are dropped.
 function Economy.reset()
 	table.clear(payState)
+	table.clear(kept)
 	for _, e in Roster.list do
 		Economy.setup(e)
 	end

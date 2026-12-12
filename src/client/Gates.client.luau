@@ -1,6 +1,6 @@
 -- Gate bars, pad labels and gate effects (m2-spec §12, ui-system 2.8).
 -- Bar: billboard 120 x 14 over each gate with the fill, "HP / max" and fortify level pips.
--- Shown while below full HP or while the player is within 30 studs. A broken gate shows no bar.
+-- Shown while below full HP or while the player is within Config.GATE_BAR_RADIUS studs. A broken gate shows no bar.
 -- Pad labels: fortify pad shows its title, level "2/5" and coins left; the rebuild pad its coins left.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
 local MapData = require(ReplicatedStorage.Shared.MapData)
+local Config = require(ReplicatedStorage.Shared.Config)
 local T = Ui.T
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -135,14 +136,14 @@ local function flash(id: string, color: Color3, time: number)
 	end)
 end
 
--- Bar visibility: below full HP, or the player within 30 studs. Never on a broken gate.
+-- Bar visibility: below full HP, or the player within Config.GATE_BAR_RADIUS studs. Never on a broken gate.
 RunService.Heartbeat:Connect(function()
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	for _, v in views do
 		local broken = v.model:GetAttribute("Broken") == true
 		local hurt = (v.model:GetAttribute("Hp") or 0) < (v.model:GetAttribute("Max") or 0)
-		local near = root ~= nil and (root.Position - v.wall.Position).Magnitude <= 30
+		local near = root ~= nil and (root.Position - v.wall.Position).Magnitude <= Config.GATE_BAR_RADIUS
 		v.bar.Enabled = not broken and (hurt or near)
 	end
 end)

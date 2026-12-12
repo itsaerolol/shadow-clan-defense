@@ -27,27 +27,63 @@ local function anchor(pos: Vector3): Part
 	return p
 end
 
--- Arc a part from a to b over `time` seconds, easing in, then call done.
-local function arc(part: BasePart, a: Vector3, getB: () -> Vector3, height: number, time: number, done: (() -> ())?)
-	local t0 = os.clock()
-	local conn
-	conn = RunService.RenderStepped:Connect(function()
-		local k = math.min(1, (os.clock() - t0) / time)
-		local e = k * k
-		local b = getB()
-		local pos = a:Lerp(b, e) + Vector3.new(0, math.sin(e * math.pi) * height, 0)
-		part.CFrame = CFrame.new(pos) * CFrame.Angles(0, k * 12, math.pi / 2)
-		if k >= 1 then
-			conn:Disconnect()
-			part:Destroy()
-			if done then
-				done()
-			end
-		end
-	end)
+-- Pools: shuriken and coins are reused, never destroyed. Hidden parts wait far below the map.
+local HIDE = CFrame.new(0, -500, 0)
+local pools = {} -- [kind] = { Part }
+
+local function take(kind: string, make: () -> Part): Part
+	local pool = pools[kind]
+	if pool and #pool > 0 then
+		return table.remove(pool)
+	end
+	local part = make()
+	part:SetAttribute("Pool", kind)
+	part.Parent = fx
+	return part
 end
 
-local function coinPart(pos: Vector3): Part
+local function give(part: Part)
+	part.CFrame = HIDE
+	local kind = part:GetAttribute("Pool")
+	pools[kind] = pools[kind] or {}
+	table.insert(pools[kind], part)
+end
+
+-- Arcs in flight, all moved by one RenderStepped connection.
+local arcs = {} -- { part, a, getB, height, time, t0, done }
+
+RunService.RenderStepped:Connect(function()
+	if #arcs == 0 then
+		return
+	end
+	local now = os.clock()
+	local i = 1
+	while i <= #arcs do
+		local f = arcs[i]
+		local k = math.min(1, (now - f.t0) / f.time)
+		local e = k * k
+		local pos = f.a:Lerp(f.getB(), e) + Vector3.new(0, math.sin(e * math.pi) * f.height, 0)
+		f.part.CFrame = CFrame.new(pos) * CFrame.Angles(0, k * 12, math.pi / 2)
+		if k >= 1 then
+			arcs[i] = arcs[#arcs]
+			arcs[#arcs] = nil
+			give(f.part)
+			if f.done then
+				f.done()
+			end
+		else
+			i += 1
+		end
+	end
+end)
+
+-- Arc a pooled part from a to b over `time` seconds, easing in, then return it and call done.
+local function arc(part: BasePart, a: Vector3, getB: () -> Vector3, height: number, time: number, done: (() -> ())?)
+	part.CFrame = CFrame.new(a)
+	table.insert(arcs, { part = part, a = a, getB = getB, height = height, time = time, t0 = os.clock(), done = done })
+end
+
+local function newCoin(): Part
 	local c = Instance.new("Part")
 	c.Shape = Enum.PartType.Cylinder
 	c.Size = Vector3.new(0.2, 1.0, 1.0)
@@ -57,9 +93,23 @@ local function coinPart(pos: Vector3): Part
 	c.CanCollide = false
 	c.CanQuery = false
 	c.CanTouch = false
-	c.CFrame = CFrame.new(pos)
-	c.Parent = fx
+	c.CastShadow = false
+	c.CFrame = HIDE
 	return c
+end
+
+local function newShuriken(): Part
+	local s = Instance.new("Part")
+	s.Size = Vector3.new(0.6, 0.08, 0.6)
+	s.Color = Color3.fromRGB(60, 62, 70)
+	s.Material = Enum.Material.Metal
+	s.Anchored = true
+	s.CanCollide = false
+	s.CanQuery = false
+	s.CanTouch = false
+	s.CastShadow = false
+	s.CFrame = HIDE
+	return s
 end
 
 local function rootPos(p: Player?): Vector3?
@@ -155,39 +205,38 @@ remotes.Hits.OnClientEvent:Connect(function(batch)
 end)
 
 -- Shuriken from a ninja post to its target.
-remotes.Shot.OnClientEvent:Connect(function(from: Vector3, target: Model)
-	if not target or not target.Parent then
-		return
-	end
-	local s = Instance.new("Part")
-	s.Size = Vector3.new(0.6, 0.08, 0.6)
-	s.Color = Color3.fromRGB(60, 62, 70)
-	s.Material = Enum.Material.Metal
-	s.Anchored = true
-	s.CanCollide = false
-	s.CanQuery = false
-	s.CanTouch = false
-	s.Parent = fx
-	local last = from
-	arc(s, from, function()
-		local root = target.Parent and target:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root then
-			last = root.Position + Vector3.new(0, 0.8, 0)
+remotes.Shot.OnClientEvent:Connect(function(batch)
+	for _, shot in batch do
+		local from, target = shot[1], shot[2]
+		if typeof(target) == "Instance" and target.Parent then
+			local last = from
+			arc(take("shuriken", newShuriken), from, function()
+				local root = target.Parent and target:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root then
+					last = root.Position + Vector3.new(0, 0.8, 0)
+				end
+				return last
+			end, 1.0, 0.15)
 		end
-		return last
-	end, 1.0, 0.15)
+	end
 end)
 
--- Coin from a player to the gate pad they stand on.
-remotes.Pay.OnClientEvent:Connect(function(p: Player, to: Vector3)
-	local from = rootPos(p)
-	if not from then
-		return
+-- Coins from a player to the gate pad they stand on. A batch holds the chunks paid since
+-- the last one; up to 3 coins are drawn per player, a little apart.
+remotes.Pay.OnClientEvent:Connect(function(batch)
+	for _, pay in batch do
+		local p, to, n = pay[1], pay[2], pay[3]
+		for k = 1, math.min(n, 3) do
+			task.delay((k - 1) * 0.04, function()
+				local from = rootPos(p)
+				if from then
+					arc(take("coin", newCoin), from, function()
+						return to + Vector3.new(0, 0.5, 0)
+					end, 3, 0.2)
+				end
+			end)
+		end
 	end
-	local c = coinPart(from)
-	arc(c, from, function()
-		return to + Vector3.new(0, 0.5, 0)
-	end, 3, 0.2)
 end)
 
 -- Shrine hit (an oni leaked): quick red flash on the Clan Shrine.

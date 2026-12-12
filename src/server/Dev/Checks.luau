@@ -27,6 +27,8 @@ local Debug = require(Match.Debug)
 local Roster = require(Match.Roster)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Gates = require(Match.Gates)
+local Rig = require(script.Parent.Parent.Rig)
+local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 
 local ENABLED = RunService:IsStudio()
 
@@ -216,7 +218,7 @@ end
 
 local checks = {}
 local clearBots -- defined with the co-op checks
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "coop", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "coop", "review", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -271,10 +273,20 @@ function checks.waves()
 	Enemies.frozen = true
 	api.skipBuild()
 	local w0 = ctx.waves.clock()
+	-- Read the director's clock at the moment wave 2 starts (polling adds up to 0.25 s at scale 5).
+	local startedAt
+	local oldStart = ctx.waves.onWaveStart
+	ctx.waves.onWaveStart = function(w)
+		if w == 2 and not startedAt then
+			startedAt = ctx.waves.clock()
+		end
+		oldStart(w)
+	end
 	local adv = waitFor(function()
-		return workspace:GetAttribute("Wave") == 2
+		return startedAt ~= nil
 	end, realTime(50))
-	local t = ctx.waves.clock() - w0
+	ctx.waves.onWaveStart = oldStart
+	local t = (startedAt or ctx.waves.clock()) - w0
 	table.insert(out, line(adv and math.abs(t - 45) < 0.3 and Enemies.count() > 0, "waves/A16 timer", `wave 2 at {string.format("%.2f", t)} s, {Enemies.count()} oni still alive`))
 	Enemies.frozen = false
 	return out
@@ -1300,14 +1312,23 @@ function checks.coop()
 	local pad = MapData.gates[1].fortifyPad
 	api.coins(200)
 	Debug.setCoins(b7, 200)
+	-- GatePaid is read the moment level 1 lands; standing on afterwards pays toward level 2.
+	local gp
+	local oldFort = Gates.onFortified
+	Gates.onFortified = function(g, by)
+		if not gp then
+			gp = (p:GetAttribute("GatePaid") or 0) + (b7:GetAttribute("GatePaid") or 0)
+		end
+		oldFort(g, by)
+	end
 	Debug.moveBot(b7, Vector3.new(pad.X, 0, pad.Z))
 	api.moveTo(pad.X, pad.Z)
 	local done = waitFor(function()
-		return Debug.state().gates.outer.level == 1
+		return gp ~= nil
 	end, realTime(8))
 	api.moveTo(0, 0)
 	Debug.moveBot(b7, nil)
-	local gp = (p:GetAttribute("GatePaid") or 0) + (b7:GetAttribute("GatePaid") or 0)
+	Gates.onFortified = oldFort
 	table.insert(out, line(done and coins(p) < 200 and coins(b7 :: any) < 200 and gp == 250, "coop/M7 shared pad",
 		`fortified {done}, banks {coins(p)} and {coins(b7 :: any)}, GatePaid sum {gp}`))
 
@@ -1397,6 +1418,101 @@ end
 -- stress oni units seconds: a pile of oni at the Outer Gate under fire from max-level units
 -- that deal 0 damage. Runs in the background; poll `report`.
 local stressJob = { running = false, text = "" }
+-- R1 to R5: the tests the M2 review asked for (docs/reviews/m2-review.md).
+function checks.review()
+	local p = assert(player(), "no player")
+	local out = {}
+	local W = ctx.waves
+
+	-- R1 (M1): a rejoin keeps its bank, units and caps; the units answer to the new instance.
+	local bots = team(2)
+	local bot = bots[1]
+	Debug.setCoins(bot, 1000)
+	local placed = Debug.call(bot, "PlaceUnit", "kaen", SPOT, 0)
+	local tid = placed and newest().id
+	Debug.setCoins(bot, 37)
+	local again = Roster.rejoinBot(bot) :: Instance
+	local up = again and Debug.call(again, "TargetUnit", tid)
+	table.insert(out, line(placed and again ~= nil and coins(again :: any) == 37 and again:GetAttribute("UnitCount") == 1 and up == true,
+		"review/R1 rejoin keeps bank and units",
+		`coins {again and coins(again :: any)} (left with 37), units {again and again:GetAttribute("UnitCount")}, target own unit {up}`))
+	api.newMatch()
+	table.insert(out, line(again ~= nil and coins(again :: any) == Config.START_COINS, "review/R1 new match drops kept banks", `coins {again and coins(again :: any)}`))
+
+	-- R2 (H1): a 5th entry is refused; team values stay at 4.
+	team(4)
+	local fifth = Debug.addBot("Fifth")
+	table.insert(out, line(fifth == nil and Roster.count() == 4 and workspace:GetAttribute("TeamSize") == 4 and workspace:GetAttribute("VoteNeed") == 3,
+		"review/R2 fifth player refused",
+		`added {fifth ~= nil}, roster {Roster.count()}, TeamSize {workspace:GetAttribute("TeamSize")}, vote need {workspace:GetAttribute("VoteNeed")}`))
+
+	-- R3 (M2): template builds and oni spawns that throw do not stall anything.
+	Rig.failNext = 3
+	local model, err = Rig.trySpawn(require(ReplicatedStorage.Shared.Looks).ninja("Test", require(ReplicatedStorage.Shared.Looks).Element.Fire), Vector3.zero, 0, ServerStorage, { still = true, label = false })
+	Rig.failNext = 0
+	table.insert(out, line(model == nil and err ~= nil, "review/R3 template build failure is caught", `model {model ~= nil}, error {err}`))
+	team(1)
+	Enemies.failNext = 3
+	api.skipBuild()
+	local allOut = waitFor(function()
+		return W.toCome() == 0
+	end, realTime(60))
+	Enemies.failNext = 0
+	Debug.killAll()
+	local ended = waitFor(function()
+		return state() == "Break"
+	end, realTime(10))
+	table.insert(out, line(allOut and ended, "review/R3 wave ends after failed spawns", `all spawns done {allOut}, wave cleared {ended} ({state()})`))
+
+	-- R4 (M4): a repair pad on a full gate takes nothing; it takes coins once the gate is hurt.
+	bots = team(2)
+	bot = bots[1]
+	local g = Gates.byId.outer
+	while g.level < MapData.gate.levels do
+		Gates.fortify(g, bot)
+	end
+	Debug.setCoins(bot, 3000)
+	Debug.moveBot(bot, Vector3.new(g.fortify.pos.X, 0, g.fortify.pos.Z))
+	gameWait(2)
+	local full = coins(bot :: any)
+	Gates.damage(g, 50)
+	gameWait(2)
+	local hurt = coins(bot :: any)
+	Debug.moveBot(bot, nil)
+	table.insert(out, line(full == 3000 and hurt < 3000, "review/R4 repair pad at full HP",
+		`level {g.level}, full gate: {3000 - full} taken, hurt gate: {3000 - hurt} taken`))
+
+	-- R5 (L2): early call in a team of 4 pays what the card shows (EarlyCall.each).
+	team(4)
+	Enemies.frozen = true
+	api.skipBuild()
+	Debug.gotoWave(2)
+	local opened = waitFor(function()
+		return workspace:GetAttribute("VoteKind") == "Skip"
+	end, realTime(40))
+	local bonus = 0
+	local oldBonus = W.onBonus
+	W.onBonus = function(w, paid)
+		bonus = paid[p] or 0
+		oldBonus(w, paid)
+	end
+	local before = coins(p)
+	local left = W.timeLeft() or 0
+	local want = EarlyCall.each(left, 4)
+	for _, e in Roster.list do
+		Debug.call(e, "Vote", "Skip")
+	end
+	W.onBonus = oldBonus
+	Enemies.frozen = false
+	local early = coins(p) - before - bonus
+	table.insert(out, line(opened and want > 0 and early == want, "review/R5 early call share",
+		`{math.floor(left)} s left, card {want}, paid {early} (+{bonus} wave bonus)`))
+
+	clearBots()
+	api.newMatch()
+	return out
+end
+
 function api.stress(oni: number?, units: number?, seconds: number?)
 	if stressJob.running then
 		return "already running"

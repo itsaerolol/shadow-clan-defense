@@ -34,6 +34,8 @@ local waveStart = 0
 local queue = {} -- pending spawns of the current wave: { at, spec, warnAt? }
 Waves.capWaits = 0 -- game seconds the spawner has waited on the oni cap (checks read it)
 local pendingSpawns = 0 -- spawns started but not yet in Enemies.list
+local spawnGen = 0 -- bumped by reset; spawns from an older match do not touch the count
+local skipWasOpen = false
 local bonusPaid = false
 local matchStart = 0
 local teamLocked = false
@@ -228,6 +230,10 @@ function Waves.reset()
 	Enemies.clear()
 	teamLocked = false
 	queue = {}
+	pendingSpawns = 0
+	spawnGen += 1
+	skipWasOpen = false
+	set("EnemiesLeft", 0)
 	Waves.capWaits = 0
 	wave = 0
 	bonusPaid = false
@@ -256,10 +262,18 @@ end
 
 local function spawnNow(item)
 	pendingSpawns += 1
+	local gen = spawnGen
 	task.spawn(function()
 		local spec = item.spec
-		local e = Enemies.spawn(spec)
-		pendingSpawns -= 1
+		-- A failed spawn is logged and dropped; the count always comes down so the wave can end.
+		local ok, e = pcall(Enemies.spawn, spec)
+		if gen == spawnGen then
+			pendingSpawns = math.max(0, pendingSpawns - 1)
+		end
+		if not ok then
+			warn(`[waves] oni spawn failed ({spec.type} {spec.element}): {e}`)
+			return
+		end
 		if spec.boss then
 			e.leakRule = spec.leakRule
 			e.bossDef = spec.boss
@@ -269,7 +283,6 @@ local function spawnNow(item)
 end
 
 local lastSync = 0
-local skipWasOpen = false
 
 function Waves.update(dt: number)
 	clock += dt

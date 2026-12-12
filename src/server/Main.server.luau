@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 local Match = script.Parent.Match
 local Map = require(Match.Map)
 local Enemies = require(Match.Enemies)
@@ -33,8 +34,8 @@ local function func(name: string): RemoteFunction
 	return r
 end
 local Hits = event("Hits") -- ({ { pos, amount, matchup, attackerElement, oniId } }), at most 10 per second
-local Shot = event("Shot") -- (from, targetModel, element)
-local Pay = event("Pay") -- (player, padPos)
+local Shot = event("Shot") -- ({ { from, targetModel, element } }), at most FX_BATCH.shotsPerSecond per second
+local Pay = event("Pay") -- ({ { player, padPos, coins } }), at most FX_BATCH.payPerSecond per second
 local BaseHit = event("BaseHit") -- (pos, amount)
 local Placed = event("Placed") -- (pos)
 local GateHit = event("GateHit") -- (gateId), at most 5 per second per gate
@@ -55,7 +56,11 @@ oniFolder.Name = "Oni"
 oniFolder.Parent = map.folder
 Enemies.setup(oniFolder)
 workspace:SetAttribute("GroundY", map.ground)
-Towers.setup(map.towers, map.ground)
+-- Template builds call a web service. A failure must not stop the remotes below from existing.
+local towersOk, towersErr = pcall(Towers.setup, map.towers, map.ground)
+if not towersOk then
+	warn(`[main] Towers.setup failed, units may be missing: {towersErr}`)
+end
 Gates.setup(map.gateViews)
 Economy.setPads(Gates.pads())
 remotes.Parent = ReplicatedStorage
@@ -107,17 +112,55 @@ Enemies.onLeak = function(e)
 		BaseHit:FireAllClients(map.shrine.Position, dmg)
 	end
 end
+-- Shots: one batch per 1/shotsPerSecond s; past maxShots in a batch the throw is not drawn.
+local shotBatch = {}
 Towers.onShot = function(from, target, element)
-	Shot:FireAllClients(from, target, element)
+	if #shotBatch < Config.FX_BATCH.maxShots then
+		table.insert(shotBatch, { from, target, element })
+	end
 end
+task.spawn(function()
+	while true do
+		task.wait(1 / Config.FX_BATCH.shotsPerSecond)
+		if #shotBatch > 0 then
+			local batch = shotBatch
+			shotBatch = {}
+			Shot:FireAllClients(batch)
+		end
+	end
+end)
 Towers.onPlaced = function(pos)
 	Placed:FireAllClients(pos)
 end
+-- Pad payments: chunks add up per player and pad, sent a few times a second.
+local payBatch = {} -- [player] = { pos, coins }
 Economy.onPay = function(p, to)
 	if p:IsA("Player") then -- bots have no character to throw from
-		Pay:FireAllClients(p, to)
+		local b = payBatch[p]
+		if b and b[1] == to then
+			b[2] += 1
+		else
+			payBatch[p] = { to, 1 }
+		end
 	end
 end
+task.spawn(function()
+	while true do
+		task.wait(1 / Config.FX_BATCH.payPerSecond)
+		if next(payBatch) then
+			local out = {}
+			for p, b in payBatch do
+				if p.Parent then
+					table.insert(out, { p, b[1], b[2] })
+				end
+			end
+			table.clear(payBatch)
+			if #out > 0 then
+				Pay:FireAllClients(out)
+			end
+		end
+	end
+end)
 Waves.onBonus = function(w, paid)
 	for who, n in paid do
 		toastTo(who, "reward", `Wave {w} cleared  +{n}`)
@@ -238,8 +281,7 @@ Votes.onPass = function(kind)
 	elseif kind == "Skip" then
 		-- Early call: only when called during a wave with oni alive. 1 coin per full second left, capped.
 		if Waves.state() == "Wave" and Enemies.count() > 0 then
-			local left = math.floor(Waves.timeLeft() or 0)
-			local amount = math.min(Config.EARLY_CALL.max, left * Config.EARLY_CALL.perSecond)
+			local amount = EarlyCall.gross(Waves.timeLeft() or 0)
 			if amount > 0 then
 				local paid = Economy.award("bonus", amount)
 				for who, n in paid do
@@ -254,8 +296,8 @@ Votes.onPass = function(kind)
 end
 
 Roster.onAdded = function(e)
-	Economy.setup(e)
-	e:SetAttribute("UnitCount", 0)
+	Economy.setup(e) -- a rejoin in the same match gets its bank back
+	Towers.rebind(e) -- and its units and caps
 	e:SetAttribute("Forged", 0)
 	Waves.applyTeam()
 	Votes.recount()
@@ -266,6 +308,7 @@ Roster.onRemoved = function(e)
 		toastAll("team", `{Roster.name(e)} left. Their ninjas stay`)
 	end
 	Economy.forget(e)
+	Guard.forget(e)
 	Waves.applyTeam()
 	Votes.recount()
 end

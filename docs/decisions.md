@@ -155,3 +155,11 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | M7-28 | All reward bonuses add. None multiply | Auto | `design/m7-spec.md`: no runaway stacking |
 | 2026-12-11 | M7-29 | Schema stays at version 1. New fields: `quests.daily.rerolls`, `bonus`, `shop.spent`, `social.referrals`, `progress.weekly`, `progress.lb`, `ledger.mail`, `ledger.oath` | Auto | `design/m7-spec.md`: rule 2 [R4 6.6] |
 | 2026-12-11 | M7-30 | The draft unlock lines and upgrade names in `ui-system.md` 4.10 and the cards in 4.11 are replaced by this spec's tables | Auto | `design/m7-spec.md`: A8 |
+| 2026-12-11 | A21 | Match roster capped at `Config.MAX_TEAM` = 4 on the server; a 5th player is kicked with "This match is full". The place's MaxPlayers is an owner setting (Game Settings), listed in `waiting-on-you.md` | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A22 | Bank, unit ownership and caps are keyed by UserId for the life of a match. A rejoin gets its old bank and units back; Replay drops kept banks | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A23 | A failed rig build is retried twice and logged; a missing oni template falls back to the same type in another element. A failed oni spawn is logged and dropped so the wave can still end | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A24 | Shots go out in batches 20 times a second, at most 20 drawn per batch; pad payments 8 times a second with the chunk count (up to 3 coins drawn). Client arcs share one RenderStepped and pooled parts | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A25 | After level 5 the fortify pad takes coins only while the gate is below full HP | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A26 | A sell, upgrade or target on a unit id the server issued but no longer has returns GONE_TOWER (info), not UNKNOWN_TOWER (forged). Refusal log lines are deduplicated per player, remote and code to one a second | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A27 | The early call amount is one shared rule (`src/shared/EarlyCall.luau`) for the server and the vote card; the card shows the co-op share | Auto | `reviews/m2-review.md` |
+| 2026-12-11 | A28 | Shrine and portal footprints are no-build circles (`MapData.noBuild`, code BLOCKED) | Auto | `reviews/m2-review.md` |

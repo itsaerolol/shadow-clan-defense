@@ -97,6 +97,10 @@ function Gates.setup(views)
 		g.fortify.onComplete = function(_pad, by)
 			Gates.fortify(g, by)
 		end
+		-- After the last level the pad only repairs: a full gate has nothing to buy.
+		g.fortify.skip = function()
+			return g.level >= LEVELS and g.hp >= g.max
+		end
 		g.rebuild.onComplete = function(_pad, by)
 			Gates.rebuildDone(g, by)
 		end

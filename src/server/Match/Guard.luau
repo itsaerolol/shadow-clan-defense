@@ -32,6 +32,9 @@ Guard.TEXT = {
 	ON_PATH = "Can't place on the path",
 	ON_PAD = "Can't place on a pad",
 	TOO_CLOSE = "Too close to another unit",
+	BLOCKED = "Can't place there",
+	GONE_TOWER = "That unit is gone",
+	NO_TEMPLATE = "This ninja is not ready yet",
 	UNIT_CAP = "Unit limit reached",
 	TOTAL_CAP = "Team limit reached",
 	NO_COINS = "Short on coins",
@@ -49,7 +52,7 @@ end
 
 local LOG_MAX = 200
 local buckets = {} -- [entry] = { tokens, at }
-local lastRateLog = {} -- [entry] = time of the last logged RATE
+local lastLog = {} -- [entry] = { [remote .. code] = time of the last logged line }
 
 local function now(): number
 	return os.clock()
@@ -61,12 +64,20 @@ local function record(entry: Instance, remote: string, code: string, detail: str
 	if forged then
 		entry:SetAttribute("Forged", (entry:GetAttribute("Forged") or 0) + 1)
 	end
-	if code == "RATE" then
-		local last = lastRateLog[entry]
-		if last and now() - last < 1 then
-			return
-		end
-		lastRateLog[entry] = now()
+	-- Output gets one line per player, remote and code each second (RATE is also kept out
+	-- of the log past that). Guard.counts and Guard.log still see every other refusal.
+	local seen = lastLog[entry]
+	if not seen then
+		seen = {}
+		lastLog[entry] = seen
+	end
+	local key = remote .. code
+	local quiet = seen[key] ~= nil and now() - seen[key] < 1
+	if quiet and code == "RATE" then
+		return
+	end
+	if not quiet then
+		seen[key] = now()
 	end
 	local t = math.floor(workspace.DistributedGameTime * 10 + 0.5) / 10
 	local uid = Roster.userId(entry)
@@ -74,6 +85,9 @@ local function record(entry: Instance, remote: string, code: string, detail: str
 	table.insert(Guard.log, item)
 	if #Guard.log > LOG_MAX then
 		table.remove(Guard.log, 1)
+	end
+	if quiet then
+		return
 	end
 	local line = `[refuse] {item.level} t={t} user={uid} remote={remote} code={code} detail={item.detail}`
 	if forged then
@@ -98,6 +112,12 @@ local function rateOk(entry: Instance): boolean
 	end
 	b.tokens -= 1
 	return true
+end
+
+-- The entry left: drop its rate bucket and log times.
+function Guard.forget(entry: Instance)
+	buckets[entry] = nil
+	lastLog[entry] = nil
 end
 
 -- Debug.call refills before each call so scripted tests do not trip the limit.

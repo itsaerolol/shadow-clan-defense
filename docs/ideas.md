@@ -96,3 +96,7 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-11 | "Clan stores" lobby prop that shows the server's lit boosts (a social nudge without a pop-up) | M7 spec | new |
 | 2026-12-11 | Board of friends' Honor on the lobby wall as a world object (Ranks without opening a panel) | M7 spec | new |
 | 2026-12-11 | Catch-up XP: +25% clan XP under level 10 when a teammate is over level 20 (closes the level gap between friends faster) | M7 spec | new |
+| 2026-12-11 | Main.server.luau still holds rules (boss bar attributes, early call payout, Studio hooks); move them to Waves, Votes and Debug so Main only wires (review L8) | M2 review | new |
+| 2026-12-11 | Publish BossWarnAt / BossWarnId as workspace attributes so late joiners see the boss banner and a Replay cancels it (review L8) | M2 review | new |
+| 2026-12-11 | Cache each oni's world position once per frame and give idle towers a 0.1 s re-scan timer (review L9; measure with `stress` first) | M2 review | new |
+| 2026-12-11 | Move the Studio spawn hook's boss base HP (1600) and name ("Gan") into Oni data (review L7) | M2 review | new |
