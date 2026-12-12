@@ -539,7 +539,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 				mc.card.Size = UDim2.fromOffset(276, 96)
 				mc.block.Size, mc.block.Position = UDim2.fromOffset(96, 80), UDim2.fromOffset(8, 8)
 				mc.name.Size, mc.name.Position, mc.name.TextSize = UDim2.fromOffset(160, 28), UDim2.fromOffset(112, 16), 20
-				mc.waves.Size, mc.waves.Position = UDim2.fromOffset(160, 18), UDim2.fromOffset(112, 52)
+				mc.waves.Size, mc.waves.Position = UDim2.fromOffset(160, 36), UDim2.fromOffset(112, 48) -- two lines: the lock rule wraps
 			end
 		end
 		-- Compact seals 70 wide so NIGHTFALL fits at 13 du (R8 found it clipped at 64).

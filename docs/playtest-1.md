@@ -1,5 +1,7 @@
 # Owner playtest 1 (2026-12-12)
 
+**Warning: this playtest ran with broken gates.** `places/dev.rbxlx` still held 22 old pre-restructure scripts and folders next to the current ones. The old `Server.Main` called `Gates.setup` without map data, which empties the gate list, so no gate stopped any oni (G8). G3, G10 and G11 (too hard) were judged without working gates, and G2 and G5 with old client scripts also running. The tester parked the old scripts in `ServerStorage.StaleScripts` and saved the place. Rebalance against working gates.
+
 The owner's first play of the game, in Studio, map 1. Gripes in the owner's words, then what it means for the build. These feed the v1 grill and the build plan.
 
 | # | Gripe | Means |

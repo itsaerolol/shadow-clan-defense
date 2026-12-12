@@ -801,22 +801,27 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 | M4 reward checks | m4rewards and m4match R14 pass in the suite |
 | Suite | 325 of 325 (after the A154 check fixes) |
 
-## Oni readability (playtest G2, G5, G6), checks for the tester
+### G8 gates stop the oni, 2026-12-12
 
-Not run yet: the builder has no Studio. `rojo build` passes for the three projects. No Luau type check was run.
+| Check | Result |
+|---|---|
+| Cause | 20 stale pre-restructure scripts in the saved place; old `Server.Main` errored in `Gates.setup` (`Gates:66`) after clearing the gate list |
+| Repro | `Server.Main` put back for one run: map 1 loaded 0 of 2 gates on all 3 difficulties (`m6gates` FAIL, both lines) |
+| `m6gates/G8 stale scripts` | PASS after parking: only the Rojo tree runs |
+| `m6gates/G8 stops` | PASS: 3 maps x 3 difficulties; boss, dozan, gaki, kakeri, kanabo stopped at every standing gate on every lane and took hp off it |
+| Suite | 329 of 329 on the cleaned place |
 
-Client bridges (`D = game.Players.LocalPlayer.PlayerScripts.Client.Dev.DevClient`, match scene). Server `DevChecks`: `scene Match`, then `stress 60 28 40 off 3`.
+### Owed captures, short round at 2282 x 994, 2026-12-12
 
-| Id | Run | Pass |
+Captures arrive downscaled to 1074 x 514. In `art/m6/owed/`:
+
+| Capture | File | Seen |
 |---|---|---|
-| R1 spawn | `D:Invoke("oniWatch", 20)` right after `stress` starts | `pass` true: each new oni has a bar two frames after it appears and an outline within 0.5 s; `added` about 60 |
-| R2 match | `D:Invoke("oniBars")` with the pile up (20 s in) | `pass` true: `bars` = `oni`, `outlines` = `wantOutlines`, `bad` empty, `hiddenOnScreen` 0, all four in `elements` |
-| R3 perf | `D:Invoke("oniPerf", 3)` about 20 s into the same stress (yields about 20 s) | `pass` true: full scene at most 900 draw calls and 500k triangles with 45 or more oni. Note `noOutlines`, `noBars` and `neither` here, and `ui2d` |
-| R4 Mission | lobby scene: `DevMission:Invoke("foes")` | `pass` true for all three maps |
-| R5 sizes | `DevMission:Invoke("pixels", "667x375")` and `"1280x720"`; `DevMission:Invoke("press", "enemies")` then `D:Invoke("audit")` on each map, `press enemies` again | nothing under 44 px; no `clipped`, `tinyText` or `overlap` in the list |
+| L16 lobby HUD | `l16-lobby-hud.jpg` | the three Mission Gate billboards overlap each other |
+| V2 Ninjas, new profile | `v2-ninjas-new.jpg` | 4 owned, locked silhouettes, slot 5 empty, COVERS lit, 4 / 16 |
+| U7 Mission, desktop | `u7-mission-solo.jpg` | the lock rule was cut after one line; fixed (two lines) |
+| V5 Recruit, new profile | `v5-recruit-new.jpg` | RARE OR BETTER, 0 / 10, CALL 5 disabled with the reason |
+| V7 ODDS | `v7-odds.jpg` | total 100.00% |
+| V12 match hotbar | `v12-match-hotbar.jpg` | 4 cards and an empty slot. The level number looks hidden under the key cap |
 
-Captures to take:
-- A 60-oni pile from the evaluation camera (bars, discs, outlines).
-- A close view of one oni of each element side by side (`debug spawn`), outline and disc readable.
-- The Mission screen with the enemy list open at 667 x 375 and at desktop size, Ember Pass (the longest list: 5 types, 4 bosses) and Crow Pine Pass.
-- The Mission banner closed, at 667 x 375 on Nightfall (two omen seals next to the ENEMIES button).
+R7 / A84 and R8 were settled earlier (A148, A149). **Still owed:** V1, V3, V4, V6, V8 to V11, V13 close up, X1, T2, T14, T19 and T20 by real taps, R16.

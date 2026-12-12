@@ -2,7 +2,7 @@
 -- Applied on the server at load by MapArt.applyLighting. Values are S: tune with gap.py.
 local C = Color3.fromRGB
 
-return {
+local rows = {
 	map1 = {
 		lighting = {
 			ClockTime = 14.5,
@@ -36,3 +36,24 @@ return {
 		sunRays = { Intensity = 0.04, Spread = 0.6 },
 	},
 }
+
+-- A row that starts from map 1's and changes only the named values.
+local function from(baseName: string, over: { [string]: { [string]: any } })
+	local out = {}
+	for group, values in rows[baseName] do
+		out[group] = table.clone(values)
+		for k, v in over[group] or {} do
+			out[group][k] = v
+		end
+	end
+	return out
+end
+
+-- Bamboo Marsh (m6-spec 4.3, art-direction 2.5): morning, cool teal ambient, wet haze.
+rows.bamboo_marsh = from("map1", {
+	lighting = { ClockTime = 10.5, OutdoorAmbient = C(132, 160, 168) },
+	atmosphere = { Color = C(196, 226, 224), Density = 0.32 },
+	colorCorrection = { TintColor = C(244, 255, 250) },
+})
+
+return rows
