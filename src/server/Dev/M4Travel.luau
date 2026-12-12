@@ -261,13 +261,13 @@ function checks.travel()
 
 	-- T7 not a member, T8 three bad tickets: each refused and logged forged.
 	local function forged(ticket: any): (boolean, string)
-		local n0 = #Guard.log
+		local n0 = Guard.logged
 		Services.JoinData.forgeNext(ticket)
 		go()
 		task.wait(0.2)
 		waitIn(p, "Lobby")
 		local f = lastForged()
-		return scene(p) == "Lobby" and #Guard.log > n0 and f ~= nil, (Arrival.refused[#Arrival.refused] or {}).why or "?"
+		return scene(p) == "Lobby" and Guard.logged > n0 and f ~= nil, (Arrival.refused[#Arrival.refused] or {}).why or "?"
 	end
 	local function ticket(over: any): any
 		local tk = { v = 1, id = HttpService:GenerateGUID(false), party = "", map = Maps.first, diff = "normal", leader = uid, members = { uid } }
@@ -286,11 +286,11 @@ function checks.travel()
 	-- T9 a locked difficulty in the ticket: played on the best the leader has.
 	fresh(p)
 	Services.JoinData.forgeNext(ticket({ diff = "nightfall" }))
-	local n9 = #Guard.log
+	local n9 = Guard.logged
 	go()
 	waitIn(p, "Match")
 	local f9 = lastForged()
-	table.insert(out, line(scene(p) == "Match" and workspace:GetAttribute("Difficulty") == "normal" and #Guard.log > n9 and f9 ~= nil,
+	table.insert(out, line(scene(p) == "Match" and workspace:GetAttribute("Difficulty") == "normal" and Guard.logged > n9 and f9 ~= nil,
 		"travel/T9 locked difficulty", `scene {scene(p)}, difficulty {workspace:GetAttribute("Difficulty")}, forged {f9 and f9.detail}`))
 	home()
 

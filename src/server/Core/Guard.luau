@@ -102,6 +102,7 @@ Guard.ready = function(_entry: Instance): boolean
 end
 
 Guard.log = {} -- last 200: { level, t, userId, remote, code, detail }
+Guard.logged = 0 -- every entry ever logged; checks count growth on this, the log is capped
 Guard.counts = {} -- [code] = n, for this match
 Guard.state = function(): string
 	return workspace:GetAttribute("MatchState") or ""
@@ -140,6 +141,7 @@ local function record(entry: Instance, remote: string, code: string, detail: str
 	local uid = Roster.userId(entry)
 	local item = { level = if forged then "forged" else "info", t = t, userId = uid, remote = remote, code = code, detail = detail or "" }
 	table.insert(Guard.log, item)
+	Guard.logged += 1
 	if #Guard.log > LOG_MAX then
 		table.remove(Guard.log, 1)
 	end

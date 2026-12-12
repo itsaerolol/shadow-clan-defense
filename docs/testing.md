@@ -508,7 +508,9 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 | R6 pity property | **pass**, `m5review/R6`: 2,000 seeded players x 200 calls, singles and fives mixed (403,354 calls). Longest run without Epic or better 9, without Legendary 49, counters never out of range |
 | R10 rally on burn (L4), L5 | **pass**, `m5review`: Okibi beside Noroshi (rally 1.10) hits 11 and burns 7 a tick (6 alone, U1). `Damage` attribute 43 equals the record, 21 of it burn |
 | L6, L7 | **pass**: `m5data/C1` checks every chain unit names `chainFalloff`; `m5odds/Q2` sums every table to 100.00 with each row within 0.01 and equal odds at most 0.01 apart (8 rows, all thirds, A138) |
-| R7, R8 | **owed**: need a real viewport (A137; ideas.md has an R8 layout mode) |
+| R7 | **owed: render numbers.** `stress` takes a 6th argument, a unit list, fielded through `devPlace` at tier 4 within each player's caps. Checked: `stress 60 28 40 off 3 okibi,sazanami` fields Okibi 16 and Sazanami 12; `... hinowa,noroshi,yunagi,mizore,tsumuji` fields Hinowa, Noroshi, Yunagi 4 each, Mizore and Tsumuji 8 each; the default stays 7 of each Common. Run `scene Match` first. The viewport read 666 x 353 for one Play session (a capture worked, `Stats` 27 draw calls and 33k triangles at rest), then 1 x 1 again before the stress run. Measure all three with the evaluation camera when the window is visible (A84, A137) |
+| R8 | **owed**: needs a real viewport (ideas.md has a layout mode idea) |
+| Suite fix found here | `party/L15` and `travel/T7`, `T8`, `T9` counted `#Guard.log` growth, which reads 0 once the 200-entry log is full (refusal-heavy runs before the suite fill it). They now count `Guard.logged`, a running total. Two full suites back to back: 298 of 298 both times, Output clean |
 | R9 | `m5balance5` reads 5 live runs; seeded runs are in ideas.md |
 
 ### 2026-12-12, M5 review M2: balance call 2.1 applied (`design/m5-balance-call.md`)
@@ -527,6 +529,7 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 - **B4 5 of 5**: every run Won with the shrine at 20.
 - **B5 pass** by M5B-8: Homura reached a gate in 5 of 5 Hinowa-led runs; mean kill Kaen-led 25.4 s, Hinowa-led 26.7 s.
 - Steps: Hinowa 13 of 14 and Rare 20 of 21 every run. Income runs out one step short, as M5B-11 says.
+- Then on the final code (after the lows): full `m5balance` 5 of 5 (ref Won, B3 Won with no break, B5 one run, B4 Won 20/20, B6 Hard Won), `m5solo` 12 of 12, suite 298 of 298.
 
 ### 2026-12-12, M5 review M3: Epic and Legendary rigs against the triangle cap (static)
 

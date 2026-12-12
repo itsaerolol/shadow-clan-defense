@@ -1644,7 +1644,8 @@ end
 -- stress oni units seconds [damage] [rigs]: damage "on" lets the units kill oni (normal hp, so
 -- death effects run all through); rigs (default 3) are extra player-like R15 rigs with their
 -- accessories beside the hero, so the scene holds 4 player characters (m3 review H1).
-function api.stress(oni: number?, units: number?, seconds: number?, damage: string?, rigs: number?)
+-- kit: comma list of unit ids to field in turn (default the four Commons; M5 review R7).
+function api.stress(oni: number?, units: number?, seconds: number?, damage: string?, rigs: number?, kit: string?)
 	if stressJob.running then
 		return "already running"
 	end
@@ -1667,22 +1668,54 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 				e:SetAttribute("Coins", 100000)
 			end
 			-- Place before the match so caps follow the team of 4.
-			local ids = { "kaen", "soyo", "iwao", "shizuku" }
+			local ids = if kit then string.split(kit, ",") else { "kaen", "soyo", "iwao", "shizuku" }
 			local placed = 0
 			local near = Gates.list[1].data.pos
-			for _, spot in spots(near) do
-				if placed >= units then
-					break
+			if kit then
+				-- Stress bots field only the default hotbar, so a kit goes in through devPlace at
+				-- tier 4. Each owner fields up to units / owners, round robin over the kit, within
+				-- each unit's per player cap (M5 review R7).
+				local queue = {}
+				local per = math.ceil(units / #owners)
+				for oi, owner in owners do
+					local count, n = {}, 0
+					local progress = true
+					while n < per and progress do
+						progress = false
+						for _, kind in ids do
+							local u = Units.get(kind)
+							if n < per and u and (count[kind] or 0) < u.cap then
+								count[kind] = (count[kind] or 0) + 1
+								n += 1
+								progress = true
+								table.insert(queue, { owner = if owner:IsA("Player") then (owner :: Player).UserId else -oi, kind = kind })
+							end
+						end
+					end
 				end
-				-- Each owner gets one of each unit in turn, so no per-unit cap is hit.
-				local owner = owners[(placed % #owners) + 1]
-				local kind = ids[((placed + placed // #owners) % #ids) + 1]
-				local ok2 = Debug.call(owner, "PlaceUnit", kind, spot, 0)
-				if ok2 then
+				for _, spot in spots(near) do
+					local q = queue[placed + 1]
+					if not q or placed >= units then
+						break
+					end
+					Towers.devPlace(q.owner, q.kind, spot, 4)
 					placed += 1
-					local t = newest()
-					for _ = 1, 3 do
-						Debug.call(owner, "UpgradeUnit", t.id)
+				end
+			else
+				for _, spot in spots(near) do
+					if placed >= units then
+						break
+					end
+					-- Each owner gets one of each unit in turn, so no per-unit cap is hit.
+					local owner = owners[(placed % #owners) + 1]
+					local kind = ids[((placed + placed // #owners) % #ids) + 1]
+					local ok2 = Debug.call(owner, "PlaceUnit", kind, spot, 0)
+					if ok2 then
+						placed += 1
+						local t = newest()
+						for _ = 1, 3 do
+							Debug.call(owner, "UpgradeUnit", t.id)
+						end
 					end
 				end
 			end
@@ -1720,7 +1753,11 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 				task.wait(0.25)
 			end
 			local hb = done()
-			stressJob.text = HttpService:JSONEncode({ units = placed, oniSpawned = spawned, maxAlive = maxAlive, heartbeatMs = hb, seconds = seconds, kills = (workspace:GetAttribute("Kills") or 0) - kills0, rigs = #rigModels, lethal = lethal })
+			local fielded = {}
+			for _, t in Towers.list do
+				fielded[t.unit.id] = (fielded[t.unit.id] or 0) + 1
+			end
+			stressJob.text = HttpService:JSONEncode({ units = placed, fielded = fielded, oniSpawned = spawned, maxAlive = maxAlive, heartbeatMs = hb, seconds = seconds, kills = (workspace:GetAttribute("Kills") or 0) - kills0, rigs = #rigModels, lethal = lethal })
 		end)
 		Debug.noDamage = false
 		for _, m in rigModels do

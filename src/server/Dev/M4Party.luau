@@ -327,7 +327,7 @@ function checks.party()
 	api.bot("leave", "Gus")
 	Party.cooldown[p.UserId] = nil
 	call(p, "PartyCreate")
-	local before = #Guard.log
+	local before = Guard.logged
 	local codes = {}
 	for _, t in {
 		{ "PartyReady", "yes" },
@@ -340,7 +340,7 @@ function checks.party()
 		local _, c = call(p, table.unpack(t))
 		table.insert(codes, c)
 	end
-	local logged = #Guard.log - before
+	local logged = Guard.logged - before
 	local want = { "BAD_ARGS", "BAD_MAP", "BAD_ARGS", "NO_INVITE", "BAD_TARGET", "BAD_ARGS" }
 	local match = true
 	for i, c in want do
