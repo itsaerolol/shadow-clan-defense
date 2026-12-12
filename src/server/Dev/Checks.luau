@@ -985,6 +985,7 @@ end
 -- live templates. V8: every catalog id is 0 until the owner approves the shortlist (A4).
 function checks.looks()
 	local Looks = require(ReplicatedStorage.Shared.Looks)
+	local Rarity = require(ReplicatedStorage.Shared.Rarity)
 	local out = {}
 	local worst, over = 0, {}
 	local count = 0
@@ -993,7 +994,10 @@ function checks.looks()
 			local n = m:GetAttribute("Pieces")
 			if typeof(n) == "number" then
 				count += 1
-				local cap = if string.find(m.Name, "^boss") then 24 else 14
+				-- M5-17: Epic and Legendary looks may add 9 and 12 pieces past the 14 rule.
+				local unit = Units.get(m.Name)
+				local extra = if unit and (unit.rarity == "Epic" or unit.rarity == "Legendary") then Rarity.PIECES[unit.rarity] else 0
+				local cap = if string.find(m.Name, "^boss") then 24 else 14 + extra
 				if n > cap then
 					table.insert(over, `{m.Name} {n}/{cap}`)
 				end
@@ -1003,7 +1007,7 @@ function checks.looks()
 	end
 	scan(ReplicatedStorage:FindFirstChild("UnitTemplates"))
 	scan(ServerStorage:FindFirstChild("OniTemplates"))
-	table.insert(out, line(count == 20 and #over == 0, "looks/V10 piece budget", `{count} templates, most {worst}, over: {table.concat(over, ", ")}`))
+	table.insert(out, line(count == #Units.list + 16 and #over == 0, "looks/V10 piece budget", `{count} templates, most {worst}, over: {table.concat(over, ", ")}`))
 	local ids = 0
 	local all = { Looks.hero() }
 	for _, el in { "Fire", "Wind", "Earth", "Water" } do
@@ -1910,7 +1914,7 @@ function Checks.attach(context)
 	end
 	ctx = context
 	for _, m in script.Parent:GetChildren() do
-		if m:IsA("ModuleScript") and string.sub(m.Name, 1, 2) == "M4" then
+		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5") then
 			local ok, mod = pcall(require, m)
 			if ok then
 				Checks.extend(mod)

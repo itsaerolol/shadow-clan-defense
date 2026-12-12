@@ -35,7 +35,11 @@ return {
 	GATE_STOP = { distance = 2.5, rowDepth = 2.5, perRow = 3, rows = 4 },
 	SIDE_OFFSET = 2, -- oni walk -2..+2 studs across the lane (visual only)
 	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together
-	BOSS = { slowFactor = 0.5 },
+	BOSS = { slowFactor = 0.5, stunFactor = 0.25 }, -- bosses take half a slow, a quarter of a stun
+	-- M5 traits (m5-spec 3.3)
+	CHAIN_RANGE = 8, -- studs from the oni just hit to the next jump
+	STUN_IMMUNE = 3.0, -- seconds an oni cannot be stunned after a stun ends
+	BURN_TICK = 0.5, -- a burn deals burn x tick every tick
 	HITS_PER_SECOND = 10, -- Hits batches sent to clients
 	-- Shot and Pay effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one
 	-- batch are dropped (visual only). Pay: one batch per 1/payPerSecond s with coins per player.

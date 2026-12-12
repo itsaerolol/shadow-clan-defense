@@ -42,7 +42,7 @@ function Towers.setup(towerFolder: Instance, groundY: number)
 	templates = Instance.new("Folder")
 	templates.Name = "UnitTemplates"
 	for _, u in Units.list do
-		local model = Rig.trySpawn(LOOKS[u.id], Vector3.zero, 0, templates, { label = false, still = true })
+		local model = Rig.trySpawn(LOOKS[u.id] or Looks.ninja(u.name, u.element), Vector3.zero, 0, templates, { label = false, still = true })
 		if not model then
 			warn(`[towers] no template for {u.id}; it cannot be placed this server`)
 			continue
