@@ -186,6 +186,47 @@ function checks.m5data()
 	end
 	table.insert(out, line(#lim == 0, "m5data/C4 field limits", if #lim == 0 then "Legendary 1, Epic 2 (Rally 1), Rare 3 or 4, M2's four unchanged" else table.concat(lim, ", ")))
 
+	-- C5 looks: a Look for all 16, every `on` is a body part or an earlier piece, inside the 4.1
+	-- budget (kit and trim add at most 6 / 6 / 9 / 12; Commons and Rares stay at 14), no Neon.
+	local UnitLooks = require(Shared.UnitLooks)
+	local Looks = require(Shared.Looks)
+	local BODY = {}
+	for _, n in { "Head", "UpperTorso", "LowerTorso", "HumanoidRootPart" } do
+		BODY[n] = true
+	end
+	for _, side in { "Left", "Right" } do
+		for _, part in { "UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot" } do
+			BODY[side .. part] = true
+		end
+	end
+	local lookBad, counts = {}, {}
+	for _, u in Units.list do
+		local ok, l = pcall(UnitLooks.get, u.id)
+		if not ok or type(l) ~= "table" then
+			table.insert(lookBad, `{u.id} no look`)
+			continue
+		end
+		local seen = {}
+		for _, piece in l.pieces do
+			if not BODY[piece.on] and not seen[piece.on] then
+				table.insert(lookBad, `{u.id}.{piece.name} on {piece.on}`)
+			end
+			if piece.mat == "Neon" then
+				table.insert(lookBad, `{u.id}.{piece.name} Neon`)
+			end
+			seen[piece.name] = true
+		end
+		local built = #Looks.built(l)
+		local base = #Looks.built(Looks.ninja(u.name, u.element)) - #Looks.WEAPON_NAMES[u.element]
+		local added = built - base
+		local cap = if u.rarity == "Common" or u.rarity == "Rare" then 14 else 14 + Rarity.PIECES[u.rarity]
+		if built > cap or (u.rarity ~= "Common" and added > Rarity.PIECES[u.rarity]) then
+			table.insert(lookBad, `{u.id} {built} pieces (adds {added})`)
+		end
+		table.insert(counts, `{u.id} {built}`)
+	end
+	table.insert(out, line(#lookBad == 0, "m5data/C5 looks", if #lookBad == 0 then table.concat(counts, ", ") else table.concat(lookBad, "; ")))
+
 	-- C6 strings
 	local missing = {}
 	local function need(key: string)

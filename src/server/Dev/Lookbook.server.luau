@@ -9,19 +9,18 @@ if not Build.LOOKBOOK then
 end
 
 local Looks = require(ReplicatedStorage.Shared.Looks)
+local Units = require(ReplicatedStorage.Shared.Units)
+local UnitLooks = require(ReplicatedStorage.Shared.UnitLooks)
 local Rig = require(script.Parent.Parent.Core.Rig)
 
-local lineup = {
-	Looks.hero(),
-	Looks.ninja("Fire", "Fire"),
-	Looks.ninja("Wind", "Wind"),
-	Looks.ninja("Earth", "Earth"),
-	Looks.ninja("Water", "Water"),
-	Looks.oni("gaki", "Grunt", "Fire"),
-	Looks.oni("kakeri", "Runner", "Wind"),
-	Looks.oni("dozan", "Brute", "Water"),
-	Looks.oni("boss", "Boss", "Earth"),
-}
+-- The hero, all 16 ninjas in collection order (m5-spec 13.8 V1), then the oni.
+local lineup = { Looks.hero() }
+for _, u in Units.list do
+	table.insert(lineup, UnitLooks.get(u.id))
+end
+for _, o in { { "gaki", "Grunt", "Fire" }, { "kakeri", "Runner", "Wind" }, { "dozan", "Brute", "Water" }, { "boss", "Boss", "Earth" } } do
+	table.insert(lineup, Looks.oni(o[1], o[2], o[3]))
+end
 
 local folder = Instance.new("Folder")
 folder.Name = "Lookbook"

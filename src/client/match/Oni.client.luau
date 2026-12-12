@@ -33,7 +33,7 @@ local function attach(model: Model)
 	gui.AlwaysOnTop = false
 	gui.Adornee = head
 	gui.Enabled = false -- the budget tick below turns it on if it is among the nearest (L8)
-	Ui.billboardScale(gui, disc + 4 + w + 16, disc)
+	Ui.billboardScale(gui, disc + 4 + w + 4 * 14 + 4, disc)
 	Ui.elementDisc(gui, model:GetAttribute("Element") or "Fire", disc)
 	local track = Ui.new("Frame", {
 		Name = "Track",
@@ -49,11 +49,19 @@ local function attach(model: Model)
 	local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Parent = track })
 	Ui.corner(fill, 4)
 	Ui.gradient(fill, T.health.oni[1], T.health.oni[2])
-	local slow = Ui.mark(gui, "Slow", 12, T.element.Water.bright, {
-		Position = UDim2.new(0, disc + 4 + w + 3, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		Visible = false,
-	})
+	-- Status marks after the bar, visible ones packed left (m5-spec 9.5): Slow, Burn, Stun, Soak.
+	local row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(4 * 14, 12), Position = UDim2.new(0, disc + 4 + w + 3, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = gui })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
+	local STATUS = {
+		{ attr = "Slowed", mark = "Slow", color = T.element.Water.bright },
+		{ attr = "Burning", mark = "Burn", color = T.element.Fire.bright },
+		{ attr = "Stunned", mark = "Stun", color = T.element.Earth.bright },
+		{ attr = "Soaked", mark = "Soak", color = T.element.Water.bright },
+	}
+	local marks = {}
+	for i, s in STATUS do
+		marks[s.attr] = Ui.mark(row, s.mark, 12, s.color, { LayoutOrder = i, Visible = false })
+	end
 	gui.Parent = model
 	local bar: Bar = { gui = gui, head = head, boss = model:GetAttribute("Type") == "boss", dead = false, d = 0 }
 	table.insert(bars, bar)
@@ -68,7 +76,9 @@ local function attach(model: Model)
 			track.Visible = true
 		end
 		TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1) }):Play()
-		slow.Visible = model:GetAttribute("Slowed") == true
+		for name, m in marks do
+			m.Visible = model:GetAttribute(name) == true
+		end
 	end
 	model:GetAttributeChangedSignal("Hp"):Connect(refresh)
 	-- A dead oni stays a moment for its death effect (Dying); its bar goes at once.
@@ -76,7 +86,9 @@ local function attach(model: Model)
 		bar.dead = true
 		gui.Enabled = false
 	end)
-	model:GetAttributeChangedSignal("Slowed"):Connect(refresh)
+	for _, name in { "Slowed", "Burning", "Stunned", "Soaked" } do
+		model:GetAttributeChangedSignal(name):Connect(refresh)
+	end
 	refresh()
 end
 

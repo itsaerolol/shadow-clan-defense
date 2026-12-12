@@ -177,6 +177,45 @@ local WEAPONS: { [string]: { Piece } } = {
 	},
 }
 
+-- The base weapon pieces of each element ninja: a unit kit removes them (m5-spec 4.1).
+Looks.WEAPON_NAMES = {} :: { [string]: { string } }
+for element, list in WEAPONS do
+	local names = {}
+	for _, piece in list do
+		table.insert(names, piece.name)
+	end
+	Looks.WEAPON_NAMES[element] = names
+end
+
+-- Rarity trim (m5-spec 4.1). Returns pieces to remove and pieces to add. Bracers replace the
+-- cloth wraps (no extra pieces); a Rare also drops one headband tail so it stays at 14 Parts
+-- with its kit (A123). Epic adds a short mantle; Legendary gold bracers, a long mantle, two
+-- brow crests and a gold knot.
+function Looks.rarityTrim(rarity: string, accent: Color3): ({ string }, { Piece })
+	if rarity == "Common" then
+		return {}, {}
+	end
+	local dark = accent:Lerp(Color3.new(0, 0, 0), 0.35)
+	local gold = rarity == "Legendary"
+	local metal = if gold then GOLD else STEEL
+	local remove = { "WrapL", "WrapR" }
+	local add: { Piece } = {
+		{ name = "BracerL", on = "LeftLowerArm", fit = true, size = V(1.12, 0.42, 1.12), at = CFrame.new(0, -0.26, 0), color = metal, mat = "Metal" },
+		{ name = "BracerR", on = "RightLowerArm", fit = true, size = V(1.12, 0.42, 1.12), at = CFrame.new(0, -0.26, 0), color = metal, mat = "Metal" },
+	}
+	if rarity == "Rare" then
+		table.insert(remove, "BandTailR")
+	elseif rarity == "Epic" then
+		table.insert(add, { name = "Mantle", on = "UpperTorso", size = V(1.7, 1.3, 0.08), at = CFrame.new(0, -0.15, 0.56), color = dark, mat = "Fabric", sway = 4 })
+	else
+		table.insert(add, { name = "Mantle", on = "UpperTorso", size = V(1.8, 2.6, 0.08), at = CFrame.new(0, -0.55, 0.56), color = dark, mat = "Fabric", sway = 4 })
+		table.insert(add, { name = "CrestL", on = "Head", size = V(0.1, 0.55, 0.1), at = CFrame.new(-0.28, 0.62, -0.42) * A(0, 0, rad(22)), color = GOLD, mat = "Metal" })
+		table.insert(add, { name = "CrestR", on = "Head", size = V(0.1, 0.55, 0.1), at = CFrame.new(0.28, 0.62, -0.42) * A(0, 0, rad(-22)), color = GOLD, mat = "Metal" })
+		table.insert(add, { name = "Knot", on = "LowerTorso", size = V(0.42, 0.42, 0.3), at = CFrame.new(0, 0.12, -0.6), color = GOLD, mat = "Metal" })
+	end
+	return remove, add
+end
+
 function Looks.ninja(label: string, element: string): Look
 	local accent = Looks.Element[element]
 	assert(accent, `Looks.ninja: unknown element {element}`)

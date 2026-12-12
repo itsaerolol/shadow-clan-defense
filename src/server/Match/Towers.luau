@@ -6,12 +6,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Looks = require(ReplicatedStorage.Shared.Looks)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Rig = require(script.Parent.Parent.Core.Rig)
+local UnitTemplates = require(script.Parent.Parent.Core.UnitTemplates)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -29,50 +29,11 @@ local ground = 0
 local nextId = 0
 local templates: Folder
 
-local LOOKS = {
-	kaen = Looks.ninja("Kaen", "Fire"),
-	soyo = Looks.ninja("Soyo", "Wind"),
-	iwao = Looks.ninja("Iwao", "Earth"),
-	shizuku = Looks.ninja("Shizuku", "Water"),
-}
-
--- Builds one still template per unit in ReplicatedStorage.UnitTemplates.
--- The client clones these for the placement ghost and the manage panel portrait.
+-- Builds (or finds) the unit templates and remembers the tower folder and ground height.
 function Towers.setup(towerFolder: Instance, groundY: number)
 	folder = towerFolder
 	ground = groundY
-	templates = Instance.new("Folder")
-	templates.Name = "UnitTemplates"
-	for _, u in Units.list do
-		local model = Rig.trySpawn(LOOKS[u.id] or Looks.ninja(u.name, u.element), Vector3.zero, 0, templates, { label = false, still = true })
-		if not model then
-			warn(`[towers] no template for {u.id}; it cannot be placed this server`)
-			continue
-		end
-		model.Name = u.id
-		model:SetAttribute("StandY", model:GetPivot().Y)
-		-- Tap target under every placed unit. Invisible: the client draws the cyan ring on it
-		-- (Fx.client, art-direction 4.2 unit ring) so it can fade in, flash and shrink.
-		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-		local ring = Instance.new("Part")
-		ring.Name = "Ring"
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Size = Vector3.new(0.1, 4.4, 4.4)
-		ring.CFrame = CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		ring.Color = Color3.fromRGB(70, 230, 255)
-		ring.Material = Enum.Material.SmoothPlastic
-		ring.Transparency = 1
-		ring.CastShadow = false
-		ring.CanCollide = false
-		ring.CanTouch = false
-		ring.Massless = true
-		local w = Instance.new("WeldConstraint")
-		w.Part0 = root
-		w.Part1 = ring
-		w.Parent = ring
-		ring.Parent = model
-	end
-	templates.Parent = ReplicatedStorage
+	templates = UnitTemplates.build()
 end
 
 local function positions(): { Vector3 }

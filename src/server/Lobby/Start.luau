@@ -109,6 +109,7 @@ end
 Lobby.Welcome = Welcome
 local Place = require(Core.Place)
 if Place.role() == "Lobby" then
+	task.spawn(require(Core.UnitTemplates).build) -- portraits for NINJAS and RECRUIT (M5)
 	local Services = require(Core.Services)
 	local function arrived(p: Player)
 		local data = Services.JoinData.get(p)

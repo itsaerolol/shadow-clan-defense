@@ -32,6 +32,13 @@ Marks.shapes = {
 	Gate = { bar(6, 7, 3, 16, 0, 1), bar(15, 7, 3, 16, 0, 1), bar(2, 3, 20, 3, 0, 1), bar(5, 9, 14, 3, 0, 1) },
 	Slow = { bar(10, 2, 4, 20, 0, 2), bar(10, 2, 4, 20, 60, 2), bar(10, 2, 4, 20, -60, 2) },
 	Pip = { diamond(12, 12, 14) },
+	-- M5 traits (m5-spec 9.5)
+	Burn = { bar(10, 4, 4.2, 12.6, 0, 2), bar(6.5, 9, 3.5, 8.4, -20, 2), bar(14, 9, 3.5, 8.4, 20, 2), bar(4, 19, 16, 3, 0, 1) },
+	Chain = { circle(3, 15, 5), circle(10, 7, 5), circle(17, 13, 5), bar(5, 11, 9, 3, -48, 1), bar(12, 10, 8, 3, 34, 1) },
+	Stun = { diamond(12, 12, 10), bar(3, 3, 3, 5, 45, 1), bar(18, 3, 3, 5, -45, 1), bar(3, 16, 3, 5, -45, 1), bar(18, 16, 3, 5, 45, 1) },
+	Soak = { circle(6, 4, 12), diamond(12, 4, 8), bar(4, 18, 8, 2, 0, 1), bar(12, 21, 8, 2, 0, 1) },
+	Rally = { bar(6, 3, 3, 18, 0, 1), bar(9, 3, 11, 8, 0, 1) },
+	Star = { diamond(12, 12, 8) },
 	-- Ninja (belt tile NINJAS): a four point throwing star with a hole.
 	Ninja = {
 		diamond(12, 12, 9),
