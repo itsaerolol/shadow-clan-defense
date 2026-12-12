@@ -800,3 +800,13 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 | U7 Mission screen | real viewport 666 x 373 under touch: 3 map cards (Ember Pass shows the Lock mark and "Win Bamboo Marsh on Normal to open"), Hard seal shows the SWIFT omen seal in the banner, Spoils 1350 koban and 150 clan XP (900 + 450 first clear). Audit: no small, clipped, off-safe or overlapping items; `pixels` 667 x 375 and 568 x 320: nothing under 44 px. Thumbnail `art/m6/u7-mission-hard-compact.jpg` (full size owed) |
 | M4 reward checks | m4rewards and m4match R14 pass in the suite |
 | Suite | 325 of 325 (after the A154 check fixes) |
+
+### G8 gates stop the oni, 2026-12-12
+
+| Check | Result |
+|---|---|
+| Cause | 20 stale pre-restructure scripts in the saved place; old `Server.Main` errored in `Gates.setup` (`Gates:66`) after clearing the gate list |
+| Repro | `Server.Main` put back for one run: map 1 loaded 0 of 2 gates on all 3 difficulties (`m6gates` FAIL, both lines) |
+| `m6gates/G8 stale scripts` | PASS after parking: only the Rojo tree runs |
+| `m6gates/G8 stops` | PASS: 3 maps x 3 difficulties; boss, dozan, gaki, kakeri, kanabo stopped at every standing gate on every lane and took hp off it |
+| Suite | 329 of 329 on the cleaned place |
