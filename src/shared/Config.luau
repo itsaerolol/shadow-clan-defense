@@ -125,6 +125,25 @@ return {
 		shutdownWait = 25, -- of the 30 the platform gives
 		syncEvery = 1, -- ProfileSync at most this often
 	},
+	-- UI motion (ui-v2 section 5): the bubblyui spring presets as damping ratio and frequency (Hz,
+	-- mass 1). Seconds for the tweens. Reduce motion uses `fade` only.
+	UI_MOTION = {
+		presets = {
+			morph = { ratio = 0.82, freq = 2.17 }, -- a surface opening from its button
+			settle = { ratio = 0.88, freq = 2.47 }, -- a container changing size
+			rise = { ratio = 0.80, freq = 2.60 }, -- rows and tiles entering
+			pop = { ratio = 0.50, freq = 4.50 }, -- a pressed control springing back
+			stamp = { ratio = 0.50, freq = 3.37 }, -- badges, seals, counters
+			hop = { ratio = 0.55, freq = 2.68 }, -- a portrait reacting
+			cheer = { ratio = 0.50, freq = 2.53 }, -- victory, a Legendary
+		},
+		exit = 0.16, dismiss = 0.18, fade = 0.18,
+		press = 0.06, pressScale = 0.96,
+		openFrom = 0.92, closeTo = 0.96,
+		stagger = 0.03, staggerCap = 12, staggerFrom = 0.2,
+		count = 0.2,
+		shine = 0.55, shineEvery = 4,
+	},
 		-- Touch and layout numbers (m3-spec 2; review M6).
 	UI = {
 		compactBelow = 500, -- px: compact layout when the shorter screen side is under this
