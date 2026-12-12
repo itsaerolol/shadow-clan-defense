@@ -1,5 +1,6 @@
 -- Every sound in the game (art-direction 5.2, m3-spec 6.2). Ids are free Creator Store audio;
--- sources are logged in docs/detail-log.md. id 0 means "not found yet": Audio skips it silently.
+-- sources are logged in docs/detail-log.md and docs/sound-picks.md (the v1 picks).
+-- id 0 means "not found yet": Audio skips it silently.
 -- Fields:
 --   id, volume (0..1), pitch = { min, max } (PlaybackSpeed, random per play),
 --   voices (most at once for this row; over the cap the play is skipped, never queued),
@@ -22,7 +23,7 @@ end
 
 return {
 	-- UI
-	hover = s(0, 0.06, { tier = 3 }),
+	hover = s(15675059323, 0.05, { tier = 3, pitch = { 1.2, 1.2 } }),
 	click = s(15675059323, 0.14, { key = true, tier = 1, voices = 2 }),
 	panelOpen = s(80984744279155, 0.30, { tier = 2, delay = 0.12, stop = 0.35 }),
 	panelClose = s(15675059323, 0.16, { tier = 2, pitch = { 0.9, 0.9 } }),
@@ -51,7 +52,8 @@ return {
 	-- Coins and gates
 	coinGain = s(130378474223829, 0.18, { tier = 1, voices = 3, stop = 0.2, rise = { step = 0.03, cap = 1.3, window = 1 } }),
 	padTick = s(130378474223829, 0.22, { tier = 1, voices = 3, stop = 0.12, rise = { step = 0.04, cap = 1.4, window = 0.5 } }),
-	fortify = s(9114756916, 0.60, { key = true, tier = 1, stop = 0.8 }),
+	fortify = s(9119072660, 0.60, { key = true, tier = 1, stop = 0.8 }),
+	rebuild = s(9114756916, 0.60, { key = true, tier = 1, stop = 0.8 }),
 	gateHit = s(9113647302, 0.60, { tier = 1, voices = 2, pitch = { 0.92, 1.04 }, stop = 0.45, layer = "gateHitCrack" }),
 	gateHitCrack = s(9120964098, 0.60, { tier = 1, voices = 2, stop = 0.4 }),
 	gateLow = s(132163421525060, 0.25, { tier = 2, voices = 1, loop = true }),
@@ -73,17 +75,22 @@ return {
 	musicLobby = s(76684747203407, 0.25, { tier = 3, group = "Music", loop = true, voices = 1 }),
 	musicMatch = s(114866759876150, 0.22, { tier = 2, group = "Music", loop = true, voices = 1 }),
 	musicBoss = s(74553068502659, 0.28, { tier = 2, group = "Music", loop = true, voices = 1 }),
-	ambience = s(0, 0.05, { tier = 3, loop = true }),
-	-- M5 recruit and squad (m5-spec 9.5): silent placeholders until the sound pass finds ids.
-	["recruit.unroll"] = s(0, 0.3, { tier = 2 }),
-	["recruit.slam.common"] = s(0, 0.35, { tier = 2 }),
-	["recruit.slam.rare"] = s(0, 0.35, { tier = 2 }),
-	["recruit.slam.epic"] = s(0, 0.4, { tier = 2 }),
-	["recruit.slam.legendary"] = s(0, 0.45, { tier = 2 }),
-	["recruit.new"] = s(0, 0.35, { tier = 2 }),
-	["recruit.copy"] = s(0, 0.3, { tier = 2 }),
-	["recruit.star"] = s(0, 0.35, { tier = 2 }),
-	["squad.add"] = s(0, 0.25, { tier = 2 }),
-	["squad.bench"] = s(0, 0.25, { tier = 2 }),
-	["squad.refuse"] = s(0, 0.3, { tier = 2 }),
+	ambience = s(9112748005, 0.05, { tier = 3, loop = true }),
+	-- M6 forge (m6-spec 9.6): three hammer strikes, then the seal (craft) or the chime (temper).
+	forgeHammer = s(9113130730, 0.40, { key = true, tier = 2, voices = 3, stop = 0.3 }),
+	forgeDone = s(9113131192, 0.50, { key = true, tier = 2, stop = 0.9 }),
+	temper = s(9116741873, 0.45, { key = true, tier = 2, pitch = { 1.15, 1.25 }, stop = 0.7 }),
+	equip = s(9116672113, 0.35, { key = true, tier = 2, stop = 0.6 }),
+	-- M5 recruit and squad (m5-spec 9.5).
+	["recruit.unroll"] = s(133458134586635, 0.3, { tier = 2, stop = 0.8 }),
+	["recruit.slam.common"] = s(9120917813, 0.35, { tier = 2 }),
+	["recruit.slam.rare"] = s(9125514674, 0.35, { tier = 2, stop = 0.6 }),
+	["recruit.slam.epic"] = s(9118612665, 0.4, { tier = 2, stop = 0.8 }),
+	["recruit.slam.legendary"] = s(9125484367, 0.45, { tier = 2, stop = 1.2 }),
+	["recruit.new"] = s(112485797063762, 0.35, { tier = 2 }),
+	["recruit.copy"] = s(106984966606682, 0.3, { tier = 2 }),
+	["recruit.star"] = s(9119447936, 0.35, { tier = 2, stop = 0.7 }),
+	["squad.add"] = s(106984966606682, 0.25, { tier = 2 }),
+	["squad.bench"] = s(80984744279155, 0.25, { tier = 2, stop = 0.3 }),
+	["squad.refuse"] = s(91501650514390, 0.3, { tier = 2, stop = 0.3 }),
 }

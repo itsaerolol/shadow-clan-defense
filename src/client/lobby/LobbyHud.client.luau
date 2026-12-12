@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Core = script.Parent.Parent.Core
 local Ui = require(Core.Ui)
 local ProfileView = require(Core.ProfileView)
+local Scene = require(Core.Scene)
 local UIFolder = script.Parent.Parent.Parent:WaitForChild("UI")
 local Belt = require(UIFolder:WaitForChild("Belt"))
 local Ninjas = require(UIFolder:WaitForChild("panels"):WaitForChild("Ninjas"))
@@ -291,6 +292,14 @@ remotes:WaitForChild("PartyState").OnClientEvent:Connect(function(state)
 	if inParty then
 		zone.Visible = false
 	end
+end)
+
+-- Lobby music and birds (Q12), only while this client is in the lobby.
+Scene.when("Lobby", function()
+	Ui.audio.music("musicLobby")
+	Ui.audio.loop("ambience", true)
+end, function()
+	Ui.audio.loop("ambience", false)
 end)
 
 -- Studio only: read and press the HUD without a mouse.
