@@ -1,0 +1,80 @@
+--!strict
+-- Profile schema version 1 (m4-spec 6.8): the full shape through M7. Fields for later
+-- milestones exist with their default and nothing writes them until then.
+-- Rules (6.6): only add; never rename or reuse; maps keyed by string ids; arrays dense, empty
+-- slots are ""; nothing derived is stored; level + xp into it; unknown keys survive.
+local Template = {}
+
+Template.VERSION = 1
+Template.START_KOBAN = 200 -- Aether starts a new player at 200 (R1)
+
+local function fresh()
+	return {
+		meta = {
+			created = 0, lastSeen = 0, playSeconds = 0, sessions = 0,
+			lastPlace = "", lastBuild = "",
+		},
+		wallet = { koban = Template.START_KOBAN }, -- [currencyId] = whole number
+		lifetime = { koban = Template.START_KOBAN }, -- [currencyId] = total ever earned
+		clan = {
+			level = 1, xp = 0, totalXp = 0,
+			prestige = 0, -- M7
+			marks = 0, -- M7
+			unlocks = {}, -- M7: [unlockId] = true
+			name = "", crest = "", -- M7
+		},
+		units = {
+			nextUid = 5,
+			cap = 60, -- roster size, M5
+			owned = { -- [uid] = unit instance
+				u1 = { id = "kaen", level = 1, xp = 0, got = 0, src = "starter" },
+				u2 = { id = "soyo", level = 1, xp = 0, got = 0, src = "starter" },
+				u3 = { id = "iwao", level = 1, xp = 0, got = 0, src = "starter" },
+				u4 = { id = "shizuku", level = 1, xp = 0, got = 0, src = "starter" },
+			},
+			seen = { kaen = true, soyo = true, iwao = true, shizuku = true }, -- M5
+		},
+		loadout = {
+			slots = { "u1", "u2", "u3", "u4", "" }, -- 5 hotbar slots, "" is empty
+			presets = {}, -- M5, cap 5
+		},
+		progress = {
+			maps = {}, -- [mapId][difficultyId] = { wins, losses, bestWave, bestTime, firstWin }
+			stats = {}, -- [statId] = number
+		},
+		items = { stacks = {}, gear = {}, nextUid = 1 }, -- M6
+		upgrades = {}, -- M7
+		quests = { -- M7
+			daily = { day = 0, list = {} }, -- cap 10
+			weekly = { week = 0, list = {} },
+			story = {},
+			gift = { day = 0, streak = 0, claimedDay = 0 },
+		},
+		recruit = { pulls = 0, pity = {} }, -- M5
+		shop = { -- M7, placeholder ids only (A2)
+			passes = {}, boosts = {},
+			receipts = {}, -- cap 100
+			cosmetics = { owned = {}, equipped = {} },
+		},
+		social = {
+			referredBy = 0, -- M7
+			partyInvites = "Friends", -- Everyone | Friends | Nobody
+		},
+		settings = {}, -- [key] = value
+		flags = {}, -- [flagId] = true or number
+		ledger = {
+			matches = {}, -- match ids already rewarded, newest last, cap 20
+			-- last = { ... } the last reward summary, absent until the first match
+		},
+		inbox = {}, -- cap 50, M7
+	}
+end
+
+function Template.new(): any
+	return fresh()
+end
+
+-- Caps written next to lists that could grow forever (rule 11).
+Template.CAPS = { ledgerMatches = 20, presets = 5, receipts = 100, inbox = 50, dailyList = 10 }
+
+return Template
