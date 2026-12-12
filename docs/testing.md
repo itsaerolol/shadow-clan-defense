@@ -769,3 +769,7 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 
 `m6oni`: P7 Tobi (Gaki stopped at d 70.5; Tobi never stopped, `Leaping` near the Reed Gate and the Mist Gate, leaked; all 22 Reed Gate hits were Gaki hits of 4) and P8 Kanabo (59.9 gate HP per second from 3 Kanabo, 60 wanted) pass. New marks Leap, Haste, Shell in `Marks.luau`; the oni bar shows Leap. V10 piece budget passes with 40 templates (most 22). Suite 314 of 314, Output clean. **Owed (viewport 1 x 1):** a capture of a Tobi mid-leap.
 
+### S5 boss rules, 2026-12-12
+
+`m6boss`: P9 Tailwind (near Gaki 9.10, far 7.00, after Arashi 7.00, `Hasted` matches, `bossState` hasted 1), P10 Tide Shell (shell 600 takes the hits first and HP stays whole; regrew after 4.06 s idle; with a 6 s burn it regrew 10.07 s after the burn began), P11 Gan on Ember Pass (West Gate hits 80, 80, 80), P14 co-op scale (team 4: Uzu HP 13,650, shell 1,950, shrine 56) pass. P10 applies the burn with `Enemies.applyBurn` (what an Okibi hit calls), not a placed Okibi. Client: cyan shell line above the boss bar with a regrow flash (none with Reduce Motion), boss banner rule line (Gan's only on Ember Pass), Haste mark on the oni bar, Arashi wind streaks from the FX pool. Suite 318 of 318, Output clean. **Owed (viewport 1 x 1):** captures of the shell line, the banner rule line and a hasted pack.
+

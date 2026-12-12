@@ -6,7 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Parent.Core.Ui)
-local WaveData = require(ReplicatedStorage.Shared.Waves)
+local Maps = require(ReplicatedStorage.Shared.Maps)
+local Strings = require(ReplicatedStorage.Shared.Strings)
+-- The wave rows of the map in play (MapId; map 1 before the server sets it).
+local function waveRows(): any
+	local id = workspace:GetAttribute("MapId")
+	return Maps.waves(if Maps.row(id) then id else Maps.first)
+end
 local T = Ui.T
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -49,6 +55,7 @@ Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Horizont
 
 local token = 0
 local function show(wave: number)
+	local WaveData = waveRows()
 	local row = WaveData[wave]
 	if not row then
 		return
@@ -149,6 +156,8 @@ Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Vertical
 Ui.text(weakRow, { Text = "WEAK TO", TextSize = 16, TextColor3 = T.color.MUTE, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), LayoutOrder = 1 })
 local weakName = Ui.text(weakRow, { TextSize = 16, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), LayoutOrder = 3 })
 local drain = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 1, -6), BackgroundColor3 = T.color.WHITE, Parent = bossCard })
+-- M6 rule line under WEAK TO (m6-spec 6.2 to 6.4); the card grows 20 du when it has one.
+local ruleLine = Ui.text(bossCard, { TextSize = 14, TextColor3 = T.color.PAPER, Size = UDim2.fromOffset(340, 18), Position = UDim2.fromOffset(86, 74), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Visible = false })
 
 -- Boss bar.
 local bossBar = Ui.new("Frame", {
@@ -165,6 +174,11 @@ Ui.stroke(bossBar, T.color.INK, 2, true)
 local bossFill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Parent = bossBar })
 Ui.corner(bossFill, 4)
 Ui.gradient(bossFill, T.health.oni[1], T.health.oni[2])
+-- Shell line (m6-spec 6.3): a thin cyan bar just above the boss bar while the boss has a shell.
+local shellTrack = Ui.new("Frame", { Name = "Shell", Size = UDim2.new(1, 0, 0, 5), Position = UDim2.new(0, 0, 0, -8), BackgroundColor3 = T.color.INK, Visible = false, Parent = bossBar })
+Ui.corner(shellTrack, 2)
+local shellFill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(90, 220, 240), Parent = shellTrack })
+Ui.corner(shellFill, 2)
 local bossBarName = Ui.text(bossBar, { Font = T.font.display, TextSize = 15, Size = UDim2.fromOffset(300, 16), Position = UDim2.fromOffset(20, -18), TextXAlignment = Enum.TextXAlignment.Left })
 local bossBarHp = Ui.text(bossBar, { TextSize = 13, Size = UDim2.new(1, -8, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 local barSeal = Ui.new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(0, -14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 5, BackgroundColor3 = T.color.SEAL, ZIndex = 4, Parent = bossBar })
@@ -204,6 +218,13 @@ remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function(bossId: string, 
 	local colors = T.element[element]
 	local weak = Elements.weakTo[element]
 	bossName.Text = string.upper(if def then def.title else bossId)
+	local rule = Strings[`boss.{bossId}.line`]
+	if bossId == "gan" and workspace:GetAttribute("MapId") == "ember_pass" then
+		rule = Strings["boss.gan.gateLine"]
+	end
+	ruleLine.Text = rule or ""
+	ruleLine.Visible = rule ~= nil
+	bossHolder.Size = UDim2.fromOffset(440, if rule then 104 else 84)
 	bossStroke.Color = colors.bright
 	seal.BackgroundColor3 = colors.dark
 	setMark(seal, element, 36)
@@ -270,11 +291,22 @@ local function refreshBoss()
 			setMark(barSeal, element, 18)
 		end
 		bossBarHp.Text = string.format("%d", hp)
+		local sh, shMax = workspace:GetAttribute("BossShield") or 0, workspace:GetAttribute("BossShieldMax") or 0
+		shellTrack.Visible = shMax > 0
+		if shMax > 0 then
+			local frac = math.clamp(sh / shMax, 0, 1)
+			if frac >= 1 and shellFill.Size.X.Scale < 0.99 and not reduced() then
+				-- Regrow pulse: the track flashes cyan, then settles.
+				shellTrack.BackgroundColor3 = Color3.fromRGB(200, 250, 255)
+				TweenService:Create(shellTrack, TweenInfo.new(0.4), { BackgroundColor3 = T.color.INK }):Play()
+			end
+			TweenService:Create(shellFill, TweenInfo.new(0.15), { Size = UDim2.fromScale(frac, 1) }):Play()
+		end
 		TweenService:Create(bossFill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(math.clamp(hp / math.max(1, max), 0, 1), 1) }):Play()
 	end
 	Ui.setToastOffset(if show or (workspace:GetAttribute("VoteKind") or "") ~= "" or bossHolder.Visible then 134 else 74)
 end
-for _, a in { "BossName", "BossHP", "BossMax", "BossElement" } do
+for _, a in { "BossName", "BossHP", "BossMax", "BossElement", "BossShield", "BossShieldMax" } do
 	workspace:GetAttributeChangedSignal(a):Connect(refreshBoss)
 end
 refreshBoss()

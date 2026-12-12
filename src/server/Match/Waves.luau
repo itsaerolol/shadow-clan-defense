@@ -125,10 +125,12 @@ local function buildQueue(w: number)
 		if g.type == "boss" then
 			local b = Oni.bosses[g.boss]
 			local hp = math.floor(g.hp * Waves.bossFactor(size) + 0.5)
+			local shield = if g.shield then math.floor(g.shield * Waves.bossFactor(size) + 0.5) else nil
 			table.insert(q, {
 				at = g.delay,
 				warnAt = g.delay - Config.BOSS_WARN_SECONDS,
-				spec = { type = "boss", element = g.element, hp = hp, reward = g.reward, leakRule = g.leak, name = b.name, boss = b, wave = w, lane = g.lane, row = g },
+				spec = { type = "boss", element = g.element, hp = hp, reward = g.reward, leakRule = g.leak, name = b.name, boss = b, wave = w, lane = g.lane,
+					shield = shield, shieldRegenDelay = g.shieldRegenDelay, aura = g.aura, gateHitMult = g.gateHitMult },
 			})
 		else
 			local def = Oni.types[g.type]
@@ -144,6 +146,16 @@ local function buildQueue(w: number)
 		return a.at < b.at
 	end)
 	return q
+end
+
+-- A boss row of wave w as its spawn spec (Studio hooks spawn one without the wave).
+function Waves.bossSpec(w: number, bossId: string): any
+	for _, item in buildQueue(w) do
+		if item.spec.boss and item.spec.boss.id == bossId then
+			return item.spec
+		end
+	end
+	return nil
 end
 
 -- Oni of this wave still to come.

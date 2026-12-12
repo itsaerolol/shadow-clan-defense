@@ -9,12 +9,20 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Parent.Core.Ui)
 local FxPool = require(script.Parent.FxPool)
-local MapData = require(ReplicatedStorage.Shared.MapData)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local Config = require(ReplicatedStorage.Shared.Config)
 local T = Ui.T
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local LEVELS = MapData.gate.levels
+local LEVELS = 5 -- the map in play's gate.levels (all three maps use 5)
+local function levels(): number
+	local id = workspace:GetAttribute("MapId")
+	return Maps.data(if Maps.row(id) then id else Maps.first).gate.levels
+end
+LEVELS = levels()
+workspace:GetAttributeChangedSignal("MapId"):Connect(function()
+	LEVELS = levels()
+end)
 
 local views = {} -- [gateId] = { model, bar, fill, text, pips, fortifyLabel, rebuildLabel }
 

@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ui = require(script.Parent.Parent.Core.Ui)
+local FxPool = require(script.Parent.FxPool)
 local T = Ui.T
 
 local LARGE = { dozan = true, boss = true, kanabo = true }
@@ -16,10 +17,26 @@ type Bar = { gui: BillboardGui, head: BasePart, boss: boolean, dead: boolean, d:
 local bars: { Bar } = {}
 local dirty = false -- a new bar waits for the next budget pass
 
+-- Arashi's Tailwind (m6-spec 6.2): wind streaks off him from the M3 pool, 4 bursts a second.
+local function tailwind(model: Model, head: BasePart)
+	task.spawn(function()
+		while model.Parent and not model:GetAttribute("Dying") and not model:GetAttribute("Leaked") do
+			if not FxPool.reduced() then
+				local cf = head.CFrame * CFrame.new(0, -1.5, 1.5) * CFrame.Angles(math.rad(-90), 0, 0)
+				FxPool.emit("streak", cf, 3, { Color = ColorSequence.new(Color3.fromRGB(220, 255, 240), T.element.Wind.bright) })
+			end
+			task.wait(0.25)
+		end
+	end)
+end
+
 local function attach(model: Model)
 	local head = model:WaitForChild("Head", 5) :: BasePart?
 	if not head then
 		return
+	end
+	if model:GetAttribute("Type") == "boss" and model.Name == "Arashi" then
+		tailwind(model, head)
 	end
 	local large = LARGE[model:GetAttribute("Type") or ""] == true
 	local w, h = if large then 88 else 64, if large then 10 else 8
@@ -33,7 +50,7 @@ local function attach(model: Model)
 	gui.AlwaysOnTop = false
 	gui.Adornee = head
 	gui.Enabled = false -- the budget tick below turns it on if it is among the nearest (L8)
-	Ui.billboardScale(gui, disc + 4 + w + 5 * 14 + 4, disc)
+	Ui.billboardScale(gui, disc + 4 + w + 6 * 14 + 4, disc)
 	Ui.elementDisc(gui, model:GetAttribute("Element") or "Fire", disc)
 	local track = Ui.new("Frame", {
 		Name = "Track",
@@ -50,7 +67,7 @@ local function attach(model: Model)
 	Ui.corner(fill, 4)
 	Ui.gradient(fill, T.health.oni[1], T.health.oni[2])
 	-- Status marks after the bar, visible ones packed left (m5-spec 9.5): Slow, Burn, Stun, Soak.
-	local row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(5 * 14, 12), Position = UDim2.new(0, disc + 4 + w + 3, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = gui })
+	local row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(6 * 14, 12), Position = UDim2.new(0, disc + 4 + w + 3, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = gui })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
 	local STATUS = {
 		{ attr = "Slowed", mark = "Slow", color = T.element.Water.bright },
@@ -58,6 +75,7 @@ local function attach(model: Model)
 		{ attr = "Stunned", mark = "Stun", color = T.element.Earth.bright },
 		{ attr = "Soaked", mark = "Soak", color = T.element.Water.bright },
 		{ attr = "Leaping", mark = "Leap", color = T.element.Wind.bright }, -- M6 Tobi over a gate
+		{ attr = "Hasted", mark = "Haste", color = T.element.Wind.bright }, -- M6 Arashi's Tailwind
 	}
 	local marks = {}
 	for i, s in STATUS do
@@ -87,7 +105,7 @@ local function attach(model: Model)
 		bar.dead = true
 		gui.Enabled = false
 	end)
-	for _, name in { "Slowed", "Burning", "Stunned", "Soaked", "Leaping" } do
+	for _, name in { "Slowed", "Burning", "Stunned", "Soaked", "Leaping", "Hasted" } do
 		model:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	refresh()

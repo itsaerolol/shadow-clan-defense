@@ -206,6 +206,8 @@ local function clearBoss()
 	workspace:SetAttribute("BossElement", "")
 	workspace:SetAttribute("BossHP", 0)
 	workspace:SetAttribute("BossMax", 0)
+	workspace:SetAttribute("BossShield", 0)
+	workspace:SetAttribute("BossShieldMax", 0)
 end
 clearBoss()
 Waves.onBossSpawned = function(e)
@@ -214,6 +216,8 @@ Waves.onBossSpawned = function(e)
 	workspace:SetAttribute("BossElement", e.element)
 	workspace:SetAttribute("BossMax", e.maxHp)
 	workspace:SetAttribute("BossHP", e.hp)
+	workspace:SetAttribute("BossShieldMax", e.shieldMax)
+	workspace:SetAttribute("BossShield", math.ceil(e.shield))
 end
 RunService.Heartbeat:Connect(function()
 	if boss then
@@ -221,6 +225,10 @@ RunService.Heartbeat:Connect(function()
 			local hp = math.max(0, math.ceil(boss.hp))
 			if workspace:GetAttribute("BossHP") ~= hp then
 				workspace:SetAttribute("BossHP", hp)
+			end
+			local sh = math.max(0, math.ceil(boss.shield))
+			if workspace:GetAttribute("BossShield") ~= sh then
+				workspace:SetAttribute("BossShield", sh)
 			end
 		else
 			clearBoss()
@@ -374,6 +382,31 @@ Debug.hooks.spawn = function(typeId: string, element: string, hpScale: number?, 
 		e.d = d
 	end
 	return e
+end
+-- A boss from a wave row of the map in play, as the wave would spawn it (shell, aura, gate mult).
+Debug.hooks.spawnBoss = function(w: number, bossId: string, d: number?)
+	local spec = assert(Waves.bossSpec(w, bossId), `no {bossId} in wave {w}`)
+	local e = Enemies.spawn(spec)
+	e.leakRule = spec.leakRule
+	e.bossDef = spec.boss
+	if d then
+		e.d = d
+	end
+	Waves.onBossSpawned(e)
+	return e
+end
+-- bossState (m6-spec 13.1): boss HP, shell, shell max, seconds since last damage, hasted oni.
+Debug.hooks.bossState = function()
+	local out = { bosses = {}, hasted = 0 }
+	for _, e in Enemies.list do
+		if e.alive and e.boss then
+			table.insert(out.bosses, { name = e.name, hp = e.hp, max = e.maxHp, shell = e.shield, shellMax = e.shieldMax, idle = Enemies.time - e.lastHurt, d = e.d, lane = e.lane })
+		end
+		if e.alive and e.hasted then
+			out.hasted += 1
+		end
+	end
+	return out
 end
 Debug.hooks.killAll = function()
 	for i = #Enemies.list, 1, -1 do

@@ -130,6 +130,22 @@ local function attr(e)
 	m:SetAttribute("Hp", math.max(0, e.hp))
 	m:SetAttribute("MaxHp", e.maxHp)
 	m:SetAttribute("Reward", e.reward)
+	if e.shieldMax > 0 then
+		m:SetAttribute("Shield", math.max(0, math.ceil(e.shield)))
+		m:SetAttribute("ShieldMax", e.shieldMax)
+	end
+end
+
+-- The one shell system (m6-spec 6.3, 7.3): Uzu's Tide Shell and the Ironhide omen. Damage goes
+-- to the shell first; the overflow reaches HP. regrow: seconds without damage after which the
+-- shell returns to full at once, or nil for a shell that never comes back.
+function Enemies.addShell(e, amount: number, regrow: number?)
+	amount = math.floor(amount + 0.5)
+	if amount <= 0 then
+		return
+	end
+	e.shield, e.shieldMax, e.shieldRegrow = amount, amount, regrow
+	attr(e)
 end
 
 -- spec: { type, element, hp (whole, after scaling), reward?, leak?, boss?, name?, wave? }
@@ -163,6 +179,13 @@ function Enemies.spawn(spec)
 		wave = spec.wave,
 		d = 0,
 		lane = if spec.lane and lanes[spec.lane] then spec.lane else firstLane,
+		shield = 0, -- the shell (Enemies.addShell)
+		shieldMax = 0,
+		shieldRegrow = nil,
+		lastHurt = Enemies.time, -- match time of the last damage (shell regrow)
+		aura = spec.aura, -- { kind = "haste", radius, factor } (Arashi, m6-spec 6.2)
+		gateHitMult = spec.gateHitMult or 1, -- Gan on Ember Pass hits gates x2 (6.4)
+		haste = 1, -- speed factor from auras and omens, capped at Config.HASTE_CAP
 		side = (math.random() * 2 - 1) * Config.SIDE_OFFSET,
 		slow = 0,
 		slowUntil = 0,
@@ -205,6 +228,10 @@ function Enemies.spawn(spec)
 	model:SetAttribute("Lane", e.lane)
 	e.model = model
 	attr(e)
+	if spec.shield then
+		-- Scaled like HP: the boss factor in the spec (Waves), difficulty here.
+		Enemies.addShell(e, spec.shield * diff.hp, spec.shieldRegenDelay)
+	end
 	local pos, dir = sample(0, e.lane)
 	local right = dir:Cross(Vector3.yAxis)
 	local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
@@ -255,8 +282,17 @@ function Enemies.damage(e, amount: number, matchup: string?, element: string?, b
 	if not e.alive then
 		return 0
 	end
-	local dealt = math.min(amount, e.hp)
-	e.hp -= amount
+	e.lastHurt = Enemies.time
+	local toHp = amount
+	local dealt = 0
+	if e.shield > 0 then
+		local took = math.min(e.shield, amount)
+		e.shield -= took
+		dealt += took
+		toHp -= took
+	end
+	dealt += math.min(toHp, e.hp)
+	e.hp -= toHp
 	local pos = Enemies.position(e)
 	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount, matchup or "normal", element, e.id)
 	attr(e)
@@ -382,19 +418,56 @@ function Enemies.slowed(e): boolean
 end
 
 function Enemies.speed(e): number
-	local s = e.def.speed * (e.speedFactor or 1)
+	local s = e.def.speed * (e.speedFactor or 1) * (e.haste or 1)
 	if e.slowUntil > Enemies.time then
 		return s * (1 - e.slow)
 	end
 	return s
 end
 
+-- Tailwind (m6-spec 6.2): every other oni on the aura boss's lane within `radius` of path
+-- distance moves x factor. With the omen haste (S6) it is capped at Config.HASTE_CAP.
+local auras = {}
+local function applyAuras()
+	table.clear(auras)
+	for _, e in Enemies.list do
+		if e.alive and e.aura and e.aura.kind == "haste" then
+			table.insert(auras, e)
+		end
+	end
+	for _, e in Enemies.list do
+		if not e.alive then
+			continue
+		end
+		local a = 1
+		for _, b in auras do
+			if b ~= e and b.lane == e.lane and math.abs(b.d - e.d) <= b.aura.radius then
+				a = math.max(a, b.aura.factor)
+			end
+		end
+		e.haste = math.min(a * (e.omenHaste or 1), Config.HASTE_CAP)
+		local hasted = a > 1
+		if e.hasted ~= hasted then
+			e.hasted = hasted
+			e.model:SetAttribute("Hasted", hasted)
+		end
+	end
+end
+
 function Enemies.update(dt: number)
 	Enemies.time += dt
+	applyAuras()
 	for i = #Enemies.list, 1, -1 do
 		local e = Enemies.list[i]
 		if not e.alive then
 			continue
+		end
+		-- Shell regrow: whole at once after `shieldRegrow` s without damage (a burn tick counts).
+		if e.shieldRegrow and e.shield < e.shieldMax and Enemies.time - e.lastHurt >= e.shieldRegrow then
+			e.shield = e.shieldMax
+			e.regrows = (e.regrows or 0) + 1
+			e.model:SetAttribute("ShellRegrow", e.regrows)
+			attr(e)
 		end
 		if e.slow > 0 and e.slowUntil <= Enemies.time then
 			e.slow = 0

@@ -244,7 +244,7 @@ function Gates.onGateHit(e)
 		e.stopped = nil
 		return
 	end
-	Gates.damage(g, e.def.gateHit)
+	Gates.damage(g, e.def.gateHit * (e.gateHitMult or 1))
 end
 
 Enemies.stopAt = Gates.stopAt
