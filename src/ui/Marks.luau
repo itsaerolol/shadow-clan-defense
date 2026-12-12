@@ -39,6 +39,11 @@ Marks.shapes = {
 	Soak = { circle(6, 4, 12), diamond(12, 4, 8), bar(4, 18, 8, 2, 0, 1), bar(12, 21, 8, 2, 0, 1) },
 	Rally = { bar(6, 3, 3, 18, 0, 1), bar(9, 3, 11, 8, 0, 1) },
 	Star = { diamond(12, 12, 8) },
+	-- M6 oni states (m6-spec 6.1 to 6.3): Leap (an arc over a post), Haste (three streaks and a
+	-- chevron), Shell (a dome over a base line).
+	Leap = { bar(2, 18, 20, 3, 0, 1), bar(10, 10, 3, 10, 0, 1), bar(3, 8, 9, 3, -40, "full"), bar(12, 8, 9, 3, 40, "full") },
+	Haste = { bar(2, 5, 12, 3, 0, "full"), bar(4, 11, 10, 3, 0, "full"), bar(2, 17, 12, 3, 0, "full"), bar(14, 7, 3, 9, -40, 1), bar(14, 10, 3, 9, 40, 1) },
+	Shell = { circle(3, 5, 18), { kind = "bar", x = 6, y = 8, w = 12, h = 12, rot = 0, r = 6, cut = true }, bar(1, 18, 22, 3, 0, 1) },
 	-- Locked card (ui-system 2.4) and the empty slot's plus.
 	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },
 	Plus = { bar(10, 3, 4, 18, 0, 2), bar(3, 10, 18, 4, 0, 2) },

@@ -249,6 +249,15 @@ end
 
 Enemies.stopAt = Gates.stopAt
 Enemies.onGateHit = Gates.onGateHit
+Enemies.gatesOnLane = function(e): { number }
+	local out = {}
+	for _, g in Gates.list do
+		if not g.broken and (g.data.lane == nil or g.data.lane == e.lane) then
+			table.insert(out, g.d)
+		end
+	end
+	return out
+end
 
 -- Roster helper for toasts.
 function Gates.who(by: Instance?): string

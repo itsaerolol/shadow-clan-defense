@@ -28,6 +28,11 @@ Enemies.stopAt = function(_e, _step: number): (number?, ((any) -> ())?)
 	return nil, nil
 end
 Enemies.onGateHit = function(_e) end
+-- Gates: the d of each standing gate on this oni's lane (Tobi leaps them, m6-spec 6.1).
+Enemies.gatesOnLane = function(_e): { number }
+	return {}
+end
+local LEAP = { before = 2.5, after = 4, height = 3.5 }
 
 local path, cum, total = {}, {}, 0 -- the first lane
 local lanes = {} -- [id] = { path, cum, total }
@@ -98,7 +103,7 @@ function Enemies.setup(oniFolder: Instance)
 	templates.Name = "OniTemplates"
 	templates.Parent = ServerStorage
 	task.spawn(function()
-		for _, typeId in { "gaki", "kakeri", "dozan", "boss" } do
+		for _, typeId in { "gaki", "kakeri", "dozan", "boss", "tobi", "kanabo" } do
 			local def = Oni.types[typeId]
 			for _, element in Elements.LIST do
 				local look = Looks.oni(typeId, def.name, element)
@@ -420,7 +425,10 @@ function Enemies.update(dt: number)
 			continue
 		end
 		local step = if Enemies.frozen or e.fixedPos then 0 else Enemies.speed(e) * dt
-		local stop, arrive = Enemies.stopAt(e, step)
+		local stop, arrive = nil, nil
+		if not e.def.leapsGates then
+			stop, arrive = Enemies.stopAt(e, step)
+		end
 		if stop and e.d + step >= stop then
 			e.d = math.max(e.d, stop)
 			if arrive then
@@ -435,7 +443,22 @@ function Enemies.update(dt: number)
 		else
 			local pos, dir = sample(e.d, e.lane)
 			local right = dir:Cross(Vector3.yAxis)
-			local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
+			-- Leap arc over a standing gate: looks only (rules use the lane point), A146.
+			local lift = 0
+			if e.def.leapsGates then
+				for _, gd in Enemies.gatesOnLane(e) do
+					local t = (e.d - (gd - LEAP.before)) / (LEAP.before + LEAP.after)
+					if t >= 0 and t <= 1 then
+						lift = LEAP.height * math.sin(math.pi * t)
+					end
+				end
+				local leaping = lift > 0
+				if e.leaping ~= leaping then
+					e.leaping = leaping
+					e.model:SetAttribute("Leaping", leaping)
+				end
+			end
+			local at = pos + right * e.side + Vector3.new(0, e.standY + lift, 0)
 			e.model:PivotTo(CFrame.lookAt(at, at + dir))
 		end
 	end

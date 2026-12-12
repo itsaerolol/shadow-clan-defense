@@ -11,7 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Ui = require(script.Parent.Parent.Core.Ui)
 local T = Ui.T
 
-local LARGE = { dozan = true, boss = true }
+local LARGE = { dozan = true, boss = true, kanabo = true }
 type Bar = { gui: BillboardGui, head: BasePart, boss: boolean, dead: boolean, d: number }
 local bars: { Bar } = {}
 local dirty = false -- a new bar waits for the next budget pass
@@ -33,7 +33,7 @@ local function attach(model: Model)
 	gui.AlwaysOnTop = false
 	gui.Adornee = head
 	gui.Enabled = false -- the budget tick below turns it on if it is among the nearest (L8)
-	Ui.billboardScale(gui, disc + 4 + w + 4 * 14 + 4, disc)
+	Ui.billboardScale(gui, disc + 4 + w + 5 * 14 + 4, disc)
 	Ui.elementDisc(gui, model:GetAttribute("Element") or "Fire", disc)
 	local track = Ui.new("Frame", {
 		Name = "Track",
@@ -50,13 +50,14 @@ local function attach(model: Model)
 	Ui.corner(fill, 4)
 	Ui.gradient(fill, T.health.oni[1], T.health.oni[2])
 	-- Status marks after the bar, visible ones packed left (m5-spec 9.5): Slow, Burn, Stun, Soak.
-	local row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(4 * 14, 12), Position = UDim2.new(0, disc + 4 + w + 3, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = gui })
+	local row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(5 * 14, 12), Position = UDim2.new(0, disc + 4 + w + 3, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = gui })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
 	local STATUS = {
 		{ attr = "Slowed", mark = "Slow", color = T.element.Water.bright },
 		{ attr = "Burning", mark = "Burn", color = T.element.Fire.bright },
 		{ attr = "Stunned", mark = "Stun", color = T.element.Earth.bright },
 		{ attr = "Soaked", mark = "Soak", color = T.element.Water.bright },
+		{ attr = "Leaping", mark = "Leap", color = T.element.Wind.bright }, -- M6 Tobi over a gate
 	}
 	local marks = {}
 	for i, s in STATUS do
@@ -86,7 +87,7 @@ local function attach(model: Model)
 		bar.dead = true
 		gui.Enabled = false
 	end)
-	for _, name in { "Slowed", "Burning", "Stunned", "Soaked" } do
+	for _, name in { "Slowed", "Burning", "Stunned", "Soaked", "Leaping" } do
 		model:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	refresh()

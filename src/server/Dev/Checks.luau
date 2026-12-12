@@ -1074,7 +1074,7 @@ function checks.looks()
 	end
 	scan(ReplicatedStorage:FindFirstChild("UnitTemplates"))
 	scan(ServerStorage:FindFirstChild("OniTemplates"))
-	table.insert(out, line(count == #Units.list + 16 and #over == 0, "looks/V10 piece budget", `{count} templates, most {worst}, over: {table.concat(over, ", ")}`))
+	table.insert(out, line(count == #Units.list + 24 and #over == 0, "looks/V10 piece budget", `{count} templates, most {worst}, over: {table.concat(over, ", ")}`))
 	local ids = 0
 	local all = { Looks.hero() }
 	for _, el in { "Fire", "Wind", "Earth", "Water" } do

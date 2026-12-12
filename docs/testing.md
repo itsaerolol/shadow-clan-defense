@@ -765,3 +765,7 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 
 `m6lanes`: P5 two lanes (Ember wave 1: 6 west, 5 east, `Lane` attribute set, each stopped at its own branch gate and never the other, all 11 at the Last Gate), P6 fork timing (gap 0.000 s), P12 two bosses (warn to spawn 10.00 s and 9.93 s, Homura west and Arashi east, bar moved to Arashi, skip never opened, `Won`), P13 final leak (`Lost`, shrine 0) pass. Tobi and Kanabo looks added (10 and 12 pieces). Suite 312 of 312, Output clean. **Owed (viewport 1 x 1):** none new for S3.
 
+### S4 new oni, 2026-12-12
+
+`m6oni`: P7 Tobi (Gaki stopped at d 70.5; Tobi never stopped, `Leaping` near the Reed Gate and the Mist Gate, leaked; all 22 Reed Gate hits were Gaki hits of 4) and P8 Kanabo (59.9 gate HP per second from 3 Kanabo, 60 wanted) pass. New marks Leap, Haste, Shell in `Marks.luau`; the oni bar shows Leap. V10 piece budget passes with 40 templates (most 22). Suite 314 of 314, Output clean. **Owed (viewport 1 x 1):** a capture of a Tobi mid-leap.
+
