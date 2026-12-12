@@ -225,6 +225,9 @@ function Enemies.spawn(spec)
 		error(`no oni template at all for {spec.type}`)
 	end
 	local model = template:Clone()
+	-- StreamingEnabled sends a model in pieces otherwise: the Head, and so the bar, came 1 to 4
+	-- frames after the oni (world-pass 3.7.1: a bar from the first frame).
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	e.standY = model:GetAttribute("StandY")
 	model.Name = e.name
 	model:SetAttribute("OniId", e.id)

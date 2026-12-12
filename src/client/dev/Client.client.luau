@@ -541,9 +541,9 @@ function api.oniWatch(seconds: number?)
 end
 
 -- WO2 (and WO1 with 20 oni of one element): the evaluation camera (focus 5, 0, -30 plus 0, 38, 46),
--- four layers: everything, no rims, no bars, neither. Run it about 20 s into
--- `stress 60 28 40 off 3`, when the pile is full. Pass line: the full scene at or under 900 draw
--- calls and 500k triangles (A148).
+-- four layers: everything, no rims, no bars, neither. Run it about 20 s into DevChecks
+-- `stressWO2`, when the pile is full. Pass line: 55 or more oni, the full scene at or under 900
+-- draw calls and 500k triangles (A148). A plain `stress` caps a team of 4 at 45 and fails here.
 function api.oniPerf(seconds: number?)
 	local cam = workspace.CurrentCamera
 	if cam.ViewportSize.X < 3 then

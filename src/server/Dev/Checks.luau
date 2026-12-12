@@ -1546,6 +1546,7 @@ end
 -- stress oni units seconds: a pile of oni at the Outer Gate under fire from max-level units
 -- that deal 0 damage. Runs in the background; poll `report`.
 local stressJob = { running = false, text = "" }
+local stressCap: number? = nil -- set by stressWO2 for the run it starts
 -- R1 to R5: the tests the M2 review asked for (docs/reviews/m2-review.md).
 function checks.review()
 	local p = assert(player(), "no player")
@@ -1655,6 +1656,8 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 	local rigModels = {}
 	stressJob.running = true
 	stressJob.text = ""
+	ctx.waves.capOverride = stressCap
+	stressCap = nil
 	task.spawn(function()
 		local ok, err = pcall(function()
 			clearBots()
@@ -1766,12 +1769,24 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 		clearBots()
 		api.newMatch()
 		ctx.waves.hold = false
+		ctx.waves.capOverride = nil
 		if not ok then
 			stressJob.text = `error: {err}`
 		end
 		stressJob.running = false
 	end)
 	return "started"
+end
+
+-- WO2 (world-pass 3.7.1) asks for 60 oni against A148's scene. That scene is a team of 4, which
+-- caps at 45 (A82), so this run alone lifts the cap to 60. 60 s: the pile is full from about 15 s,
+-- then DevClient oniPerf has time to run.
+function api.stressWO2()
+	if stressJob.running then
+		return "already running"
+	end
+	stressCap = 60
+	return api.stress(60, 28, 60, "off", 3)
 end
 
 function api.stressReport()
@@ -1979,7 +1994,7 @@ function api.help()
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
 		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1), oniCap"
-		.. " | stress oni units seconds, stressReport"
+		.. " | stress oni units seconds, stressWO2 (60 oni alive, for DevClient oniPerf), stressReport"
 end
 
 ---------------------------------------------------------------------------
