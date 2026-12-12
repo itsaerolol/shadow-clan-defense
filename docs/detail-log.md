@@ -60,3 +60,10 @@ Rejected on sight: uploads named after other games (ULTRAKILL, Zelda, One Piece,
 - Piece offsets in `at` are fractions of the parent part's size. A 1.6 offset on a 6-stud staff put its band 9.6 studs up; fixed to 0.27.
 - `Sway.client.luau`: 1.6 s rock about the top edge, per-piece phase, 120 stud cut-off, off with Low detail or Reduce motion.
 - Fixes found by the lineup: oni stock faces under the Neon eyes (A57), clubs sunk into the ground (A56), ninja element unreadable at phone size (A55), three ninja silhouettes the same (A60).
+
+## Effects core (M3 S8, 2026-12-12)
+
+- `FxPool.luau` (new): one effect clock with `timeScale`, pooled emitters, debris Parts, ink slash Beams and SurfaceGui ground rings. Low detail halves counts and drops debris.
+- `Fx.client.luau`: four element hits, strong and weak, place flash (beam, ink slash, ring and sparks, unit ring fade in), upgrade, sell, oni death with brute and runner sizes, gold "+N" numbers.
+- Server: oni get `Dying` or `Leaked` and units get `Sold`, then linger (A63). HUD and Deploy skip sold units.
+- Fixed on the way: a pooled Beam drew at its old place until its Attachments were parented before moving; emitters with an empty texture draw nothing; a SurfaceGui ring stroke was clipped by the canvas until the frame was inset by twice its thickness.

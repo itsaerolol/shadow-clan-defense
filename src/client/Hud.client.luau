@@ -487,7 +487,7 @@ local function fill_(state: string)
 	local models = {}
 	local maxDamage = 0
 	for _, m in (if towers then towers:GetChildren() else {}) do
-		if m:GetAttribute("Owner") == player.UserId then
+		if m:GetAttribute("Owner") == player.UserId and not m:GetAttribute("Sold") then
 			table.insert(models, m)
 			maxDamage = math.max(maxDamage, m:GetAttribute("Damage") or 0)
 		end

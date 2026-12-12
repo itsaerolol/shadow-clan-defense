@@ -326,7 +326,7 @@ local function otherPositions(): { Vector3 }
 	local f = towersFolder()
 	if f then
 		for _, m in f:GetChildren() do
-			if m:IsA("Model") then
+			if m:IsA("Model") and not m:GetAttribute("Sold") then
 				table.insert(out, m:GetPivot().Position)
 			end
 		end
@@ -737,7 +737,7 @@ local function refreshPanel()
 	local n = 0
 	local f = towersFolder()
 	for _, m in (if f then f:GetChildren() else {}) do
-		if m:GetAttribute("UnitId") == unit.id and m:GetAttribute("Owner") == player.UserId then
+		if m:GetAttribute("UnitId") == unit.id and m:GetAttribute("Owner") == player.UserId and not m:GetAttribute("Sold") then
 			n += 1
 		end
 	end
@@ -896,7 +896,7 @@ local function selectAt(screen: Vector2)
 		-- (m3-spec 2.6). Pixels, so it does not shrink on a zoomed-out phone.
 		local best, bestOwn = 44, false
 		for _, m in f:GetChildren() do
-			if m:IsA("Model") and m:GetAttribute("TowerId") then
+			if m:IsA("Model") and m:GetAttribute("TowerId") and not m:GetAttribute("Sold") then
 				local sp, onScreen = camera:WorldToScreenPoint(m:GetPivot().Position + Vector3.new(0, 1.5, 0))
 				if onScreen then
 					local d = (Vector2.new(sp.X, sp.Y) - screen).Magnitude

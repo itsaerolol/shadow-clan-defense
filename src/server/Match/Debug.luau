@@ -95,6 +95,7 @@ Debug.state = hook("state")
 Debug.finish = hook("finish") -- ends the match now as "Won" or "Lost" (results captures)
 Debug.gateLevel = hook("gateLevel") -- fortifies a gate up to a level (art captures)
 Debug.rebuildGate = hook("rebuildGate") -- finishes a rebuild now
+Debug.linger = hook("linger") -- scales death and sell linger for slow-motion captures (X1, X2)
 
 function Debug.timeScale(): number
 	if not ENABLED then

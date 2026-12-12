@@ -665,9 +665,16 @@ function checks.upgradeSell()
 	local refund = math.floor(spent * Config.SELL_REFUND)
 	local s = api.sell(r.id)
 	expect += refund
+	-- The model lingers with Sold for the sell effect (A63), then goes.
+	local sold = model:GetAttribute("Sold") == true
+	task.wait(Config.SELL_LINGER + 0.1) -- real seconds, like the linger itself
 	table.insert(
 		out,
-		line(s.ok and coins(p) == expect and #Towers.list == 0 and model.Parent == nil, "upgradeSell/sell", `+{refund} (half of {spent}) -> {coins(p)}`)
+		line(
+			s.ok and coins(p) == expect and #Towers.list == 0 and sold and model.Parent == nil,
+			"upgradeSell/sell",
+			`+{refund} (half of {spent}) -> {coins(p)}, Sold {sold}, removed {model.Parent == nil}`
+		)
 	)
 	local again = api.sell(r.id)
 	table.insert(out, line(not again.ok and coins(p) == expect, "upgradeSell/sell-twice", `-> {again.reason}`))

@@ -308,6 +308,22 @@ Lineup spawned from a server probe on a stage beside the map (the same calls as 
 
 T1 is re-captured with the owed visual checks after S9 (A61): S8 and S9 change the frame again.
 
+### S8 effects core, 2026-12-12
+
+Effects slowed with the client bridge (`fxScale 0.05`), then frozen (`fxScale 0.0001`) and captured with the HUD hidden. Oni deaths and sells held open with server `debug linger 20`. Captures in `art/studio-vfx/`.
+
+| Id | Result |
+|---|---|
+| X1 (S8 rows) | **pass.** `x1-hits-fire-wind-earth-water.jpg` (star, embers, scorch; crescents and streaks; chips and dust ring; droplets and blue ring), `x1-hits-strong-weak.jpg` (white second star at 1.6; weak at 0.6 with no star), `x1-place-beam-slash.jpg` (beam with the ink slash across it), `x1-place-ring.jpg` (white ground ring and sparks), `x1-oni-death-gaki-dozan.jpg` (mid fade, purple smoke, dust ring under the dozan), `x1-upgrade.jpg` (element ring rising round the unit), `x1-sell.jpg` (sinking, grey puff), `x1-gold-number.jpg` ("+14") |
+| X2 | **pass**, sampled every frame at `timeScale` 0.2 (A65). Place flash: beam full to 60, thins to 0.56 at 200, clear by 300, removed by 500; slash 33 to 203; ring 163 to 300 (6 studs at 300). Hit star: grows to 2.4 at 30, gone at 100. Oni death: white flash 0 to 60, scale and fade from 60, 0.81 and 47% at 200, 0.60 and fully clear at 400 |
+| X4 | **pass.** 4 units against 40 oni, cleared in 30 s. Peak: 5 rings, 21 debris, 30 jobs, 48 particle emitters (all pooled), frame 19 ms. 5 s later: emittersOn 0, debris 0, rings 0, slashes 0, jobs 0, beams 0, highlights 0, oni 0 |
+| Suite | **94 of 95**, then 95. `upgradeSell/sell` expected the sold model gone at once; it now lingers with `Sold` (A63). The check waits the real-time linger and asserts `Sold` then removal: passes. Output clean apart from the known 203785492 lines |
+
+Found on the way:
+
+- `screen_capture` does not draw `AlwaysOnTop` billboards. The gold number is there (checked by property and by a capture with `AlwaysOnTop` off). Not a game bug.
+- Oni on the client vanished in early death captures. They were not lost: the camera framed the spot after the 0.4 s fade. With linger 20 the dying model stays until the server removes it.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.

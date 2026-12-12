@@ -48,16 +48,18 @@ function Towers.setup(towerFolder: Instance, groundY: number)
 		end
 		model.Name = u.id
 		model:SetAttribute("StandY", model:GetPivot().Y)
-		-- Cyan ring under every placed unit. Doubles as a big tap target.
+		-- Tap target under every placed unit. Invisible: the client draws the cyan ring on it
+		-- (Fx.client, art-direction 4.2 unit ring) so it can fade in, flash and shrink.
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 		local ring = Instance.new("Part")
 		ring.Name = "Ring"
 		ring.Shape = Enum.PartType.Cylinder
-		ring.Size = Vector3.new(0.1, 4, 4)
+		ring.Size = Vector3.new(0.1, 4.4, 4.4)
 		ring.CFrame = CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.pi / 2)
 		ring.Color = Color3.fromRGB(70, 230, 255)
-		ring.Material = Enum.Material.Neon
-		ring.Transparency = 0.55
+		ring.Material = Enum.Material.SmoothPlastic
+		ring.Transparency = 1
+		ring.CastShadow = false
 		ring.CanCollide = false
 		ring.CanTouch = false
 		ring.Massless = true
@@ -238,8 +240,15 @@ function Towers.sell(p: Instance, id: number)
 	if not t then
 		return false, code, detail
 	end
-	Economy.refund(p, math.floor(t.spent * Towers.refundShare()))
-	t.model:Destroy()
+	local refund = math.floor(t.spent * Towers.refundShare())
+	Economy.refund(p, refund)
+	-- Sold first, the model 0.3 s later, so every client plays the sell effect (m3-spec 6.1).
+	local model = t.model
+	model:SetAttribute("Refund", refund)
+	model:SetAttribute("Sold", true)
+	task.delay(Config.SELL_LINGER, function()
+		model:Destroy()
+	end)
 	table.remove(Towers.list, table.find(Towers.list, t))
 	p:SetAttribute("UnitCount", owned(p))
 	return true

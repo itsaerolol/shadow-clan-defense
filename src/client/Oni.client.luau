@@ -56,6 +56,10 @@ local function attach(model: Model)
 		slow.Visible = model:GetAttribute("Slowed") == true
 	end
 	model:GetAttributeChangedSignal("Hp"):Connect(refresh)
+	-- A dead oni stays a moment for its death effect (Dying); its bar goes at once.
+	model:GetAttributeChangedSignal("Dying"):Connect(function()
+		gui.Enabled = false
+	end)
 	model:GetAttributeChangedSignal("Slowed"):Connect(refresh)
 	refresh()
 end

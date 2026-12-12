@@ -364,6 +364,16 @@ Debug.hooks.rebuildGate = function(id: string)
 	Gates.rebuildDone(g, nil)
 	return g.hp
 end
+-- Scales how long dead oni and sold units stay (X1, X2 slow-motion captures). 1 restores.
+local LINGER0 = table.clone(Config.DEATH_LINGER)
+local SELL0 = Config.SELL_LINGER
+Debug.hooks.linger = function(scale: number)
+	for k, v in LINGER0 do
+		Config.DEATH_LINGER[k] = v * scale
+	end
+	Config.SELL_LINGER = SELL0 * scale
+	return Config.DEATH_LINGER
+end
 Debug.hooks.damageGate = function(id: string, n: number)
 	local g = Gates.byId[id]
 	assert(g, `no gate {id}`)

@@ -14,6 +14,8 @@
 --   D:Invoke("audio", "reset")
 --   D:Invoke("audio", "step", "SFX", 0)  -- A5: slider step 0..10, returns the group volume
 --   D:Invoke("audio", "play", name)      -- play one row now
+--   D:Invoke("fx", "hit", Vector3, "Fire", "strong") -- fire one effect from FxPool.effects (X1)
+--   D:Invoke("fxScale", 0.2)             -- slow every effect and emitter (X2 timelines)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -27,6 +29,7 @@ end
 
 local Ui = require(script.Parent.Parent.Ui)
 local Audit = require(script.Parent.UiAudit)
+local FxPool = require(script.Parent.Parent.FxPool)
 local player = Players.LocalPlayer
 
 local function rectOf(g: GuiObject?)
@@ -148,7 +151,20 @@ function api.counts()
 		}
 	end)
 	c.stats = if ok then stats else tostring(stats)
+	c.fx = FxPool.stats()
 	return c
+end
+
+function api.fx(name: string, ...: any)
+	local f = FxPool.effects[name]
+	assert(f, `no effect {name}`)
+	f(...)
+	return true
+end
+
+function api.fxScale(s: number)
+	FxPool.timeScale = s
+	return FxPool.timeScale
 end
 
 -- perf start seconds | perf report: RenderStepped dt samples plus the counts.

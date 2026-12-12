@@ -40,6 +40,10 @@ return {
 	-- Shot and Pay effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one
 	-- batch are dropped (visual only). Pay: one batch per 1/payPerSecond s with coins per player.
 	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, payPerSecond = 8 },
+	-- Seconds a dead oni or a sold unit stays for its client effect before the server destroys
+	-- it (m3-spec 6.1). The oni stops and no longer counts the moment it dies.
+	DEATH_LINGER = { normal = 0.4, brute = 0.6, boss = 1.1, leak = 0.1 },
+	SELL_LINGER = 0.3,
 	FIRST_SHOT = 0.3, -- seconds from placing to the first throw
 	MAX_SHOTS_PER_FRAME = 3, -- a unit with a very short cooldown catches up at most this many
 	GATE_BAR_RADIUS = 30, -- studs; gate HP bars show within this distance

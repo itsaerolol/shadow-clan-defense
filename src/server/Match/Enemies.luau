@@ -94,6 +94,7 @@ local function attr(e)
 	local m = e.model
 	m:SetAttribute("Hp", math.max(0, e.hp))
 	m:SetAttribute("MaxHp", e.maxHp)
+	m:SetAttribute("Reward", e.reward)
 end
 
 -- spec: { type, element, hp (whole, after scaling), reward?, leak?, boss?, name?, wave? }
@@ -164,19 +165,24 @@ function Enemies.spawn(spec)
 	return e
 end
 
--- dying: the model stays 0.2 s with Dying = true and Hp 0, so every client sees the death
--- (a Destroy in the same frame can drop the last attribute change). Leaks go at once.
+-- dying: the model stays with Dying = true and Hp 0 for its death effect (Config.DEATH_LINGER:
+-- 0.4 s, Dozan 0.6, boss 1.1; m3-spec 6.1, decision M3-10). It no longer moves or counts.
+-- A leak sets Leaked instead and goes after one beat, with no death effect.
 local function remove(e, dying: boolean?)
 	e.alive = false
 	e.dead = true
 	local model = e.model
-	if model and dying then
-		model:SetAttribute("Dying", true)
-		task.delay(0.2, function()
+	if model then
+		local linger = Config.DEATH_LINGER
+		if dying then
+			model:SetAttribute("Dying", true)
+		else
+			model:SetAttribute("Leaked", true)
+		end
+		local wait = if not dying then linger.leak elseif e.boss then linger.boss elseif e.def.brute then linger.brute else linger.normal
+		task.delay(wait, function()
 			model:Destroy()
 		end)
-	elseif model then
-		model:Destroy()
 	end
 	local i = table.find(Enemies.list, e)
 	if i then
