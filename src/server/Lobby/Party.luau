@@ -189,12 +189,18 @@ function Party.view(party: any): any
 		})
 	end
 	local diff = Difficulties.get(party.difficulty) or Difficulties.byId.normal
+	-- Which maps the leader has open (m6-spec 7.1): the Mission screen's lock states.
+	local leaderData = profileOf(party.leader)
+	local mapsOpen = {}
+	for _, row in Maps.list do
+		mapsOpen[row.id] = leaderData ~= nil and Progress.mapOpen(leaderData.progress.maps, row.id)
+	end
 	return {
 		id = party.id, gate = party.gate, leader = party.leader, members = members,
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
 		difficulty = diff.id, difficultyName = diff.name, privacy = party.privacy, state = party.state,
 		reformed = party.reformed == true,
-		departIn = if party.departEnds then math.max(0, party.departEnds - Clock.now()) else nil, max = P.size, unlocked = unlockedFor(party), canStart = Party.canStart(party),
+		departIn = if party.departEnds then math.max(0, party.departEnds - Clock.now()) else nil, max = P.size, unlocked = unlockedFor(party), mapsOpen = mapsOpen, canStart = Party.canStart(party),
 	}
 end
 
@@ -371,7 +377,14 @@ function Party.setMap(party: any, mapId: string): (boolean, string?)
 	if not Maps.get(mapId) then
 		return false, "BAD_MAP"
 	end
+	local data = profileOf(party.leader)
+	if not (data and Progress.mapOpen(data.progress.maps, mapId)) then
+		return false, "LOCKED" -- m6-spec 7.1, U1
+	end
 	party.map = mapId
+	if not unlockedFor(party)[party.difficulty] then
+		party.difficulty = "normal" -- the new map's harder seals are not won yet
+	end
 	clearReady(party)
 	party.leaderActed = Clock.now()
 	changed(party)

@@ -10,6 +10,8 @@ local Maps = require(ReplicatedStorage.Shared.Maps)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Omens = require(ReplicatedStorage.Shared.Omens)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local Mission = {}
 
@@ -43,8 +45,13 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local who = column("Who")
 
 	-- WHERE: map cards.
-	local mapList = Ui.new("Frame", { Name = "Maps", Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -20, 1, -40), BackgroundTransparency = 1, Parent = where })
-	Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = mapList })
+	-- A scroll list: in compact three 56 du cards (44.8 px at scale 0.8) are taller than the column.
+	local mapList = Ui.new("ScrollingFrame", {
+		Name = "Maps", Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -14, 1, -40), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
+		ScrollBarThickness = 4, ScrollBarImageColor3 = T.PAPER, Parent = where,
+	})
+	local mapPad = Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = mapList })
 	local mapCards = {}
 	for i, map in Maps.list do
 		local card = Ui.new("TextButton", { Name = map.id, BackgroundColor3 = T.PANEL_HI, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = mapList })
@@ -53,8 +60,12 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local block = Ui.new("Frame", { Name = "Block", BackgroundColor3 = Color3.fromRGB(46, 92, 64), Parent = card })
 		Ui.corner(block, 6)
 		local name = Ui.text(card, { Name = "MapName", Text = map.name, Font = Ui.DISPLAY, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
-		local waves = Ui.text(card, { Name = "Waves", Text = `{map.waves} waves`, TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
-		mapCards[map.id] = { card = card, border = border, block = block, name = name, waves = waves }
+		local waves = Ui.text(card, { Name = "Waves", Text = `{map.waves} waves`, TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true })
+		-- Locked (m6-spec 7.1): the Lock mark on the block, the rule in place of the wave count.
+		local lock = Ui.mark(block, "Lock", 28, T.PAPER, { Name = "LockMark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Visible = false })
+		local need = map.unlock and Maps.row(map.unlock)
+		local lockText = if need then string.format(Strings["map.locked"], need.name) else ""
+		mapCards[map.id] = { card = card, border = border, block = block, name = name, waves = waves, lock = lock, lockText = lockText, open = true, map = map }
 	end
 
 	-- HOW HARD: three seals, oni elements, spoils, best.
@@ -86,6 +97,10 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	spoilXp.Name = "ClanXp"
 	Ui.text(spoilXp.Parent, { Size = UDim2.fromOffset(28, 36), Position = UDim2.fromOffset(2, 0), Text = "XP", Font = Ui.DISPLAY, TextSize = 13 })
 	local bestText = Ui.text(how, { Name = "Best", TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+	-- Omens of this map and difficulty (m6-spec 7.3): round seals with the name and, on regular
+	-- screens, the one line.
+	local omenList = Ui.new("Frame", { Name = "Omens", BackgroundTransparency = 1, Parent = how })
+	local omenLayout = Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = omenList })
 
 	-- WHO: four flags, friend bonus, privacy.
 	local flagRow = Ui.new("Frame", { Name = "Flags", Position = UDim2.fromOffset(10, 32), BackgroundTransparency = 1, Parent = who })
@@ -160,6 +175,11 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		return invoke("PartyLeave")
 	end
 	function actions.map(id: string)
+		local mc = mapCards[id]
+		if mc and not mc.open then
+			Ui.toast(mc.lockText, "info") -- locked for the leader: say why, ask nothing
+			return false
+		end
 		if isLeader() then
 			return invoke("PartySetMap", id)
 		end
@@ -282,6 +302,30 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		-- WHERE
 		for id, mc in mapCards do
 			mc.border.Transparency = if id == s.map then 0 else 1
+			mc.open = s.mapsOpen == nil or s.mapsOpen[id] == true
+			mc.card.BackgroundTransparency = if mc.open then 0 else 0.5
+			mc.lock.Visible = not mc.open
+			mc.waves.Text = if mc.open then `{mc.map.waves} waves` else mc.lockText
+			mc.card.AutoButtonColor = mc.open and leader
+		end
+		for _, ch in omenList:GetChildren() do
+			if ch:IsA("Frame") then
+				ch:Destroy()
+			end
+		end
+		local compactNow = Ui.compact()
+		for i, id in Maps.omens(s.map, s.difficulty) do
+			local o = Omens.get(id)
+			if o then
+				local row = Ui.new("Frame", { Name = o.name, Size = if compactNow then UDim2.fromOffset(110, 28) else UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = i, Parent = omenList })
+				local seal = Ui.new("Frame", { Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromRGB(120, 24, 36), Parent = row })
+				Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = seal })
+				Ui.mark(seal, o.name, 16, T.PAPER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, Color3.fromRGB(120, 24, 36))
+				Ui.text(row, { Name = "Name", Size = UDim2.new(1, -30, 0, 18), Position = UDim2.fromOffset(30, 3), Text = string.upper(o.name), Font = Ui.DISPLAY, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+				if not compactNow then
+					Ui.text(row, { Name = "Line", Size = UDim2.new(1, -30, 0, 16), Position = UDim2.fromOffset(30, 20), Text = o.line, TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+				end
+			end
 		end
 		-- HOW HARD
 		local diff = Difficulties.get(s.difficulty) or Difficulties.byId.normal
@@ -308,8 +352,9 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local maps = data and data.progress.maps
 		local row = maps and maps[s.map] and maps[s.map][diff.id]
 		local wonBefore = row and (row.wins or 0) > 0
-		local r = Progress.reward((Maps.get(s.map) or Maps.list[1]).waves, true, diff.reward, 0)
-		local first = if wonBefore then 0 else Progress.firstClear(diff.reward)
+		local mrow = Maps.get(s.map) or Maps.list[1]
+		local r = Progress.reward(mrow.waves, true, diff.reward, 0, mrow.factor)
+		local first = if wonBefore then 0 else Progress.firstClear(diff.reward, mrow.factor)
 		spoilKoban.Text = tostring(r.koban + first)
 		spoilXp.Text = tostring(r.clanXp)
 		bestText.Text = if row and (row.bestWave or 0) > 0 then `Best: wave {row.bestWave}` else "Best: not played yet"
@@ -383,8 +428,13 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	-- ── Layout ──────────────────────────────────────────────────────────────
 	local function layout()
 		local c = Ui.compact()
-		sheet.Size = if c then UDim2.fromOffset(730, 350) else UDim2.fromOffset(1160, 620)
-		local top, colH = if c then 58 else 66, if c then 196 else 400
+		-- Compact: as tall as the panel layer allows (R8 at a real 666 x 373 viewport found the
+		-- 350 du sheet 8 px above the safe area), at most 350.
+		local root = sheet.Parent :: GuiObject
+		local roomDu = if root and root.AbsoluteSize.Y > 1 then root.AbsoluteSize.Y / Ui.scale() else 350
+		local sheetH = if c then math.clamp(math.floor(roomDu) - 4, 300, 350) else 620
+		sheet.Size = if c then UDim2.fromOffset(730, sheetH) else UDim2.fromOffset(1160, 620)
+		local top, colH = if c then 58 else 66, if c then sheetH - 138 else 400
 		local cw = if c then { 200, 250, 254 } else { 300, 420, 400 }
 		local gap = if c then 8 else 16
 		local x = if c then 8 else 12
@@ -392,12 +442,14 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			col.Size, col.Position = UDim2.fromOffset(cw[i], colH), UDim2.fromOffset(x, top)
 			x += cw[i] + gap
 		end
+		mapPad.Padding = UDim.new(0, if c then 6 else 8)
 		for _, mc in mapCards do
 			if c then
-				mc.card.Size = UDim2.fromOffset(180, 64)
-				mc.block.Size, mc.block.Position = UDim2.fromOffset(52, 52), UDim2.fromOffset(6, 6)
-				mc.name.Size, mc.name.Position, mc.name.TextSize = UDim2.fromOffset(116, 24), UDim2.fromOffset(62, 8), 16
-				mc.waves.Size, mc.waves.Position = UDim2.fromOffset(116, 16), UDim2.fromOffset(62, 36)
+				local chH = 56 -- 44.8 px at compact scale 0.8; the list scrolls when they do not all fit
+				mc.card.Size = UDim2.fromOffset(176, chH)
+				mc.block.Size, mc.block.Position = UDim2.fromOffset(chH - 10, chH - 10), UDim2.fromOffset(5, 5)
+				mc.name.Size, mc.name.Position, mc.name.TextSize = UDim2.fromOffset(176 - chH - 4, 18), UDim2.fromOffset(chH + 2, 4), 14
+				mc.waves.Size, mc.waves.Position = UDim2.fromOffset(176 - chH - 4, chH - 24), UDim2.fromOffset(chH + 2, 22)
 			else
 				mc.card.Size = UDim2.fromOffset(276, 96)
 				mc.block.Size, mc.block.Position = UDim2.fromOffset(96, 80), UDim2.fromOffset(8, 8)
@@ -405,24 +457,34 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 				mc.waves.Size, mc.waves.Position = UDim2.fromOffset(160, 18), UDim2.fromOffset(112, 52)
 			end
 		end
+		-- Compact seals 70 wide so NIGHTFALL fits at 13 du (R8 found it clipped at 64).
+		local sw, sgap = if c then 70 else 96, if c then 6 else 12
 		local s = if c then 64 else 96
-		sealRow.Size = UDim2.fromOffset(3 * s + 2 * 12, s)
+		sealRow.Size = UDim2.fromOffset(3 * sw + 2 * sgap, s)
 		for _, sd in seals do
-			sd.button.Size, sd.button.Position = UDim2.fromOffset(s, s), UDim2.fromOffset((sd.order - 1) * (s + 12), 0)
+			sd.button.Size, sd.button.Position = UDim2.fromOffset(sw, s), UDim2.fromOffset((sd.order - 1) * (sw + sgap), 0)
 			sd.label.TextSize = if c then 13 else 15
 		end
 		oniRow.Position, oniRow.Size = UDim2.fromOffset(10, 32 + s + 12), UDim2.fromOffset(cw[2] - 20, 28)
 		spoilsRow.Position, spoilsRow.Size = UDim2.fromOffset(10, 32 + s + 46), UDim2.fromOffset(cw[2] - 20, 36)
 		bestText.Position, bestText.Size = UDim2.fromOffset(10, 32 + s + 88), UDim2.fromOffset(cw[2] - 20, 18)
+		-- Omens under the spoils; in compact they take the Best line's place.
+		-- Compact: the omens sit in the banner as seals with names (the column has no room); the
+		-- one-line rule shows on regular screens and on the match HUD's seal tap.
+		bestText.Visible = not c or colH >= 32 + s + 88 + 18
+		omenList.Parent = if c then banner else how
+		omenLayout.FillDirection = if c then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
+		omenList.Position = if c then UDim2.fromOffset(170, 16) else UDim2.fromOffset(10, 32 + s + 112)
+		omenList.Size = if c then UDim2.fromOffset(240, 28) else UDim2.fromOffset(cw[2] - 20, 80)
 		local tw = if c then 74 else 110
 		spoilKoban.Parent.Size, spoilKoban.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(84, 0)
 		spoilXp.Parent.Size, spoilXp.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(84 + tw + 6, 0)
-		local fw, fh = if c then 56 else 84, if c then 120 else 200 -- an empty flag is a button (M8)
+		local fw, fh = if c then 56 else 84, if c then 96 else 200 -- an empty flag is a button (M8)
 		local fg = if c then 6 else 10
 		flagRow.Size = UDim2.fromOffset(4 * fw + 3 * fg, fh)
 		for i, f in flags do
 			f.frame.Size, f.frame.Position = UDim2.fromOffset(fw, fh), UDim2.fromOffset((i - 1) * (fw + fg), 0)
-			local hs = if c then 40 else 64
+			local hs = if c then 36 else 64
 			f.head.Size, f.head.Position = UDim2.fromOffset(hs, hs), UDim2.new(0.5, -hs / 2, 0, 14)
 			f.name.Size, f.name.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 6)
 			f.status.Size, f.status.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 26)
@@ -430,7 +492,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		bonusText.Position, bonusText.Size = UDim2.fromOffset(10, 32 + fh + 6), UDim2.fromOffset(cw[3] - 20, 16)
 		privacyBtn.Size, privacyBtn.Position = UDim2.fromOffset(if c then 150 else 170, 56), UDim2.fromOffset(10, colH - 62)
 		local card = if c then 50 else 64
-		local by = top + colH + (if c then 30 else 44)
+		local by = top + colH + (if c then 14 else 44)
 		local left = if c then 8 else 12
 		squadRow.Position, squadRow.Size = UDim2.fromOffset(left, by), UDim2.fromOffset(5 * (card + 6), card)
 		local ch = 56 -- 44 px at the smallest compact scale, 0.8 (review M8)
@@ -452,6 +514,11 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		m.open = true
 		backdrop.Visible = true
 		sheet.Visible = true
+		-- The lobby belt sits under the sheet's bottom row: hide it while the screen is open.
+		local belt = Ui.layer("Hud", scene):FindFirstChild("Belt", true)
+		if belt then
+			belt.Visible = false
+		end
 		if Ui.reducedMotion() then
 			sheet.GroupTransparency = 1
 			TweenService:Create(sheet, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
@@ -472,6 +539,10 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	local function closeScreen()
 		m.open = false
+		local belt = Ui.layer("Hud", scene):FindFirstChild("Belt", true)
+		if belt then
+			belt.Visible = true
+		end
 		backdrop.Visible = false
 		sheet.Visible = false
 		inviteSheet.Visible = false

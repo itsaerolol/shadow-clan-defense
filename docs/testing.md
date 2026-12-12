@@ -783,3 +783,20 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 | P1 captures (S2) | taken: `art/m6/p1-bamboo-marsh-graybox.jpg`, `art/m6/p1-ember-pass-graybox.jpg` |
 | Captures in general | **still owed at full size.** The Play window is 666 x 353, so `screen_capture` returns 225 x 126 thumbnails. The window is not resized (the owner's screen). V1 to V14, the M3 X1 and T2 captures and the M4 captures need a larger window; the numbers behind them pass by bridges |
 
+
+### S6 difficulties, omens, unlocks, 2026-12-12
+
+`m6unlock` (7 of 7):
+
+| Id | Result |
+|---|---|
+| D8 rewards | all 9 cells match 7.4 (koban without first clear, clan XP, unit XP, first clear), waves capped at the map's count |
+| U1 fresh profile | only crow_pine_pass:normal open; `PartySetMap bamboo_marsh` refused `LOCKED`, logged forged |
+| U2 chain | after map 1 Normal: map 1 Hard and map 2 Normal open; after map 2 Normal: map 2 Hard and map 3 Normal open; `PartySetMap bamboo_marsh` then accepted |
+| U3 Hard | Crow Pine Pass: Gaki 70 HP, speed 8.05 (Swift), shrine 15, omens `swift` |
+| U4 Nightfall | Ember Pass: Gaki 90 HP, speed 7.70, gate hit 6 (Siege), shrine 10, omens `siege,ironhide`, Dozan 576 HP with a 115 shell (20%), no regrow |
+| U5 Mending | Bamboo Marsh Hard: held at 500 through 2.4 s, then 20.0 HP per second (2% of 1000); after a hit held to 2.5 s, healing again by 4.5 s |
+| U6 forged ticket | Ember Pass Nightfall ticket from a fresh profile runs crow_pine_pass normal; log: `forged map ember_pass locked, now crow_pine_pass`, `forged diff nightfall locked, now normal` |
+| U7 Mission screen | real viewport 666 x 373 under touch: 3 map cards (Ember Pass shows the Lock mark and "Win Bamboo Marsh on Normal to open"), Hard seal shows the SWIFT omen seal in the banner, Spoils 1350 koban and 150 clan XP (900 + 450 first clear). Audit: no small, clipped, off-safe or overlapping items; `pixels` 667 x 375 and 568 x 320: nothing under 44 px. Thumbnail `art/m6/u7-mission-hard-compact.jpg` (full size owed) |
+| M4 reward checks | m4rewards and m4match R14 pass in the suite |
+| Suite | 325 of 325 (after the A154 check fixes) |

@@ -23,8 +23,10 @@ local function every(fn: () -> ()): () -> ()
 	end
 end
 
--- Gate HP the test can lean on without a break (P9 uses 100,000 too).
+-- Gate HP the test can lean on without a break (P9 uses 100,000 too). The team is locked first:
+-- a roster change (bots leaving in the suite) would otherwise reset gate HP to the map's own.
 local function strongGates(hp: number)
+	Waves.lockTeam()
 	for _, g in Gates.list do
 		g.max, g.hp = hp, hp
 	end
@@ -45,24 +47,25 @@ function checks.m6lanes()
 
 	-- P5 two lanes: Ember Pass wave 1, 6 Gaki west and 5 east. Where each one stops.
 	A.scene("Match", "ember_pass", "normal")
-	strongGates(100000)
 	local seen = {} -- [oni id] = { lane, stops = { [gate] = true } }
-	local stopWatch = every(function()
+	local function sample()
 		for _, e in Enemies.list do
 			if e.wave ~= 1 then
 				continue -- the wave 1 timer may start wave 2 before the end
 			end
 			local s = seen[e.id]
 			if not s then
-				s = { lane = e.lane, attr = e.model and e.model:GetAttribute("Lane"), stops = {} }
+				s = { lane = e.lane, attr = e.model and e.model:GetAttribute("Lane"), stops = {}, d0 = e.d, t0 = Enemies.time, type = e.def and e.def.id or "?" }
 				seen[e.id] = s
 			end
 			if e.stopped then
 				s.stops[e.stopped] = true
 			end
 		end
-	end)
+	end
+	local stopWatch = every(sample)
 	Debug.hooks.gotoWave(1)
+	strongGates(100000) -- after gotoWave: it locks the team, which sets gate HP
 	-- All 11 out and standing at their branch gates.
 	H.waitFor(function()
 		local n, stopped = 0, 0
@@ -72,12 +75,20 @@ function checks.m6lanes()
 				stopped += if e.stopped then 1 else 0
 			end
 		end
-		return n == 11 and stopped == 11
+		-- Sampled here too, so a stop is never missed between the watcher's ticks.
+		sample()
+		local own = 0
+		for _, s in seen do
+			own += if s.stops[s.lane] then 1 else 0
+		end
+		return n == 11 and stopped == 11 and own == 11
 	end, H.realTime(60))
 	-- Break both branch gates; every oni must then stop at the Last Gate.
+	local tBroke = Enemies.time
 	Debug.hooks.damageGate("west", 1e6)
 	Debug.hooks.damageGate("east", 1e6)
 	H.waitFor(function()
+		sample()
 		local n = 0
 		for _, e in Enemies.list do
 			if e.wave == 1 then
@@ -102,12 +113,29 @@ function checks.m6lanes()
 		attrOk = attrOk and s.attr == s.lane
 		atLast += if s.stops.last then 1 else 0
 	end
-	local ownGate = 0
+	local ownGate, missed = 0, {}
 	for _, s in seen do
 		ownGate += if s.stops[s.lane] then 1 else 0
+		if not s.stops[s.lane] then
+			local keys = {}
+			for k in s.stops do
+				table.insert(keys, k)
+			end
+			table.insert(missed, `{s.type} {s.lane} first seen d {math.floor(s.d0)} t {string.format("%.1f", s.t0 - tBroke)} stops {table.concat(keys, "+")}`)
+		end
+	end
+	local now = {}
+	for _, e in Enemies.list do
+		if e.wave == 1 and e.stopped ~= "last" then
+			table.insert(now, `{e.lane}:{e.stopped or "-"}@{math.floor(e.d)}`)
+		end
+	end
+	local gs = {}
+	for _, g in Gates.list do
+		table.insert(gs, `{g.data.id}={math.floor(g.hp)}`)
 	end
 	table.insert(out, line(west == 6 and east == 5 and wrong == 0 and attrOk and ownGate == 11 and atLast == 11, "m6lanes/P5 two lanes",
-		`west {west}, east {east}, Lane attribute set {attrOk}, stopped at own branch gate {ownGate}, at the other {wrong}, at the Last Gate {atLast}`))
+		`west {west}, east {east}, Lane attribute set {attrOk}, stopped at own branch gate {ownGate}, at the other {wrong}, at the Last Gate {atLast}{if #missed > 0 then `; missed own gate: {table.concat(missed, "; ")}` else ""}{if atLast < 11 then `; still out {table.concat(now, " ")}; gates {table.concat(gs, " ")}` else ""}`))
 
 	-- P6 fork timing: one Gaki per lane at the same tick, gates broken. Both reach d 115 together.
 	A.scene("Match", "ember_pass", "normal")

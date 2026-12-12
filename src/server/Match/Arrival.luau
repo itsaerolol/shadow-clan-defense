@@ -142,11 +142,30 @@ local function entryFor(uid: number): Instance?
 end
 
 -- A6, once the leader's profile is in: the leader must have the difficulty unlocked on the map.
+-- A6b first (m6-spec 10.1): the map itself must be open, else the highest open map by order.
 local function settleDifficulty(t: any)
 	local leader = entryFor(t.leader)
 	local prof = leader and Save.of(leader)
 	if not prof then
 		return
+	end
+	if not Progress.mapOpen(prof.data.progress.maps, t.map) then
+		local best = Maps.first
+		for _, row in Maps.list do
+			if Progress.mapOpen(prof.data.progress.maps, row.id) and row.order > (Maps.row(best) :: any).order then
+				best = row.id
+			end
+		end
+		Guard.note(leader :: Instance, "Arrival", "BAD_TICKET", `map {t.map} locked, now {best}`)
+		t.map = best
+		Arrival.loadMap(best)
+		workspace:SetAttribute("MapId", best)
+		Waves.reset()
+		for _, e in Roster.list do
+			if e:IsA("Player") then
+				Toast:FireClient(e, "team", string.format(Strings["map.fallback"], (Maps.row(best) :: any).name))
+			end
+		end
 	end
 	local d = Difficulties.get(workspace:GetAttribute("Difficulty"))
 	if d and Progress.unlocked(prof.data.progress.maps, t.map, d) then

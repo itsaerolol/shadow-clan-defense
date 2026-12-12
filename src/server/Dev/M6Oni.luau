@@ -7,6 +7,7 @@ local Match = ServerScriptService.Server.Match
 local Debug = require(Match.Debug)
 local Enemies = require(Match.Enemies)
 local Gates = require(Match.Gates)
+local Waves = require(Match.Waves)
 
 local line = Checks.line
 local H = Checks.helpers
@@ -18,6 +19,7 @@ function checks.m6oni()
 
 	-- P7 Tobi: no units, one Tobi and one Gaki on Bamboo Marsh.
 	A.scene("Match", "bamboo_marsh", "normal")
+	Waves.lockTeam()
 	local reed = Gates.byId.reed
 	local hp0 = reed.hp
 	local tobi = Debug.hooks.spawn("tobi", "Wind")
@@ -61,6 +63,7 @@ function checks.m6oni()
 	-- P8 Kanabo: three at the West Gate of Ember Pass, 30 every 1.5 s each = 60 per second.
 	A.scene("Match", "ember_pass", "normal")
 	local west = Gates.byId.west
+	Waves.lockTeam() -- a roster change would reset gate HP mid-test
 	west.max, west.hp = 100000, 100000
 	local ks = {}
 	for i = 1, 3 do

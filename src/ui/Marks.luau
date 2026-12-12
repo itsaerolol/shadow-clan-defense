@@ -43,6 +43,12 @@ Marks.shapes = {
 	-- chevron), Shell (a dome over a base line).
 	Leap = { bar(2, 18, 20, 3, 0, 1), bar(10, 10, 3, 10, 0, 1), bar(3, 8, 9, 3, -40, "full"), bar(12, 8, 9, 3, 40, "full") },
 	Haste = { bar(2, 5, 12, 3, 0, "full"), bar(4, 11, 10, 3, 0, "full"), bar(2, 17, 12, 3, 0, "full"), bar(14, 7, 3, 9, -40, 1), bar(14, 10, 3, 9, 40, 1) },
+	-- Omens (m6-spec 7.3): Swift (two chevrons), Siege (a ram head on a gate post), Mending
+	-- (a cross), Ironhide (a shell dome with a rivet line).
+	Swift = { bar(3, 6, 10, 4, 45, 1), bar(3, 14, 10, 4, -45, 1), bar(11, 6, 10, 4, 45, 1), bar(11, 14, 10, 4, -45, 1) },
+	Siege = { bar(17, 2, 4, 20, 0, 1), bar(2, 9, 13, 6, 0, 2), bar(12, 7, 4, 10, 0, 2) },
+	Mending = { bar(9, 3, 6, 18, 0, 2), bar(3, 9, 18, 6, 0, 2) },
+	Ironhide = { circle(3, 4, 18), { kind = "bar", x = 3, y = 14, w = 18, h = 10, rot = 0, r = 0, cut = true }, bar(2, 13, 20, 3, 0, 1) },
 	Shell = { circle(3, 5, 18), { kind = "bar", x = 6, y = 8, w = 12, h = 12, rot = 0, r = 6, cut = true }, bar(1, 18, 22, 3, 0, 1) },
 	-- Locked card (ui-system 2.4) and the empty slot's plus.
 	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },

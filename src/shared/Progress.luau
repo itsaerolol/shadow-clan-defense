@@ -16,8 +16,9 @@ Progress.RATES = {
 	unitXp = { wave = 10, win = 60 },
 }
 
+-- Half up, with a hair of slack for products like 110 x 1.15 = 126.49999... (the 7.4 table says 127).
 local function round(x: number): number
-	return math.floor(x + 0.5)
+	return math.floor(x + 0.5 + 1e-9)
 end
 Progress.round = round
 
@@ -63,8 +64,10 @@ function Progress.friendBonus(friends: number): number
 	return math.min(Progress.FRIEND_CAP, Progress.FRIEND_BONUS * math.max(0, friends))
 end
 
--- One match's reward (7.1). f: the difficulty's reward factor. Nothing when no wave was cleared.
-function Progress.reward(wavesCleared: number, won: boolean, f: number, friends: number)
+-- One match's reward (m4-spec 7.1, m6-spec 7.4). f: the difficulty's reward factor. m: the map's
+-- reward factor (1 on map 1). Nothing when no wave was cleared.
+function Progress.reward(wavesCleared: number, won: boolean, f: number, friends: number, m: number?)
+	f *= m or 1
 	if wavesCleared <= 0 then
 		return { koban = 0, kobanBase = 0, clanXp = 0, unitXp = 0, friendBonus = 0 }
 	end
@@ -81,13 +84,32 @@ function Progress.reward(wavesCleared: number, won: boolean, f: number, friends:
 	}
 end
 
-function Progress.firstClear(f: number): number
-	return round(Progress.FIRST_CLEAR * f)
+function Progress.firstClear(f: number, m: number?): number
+	return round(Progress.FIRST_CLEAR * f * (m or 1))
+end
+
+-- Is the map open for this progress.maps table (m6-spec 7.1)? A map opens once the map it names
+-- in `unlock` was won on Normal. Derived from wins only: nothing new is saved.
+function Progress.mapOpen(maps: any, mapId: string): boolean
+	local Maps = require(script.Parent.Maps)
+	local row = Maps.row(mapId)
+	if not row then
+		return false
+	end
+	if not row.unlock then
+		return true
+	end
+	local m = type(maps) == "table" and maps[row.unlock]
+	local w = type(m) == "table" and m.normal
+	return type(w) == "table" and (w.wins or 0) > 0
 end
 
 -- Is `diffId` open on `mapId` for this progress.maps table? A difficulty opens once the one it
 -- names in `unlock` was won on the same map (5.3).
 function Progress.unlocked(maps: any, mapId: string, diff: { unlock: string? }): boolean
+	if not Progress.mapOpen(maps, mapId) then
+		return false
+	end
 	if not diff.unlock then
 		return true
 	end

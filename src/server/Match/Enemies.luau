@@ -13,6 +13,7 @@ local Oni = require(ReplicatedStorage.Shared.Oni)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rig = require(script.Parent.Parent.Core.Rig)
+local Omens = require(ReplicatedStorage.Shared.Omens)
 
 local Enemies = {}
 Enemies.list = {}
@@ -28,6 +29,7 @@ Enemies.stopAt = function(_e, _step: number): (number?, ((any) -> ())?)
 	return nil, nil
 end
 Enemies.onGateHit = function(_e) end
+Enemies.omens = {} :: { [string]: boolean } -- omens in play (Waves.applyOmens, m6-spec 7.3)
 -- Gates: the d of each standing gate on this oni's lane (Tobi leaps them, m6-spec 6.1).
 Enemies.gatesOnLane = function(_e): { number }
 	return {}
@@ -231,6 +233,20 @@ function Enemies.spawn(spec)
 	if spec.shield then
 		-- Scaled like HP: the boss factor in the spec (Waves), difficulty here.
 		Enemies.addShell(e, spec.shield * diff.hp, spec.shieldRegenDelay)
+	end
+	-- Omens at spawn (m6-spec 7.3). Swift: haste on small oni (capped with Tailwind). Siege: every
+	-- gate hit x1.5. Ironhide: a shell of 20% of max HP that never regrows; a boss with his own
+	-- shell (Uzu) gains nothing.
+	local swift, ironhide = Omens.byId.swift, Omens.byId.ironhide
+	if Enemies.omens.swift and swift.types[spec.type] then
+		e.omenHaste = swift.speed
+		e.haste = math.min(swift.speed, Config.HASTE_CAP)
+	end
+	if Enemies.omens.siege then
+		e.gateHitMult *= Omens.byId.siege.gateHit
+	end
+	if Enemies.omens.ironhide and ironhide.types[spec.type] and e.shieldMax == 0 then
+		Enemies.addShell(e, e.maxHp * ironhide.shell, nil)
 	end
 	local pos, dir = sample(0, e.lane)
 	local right = dir:Cross(Vector3.yAxis)
@@ -461,6 +477,17 @@ function Enemies.update(dt: number)
 		local e = Enemies.list[i]
 		if not e.alive then
 			continue
+		end
+		-- Mending omen: untouched for `after` s, heal a share of max HP per second (shells not).
+		if Enemies.omens.mending and e.hp < e.maxHp then
+			local m = Omens.byId.mending
+			if Enemies.time - e.lastHurt >= m.after then
+				local before = math.floor(e.hp)
+				e.hp = math.min(e.maxHp, e.hp + e.maxHp * (if e.boss then m.bossPerSecond else m.perSecond) * dt)
+				if math.floor(e.hp) ~= before then
+					attr(e)
+				end
+			end
 		end
 		-- Shell regrow: whole at once after `shieldRegrow` s without damage (a burn tick counts).
 		if e.shieldRegrow and e.shield < e.shieldMax and Enemies.time - e.lastHurt >= e.shieldRegrow then

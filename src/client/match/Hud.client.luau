@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
+local Omens = require(ReplicatedStorage.Shared.Omens)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -51,6 +52,33 @@ Ui.gradient(fill, Color3.fromRGB(120, 240, 60), Color3.fromRGB(40, 170, 30))
 local hpText = Ui.text(bar, { Size = UDim2.fromScale(1, 1), TextSize = 17, ZIndex = 2 })
 local waveText = Ui.text(top, { Name = "Wave", Size = UDim2.fromOffset(240, 24), Position = UDim2.fromOffset(16, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
 local timerText = Ui.text(top, { Name = "Timer", Size = UDim2.fromOffset(120, 24), Position = UDim2.new(1, -136, 0, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
+-- Omen seals beside the wave counter (m6-spec 7.3): 28 du seals in 56 du tap areas (44.8 px at
+-- the smallest compact scale); a tap shows the rule as a toast. Read from the `Omens` attribute.
+local omenRow = Ui.new("Frame", { Name = "Omens", Size = UDim2.fromOffset(112, 56), BackgroundTransparency = 1, Parent = top })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = omenRow })
+local function refreshOmens()
+	for _, c in omenRow:GetChildren() do
+		if c:IsA("GuiButton") then
+			c:Destroy()
+		end
+	end
+	local list = string.split(attr("Omens", ""), ",")
+	for i, id in list do
+		local o = Omens.get(id)
+		if o then
+			local hit = Ui.new("TextButton", { Name = o.name, Text = "", Size = UDim2.fromOffset(56, 56), BackgroundTransparency = 1, AutoButtonColor = false, LayoutOrder = i, Parent = omenRow })
+			local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(120, 24, 36), Parent = hit })
+			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = seal })
+			Ui.stroke(seal, Ui.INK, 2, true)
+			Ui.mark(seal, o.name, 18, Ui.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, Color3.fromRGB(120, 24, 36))
+			hit.Activated:Connect(function()
+				Ui.toast(`{o.name}: {o.line}`, "info")
+			end)
+		end
+	end
+end
+workspace:GetAttributeChangedSignal("Omens"):Connect(refreshOmens)
+refreshOmens()
 local refreshTop -- forward: rewrites the wave text for the current set
 local function layoutTop()
 	local compact = Ui.compact()
@@ -75,6 +103,8 @@ local function layoutTop()
 		waveText.TextXAlignment = Enum.TextXAlignment.Center
 		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(60, 22), UDim2.new(1, -60, 0, 0), 14
 		timerText.TextXAlignment = Enum.TextXAlignment.Center
+		-- Under the wave pill, tap areas hanging below the strip.
+		omenRow.AnchorPoint, omenRow.Position = Vector2.new(0, 0), UDim2.fromOffset(-17, 12)
 	else
 		top.Parent = Ui.layer("Hud", "Match")
 		top.Size, top.AnchorPoint, top.Position = UDim2.fromOffset(480, 60), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6)
@@ -84,6 +114,8 @@ local function layoutTop()
 		waveText.TextXAlignment = Enum.TextXAlignment.Left
 		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(120, 24), UDim2.new(1, -136, 0, 28), 20
 		timerText.TextXAlignment = Enum.TextXAlignment.Right
+		-- Left of the shrine bar, level with it.
+		omenRow.AnchorPoint, omenRow.Position = Vector2.new(1, 0), UDim2.fromOffset(-4, -15)
 	end
 	if refreshTop then
 		refreshTop()

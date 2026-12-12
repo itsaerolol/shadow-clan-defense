@@ -41,7 +41,11 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	local diff = Difficulties.get(info.difficultyId) or Difficulties.byId.normal
 	local mapId = if Maps.get(info.mapId) then info.mapId else Maps.first
 	local f = diff.reward
-	local r = Progress.reward(info.wavesCleared, info.won == true, f, info.friends or 0)
+	local mapRow = Maps.row(mapId)
+	local m = if mapRow then mapRow.factor else 1 -- m6-spec 7.4
+	local waves = math.min(info.wavesCleared, if mapRow then mapRow.waves else info.wavesCleared)
+	info.wavesCleared = waves
+	local r = Progress.reward(waves, info.won == true, f, info.friends or 0, m)
 
 	-- From here to the end: one frame, no yield (7.5 step 4).
 	local maps = data.progress.maps
@@ -50,7 +54,7 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	maps[mapId][diff.id] = row
 	local firstClear = 0
 	if info.won and (row.wins or 0) == 0 then
-		firstClear = Progress.firstClear(f)
+		firstClear = Progress.firstClear(f, m)
 		row.firstWin = math.floor(info.now or os.time())
 	end
 	if info.won then

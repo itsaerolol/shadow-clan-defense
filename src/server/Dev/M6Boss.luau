@@ -7,6 +7,7 @@ local Match = ServerScriptService.Server.Match
 local Debug = require(Match.Debug)
 local Enemies = require(Match.Enemies)
 local Gates = require(Match.Gates)
+local Waves = require(Match.Waves)
 
 local line = Checks.line
 local H = Checks.helpers
@@ -33,13 +34,16 @@ function checks.m6boss()
 	local out = {}
 	local A = Checks.api
 
-	-- P9 Tailwind: Arashi from the wave 7 row, a Gaki 6 studs ahead of him, one 40 ahead.
+	-- P9 Tailwind: Arashi from the wave 7 row, a Gaki 6 studs behind him, one 40 ahead.
 	A.scene("Match", "bamboo_marsh", "normal")
+	Waves.lockTeam() -- a roster change would reset gate HP mid-test
 	for _, g in Gates.list do
 		g.max, g.hp = 100000, 100000
 	end
 	local arashi = Debug.hooks.spawnBoss(7, "arashi", 10)
-	local near = Debug.hooks.spawn("gaki", "Wind", 1, 16)
+	-- Near starts 6 studs behind him: a hasted Gaki gains about 4 studs a second on Arashi, so
+	-- from 6 ahead it could leave the 14 stud aura inside the window on a slow frame (suite flake).
+	local near = Debug.hooks.spawn("gaki", "Wind", 1, 4)
 	local far = Debug.hooks.spawn("gaki", "Wind", 1, 50)
 	task.wait(0.1)
 	local d0n, d0f, t0 = near.d, far.d, Enemies.time

@@ -9,6 +9,8 @@ local WaveData = require(ReplicatedStorage.Shared.Waves) -- the map in play's ta
 local Oni = require(ReplicatedStorage.Shared.Oni)
 local MapData = require(ReplicatedStorage.Shared.MapData) -- the map in play (Waves.setMap)
 local Enemies = require(script.Parent.Enemies)
+local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
 
@@ -103,12 +105,32 @@ function Waves.applyTeam()
 	end
 	local size = teamSize()
 	set("TeamSize", size)
-	local max = math.floor(Config.BASE_HP * Waves.countFactor(size) + 0.5)
+	-- Shrine HP by difficulty (m6-spec 7.2), scaled by the co-op factor as in M2.
+	local diff = Difficulties.get(workspace:GetAttribute("Difficulty")) or Difficulties.byId.normal
+	local max = math.floor(diff.shrine * Waves.countFactor(size) + 0.5)
 	set("BaseMax", max)
 	set("BaseHP", max)
 	Waves.onTeamApplied(size)
 end
 Waves.onTeamApplied = function(_size: number) end
+
+-- Omens of the map and difficulty in play (m6-spec 7.3): the `Omens` attribute ("swift,siege")
+-- and the set Enemies reads at spawn and on its tick.
+function Waves.applyOmens()
+	local ids = Maps.omens(workspace:GetAttribute("MapId") or Maps.first, workspace:GetAttribute("Difficulty") or "normal")
+	table.clear(Enemies.omens)
+	for _, id in ids do
+		Enemies.omens[id] = true
+	end
+	set("Omens", table.concat(ids, ","))
+end
+-- A new difficulty or map before wave 1 resizes the shrine and changes the omens.
+for _, name in { "Difficulty", "MapId" } do
+	workspace:GetAttributeChangedSignal(name):Connect(function()
+		Waves.applyOmens()
+		Waves.applyTeam()
+	end)
+end
 
 function Waves.lockTeam()
 	Waves.applyTeam()
@@ -284,6 +306,7 @@ function Waves.reset()
 	set("Kills", 0)
 	set("Playtime", 0)
 	set("MapName", MapData.name)
+	Waves.applyOmens()
 	Waves.onReset()
 	Waves.applyTeam()
 	timerEnd = clock + Config.START_VOTE_SECONDS
