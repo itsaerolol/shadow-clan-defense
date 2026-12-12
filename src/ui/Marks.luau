@@ -39,6 +39,9 @@ Marks.shapes = {
 	Soak = { circle(6, 4, 12), diamond(12, 4, 8), bar(4, 18, 8, 2, 0, 1), bar(12, 21, 8, 2, 0, 1) },
 	Rally = { bar(6, 3, 3, 18, 0, 1), bar(9, 3, 11, 8, 0, 1) },
 	Star = { diamond(12, 12, 8) },
+	-- Locked card (ui-system 2.4) and the empty slot's plus.
+	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },
+	Plus = { bar(10, 3, 4, 18, 0, 2), bar(3, 10, 18, 4, 0, 2) },
 	-- Ninja (belt tile NINJAS): a four point throwing star with a hole.
 	Ninja = {
 		diamond(12, 12, 9),

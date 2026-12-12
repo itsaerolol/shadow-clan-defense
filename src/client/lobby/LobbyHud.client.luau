@@ -10,7 +10,7 @@ local Ui = require(Core.Ui)
 local ProfileView = require(Core.ProfileView)
 local UIFolder = script.Parent.Parent.Parent:WaitForChild("UI")
 local Belt = require(UIFolder:WaitForChild("Belt"))
-local NinjasLite = require(UIFolder:WaitForChild("panels"):WaitForChild("NinjasLite"))
+local Ninjas = require(UIFolder:WaitForChild("panels"):WaitForChild("Ninjas"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -156,7 +156,7 @@ RunService.Heartbeat:Connect(function()
 end)
 
 -- ── Belt ─────────────────────────────────────────────────────────────────────
-local ninjas = NinjasLite.build(Ui, ProfileView, SCENE)
+local ninjas = Ninjas.build(Ui, ProfileView, SCENE)
 Ui.panels = Ui.panels or {}
 Ui.panels.ninjas = ninjas -- the Mission screen's CHANGE opens it too
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
@@ -280,6 +280,35 @@ if RunService:IsStudio() then
 				end
 			end
 			return out
+		elseif op == "ninjasDev" then -- the same functions the panel's buttons call (m5-spec 13.4 by taps)
+			local kind, a = arg[1], arg[2]
+			if kind == "view" then -- "WxH" under touch, or nil for the real screen
+				local Layout = require(UIFolder:WaitForChild("Layout"))
+				if a then
+					local w, h = string.match(a, "(%d+)x(%d+)")
+					Layout.forceInput("Touch")
+					Layout.forceViewport(Vector2.new(tonumber(w) :: number, tonumber(h) :: number))
+				else
+					Layout.forceViewport(nil)
+					Layout.forceInput(nil)
+				end
+				task.wait()
+			elseif kind == "open" then
+				ninjas.open()
+			elseif kind == "card" then
+				ninjas.tapCard(a)
+			elseif kind == "slot" then
+				ninjas.tapSlot(a)
+			elseif kind == "action" then
+				ninjas.tapAction()
+			elseif kind == "tab" then
+				ninjas.tapTab(a)
+			elseif kind == "sort" then
+				ninjas.tapSort()
+			elseif kind == "tier" then
+				ninjas.tapTier(a)
+			end
+			return ninjas.snapshot()
 		elseif op == "closeNinjas" then
 			ninjas.close()
 			return true

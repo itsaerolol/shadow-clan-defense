@@ -64,6 +64,17 @@ function api.squad(op: string?, list: string?)
 	return table.concat(out, ",")
 end
 
+-- partyState <state>: the local player's party state, sent to its members (panel lock checks).
+function api.partyState(state: string)
+	local party = Party.of(me())
+	if not party then
+		return "no party"
+	end
+	party.state = state
+	Party.send(party)
+	return state
+end
+
 -- Snapshot and restore of the local profile's collection and squad.
 local function keep(p: Player)
 	local prof = assert(Save.of(p), "no profile")
