@@ -9,6 +9,11 @@
 --   D:Invoke("tapScreen", x, y)          -- a world tap at a screen point
 --   D:Invoke("counts")                   -- instance and effect counts (performance)
 --   D:Invoke("touch")                    -- probe facts: TouchEnabled, PreferredInput, TouchGui rects
+--   D:Invoke("audio", "load")            -- A2: every non-zero id loads; TimeLength per row
+--   D:Invoke("audio", "counts")          -- A3: plays per row since "reset"; maxPlaying (A4)
+--   D:Invoke("audio", "reset")
+--   D:Invoke("audio", "step", "SFX", 0)  -- A5: slider step 0..10, returns the group volume
+--   D:Invoke("audio", "play", name)      -- play one row now
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -149,6 +154,74 @@ end
 -- perf start seconds | perf report: RenderStepped dt samples plus the counts.
 local samples = {}
 local sampling = false
+-- Sounds (m3-spec 8.6 A2 to A5).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local Audio = Ui.audio
+local maxPlaying = 0
+Audio.onPlay = function()
+	maxPlaying = math.max(maxPlaying, Audio.playing())
+end
+function api.audio(op: string, a: any, b: any)
+	if op == "load" then
+		local out = {}
+		local probes = {}
+		for name, row in Sounds do
+			if row.id ~= "" then
+				local snd = Instance.new("Sound")
+				snd.Name = name
+				snd.SoundId = row.id
+				snd.Parent = game:GetService("SoundService")
+				probes[name] = snd
+			end
+		end
+		local list = {}
+		for _, snd in probes do
+			table.insert(list, snd)
+		end
+		local failed = {}
+		ContentProvider:PreloadAsync(list, function(id, status)
+			if status ~= Enum.AssetFetchStatus.Success then
+				failed[id] = status.Name
+			end
+		end)
+		local t0 = os.clock()
+		while os.clock() - t0 < 10 do
+			local all = true
+			for _, snd in probes do
+				if not snd.IsLoaded then
+					all = false
+				end
+			end
+			if all then
+				break
+			end
+			task.wait(0.2)
+		end
+		for name, snd in probes do
+			local row = Sounds[name]
+			out[name] = { id = row.id, loaded = snd.IsLoaded, length = math.floor(snd.TimeLength * 100) / 100, stop = row.stop, loop = row.loop, tier = row.tier, failed = failed[row.id] }
+			snd:Destroy()
+		end
+		return out
+	elseif op == "counts" then
+		return { counts = Audio.counts, maxPlaying = maxPlaying, playing = Audio.playing() }
+	elseif op == "reset" then
+		table.clear(Audio.counts)
+		maxPlaying = 0
+		return true
+	elseif op == "step" then
+		Audio.setStep(a, b)
+		local g = Audio.group(a)
+		return g and g.Volume
+	elseif op == "play" then
+		Audio.play(a)
+		return Audio.counts[a] or 0
+	end
+	return "load | counts | reset | step group n | play name"
+end
+
 function api.perf(op: string, seconds: number?)
 	if op == "start" then
 		table.clear(samples)

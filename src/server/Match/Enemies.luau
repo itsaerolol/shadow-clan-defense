@@ -164,11 +164,19 @@ function Enemies.spawn(spec)
 	return e
 end
 
-local function remove(e)
+-- dying: the model stays 0.2 s with Dying = true and Hp 0, so every client sees the death
+-- (a Destroy in the same frame can drop the last attribute change). Leaks go at once.
+local function remove(e, dying: boolean?)
 	e.alive = false
 	e.dead = true
-	if e.model then
-		e.model:Destroy()
+	local model = e.model
+	if model and dying then
+		model:SetAttribute("Dying", true)
+		task.delay(0.2, function()
+			model:Destroy()
+		end)
+	elseif model then
+		model:Destroy()
 	end
 	local i = table.find(Enemies.list, e)
 	if i then
@@ -193,7 +201,7 @@ function Enemies.damage(e, amount: number, matchup: string?, element: string?): 
 	Enemies.onHit(pos + Vector3.new(0, e.standY + 2.5, 0), amount, matchup or "normal", element, e.id)
 	attr(e)
 	if e.hp <= 0 then
-		remove(e)
+		remove(e, true)
 		Enemies.onDeath(e)
 	end
 	return dealt

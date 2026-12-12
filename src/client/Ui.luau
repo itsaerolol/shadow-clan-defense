@@ -8,7 +8,9 @@ local UIFolder = script.Parent.Parent:WaitForChild("UI")
 local Tokens = require(UIFolder:WaitForChild("Tokens"))
 local Marks = require(UIFolder:WaitForChild("Marks"))
 local Layout = require(UIFolder:WaitForChild("Layout"))
+local Audio = require(script.Parent.Audio)
 Ui.T = Tokens
+Ui.audio = Audio
 
 -- Layout state (src/ui/Layout.luau).
 Ui.viewport = Layout.viewport
@@ -133,6 +135,10 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 	end
 	b.MouseButton1Up:Connect(up)
 	b.MouseLeave:Connect(up)
+	-- Sound on press: the Sfx attribute names a Sounds row, default "click".
+	b.Activated:Connect(function()
+		Audio.play(b:GetAttribute("Sfx") or "click")
+	end)
 	return b
 end
 
@@ -197,6 +203,9 @@ function Ui.setToastOffset(y: number)
 end
 
 function Ui.toast(message: string, kind: string?)
+	if kind == nil or kind == "error" then
+		Audio.play("invalid")
+	end
 	toastOrder += 1
 	local color = Tokens.toast[kind or "error"] or Tokens.toast.error
 	local strip = Ui.new("Frame", {

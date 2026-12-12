@@ -348,6 +348,7 @@ function startPlacing(unit)
 		stopPlacing()
 		return
 	end
+	Ui.audio.play("hotbarSelect")
 	stopPlacing()
 	closePanel()
 	hidePreview()
@@ -589,6 +590,9 @@ function closePanel()
 		selRing = nil
 	end
 	selRange = 0
+	if selected then
+		Ui.audio.play("panelClose")
+	end
 	selected = nil
 	panel.Visible = false
 	closeBtn.Visible = false
@@ -603,6 +607,7 @@ local function openPanel(model: Model)
 	end
 	closePanel()
 	selected = model
+	Ui.audio.play("panelOpen")
 	Ui.portrait(portraitHolder, model:GetAttribute("UnitId"), { Size = UDim2.fromScale(1, 1) })
 	local unit = Placement.unit(model:GetAttribute("UnitId"))
 	if pElement then
@@ -637,8 +642,12 @@ local function request(fn: RemoteFunction)
 		return
 	end
 	busy = true
+	local pos = selected:GetPivot().Position
 	local ok, reason = fn:InvokeServer(selected:GetAttribute("TowerId"))
 	busy = false
+	if ok and fn == remotes.SellUnit then
+		Ui.audio.play("sell", pos)
+	end
 	if not ok and reason then
 		Ui.toast(reason)
 	end
@@ -831,6 +840,25 @@ if RunService:IsStudio() then
 			return preview ~= nil
 		elseif op == "hide" then
 			hidePreview()
+			return true
+		elseif op == "pick" then -- the hotbar card's path: start placing slot `arg`
+			startPlacing(Units.get(Config.HOTBAR[arg]))
+			return placing ~= nil
+		elseif op == "cancel" then
+			stopPlacing()
+			return true
+		elseif op == "sell" then -- the Sell button's path on unit `arg`
+			local f = towersFolder()
+			for _, m in (if f then f:GetChildren() else {}) do
+				if m:GetAttribute("TowerId") == arg then
+					openPanel(m)
+					request(remotes.SellUnit)
+					return true
+				end
+			end
+			return false
+		elseif op == "toast" then
+			Ui.toast(arg or "Test")
 			return true
 		end
 		return nil

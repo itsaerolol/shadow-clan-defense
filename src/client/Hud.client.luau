@@ -135,6 +135,8 @@ local voteBtn = Ui.button(voteCard, "READY", T.button.go[1], T.button.go[2], {
 	AnchorPoint = Vector2.new(1, 0.5),
 	TextSize = 20,
 })
+voteBtn:SetAttribute("Sfx", "vote")
+
 voteBtn.Activated:Connect(function()
 	local k = attr("VoteKind", "")
 	if k ~= "" and not player:GetAttribute("Voted") then
@@ -413,7 +415,8 @@ local function show(state: string)
 	local accent = if won then Color3.fromRGB(150, 245, 40) else Ui.RED
 	local bars = fill_(state)
 
-	-- 1. Pop in: translucent white card, tilted, scale 0.94 to 1 in 170 ms.
+	-- 1. Pop in: translucent white card, tilted, scale 0.94 to 1 in 170 ms. Whoosh at 0 and at the wipe.
+	Ui.audio.play("results")
 	holder.Visible = true
 	holder.Rotation = -3
 	holder.Position = UDim2.fromScale(0.5, 0.47)

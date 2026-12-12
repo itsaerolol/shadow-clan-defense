@@ -206,6 +206,20 @@ Server `DevChecks`: `stress oni units seconds` (background, poll `stressReport`)
 
 Note: the stress run starts wave 1, so wave spawns share the 60 cap with the stress spawns (41 stress oni + wave 1 reached 60 alive).
 
+### S10 sound results, 2026-12-11
+
+DevClient: `audio load | counts | reset | step group n | play name`. DevDeploy gains `pick slot`, `cancel`, `sell id`, `toast text` (the same paths the hotbar, Sell button and refusals use).
+
+| Id | Result |
+|---|---|
+| A1 | **pass.** Every tier 1 row has an id. Hover (tier 3), loading and ambience are 0. Gong and roar layers of rows 20, 28, 29 listed in `waiting-on-you.md` |
+| A2 | **pass.** All 37 ids `IsLoaded` on the client. Files longer than the target are cut by `stop` (lengths in `detail-log.md`) |
+| A3 | **pass except click.** After the suite plus a direct run (place, upgrade after 1 s, Soyo and Iwao shooting, Gaki and Dozan killed, sell through the panel): every tier 1 row played at least once except `click`, which needs a real button press (owed). Delay timing (place +130 ms) not measured: owed with the frame checks |
+| A4 | **pass.** `maxPlaying` peaked at 12 during the 93-check suite at 4x and never above |
+| A5 | **pass.** `step SFX 0` gives group volume 0, `step Music 0` gives 0, 5 gives 0.5, 10 gives 1. The Settings panel sliders come with S4 |
+
+Notes: the suite runs place and upgrade in one server frame, so no client sees the level change; the direct run spaces them. Oni now keep their model 0.2 s with `Dying` after death so every client sees Hp reach 0.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.
@@ -216,6 +230,7 @@ Retry `screen_capture` at the start of each visual slice. When it works, do thes
 | P3, P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | need real geometry or mouse input |
 | F2, F3, F5 frame times and memory over a match | M3 S11 | client does not render while minimized |
 | Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | client effects only; pooling checked by counts |
+| A3 click sound on a real button press; place sound 130 ms after the flash; the mix by ear (owner) | M3 S10 | needs mouse input and ears |
 
 ## 4. Results
 
