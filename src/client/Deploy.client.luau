@@ -42,11 +42,11 @@ local bottom = Ui.new("Frame", {
 	Position = UDim2.new(0.5, 0, 1, -10),
 	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Hud"),
 })
-Ui.fit(bottom, barWidth + 40, 320)
 
 local cashStrip = Ui.new("Frame", {
+	Name = "Cash",
 	Size = UDim2.fromOffset(200, 34),
 	Position = UDim2.new(0.5, 0, 0, 4),
 	AnchorPoint = Vector2.new(0.5, 0),
@@ -89,6 +89,7 @@ end)
 
 -- Unit cards.
 local cards = {}
+local slots = {} -- every hotbar slot: { card, key }
 local startPlacing -- forward
 local showPreview, hidePreview -- forward
 local placing = nil -- { unit, ghost, standY, ring, menu, highlight, facing, pos, valid, busy }
@@ -152,31 +153,33 @@ for i = 1, Config.HOTBAR_SLOTS do
 			Parent = shade,
 		})
 		-- Element mark (20 in a 26 disc), top left.
-		Ui.elementDisc(card, unit.element, 26, { Name = "Element", Position = UDim2.fromOffset(4, 4), ZIndex = 3 })
+		local disc = Ui.elementDisc(card, unit.element, 26, { Name = "Element", Position = UDim2.fromOffset(4, 4), ZIndex = 3 })
+		local discScale = Ui.new("UIScale", { Parent = disc })
+		-- 13 du text: 11.4 px at the smallest regular s (0.88, touch tablets). Text floor 11 px.
 		local tag = Ui.new("Frame", {
-			Size = UDim2.fromOffset(46, 16),
+			Size = UDim2.fromOffset(36, 16),
 			Position = UDim2.fromOffset(33, 9),
 			BackgroundColor3 = Ui.INK,
 			Parent = card,
 		})
 		Ui.corner(tag, 6)
-		Ui.text(tag, { Size = UDim2.fromScale(1, 1), Text = "Level 1", TextSize = 12, NoStroke = true })
-		Ui.text(card, {
+		Ui.text(tag, { Size = UDim2.fromScale(1, 1), Text = "Lv.1", TextSize = 13, NoStroke = true })
+		local rarityText = Ui.text(card, {
 			Size = UDim2.new(1, -8, 0, 12),
-			Position = UDim2.new(0, 6, 1, -50),
+			Position = UDim2.new(0, 6, 1, -52),
 			Text = string.upper(unit.rarity),
-			TextSize = 11,
+			TextSize = 13,
 			TextColor3 = Ui.RARITY[unit.rarity] or Ui.WHITE,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		Ui.text(card, {
+		local nameText = Ui.text(card, {
 			Size = UDim2.new(1, -8, 0, 18),
 			Position = UDim2.new(0, 6, 1, -38),
 			Text = unit.name,
 			TextSize = 18,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		Ui.coin(card, 12, UDim2.new(0, 6, 1, -17))
+		local coinIcon = Ui.coin(card, 12, UDim2.new(0, 6, 1, -17))
 		local cost = Ui.text(card, {
 			Size = UDim2.new(1, -24, 0, 18),
 			Position = UDim2.new(0, 21, 1, -20),
@@ -184,7 +187,7 @@ for i = 1, Config.HOTBAR_SLOTS do
 			TextSize = 17,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		cards[i] = { unit = unit, cost = cost }
+		cards[i] = { unit = unit, cost = cost, tag = tag, rarity = rarityText, name = nameText, coin = coinIcon, discScale = discScale }
 		local held = false
 		card.Activated:Connect(function()
 			if held then
@@ -225,14 +228,49 @@ for i = 1, Config.HOTBAR_SLOTS do
 		Ui.gradient(card, Color3.fromRGB(70, 70, 78), Color3.fromRGB(40, 40, 46))
 		card.BackgroundTransparency = 0.25
 	end
-	Ui.text(card, {
+	local key = Ui.text(card, {
+		Name = "Key",
 		Size = UDim2.fromOffset(30, 16),
 		Position = UDim2.new(1, -32, 0, 3),
 		Text = `[{i}]`,
 		TextSize = 14,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
+	slots[i] = { card = card, key = key }
 end
+
+-- Regular: cards 96 du, gap 10, cash 200 x 34 above. Compact: cards 64 du, gap 6, bottom gap 6,
+-- cash 130 x 28 above; cards show portrait, element mark and cost only. Key caps in Mouse mode
+-- on regular screens only (m3-spec 2.4).
+local function layoutHotbar()
+	local compact = Ui.compact()
+	local c, gap = if compact then 64 else CARD, if compact then 6 else GAP
+	local w = Config.HOTBAR_SLOTS * c + (Config.HOTBAR_SLOTS - 1) * gap
+	local cashW, cashH = if compact then 130 else 200, if compact then 28 else 34
+	local top = cashH + (if compact then 4 else 12)
+	bottom.Size = UDim2.fromOffset(w, c + top)
+	bottom.Position = UDim2.new(0.5, 0, 1, if compact then -6 else -10)
+	cashStrip.Size = UDim2.fromOffset(cashW, cashH)
+	cashStrip.Position = UDim2.new(0.5, 0, 0, 0)
+	cashText.TextSize = if compact then 22 else 26
+	for i, s in slots do
+		s.card.Size = UDim2.fromOffset(c, c)
+		s.card.Position = UDim2.fromOffset((i - 1) * (c + gap), top)
+		s.key.Visible = not compact and Ui.input() == "Mouse"
+		local d = cards[i]
+		if d then
+			d.tag.Visible = not compact
+			d.rarity.Visible = not compact
+			d.name.Visible = not compact
+			d.discScale.Scale = if compact then 0.85 else 1
+			d.cost.TextSize = if compact then 15 else 17
+			d.coin.Position = if compact then UDim2.new(0, 5, 1, -16) else UDim2.new(0, 6, 1, -17)
+		end
+	end
+end
+Ui.onLayout(layoutHotbar)
+Ui.onInput(layoutHotbar)
+layoutHotbar()
 
 local function refreshCards()
 	for _, c in cards do

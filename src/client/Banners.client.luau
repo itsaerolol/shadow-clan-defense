@@ -27,9 +27,8 @@ local holder = Ui.new("Frame", {
 	Visible = false,
 	Active = false,
 	ZIndex = 30,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Overlay"),
 })
-Ui.fit(holder, 600, 400)
 local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
 -- Brush banner: body plus a dry-brush tail of three bars on the right.
 local body = Ui.new("Frame", { Name = "Body", Size = UDim2.new(1, -60, 1, 0), BackgroundColor3 = T.color.INK, BackgroundTransparency = 0.1, Rotation = -3, Parent = group })
@@ -134,7 +133,7 @@ local bossHolder = Ui.new("Frame", {
 	BackgroundTransparency = 1,
 	Visible = false,
 	ZIndex = 30,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Overlay"),
 })
 local bossScale = Ui.new("UIScale", { Parent = bossHolder })
 local bossCard = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.PANEL, Parent = bossHolder })
@@ -162,17 +161,33 @@ local bossBar = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundColor3 = T.color.INK,
 	Visible = false,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Hud"),
 })
 Ui.corner(bossBar, 4)
 Ui.stroke(bossBar, T.color.INK, 2, true)
-Ui.fit(bossBar, 440, 300)
 local bossFill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Parent = bossBar })
 Ui.corner(bossFill, 4)
 Ui.gradient(bossFill, T.health.oni[1], T.health.oni[2])
 local bossBarName = Ui.text(bossBar, { Font = T.font.display, TextSize = 15, Size = UDim2.fromOffset(300, 16), Position = UDim2.fromOffset(20, -18), TextXAlignment = Enum.TextXAlignment.Left })
 local bossBarHp = Ui.text(bossBar, { TextSize = 13, Size = UDim2.new(1, -8, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 local barSeal = Ui.new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(0, -14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 5, BackgroundColor3 = T.color.SEAL, ZIndex = 4, Parent = bossBar })
+-- Regular: 360 x 16 du under the top bar, name above. Compact: 260 x 15 du at top centre y 4,
+-- name inside the bar on the left (m3-spec 2.4).
+local function layoutBossBar()
+	if Ui.compact() then
+		bossBar.Size, bossBar.Position = UDim2.fromOffset(260, 15), UDim2.new(0.5, 0, 0, 4)
+		bossBarName.Size, bossBarName.Position, bossBarName.TextSize, bossBarName.ZIndex = UDim2.new(1, -60, 1, 0), UDim2.fromOffset(16, 0), 13, 3
+		bossBarHp.TextSize = 12
+		barSeal.Size = UDim2.fromOffset(20, 20)
+	else
+		bossBar.Size, bossBar.Position = UDim2.fromOffset(360, 16), UDim2.new(0.5, 0, 0, 88)
+		bossBarName.Size, bossBarName.Position, bossBarName.TextSize = UDim2.fromOffset(300, 16), UDim2.fromOffset(20, -18), 15
+		bossBarHp.TextSize = 13
+		barSeal.Size = UDim2.fromOffset(28, 28)
+	end
+end
+Ui.onLayout(layoutBossBar)
+layoutBossBar()
 Ui.corner(barSeal, 6)
 
 local function setMark(holder: GuiObject, element: string, size: number)

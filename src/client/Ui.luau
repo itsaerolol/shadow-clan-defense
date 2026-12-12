@@ -122,6 +122,28 @@ function Ui.place(obj: GuiObject, regular, compact)
 	Layout.onLayout(apply)
 end
 
+-- World billboards follow s: a UIScale on the gui and its Size grown to match (m3-spec 2.8, 2.10).
+-- `w`, `h` are the du size. Disconnects when the gui is destroyed.
+function Ui.billboardScale(gui: BillboardGui, w: number, h: number)
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local function apply()
+		local s = Layout.scale()
+		scale.Scale = s
+		gui.Size = UDim2.fromOffset(w * s, h * s)
+	end
+	apply()
+	local c = Layout.onLayout(apply)
+	gui.Destroying:Connect(function()
+		c.Disconnect()
+	end)
+end
+
+-- Hit numbers on screen at once: 8 compact, 12 regular (m3-spec 2.10).
+function Ui.maxHitNumbers(): number
+	return if Layout.compact() then 8 else 12
+end
+
 -- Reduce motion: the session setting (S4) or the Roblox setting.
 Ui.prefs = { reduceMotion = nil :: boolean? }
 function Ui.reducedMotion(): boolean

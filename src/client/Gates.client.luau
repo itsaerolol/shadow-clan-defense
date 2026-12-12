@@ -33,12 +33,13 @@ local function padLabel(pad: BasePart, title: string)
 		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0),
 		AlwaysOnTop = true,
 		LightInfluence = 0,
-		MaxDistance = 160,
+		MaxDistance = 90,
 		Adornee = pad,
 		Parent = pad,
 	})
 	local t = Ui.text(gui, { Name = "Title", Font = T.font.display, TextSize = 18, TextColor3 = T.color.PAPER, Size = UDim2.new(1, 0, 0, 20), Text = title })
-	local level = Ui.text(gui, { Name = "Level", TextSize = 13, TextColor3 = T.color.MUTE, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 20) })
+	Ui.billboardScale(gui, 150, 58)
+	local level = Ui.text(gui, { Name = "Level", TextSize = 14, TextColor3 = T.color.MUTE, Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 20) })
 	local row = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.fromOffset(0, 35), BackgroundTransparency = 1, Parent = gui })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), Parent = row })
 	Ui.coin(row, 16)
@@ -71,7 +72,8 @@ local function build(model: Model)
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Parent = track })
 	Ui.corner(fill, 4)
 	local grad = Ui.gradient(fill, T.health.healthy[1], T.health.healthy[2])
-	local text = Ui.text(track, { TextSize = 13, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	Ui.billboardScale(bar, 150, 30)
+	local text = Ui.text(track, { TextSize = 14, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
 	Ui.mark(bar, "Gate", 14, T.color.STEEL, { Position = UDim2.fromOffset(0, 8) })
 	local pips = Ui.new("Frame", { Size = UDim2.fromOffset(120, 6), Position = UDim2.fromOffset(16, 0), BackgroundTransparency = 1, Parent = bar })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), Parent = pips })

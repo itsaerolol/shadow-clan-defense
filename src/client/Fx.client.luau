@@ -137,7 +137,7 @@ local function number(pos: Vector3, amount: number, matchup: string, element: st
 		r.label.Text = tostring(r.total)
 		return
 	end
-	if #live >= MAX_NUMBERS then
+	while #live > 0 and #live >= math.min(MAX_NUMBERS, Ui.maxHitNumbers()) do
 		local old = table.remove(live, 1)
 		if old then
 			old:Destroy()

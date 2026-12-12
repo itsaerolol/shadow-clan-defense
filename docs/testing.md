@@ -231,6 +231,16 @@ Notes: the suite runs place and upgrade in one server frame, so no client sees t
 | Orientation | `PlayerGui.ScreenOrientation` LandscapeSensor |
 | Toasts on Overlay | Phone-S: 2 shown at most, y 20. Desk-HD: 4 at most, y 201 under the vote card (134 du x 1.5) |
 
+### S2 compact HUD, T1, 2026-12-11
+
+Devices: Phone-S (667 x 375), Phone-N = `iphone_XR` (896 x 414, first preset with a camera cutout), Tablet (1024 x 768), Entry = `samsung_galaxy_a06` (800 x 360, first entry phone), Desk-HD (1920 x 1080).
+
+| Id | Result |
+|---|---|
+| T1 | **pass.** Fresh match in Vote: every audit list empty on all five (`t1-*.jpg`). Fixed on the way: Tablet (s 0.88) had hotbar text at 9.7 and 10.6 px, now 13 du; Entry (s 0.857) had the vote button 43 px tall, now 56 du |
+
+Compact set: wave pill, shrine bar and timer in the top bar strip (503 px wide on Phone-S, so the strip wins over the y 4 fallback), vote card on the right edge, hotbar 64 du cards with portrait, element and cost, cash 130 x 28, bank list hidden, boss bar at y 4 with the name inside. Regular set keeps the M2 look, now scaled by s (1.5 at 1080p). Billboards (oni bars, gate bars, pad labels) carry a UIScale of s; pad labels `MaxDistance` 90. Hit numbers capped at 8 compact, 12 regular.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.

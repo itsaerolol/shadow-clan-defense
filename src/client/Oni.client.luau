@@ -24,6 +24,7 @@ local function attach(model: Model)
 	gui.MaxDistance = 140
 	gui.AlwaysOnTop = false
 	gui.Adornee = head
+	Ui.billboardScale(gui, disc + 4 + w + 16, disc)
 	Ui.elementDisc(gui, model:GetAttribute("Element") or "Fire", disc)
 	local track = Ui.new("Frame", {
 		Name = "Track",

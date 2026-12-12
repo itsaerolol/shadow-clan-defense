@@ -29,23 +29,69 @@ local function clock(seconds: number): string
 end
 
 -- ── Top: gate HP bar, wave line, timer ─────────────────────────────────────
+-- Regular: 480 x 26 du bar at y 6 with the wave line and timer under it (Hud layer).
+-- Compact: wave pill, 280 x 22 bar, timer pill in one row (418 du) in the top bar strip
+-- when it is 430 du or wider, else at y 4 on the Hud layer (m3-spec 2.4).
 local top = Ui.new("Frame", {
+	Name = "Top",
 	Size = UDim2.fromOffset(480, 60),
 	Position = UDim2.new(0.5, 0, 0, 6),
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Hud"),
 })
-Ui.fit(top, 520, 200)
-local bar = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
+local bar = Ui.new("Frame", { Name = "ShrineBar", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
 Ui.corner(bar, 13)
 Ui.stroke(bar, Ui.INK, 2.5, true)
 local fill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = bar })
 Ui.corner(fill, 13)
 Ui.gradient(fill, Color3.fromRGB(120, 240, 60), Color3.fromRGB(40, 170, 30))
 local hpText = Ui.text(bar, { Size = UDim2.fromScale(1, 1), TextSize = 17, ZIndex = 2 })
-local waveText = Ui.text(top, { Size = UDim2.fromOffset(240, 24), Position = UDim2.fromOffset(16, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
-local timerText = Ui.text(top, { Size = UDim2.fromOffset(120, 24), Position = UDim2.new(1, -136, 0, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
+local waveText = Ui.text(top, { Name = "Wave", Size = UDim2.fromOffset(240, 24), Position = UDim2.fromOffset(16, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
+local timerText = Ui.text(top, { Name = "Timer", Size = UDim2.fromOffset(120, 24), Position = UDim2.new(1, -136, 0, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
+local refreshTop -- forward: rewrites the wave text for the current set
+local function layoutTop()
+	local compact = Ui.compact()
+	local stripDu = Ui.screen("Topbar").AbsoluteSize.X / Ui.scale()
+	for _, t in { waveText, timerText } do
+		t.BackgroundColor3 = Ui.INK
+		t.BackgroundTransparency = if compact then 0.35 else 1
+		if not t:FindFirstChildOfClass("UICorner") then
+			Ui.corner(t, 11)
+		end
+		t:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, if compact then 11 else 0)
+	end
+	if compact then
+		top.Parent = if stripDu >= 430 then Ui.layer("Topbar") else Ui.layer("Hud")
+		top.Size = UDim2.fromOffset(418, 22)
+		top.AnchorPoint = if stripDu >= 430 then Vector2.new(0.5, 0.5) else Vector2.new(0.5, 0)
+		top.Position = if stripDu >= 430 then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 0, 0, 4)
+		bar.Size = UDim2.fromOffset(280, 22)
+		bar.Position = UDim2.fromOffset(69, 0)
+		hpText.TextSize = 14
+		waveText.Size, waveText.Position, waveText.TextSize = UDim2.fromOffset(66, 22), UDim2.fromOffset(0, 0), 14
+		waveText.TextXAlignment = Enum.TextXAlignment.Center
+		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(60, 22), UDim2.new(1, -60, 0, 0), 14
+		timerText.TextXAlignment = Enum.TextXAlignment.Center
+	else
+		top.Parent = Ui.layer("Hud")
+		top.Size, top.AnchorPoint, top.Position = UDim2.fromOffset(480, 60), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6)
+		bar.Size, bar.Position = UDim2.new(1, 0, 0, 26), UDim2.new()
+		hpText.TextSize = 17
+		waveText.Size, waveText.Position, waveText.TextSize = UDim2.fromOffset(240, 24), UDim2.fromOffset(16, 28), 20
+		waveText.TextXAlignment = Enum.TextXAlignment.Left
+		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(120, 24), UDim2.new(1, -136, 0, 28), 20
+		timerText.TextXAlignment = Enum.TextXAlignment.Right
+	end
+	if refreshTop then
+		refreshTop()
+	end
+end
+Ui.onLayout(layoutTop)
+task.defer(function()
+	Ui.screen("Topbar"):GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutTop)
+	layoutTop()
+end)
 
 local replayPill = Ui.button(Ui.gui, "REPLAY", Ui.LIME, Color3.fromRGB(60, 160, 20), {
 	Size = UDim2.fromOffset(150, 44),
@@ -67,7 +113,7 @@ local bankList = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	BackgroundTransparency = 1,
 	Visible = false,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Hud"),
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bankList })
 -- Rows are built when the player list changes; a coin change only sets that row's text.
@@ -83,7 +129,7 @@ local function watchBanks()
 		end
 	end
 	local list = Players:GetPlayers()
-	bankList.Visible = #list > 1
+	bankList.Visible = #list > 1 and not Ui.compact() -- compact: shown in Settings as Team (S4)
 	if #list <= 1 then
 		return
 	end
@@ -98,6 +144,9 @@ local function watchBanks()
 	end
 end
 Players.PlayerAdded:Connect(watchBanks)
+Ui.onLayout(function()
+	bankList.Visible = #Players:GetPlayers() > 1 and not Ui.compact()
+end)
 Players.PlayerRemoving:Connect(function()
 	task.defer(watchBanks)
 end)
@@ -119,11 +168,10 @@ local voteCard = Ui.new("Frame", {
 	BackgroundColor3 = T.color.INK,
 	BackgroundTransparency = 0.2,
 	Visible = false,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Hud"),
 })
 Ui.corner(voteCard, 14)
 Ui.stroke(voteCard, T.color.LINE, 2, true)
-Ui.fit(voteCard, 400, 300)
 local voteTitle = Ui.text(voteCard, { Font = T.font.display, TextSize = 20, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(170, 24), Position = UDim2.fromOffset(16, 6), TextXAlignment = Enum.TextXAlignment.Left })
 local voteBonus = Ui.text(voteCard, { TextSize = 16, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(60, 20), Position = UDim2.fromOffset(16, 32), TextXAlignment = Enum.TextXAlignment.Left, Visible = false })
 local pipRow = Ui.new("Frame", { Size = UDim2.fromOffset(150, 12), Position = UDim2.fromOffset(16, 36), BackgroundTransparency = 1, Parent = voteCard })
@@ -136,6 +184,25 @@ local voteBtn = Ui.button(voteCard, "READY", T.button.go[1], T.button.go[2], {
 	TextSize = 20,
 })
 voteBtn:SetAttribute("Sfx", "vote")
+
+-- Regular: 330 x 58 top centre y 70, button 120 x 50 on the right.
+-- Compact: 150 x 106 on the right edge, centre at 42% height, button 150 x 56 under the title
+-- (m3-spec 2.4, 2.7 say 50 du; 56 keeps 44 px at the lowest compact s, 0.8).
+local function layoutVote()
+	if Ui.compact() then
+		voteCard.Size, voteCard.AnchorPoint, voteCard.Position = UDim2.fromOffset(150, 106), Vector2.new(1, 0.5), UDim2.new(1, -8, 0.42, 0)
+		voteTitle.Size, voteTitle.Position, voteTitle.TextSize = UDim2.fromOffset(134, 22), UDim2.fromOffset(8, 4), 17
+		voteBonus.Position = UDim2.fromOffset(98, 4)
+		voteBtn.Size, voteBtn.AnchorPoint, voteBtn.Position = UDim2.fromOffset(150, 56), Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, 0)
+	else
+		voteCard.Size, voteCard.AnchorPoint, voteCard.Position = UDim2.fromOffset(330, 58), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70)
+		voteTitle.Size, voteTitle.Position, voteTitle.TextSize = UDim2.fromOffset(170, 24), UDim2.fromOffset(16, 6), 20
+		voteBonus.Position = UDim2.fromOffset(16, 32)
+		voteBtn.Size, voteBtn.AnchorPoint, voteBtn.Position = UDim2.fromOffset(120, 50), Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0)
+	end
+end
+Ui.onLayout(layoutVote)
+layoutVote()
 
 voteBtn.Activated:Connect(function()
 	local k = attr("VoteKind", "")
@@ -180,7 +247,11 @@ local function refreshVote()
 	local bonus = if k == "Skip" then earlyCall() else 0
 	voteBonus.Visible = bonus > 0
 	voteBonus.Text = `+{bonus}`
-	pipRow.Position = UDim2.fromOffset(if bonus > 0 then 64 else 16, 36)
+	if Ui.compact() then
+		pipRow.Position = UDim2.fromOffset(8, 30)
+	else
+		pipRow.Position = UDim2.fromOffset(if bonus > 0 then 64 else 16, 36)
+	end
 end
 for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers", "MatchState", "BossName" } do
 	workspace:GetAttributeChangedSignal(a):Connect(refreshVote)
@@ -196,14 +267,16 @@ task.spawn(function()
 end)
 
 -- Wave line: "WAVE 3/12 . 9 oni". Timer counts down to TimerEnds (server time); warning colour under 10 s.
-local function refreshTop()
+function refreshTop()
 	local hp, max = attr("BaseHP", 0), attr("BaseMax", 1)
 	TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1) }):Play()
 	fill.Visible = hp > 0
 	hpText.Text = `{hp} / {max}`
 	local wave, total = attr("Wave", 0), attr("WaveMax", 12)
 	local state = attr("MatchState", "Vote")
-	if state == "Vote" then
+	if Ui.compact() then
+		waveText.Text = `W {if state == "Vote" then 0 else wave}/{total}`
+	elseif state == "Vote" then
 		waveText.Text = `WAVE 0/{total}`
 	else
 		waveText.Text = `WAVE {wave}/{total} . {attr("EnemiesLeft", 0)} oni`
