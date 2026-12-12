@@ -465,22 +465,23 @@ R="$USERPROFILE/.rokit/bin/rojo.exe"; for p in default lobby match; do "$R" buil
 
 | Id | Result |
 |---|---|
-| P1 to P17 | **pass** (suite `save/*`). P1 uses a fresh fake user, since the local profile has earned rewards by then |
+| P1 to P17 | **pass** (suite `save/*`). P1 uses a fresh fake user, since the local profile has earned rewards by then. P16 now also runs the order that matters (review M11): `save/H1 shutdown after leave` (releases queued first, `closeAll` waits for them) and `save/H1 close then leave` |
 | P18 | **pass** by the client `DevClient profileView`: keys hold `wallet` and `units`; no `ledger`, `shop` or lock |
 | P19 | **pass** (`party/P19`): `PartyCreate` with `store latency 5` refused `NO_PROFILE` |
 | P20 | **owner** (API access and `realStore`) |
 | L1 | **pass** (`lobby/L1 world`, `lobby/L1 spawn`); the curtain part by the `DevCurtain` log: first frame up 2.1 s, seal landed, then down |
 | L2 to L15 | **pass** (`party/*`). L2 and L3 had been flaky since S8: zone dwell used `Clock.now()` (whole seconds). Fixed in S12 (A100) |
-| L16 | **owed**: captures at 1920 x 1080 and 667 x 375 (viewport 1 x 1). Structure checked through `DevLobby` and `DevMission`: every button 44 du or more, text 13 du or more |
+| L16 | **partial, captures owed** (viewport 1 x 1). Pixel sizes now measured (review M8, R5): `DevMission pixels WxH` lays the Mission screen out for that size under touch and reads every button. Smallest side: 44.8 px at 568 x 320, 50 px at 667 x 375, 52 px at 844 x 390, 56 px at 1280 x 720 (the LEAVE button each time). Text 13 du or more |
 | L17 | **pass** by `DevLobby state`: one tile, NINJAS, centred. Visual capture owed |
 | T1, T2 | **pass** (`travel/T1 arrive`, `T2 ticket`, `T1 return`): lock id changed, hotbar 4 of 4 from the squad, TeamSize 1, koban 200 + 600 + 300 = 1,100, welcome "Crow Pine Pass cleared  +900" |
-| T3, T12 | **pass**: party with bot Ben, TeamSize 2, both rewarded; after 90 s (mock clock) both back in one `toLobby` call, then re-formed as a party with `reformed` set |
-| T4 to T11 | **pass** (`travel/*`). T6 runs both paths: strict (sent back, "no ticket") and the Studio default ticket |
-| T13 | **pass** (`m4match/T13`) |
+| T3, T12 | **pass**: party with bot Ben, TeamSize 2, both rewarded; after 90 s (mock clock) both back in one `toLobby` call, then re-formed as a party with `reformed` set. A late member is now covered too (`m4review/M1`: Ben loads 3 s late, READY is refused `VOTE_CLOSED` until he is in, TeamSize 2) |
+| T4 to T9, T11 | **pass** (`travel/*`). T6 runs both paths: strict (sent back, "no ticket") and the Studio default ticket |
+| T10 | **pass** (`travel/T10`, and the curtain half by hand after the review, M11): the player's store key slowed to 6 s, `scene Match`, client `DevCurtain log` once a second. In the match the curtain was up for all 5 samples with `ProfileReady` false, and down within 2 s of `ProfileReady` true |
+| T13 | **pass** (`m4match/T13`, and after the review `m4review/M2`: roster first then save hook, and save hook first then roster, both get the same early-leave reward; `m4match/H2`: a leave during the end frame keeps its reward) |
 | T14 | **pass, captures owed.** `DevCurtain` log after the travel check: 6 drops, shortest up 1.46 s, longest 4.66 s, every one after the seal. Back-to-back trips re-show a curtain that is already up (27 shows), which only restarts it |
 | T15 | **pass**: every M1 to M3 check runs after `scene Match`, now through mock travel |
 | T16, T17 | **owner** (published places, two accounts) |
-| R1 to R11 | **pass** (`rewards/*`, plus the ledger cap) |
+| R1 to R11 | **pass** (`rewards/*`, plus the ledger cap). R5 now runs with a mock friend check that yields like the web call (0.05 s, asserted) |
 | R12, R14, R15, R17 | **pass** (`m4match/*`) |
 | R13 | **pass** by hand: `setLevel u1 7`, `scene Lobby`, `scene Match`; the hotbar's Slot1 reads "Level 7" |
 | R16 | **pass for numbers, captures owed**: Nightfall win +2,025 koban, +225 XP, bars 0.22, 0.77, 0.38 with roll-over; a 0-wave loss reads "+0" and "No XP this match" (S6). Count-ups run on `Heartbeat` so they finish while minimized |
@@ -496,6 +497,28 @@ R="$USERPROFILE/.rokit/bin/rojo.exe"; for p in default lobby match; do "$R" buil
 - Opening `build/lobby.rbxlx` and `build/match.rbxlx` on their own in Studio and pressing Play: not done in this pass (the Dev place stayed open for the suite).
 
 **M3 checks still owed** (same reason): H1 `stress 60 28 40 off 3` draw calls and triangles, which settle A84; the X1 and T2 captures; T19 and T20 by real taps.
+
+### 2026-12-12, M4 review fixes (`reviews/m4-review.md`)
+
+**Suite: 212 of 212 pass** in 210 s, Output clean. New checks: `save/H1 shutdown after leave`, `save/H1 close then leave`, `save/M3 write validation`, `save/L1 release that can never store`, `m4match/H2 friend checks before the grant`, and the `m4review` group.
+
+| Review item | Check | Result |
+|---|---|---|
+| H1, R1 | `save/H1 *` | **pass**: 3 queued releases, `closeAll` returned after all 3 keys were unlocked; close then leave keeps the hook's +55 koban |
+| H2, R2 | `m4match/H2`, `rewards/R5` | **pass**: friend lookups at wave 1 (0.3 s each), every grant in the end frame, stored koban as shown |
+| M3, R4 | `save/M3` | **pass**: fractional koban and a missing unit: save `invalid`, store unchanged, SaveState failing, release unlocks over the last good save, which loads |
+| M1, R6 | `m4review/M1` | **pass**: Ben 3 s late; READY `VOTE_CLOSED` while gathering; TeamSize 2 |
+| M2, R3 | `m4review/M2` | **pass**: both handler orders +30 koban, both unlocked |
+| M4, R8 | `m4review/M4` | **pass**: two friends into a 3 of 4 party in one tick: one joins; a join as the party leaves: `LEAVING`, left free |
+| M5, R7 | `m4review/M5` | **pass**: forged ticket: out of the roster, re-add refused, not payable, vote need unchanged |
+| M6, R10 | `m4review/M6` | **pass**: refused while the curtain is fresh; after 50 s the match sends the player to the lobby; in the lobby it drops the curtain |
+| M7, R11 | `m4review/M7` | **pass** with 20 visitors (not 200): Guard 0 to 20 to 0, invite keys back to 0, entries back to 0 |
+| M8, R5 | `DevMission pixels` (client, by hand) | **pass**: 44.8 px or more at every size (see L16) |
+| M9, R9 | `m4review/M9` | **pass**: kick during Departing `BAD_STATE`; a member who drops while Traveling is not in the ticket and stays in the lobby; leader is the current one. **Partial**: the leader leaving mid-travel is not run |
+| M10 | `m4review/M10` | **pass**: `party:<id>` LaunchData: a stranger is refused `FRIENDS_ONLY` on a Friends party, a friend joins, junk `BAD_ARGS`; the return hint must name the arriving user. The "Saving is delayed" pill: built, visual owed |
+| M11 | this file | T10, T13, P16, R5 and the late member rows updated above |
+| L5, L8 | `m4review/L5`, `m4review/L8` | **pass** |
+| R12 | owner | `waiting-on-you.md` |
 
 ### 2026-12-11, M2 acceptance (m2-spec 15), after S12
 

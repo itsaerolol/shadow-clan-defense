@@ -110,3 +110,8 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-12 | Client-built oni models (the server sends type, element and position only): a normal wave replicates about 167 instances a second from oni rigs against a 30 a second budget; effects and UI make 0.6 | M3 review M7 | new |
 | 2026-12-12 | Unit marks shown only for the nearest units, like oni bars, if the 4 player draw calls read over 600 (A84) | M3 review H1 | new |
 | 2026-12-12 | Lobby build has no `UnitTemplates` (built by `Match/Towers.setup`), so NINJAS lite shows element discs there. Move the template builder (Looks table plus `Rig.trySpawn`) to Core so the Lobby place shows unit portraits | M4 S9 | new |
+| 2026-12-12 | Save queue: a superseding job inherits the strongest kind, and the budget wait gives up when a checkpoint is queued, so the match-end checkpoint never waits for budget behind an autosave | M4 review L2 | new |
+| 2026-12-12 | Settings: send a slider's final value 0.3 s after the last change, retry once on `RATE` or `NO_PROFILE`, keep `RATE` out of `Forged` for `SettingsSet` | M4 review L4 | new |
+| 2026-12-12 | Return: a return-specific failure string instead of "Couldn't reach the mission", and the 90 s auto return tries once more if the teleport fails | M4 review L5 (one return per player is done, A117) | new |
+| 2026-12-12 | Move Arrival's 0.1 s and 0.25 s polls to `Config.TRAVEL` | M4 review L3 | new |
+| 2026-12-12 | `run save` twice in one Play session takes 45 s the second time instead of 12 (it passes); find what waits | M4 review fixes | new |
