@@ -1,27 +1,29 @@
--- Oni readability (ui-system 2.8, playtest G2 and G5, v1 grill Q9). Every oni shows, from spawn:
--- a health bar above its head, an element disc left of the bar, and a glow outline in the element
--- colour. The bar fill is the element colour too. Status marks sit after the bar.
+-- Oni bars and element read (world-pass-spec 3.7.1; playtest G2 and G5, v1 grill Q9).
 --
--- Bars are flat frames in one ScreenGui, moved each frame (A155): a BillboardGui per bar costs
--- draw calls (m3-spec 7.4 fix 4), flat untextured frames in one ScreenGui batch. So no UIStroke
--- and no UIGradient here: both break the batch. Screen bars draw over walls and under the HUD.
--- Outlines are one Highlight per oni, the nearest Config.PERF.maxOniOutlines (bosses first).
--- Roblox shows 255 Highlights at once, so all 60 oni fit (A156).
+-- Bars: one ScreenGui `OniBars` with 64 frames made once (A156). A bar is an element disc with its
+-- glyph, a dark back and a fill in the element colour, red under 30%. Every oni takes one as it
+-- arrives. No stroke, gradient or image: flat frames batch. Nothing is made or destroyed in a wave.
+--
+-- Rims: one Highlight per element over the Model the server groups that element under (A157).
+-- Config.PERF.oniRim = "part" uses a Neon Block round each torso in its place (WO1, WO2).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Elements = require(ReplicatedStorage.Shared.Elements)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local Ui = require(script.Parent.Parent.Core.Ui)
+local Prefs = require(script.Parent.Parent.Core.Prefs)
 local FxPool = require(script.Parent.FxPool)
 local T = Ui.T
 
 local player = Players.LocalPlayer
-local layer = Ui.screen("World", "Match")
-
-local DISC, GAP = 18, 3
-local LARGE = { dozan = true, boss = true, kanabo = true }
+local PERF = Config.PERF
+local SIZES = PERF.oniBar
+local LARGE = { dozan = true, kanabo = true }
+local LIFT = Vector3.new(0, 2.2, 0)
 local STATUS = {
 	{ attr = "Slowed", mark = "Slow", color = T.element.Water.bright },
 	{ attr = "Burning", mark = "Burn", color = T.element.Fire.bright },
@@ -31,21 +33,238 @@ local STATUS = {
 	{ attr = "Hasted", mark = "Haste", color = T.element.Wind.bright }, -- M6 Arashi's Tailwind
 }
 
+local gui = Instance.new("ScreenGui")
+gui.Name = "OniBars"
+gui.ResetOnSpawn = false
+gui.ScreenInsets = Enum.ScreenInsets.None -- full screen, so positions are viewport pixels
+gui.DisplayOrder = 5 -- under the HUD (10)
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+---------------------------------------------------------------------------
+-- The pool
+
+type Bar = { root: Frame, disc: Frame, back: Frame, fill: Frame, glyphs: { [string]: Frame }, width: number, height: number }
 type Oni = {
 	model: Model,
 	head: BasePart,
-	lift: Vector3, -- world offset from the head to the bar
-	boss: boolean,
+	kind: string, -- "small" | "large" | "boss"
 	element: string,
-	bar: Frame,
-	scale: UIScale,
-	k: number,
-	outline: Highlight?,
-	dead: boolean,
-	d: number, -- studs to the camera, for the outline budget and the draw order
+	bar: Bar?,
+	row: Frame?, -- a status mark row while among the nearest
+	rim: BasePart?,
+	d: number, -- studs along its lane, for the draw order
+	cam: number, -- studs to the camera, for the mark budget
+	gone: boolean,
 }
+
+local free: { Bar } = {}
 local list: { Oni } = {}
-local dirty = false -- a new oni waits for the next budget pass
+
+local function frame(name: string, parent: Instance, color: Color3?): Frame
+	return Ui.new("Frame", { Name = name, BackgroundColor3 = color or Ui.WHITE, BackgroundTransparency = if color then 0 else 1, Parent = parent })
+end
+
+for i = 1, PERF.oniBarPool do
+	local root = frame(string.format("Bar%02d", i), gui)
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Visible = false
+	root:SetAttribute("OniId", 0)
+	local disc = frame("Disc", root, Ui.WHITE)
+	Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = disc })
+	local glyphs = {}
+	for _, element in Elements.LIST do
+		glyphs[element] = Ui.mark(disc, element, 10, Ui.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.72), Visible = false })
+	end
+	local back = frame("Back", root, T.health.oniTrack)
+	local fill = frame("Fill", back, Ui.WHITE)
+	fill.Position = UDim2.fromOffset(1, 1)
+	table.insert(free, { root = root, disc = disc, back = back, fill = fill, glyphs = glyphs, width = 0, height = 0 })
+end
+
+-- Status mark rows: two slots of 8 px, lent to the oni nearest the camera.
+local rows: { Frame } = {}
+local markPool = Instance.new("Folder") -- unlent rows wait here, so the instance count stays flat
+markPool.Name = "MarkPool"
+markPool.Parent = gui
+for i = 1, PERF.oniMarks.full do
+	local row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(18, 8), AnchorPoint = Vector2.new(0, 0.5), Visible = false })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
+	for order, s in STATUS do
+		Ui.mark(row, s.mark, 8, s.color, { LayoutOrder = order, Visible = false })
+	end
+	row.Parent = markPool
+	table.insert(rows, row)
+end
+
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function shown()
+	gui.Enabled = player:GetAttribute("Scene") == "Match" and player:GetAttribute("DevNoOniBars") ~= true
+end
+shown()
+player:GetAttributeChangedSignal("Scene"):Connect(shown)
+player:GetAttributeChangedSignal("DevNoOniBars"):Connect(shown) -- Studio perf A/B (DevClient)
+
+local function fillBar(o: Oni)
+	local bar = o.bar
+	if not bar then
+		return
+	end
+	local hp, max = o.model:GetAttribute("Hp") or 1, o.model:GetAttribute("MaxHp") or 1
+	local ratio = math.clamp(hp / math.max(max, 1), 0, 1)
+	bar.fill.Size = UDim2.fromOffset(math.ceil((bar.width - 2) * ratio), bar.height - 2)
+	bar.fill.BackgroundColor3 = if ratio < SIZES.lowHp then T.health.critical[1] else T.element[o.element].bright
+end
+
+local function sizeBar(o: Oni)
+	local bar = o.bar
+	if not bar then
+		return
+	end
+	local s = (if Ui.compact() then SIZES.compact else SIZES.regular)[o.kind]
+	bar.width, bar.height = s.w, s.h
+	bar.root.Size = UDim2.fromOffset(s.icon + s.w, s.icon)
+	bar.disc.Size = UDim2.fromOffset(s.icon, s.icon)
+	bar.back.Position = UDim2.fromOffset(s.icon, math.floor((s.icon - s.h) / 2))
+	bar.back.Size = UDim2.fromOffset(s.w, s.h)
+	fillBar(o)
+end
+
+local function marks(o: Oni)
+	local row = o.row
+	if not row then
+		return
+	end
+	local n = 0
+	for _, s in STATUS do
+		local on = n < 2 and o.model:GetAttribute(s.attr) == true
+		if on then
+			n += 1
+		end
+		(row:FindFirstChild(s.mark .. "Mark") :: Frame).Visible = on
+	end
+	row.Visible = n > 0
+end
+
+local function lendRow(o: Oni, row: Frame)
+	o.row = row
+	row.Position = UDim2.new(1, 2, 0.5, 0)
+	row.Parent = (o.bar :: Bar).root
+	marks(o)
+end
+
+local function takeRow(o: Oni)
+	local row = o.row
+	if row then
+		o.row = nil
+		row.Visible = false
+		row.Parent = markPool
+		table.insert(rows, row)
+	end
+end
+
+local function lendBar(o: Oni)
+	local bar = table.remove(free)
+	if not bar then
+		return -- over the pool: the budget pass hands one out as soon as one is free
+	end
+	o.bar = bar
+	bar.disc.BackgroundColor3 = T.element[o.element].bright
+	for element, glyph in bar.glyphs do
+		glyph.Visible = element == o.element
+	end
+	bar.root:SetAttribute("OniId", o.model:GetAttribute("OniId"))
+	sizeBar(o)
+end
+
+local function takeBar(o: Oni)
+	takeRow(o)
+	local bar = o.bar
+	if bar then
+		o.bar = nil
+		bar.root.Visible = false
+		bar.root:SetAttribute("OniId", 0)
+		table.insert(free, bar)
+	end
+end
+
+local function release(o: Oni)
+	if o.gone then
+		return
+	end
+	o.gone = true
+	takeBar(o)
+	if o.rim then
+		o.rim:Destroy()
+		o.rim = nil
+	end
+end
+
+---------------------------------------------------------------------------
+-- Rims
+
+local rims: { Highlight } = {}
+
+local function rimsOn(): boolean
+	return Prefs.get("lowDetail") ~= true and player:GetAttribute("DevNoOniOutlines") ~= true
+end
+
+local function rimsShow()
+	local on = rimsOn()
+	for _, hl in rims do
+		hl.Enabled = on
+	end
+	for _, o in list do
+		if o.rim then
+			o.rim.Transparency = if on then PERF.oniRimPart.transparency else 1
+		end
+	end
+end
+player:GetAttributeChangedSignal("DevNoOniOutlines"):Connect(rimsShow)
+Prefs.onChange(function(key)
+	if key == "lowDetail" then
+		rimsShow()
+	end
+end)
+
+local function highlightGroups(folder: Instance)
+	for _, element in Elements.LIST do
+		local group = folder:WaitForChild(element)
+		local hl = Instance.new("Highlight")
+		hl.Name = "OniRim"
+		hl.Adornee = group
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.FillTransparency = 1
+		hl.OutlineColor = T.element[element].bright
+		hl.OutlineTransparency = 0
+		hl.Enabled = rimsOn()
+		hl.Parent = group
+		table.insert(rims, hl)
+	end
+end
+
+-- The fallback: a Neon Block a little larger than the torso, welded to it on this client only.
+local function rimPart(o: Oni)
+	local torso = o.model:FindFirstChild("UpperTorso") :: BasePart?
+	if not torso then
+		return
+	end
+	local p = Instance.new("Part")
+	p.Name = "OniRim"
+	p.Size = torso.Size * PERF.oniRimPart.grow
+	p.Material = Enum.Material.Neon
+	p.Color = T.element[o.element].bright
+	p.Transparency = if rimsOn() then PERF.oniRimPart.transparency else 1
+	p.CastShadow, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, false, true
+	p.CFrame = torso.CFrame
+	local weld = Instance.new("Weld")
+	weld.Part0, weld.Part1, weld.Parent = torso, p, p
+	p.Parent = o.model
+	o.rim = p
+end
+
+---------------------------------------------------------------------------
+-- Arrivals
 
 -- Arashi's Tailwind (m6-spec 6.2): wind streaks off him from the M3 pool, 4 bursts a second.
 local function tailwind(model: Model, head: BasePart)
@@ -60,62 +279,10 @@ local function tailwind(model: Model, head: BasePart)
 	end)
 end
 
-local function flat(name: string, color: Color3, props: { [string]: any }): Frame
-	local f = Ui.new("Frame", { Name = name, BackgroundColor3 = color })
-	for k, v in props do
-		(f :: any)[k] = v
-	end
-	return f
-end
-
-local function round(f: Frame, r: UDim)
-	Ui.new("UICorner", { CornerRadius = r, Parent = f })
-end
-
--- Disc (element colour, INK rim and mark), then the track with its fill.
-local function makeBar(element: string, w: number, h: number): (Frame, Frame)
-	local bright = T.element[element].bright
-	local bar = Ui.new("Frame", { Name = "Bar", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(DISC + GAP + w, DISC), Visible = false })
-	local rim = flat("Disc", T.color.INK, { Size = UDim2.fromOffset(DISC, DISC), Parent = bar })
-	round(rim, UDim.new(1, 0))
-	local face = flat("Face", bright, { Size = UDim2.new(1, -3, 1, -3), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = rim })
-	round(face, UDim.new(1, 0))
-	Ui.mark(face, element, DISC - 6, T.color.INK, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, bright)
-	local back = flat("Back", T.color.INK, { Size = UDim2.fromOffset(w + 3, h + 3), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, DISC + GAP - 1, 0.5, 0), Parent = bar })
-	round(back, UDim.new(0, 4))
-	local track = flat("Track", T.health.oniTrack, { Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, DISC + GAP, 0.5, 0), Parent = bar })
-	round(track, UDim.new(0, 3))
-	local fill = flat("Fill", bright, { Size = UDim2.fromScale(1, 1), Parent = track })
-	round(fill, UDim.new(0, 3))
-	return bar, fill
-end
-
-local function remove(o: Oni)
-	o.dead = true
-	o.bar:Destroy()
-	if o.outline then
-		o.outline:Destroy()
-		o.outline = nil
-	end
-end
-
--- Moves one bar over its oni. Bars shrink with distance so a far crowd stays readable.
-local function placeBar(o: Oni, cam: Camera, size: Vector2, s: number)
-	local v = cam:WorldToViewportPoint(o.head.Position + o.lift)
-	if v.Z <= 0 or v.X < -60 or v.X > size.X + 60 or v.Y < -20 or v.Y > size.Y + 20 then
-		o.bar.Visible = false
+local function attach(model: Instance)
+	if not model:IsA("Model") then
 		return
 	end
-	local k = s * math.clamp(Config.PERF.oniBarFullAt / v.Z, Config.PERF.oniBarMinScale, 1)
-	if math.abs(k - o.k) > 0.02 then
-		o.k = k
-		o.scale.Scale = k
-	end
-	o.bar.Position = UDim2.fromOffset(math.floor(v.X + 0.5), math.floor(v.Y + 0.5))
-	o.bar.Visible = player:GetAttribute("DevNoOniBars") ~= true -- Studio perf A/B (DevClient)
-end
-
-local function attach(model: Model)
 	local head = model:WaitForChild("Head", 5) :: BasePart?
 	if not head or not model.Parent or model:GetAttribute("Dying") then
 		return
@@ -124,137 +291,182 @@ local function attach(model: Model)
 	if kind == "boss" and model.Name == "Arashi" then
 		tailwind(model, head)
 	end
-	local large = LARGE[kind] == true
-	local w, h = if large then 88 else 64, if large then 10 else 8
-	local element = model:GetAttribute("Element") or "Fire"
-	local bar, fill = makeBar(element, w, h)
-	bar.Name = `Oni{model:GetAttribute("OniId")}`
-	bar:SetAttribute("Element", element)
-	local scale = Ui.new("UIScale", { Parent = bar })
-	bar.Parent = layer
-	local o: Oni = { model = model, head = head, lift = Vector3.new(0, head.Size.Y / 2 + 1.6, 0), boss = model:GetAttribute("Boss") == true, element = element, bar = bar, scale = scale, k = 0, outline = nil, dead = false, d = 0 }
+	local o: Oni = {
+		model = model,
+		head = head,
+		kind = if model:GetAttribute("Boss") then "boss" elseif LARGE[kind] then "large" else "small",
+		element = model:GetAttribute("Element") or "Fire",
+		bar = nil,
+		row = nil,
+		rim = nil,
+		d = 0,
+		cam = 0,
+		gone = false,
+	}
 	table.insert(list, o)
-	dirty = true
-	placeBar(o, workspace.CurrentCamera, layer.AbsoluteSize, Ui.scale())
+	lendBar(o)
+	if PERF.oniRim == "part" then
+		rimPart(o)
+	end
 	model.Destroying:Connect(function()
-		remove(o)
+		release(o)
 	end)
-
-	-- Status marks after the bar, made on first use, visible ones packed left (m5-spec 9.5).
-	local row: Frame? = nil
-	local marks = {}
-	local function refresh()
-		if o.dead then
-			return
-		end
-		local hp, max = model:GetAttribute("Hp") or 1, model:GetAttribute("MaxHp") or 1
-		TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1) }):Play()
-		for i, s in STATUS do
-			local on = model:GetAttribute(s.attr) == true
-			if on and not marks[s.attr] then
-				if not row then
-					row = Ui.new("Frame", { Name = "Marks", BackgroundTransparency = 1, Size = UDim2.fromOffset(6 * 14, 12), Position = UDim2.new(0, DISC + GAP + w + 3, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Parent = bar })
-					Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
-				end
-				marks[s.attr] = Ui.mark(row :: Frame, s.mark, 12, s.color, { LayoutOrder = i })
-			end
-			if marks[s.attr] then
-				marks[s.attr].Visible = on
-			end
-		end
-	end
-	model:GetAttributeChangedSignal("Hp"):Connect(refresh)
+	model:GetAttributeChangedSignal("Hp"):Connect(function()
+		fillBar(o)
+	end)
 	for _, s in STATUS do
-		model:GetAttributeChangedSignal(s.attr):Connect(refresh)
-	end
-	-- A dead or leaked oni stays a moment for its effect; its bar and outline go at once.
-	for _, name in { "Dying", "Leaked" } do
-		model:GetAttributeChangedSignal(name):Connect(function()
-			remove(o)
+		model:GetAttributeChangedSignal(s.attr):Connect(function()
+			marks(o)
 		end)
 	end
-	refresh()
-end
-
-local function watch(folder: Instance)
-	folder.ChildAdded:Connect(function(m)
-		if m:IsA("Model") then
-			task.spawn(attach, m)
-		end
-	end)
-	for _, m in folder:GetChildren() do
-		if m:IsA("Model") then
-			task.spawn(attach, m)
-		end
+	-- A dead or leaked oni stays a moment for its effect; its bar goes at once.
+	for _, name in { "Dying", "Leaked" } do
+		model:GetAttributeChangedSignal(name):Connect(function()
+			release(o)
+		end)
 	end
 end
 
-local match = workspace:WaitForChild("Match")
-watch(match:WaitForChild("Oni"))
-workspace.ChildAdded:Connect(function(c)
-	if c.Name == "Match" then
-		watch(c:WaitForChild("Oni"))
-	end
+CollectionService:GetInstanceAddedSignal("Oni"):Connect(function(m)
+	task.spawn(attach, m)
 end)
+for _, m in CollectionService:GetTagged("Oni") do
+	task.spawn(attach, m)
+end
+if PERF.oniRim == "highlight" then
+	task.spawn(function()
+		highlightGroups(workspace:WaitForChild("Match"):WaitForChild("Oni"))
+	end)
+end
 
--- Outline budget and draw order, 4 times a second, plus on the next frame after a spawn. Sorts the
--- list in place: no tables per tick.
-local function budget()
+---------------------------------------------------------------------------
+-- Budget pass, 4 times a second: marks to the nearest, late bars out, and once a second the draw
+-- order (the oni furthest along its lane on top).
+
+local lanes: { [string]: { Vector3 } } = {}
+local lanesFor = ""
+local function laneDistance(o: Oni): number
+	local id = workspace:GetAttribute("MapId") or Maps.first
+	if id ~= lanesFor then
+		lanesFor = id
+		lanes = {}
+		for _, lane in Maps.lanes(Maps.data(id)) do
+			lanes[lane.id] = lane.points
+		end
+	end
+	local points = lanes[o.model:GetAttribute("Lane") or "main"]
+	if not points then
+		return 0
+	end
+	local at = o.head.Position
+	local best, bestD, walked = math.huge, 0, 0
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		local ex, ez = b.X - a.X, b.Z - a.Z
+		local len2 = ex * ex + ez * ez
+		if len2 > 0 then
+			local t = math.clamp(((at.X - a.X) * ex + (at.Z - a.Z) * ez) / len2, 0, 1)
+			local dx, dz = at.X - (a.X + ex * t), at.Z - (a.Z + ez * t)
+			local off = dx * dx + dz * dz
+			if off < best then
+				best, bestD = off, walked + math.sqrt(len2) * t
+			end
+			walked += math.sqrt(len2)
+		end
+	end
+	return bestD
+end
+
+local acc, orderAcc = 0, 0
+local passSum, passN = 0, 0
+local function budget(dt: number)
 	local cam = workspace.CurrentCamera.CFrame.Position
 	for i = #list, 1, -1 do
 		local o = list[i]
-		if o.dead or not o.model.Parent then
-			remove(o)
+		if o.gone or not o.model.Parent then
+			release(o)
 			table.remove(list, i)
 		else
-			o.d = (o.head.Position - cam).Magnitude
+			o.cam = (o.head.Position - cam).Magnitude
+			if not o.bar then
+				lendBar(o)
+			end
 		end
 	end
-	table.sort(list, function(x, y)
-		if x.boss ~= y.boss then
-			return x.boss
-		end
-		return x.d < y.d
+	table.sort(list, function(a, b)
+		return a.cam < b.cam
 	end)
-	local max = if player:GetAttribute("DevNoOniOutlines") then 0 else Config.PERF.maxOniOutlines
+	local near = if Prefs.get("lowDetail") then PERF.oniMarks.low else PERF.oniMarks.full
 	for i, o in list do
-		o.bar.ZIndex = #list - i + 1 -- nearer bars draw over farther ones
-		if i <= max and not o.outline then
-			local hl = Instance.new("Highlight")
-			hl.Name = "OniOutline"
-			hl.Adornee = o.model
-			hl.DepthMode = Enum.HighlightDepthMode.Occluded
-			hl.FillTransparency = 1
-			hl.OutlineColor = T.element[o.element].bright
-			hl.OutlineTransparency = 0
-			hl.Parent = o.model
-			o.outline = hl
-		elseif i > max and o.outline then
-			o.outline:Destroy()
-			o.outline = nil
+		if i > near then
+			takeRow(o)
 		end
+	end
+	for i, o in list do
+		if i <= near and not o.row and o.bar then
+			local row = table.remove(rows)
+			if row then
+				lendRow(o, row)
+			end
+		end
+	end
+	orderAcc += dt
+	if orderAcc >= 1 then
+		orderAcc = 0
+		for _, o in list do
+			o.d = laneDistance(o)
+		end
+		local order = table.clone(list)
+		table.sort(order, function(a, b)
+			return a.d < b.d
+		end)
+		for i, o in order do
+			if o.bar then
+				o.bar.root.ZIndex = i
+			end
+		end
+	end
+	if passN > 0 then
+		gui:SetAttribute("PassMs", passSum / passN * 1000) -- WO4
+		passSum, passN = 0, 0
 	end
 end
-
-local acc = 0
 RunService.Heartbeat:Connect(function(dt)
 	acc += dt
-	if acc < 0.25 and not dirty then
+	if acc < 0.25 then
 		return
 	end
-	acc, dirty = 0, false
-	budget()
+	budget(acc)
+	acc = 0
+end)
+
+Ui.onLayout(function()
+	for _, o in list do
+		sizeBar(o)
+	end
 end)
 
 -- After the camera moves, so bars do not trail it by a frame.
 RunService:BindToRenderStep("OniBars", Enum.RenderPriority.Camera.Value + 1, function()
-	if #list == 0 then
+	if #list == 0 or not gui.Enabled then
 		return
 	end
-	local cam, size, s = workspace.CurrentCamera, layer.AbsoluteSize, Ui.scale()
+	local t0 = os.clock()
+	local cam = workspace.CurrentCamera
+	local size = gui.AbsoluteSize
 	for _, o in list do
-		if not o.dead and o.model.Parent then
-			placeBar(o, cam, size, s)
+		local bar = o.bar
+		if bar and not o.gone and o.model.Parent then
+			local v = cam:WorldToViewportPoint(o.head.Position + LIFT)
+			local on = v.Z > 0 and v.X > -60 and v.X < size.X + 60 and v.Y > -20 and v.Y < size.Y + 20
+			if on then
+				bar.root.Position = UDim2.fromOffset(math.floor(v.X + 0.5), math.floor(v.Y + 0.5))
+			end
+			if bar.root.Visible ~= on then
+				bar.root.Visible = on
+			end
 		end
 	end
+	passSum += os.clock() - t0
+	passN += 1
 end)

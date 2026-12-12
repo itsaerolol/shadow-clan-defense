@@ -127,4 +127,3 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-12 | A UiAudit mode that lays the HUD out at a given size without a real window (review R8). Why: at a 1 x 1 viewport `AbsoluteSize` is meaningless, so the 44 px floor for the hotbar, belt and Mission squad row waits for the Studio window every milestone | M5 review | new |
 | 2026-12-12 | Unit marks by distance (A84 next saving): only the nearest N unit marks draw, like the oni bar budget. The 4 player stress field reads 764 to 875 draw calls against a 600 budget (A148) | builder, R7 | new |
 | 2026-12-12 | Spread overlapping oni bars in a pile (or merge same-element bars into one with a count) | With every bar shown, 60 oni at one gate stack their bars | new |
-| 2026-12-12 | One Highlight per element by grouping oni under four element models, if `oniPerf` shows the per-oni outlines cost too much | 4 highlighted objects instead of 60 | new |

@@ -1,6 +1,7 @@
 -- Match sounds driven by server events and attributes (m3-spec 6.2). UI sounds (click, panel,
 -- hotbar, invalid, upgrade, sell, results, vote) are played where the UI acts: Ui, Deploy, Hud.
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Audio = require(script.Parent.Parent.Core.Audio)
@@ -99,7 +100,6 @@ end
 towers.ChildAdded:Connect(watchTower)
 
 -- Oni deaths: HP reaching 0 (a leak removes the model with HP left). The boss has its own sound.
-local oniFolder = match:WaitForChild("Oni")
 local function watchOni(m: Instance)
 	if not m:IsA("Model") or m:GetAttribute("Boss") then
 		return
@@ -114,10 +114,10 @@ local function watchOni(m: Instance)
 		Audio.play(if def and def.brute then "bruteDeath" else "oniDeath", m:GetPivot().Position)
 	end)
 end
-for _, m in oniFolder:GetChildren() do
+for _, m in CollectionService:GetTagged("Oni") do
 	watchOni(m)
 end
-oniFolder.ChildAdded:Connect(watchOni)
+CollectionService:GetInstanceAddedSignal("Oni"):Connect(watchOni)
 
 -- Coins in my bank: a rising tick for each gain.
 local coins = player:GetAttribute("Coins") or 0

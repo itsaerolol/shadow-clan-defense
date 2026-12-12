@@ -1,11 +1,12 @@
 -- Oni that walk the lane. The server moves them along the path by distance `d` (no physics).
--- Each oni model in workspace.Match.Oni carries attributes the client reads for bars and marks:
+-- Each oni model (tag "Oni", under workspace.Match.Oni.<Element>) carries attributes the client reads for bars and marks:
 -- Type, Element, Hp, MaxHp, Slowed, Burning, Stunned, Soaked, Boss, Lane.
 -- M6 S3: a map may have several lanes; each oni walks its own (`e.lane`). Branches have equal
 -- length up to the join, so `d` means the same on every lane past it (m6-spec 3).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Looks = require(ReplicatedStorage.Shared.Looks)
@@ -101,6 +102,13 @@ end
 -- Builds one still template per type and element (yields a frame each).
 function Enemies.setup(oniFolder: Instance)
 	folder = oniFolder
+	-- One Model per element, so one Highlight rims every oni of that element (world-pass 3.7.1).
+	-- Oni carry the "Oni" tag: list them by it, not by the folder's children.
+	for _, element in Elements.LIST do
+		local group = Instance.new("Model")
+		group.Name = element
+		group.Parent = oniFolder
+	end
 	templates = Instance.new("Folder")
 	templates.Name = "OniTemplates"
 	templates.Parent = ServerStorage
@@ -252,7 +260,8 @@ function Enemies.spawn(spec)
 	local right = dir:Cross(Vector3.yAxis)
 	local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
 	model:PivotTo(CFrame.lookAt(at, at + dir))
-	model.Parent = folder
+	CollectionService:AddTag(model, "Oni")
+	model.Parent = folder[spec.element]
 	Rig.animate(model, Rig.WALK_ANIM, def.animSpeed or (if def.brute then 0.8 else 1.1))
 	table.insert(Enemies.list, e)
 	return e

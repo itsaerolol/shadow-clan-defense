@@ -2,6 +2,7 @@
 -- and arrival, shrine hit and its lanterns, chevron pulse. Gate effects live in Gates.client,
 -- the boss death with the other deaths in Fx.client. All client side, no remotes added.
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -369,21 +370,19 @@ local function bind(match: Instance)
 			table.insert(map.chevrons, { parts = parts, cf = cfs, dir = dir, step = parts[1]:GetAttribute("Step") or 0 })
 		end
 	end
-
-	local oni = match:WaitForChild("Oni", 10)
-	if oni then
-		oni.ChildAdded:Connect(function(m)
-			if not m:IsA("Model") then
-				return
-			end
-			if m:GetAttribute("Boss") then
-				bossArrival(m)
-			else
-				spawnFx()
-			end
-		end)
-	end
 end
+
+-- Spawns, by tag: oni sit under one Model per element (world-pass 3.7.1).
+CollectionService:GetInstanceAddedSignal("Oni"):Connect(function(m: Instance)
+	if not m:IsA("Model") then
+		return
+	end
+	if m:GetAttribute("Boss") then
+		bossArrival(m)
+	else
+		spawnFx()
+	end
+end)
 
 Prefs.onChange(function(key)
 	if key == "lowDetail" and map.idle then
@@ -414,9 +413,8 @@ end)
 FxPool.effects.spawn = spawnFx
 FxPool.effects.bossPreview = bossPreview
 FxPool.effects.bossArrival = function()
-	local oni = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Oni")
 	local boss: Model? = nil
-	for _, m in (oni and oni:GetChildren() or {}) do
+	for _, m in CollectionService:GetTagged("Oni") do
 		if m:GetAttribute("Boss") then
 			boss = m
 		end
