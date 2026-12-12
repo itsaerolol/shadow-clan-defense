@@ -262,6 +262,20 @@ Real input: `user_mouse_input` clicks arrive as `Touch` on Phone-S. Its x, y are
 
 Suite 93 of 93 after S3.
 
+### S4 panels on a phone, 2026-12-11
+
+| Id | Result |
+|---|---|
+| T2 | **pass.** Audit clean on Phone-S and Desk-HD in all seven states: placing, manage panel, vote card + manage panel, boss bar + toasts, results won, results lost, Settings. Captures: `t2-*.jpg`, `t10-t14-*.jpg` (9 of the 14 named; the rest match the clean audits). Fixed on the way: compact boss bar text 14 du, compact vote title "SEND EARLY", Settings under a modal closes the manage panel, compact Settings sits between the thumb reserves, compact results 316 du tall with the buttons bottom centre and a dim behind |
+| T10 | **pass.** Real tap on a unit: compact panel at x 370 to 655, y 7 to 190 (Phone-S), UPGRADE, TARGET, SELL each 85 x 50 px |
+| T12 | **pass.** Real taps with 5,000 coins: level 1 to 2, target First to Last, sell removed the unit and paid 275 (half of 550 before the first wave). No keyboard |
+| T13 | passed by a real READY tap in the owed-checks run (M2 layout); repeated in S13 on the compact card |
+| T14 | **pass.** Compact, vote open, manage panel open: the vote card docks at x 7, y 89 to 183, clear of the stick reserve (y 196 and down); no overlaps |
+
+Audit rules added: rows scrolled out of a ScrollingFrame are not on screen (clipped to the window; size checks use the whole control), and while the Backdrop layer shows a dim, layers under it are not tappable and the dim itself is skipped.
+
+Settings rows: Music and Effects 10-step levels (6 and 8, the real + tap moved Music once the coordinates were right), Reduce motion, Damage numbers, Low detail (on at first run on compact touch), Key hints (Mouse only), Team (co-op only). Values live in `src/client/Prefs.luau` for the session. The "No units deployed" line no longer stays behind from an earlier match. Suite 93 of 93.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.

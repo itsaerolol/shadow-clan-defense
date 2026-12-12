@@ -1,0 +1,280 @@
+-- Settings panel and its system button (m3-spec 2.4, 2.10).
+-- Compact: a full sheet on the Panels layer, rows 56 du. Regular: 560 x 530 du centred, rows 64.
+-- Opened by the system button: compact at the right end of the top bar strip, regular at the
+-- top right of the Hud layer. Tap the backdrop or the close seal to close.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Ui = require(script.Parent.Ui)
+local Prefs = require(script.Parent.Prefs)
+
+local player = Players.LocalPlayer
+local T = Ui.T
+
+-- Apply the starting values.
+Ui.audio.setStep("Music", Prefs.get("music"))
+Ui.audio.setStep("SFX", Prefs.get("effects"))
+Ui.prefs.reduceMotion = Prefs.get("reduceMotion")
+Prefs.onChange(function(key, value)
+	if key == "music" then
+		Ui.audio.setStep("Music", value)
+	elseif key == "effects" then
+		Ui.audio.setStep("SFX", value)
+	elseif key == "reduceMotion" then
+		Ui.prefs.reduceMotion = value
+	end
+end)
+
+-- ── System button ──────────────────────────────────────────────────────────
+local sysBtn = Ui.new("TextButton", {
+	Name = "SystemButton",
+	Size = UDim2.fromOffset(52, 52),
+	BackgroundColor3 = Ui.INK,
+	BackgroundTransparency = 0.25,
+	Text = "",
+	AutoButtonColor = true,
+	Parent = Ui.layer("Hud"),
+})
+Ui.corner(sysBtn, 12)
+Ui.stroke(sysBtn, Ui.LINE, 2, true)
+for i = 1, 3 do
+	local bar = Ui.new("Frame", { Size = UDim2.new(0.5, 0, 0, 4), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, (i - 2) * 9), BackgroundColor3 = Ui.WHITE, Parent = sysBtn })
+	Ui.corner(bar, 2)
+end
+
+local function layoutSys()
+	if Ui.compact() then
+		sysBtn.Parent = Ui.layer("Topbar")
+		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(52, 52), Vector2.new(1, 0.5), UDim2.new(1, -4, 0.5, 0)
+	else
+		sysBtn.Parent = Ui.layer("Hud")
+		sysBtn.Size, sysBtn.AnchorPoint, sysBtn.Position = UDim2.fromOffset(46, 46), Vector2.new(1, 0), UDim2.new(1, -12, 0, 8)
+	end
+end
+Ui.onLayout(layoutSys)
+layoutSys()
+
+-- ── Panel ──────────────────────────────────────────────────────────────────
+local backdrop = Ui.new("TextButton", {
+	Name = "SettingsBackdrop",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.new(0, 0, 0),
+	BackgroundTransparency = 0.45,
+	Text = "",
+	AutoButtonColor = false,
+	Visible = false,
+	Parent = Ui.screen("Backdrop"),
+})
+
+local sheet = Ui.new("Frame", {
+	Name = "Settings",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	BackgroundColor3 = Ui.PANEL,
+	BackgroundTransparency = 0.04,
+	Visible = false,
+	Parent = Ui.layer("Panels"),
+})
+Ui.corner(sheet, 14)
+Ui.stroke(sheet, Ui.LINE, 2, true)
+local title = Ui.text(sheet, { Text = "SETTINGS", Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(18, 8), TextXAlignment = Enum.TextXAlignment.Left })
+local closeSeal = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), TextSize = 22 })
+closeSeal:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+
+local list = Ui.new("ScrollingFrame", {
+	Name = "Rows",
+	Position = UDim2.fromOffset(12, 62),
+	Size = UDim2.new(1, -24, 1, -72),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 4,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = sheet,
+})
+Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
+
+local rows = {} -- every row frame, so the height can follow the layout
+local order = 0
+local function rowHeight(): number
+	return if Ui.compact() then 56 else 64
+end
+
+local function header(text: string)
+	order += 1
+	local h = Ui.text(list, { Text = text, Font = Ui.DISPLAY, TextSize = 16, TextColor3 = T.color.GOLD, Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order })
+	return h
+end
+
+local function row(label: string): Frame
+	order += 1
+	local r = Ui.new("Frame", { Size = UDim2.new(1, -6, 0, rowHeight()), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.3, LayoutOrder = order, Parent = list })
+	Ui.corner(r, 10)
+	Ui.text(r, { Name = "Label", Text = label, TextSize = 18, Size = UDim2.new(0.45, 0, 1, 0), Position = UDim2.fromOffset(14, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	table.insert(rows, r)
+	return r
+end
+
+-- 10 step level: [-] ten pips [+]. Buttons 52 du keep 44 px at the lowest compact s.
+local function level(r: Frame, key: string)
+	local holder = Ui.new("Frame", { Name = "Level", Size = UDim2.fromOffset(262, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), BackgroundTransparency = 1, Parent = r })
+	local minus = Ui.button(holder, "-", T.button.steel and T.button.steel[1] or Ui.GREY, T.button.steel and T.button.steel[2] or Ui.GREY, { Name = "Minus", Size = UDim2.fromOffset(52, 52), TextSize = 28 })
+	local plus = Ui.button(holder, "+", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Plus", Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), TextSize = 28 })
+	local pips = {}
+	for i = 1, 10 do
+		pips[i] = Ui.new("Frame", { Size = UDim2.fromOffset(11, 22), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 60 + (i - 1) * 14.4, 0.5, 0), BackgroundColor3 = Ui.WHITE, Parent = holder })
+		Ui.corner(pips[i], 3)
+	end
+	local function show()
+		local v = Prefs.get(key)
+		for i, p in pips do
+			p.BackgroundColor3 = if i <= v then T.color.GOLD else Color3.fromRGB(60, 60, 68)
+		end
+	end
+	minus.Activated:Connect(function()
+		Prefs.set(key, math.max(0, Prefs.get(key) - 1))
+		show()
+	end)
+	plus.Activated:Connect(function()
+		Prefs.set(key, math.min(10, Prefs.get(key) + 1))
+		show()
+	end)
+	show()
+end
+
+local function toggle(r: Frame, key: string, read: (() -> boolean)?)
+	local b = Ui.button(r, "", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Toggle", Size = UDim2.fromOffset(96, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 20 })
+	local function value(): boolean
+		if read then
+			return read()
+		end
+		return Prefs.get(key) == true
+	end
+	local function show()
+		local on = value()
+		b.Text = if on then "ON" else "OFF"
+		if on then
+			Ui.setButtonColors(b, Ui.LIME, Color3.fromRGB(60, 160, 20))
+		else
+			Ui.setButtonColors(b, Color3.fromRGB(120, 124, 136), Color3.fromRGB(72, 76, 88))
+		end
+	end
+	b.Activated:Connect(function()
+		Prefs.set(key, not value())
+		show()
+	end)
+	show()
+end
+
+header("SOUND")
+level(row("Music"), "music")
+level(row("Effects"), "effects")
+header("SCREEN")
+toggle(row("Reduce motion"), "reduceMotion", function()
+	return Ui.reducedMotion()
+end)
+toggle(row("Damage numbers"), "damageNumbers")
+toggle(row("Low detail"), "lowDetail")
+local controlsHeader = header("CONTROLS")
+local keyRow = row("Key hints")
+toggle(keyRow, "keyHints")
+local teamHeader = header("TEAM")
+order += 1
+local team = Ui.new("Frame", { Name = "Team", Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Parent = list })
+Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = team })
+
+local function fillTeam()
+	for _, c in team:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local list = Players:GetPlayers()
+	teamHeader.Visible = #list > 1
+	team.Visible = #list > 1
+	for i, p in list do
+		local r = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, LayoutOrder = i, Parent = team })
+		Ui.corner(r, 6)
+		Ui.text(r, { Text = p.DisplayName, TextSize = 16, Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromOffset(12, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if p == player then Ui.GOLD else Ui.WHITE })
+		Ui.text(r, { Text = tostring(p:GetAttribute("Coins") or 0), TextSize = 16, Size = UDim2.new(0.4, -12, 1, 0), Position = UDim2.fromScale(0.6, 0), TextXAlignment = Enum.TextXAlignment.Right })
+	end
+end
+
+local function layoutSheet()
+	if Ui.compact() then
+		-- Full height, and on touch only the column between the thumb reserves (the stick and
+		-- jump button draw over our layers).
+		local s = Ui.scale()
+		local l, r = Ui.reserve("Left"), Ui.reserve("Right")
+		if l and r then
+			sheet.Size = UDim2.new(0, (r.x0 - l.x1) / s - 8, 1, -16)
+			sheet.Position = UDim2.new(0, ((l.x1 + r.x0) / 2 - (sheet.Parent :: GuiObject).AbsolutePosition.X) / s, 0.5, 0)
+		else
+			sheet.Size = UDim2.new(1, -16, 1, -16)
+			sheet.Position = UDim2.fromScale(0.5, 0.5)
+		end
+	else
+		sheet.Position = UDim2.fromScale(0.5, 0.5)
+		sheet.Size = UDim2.fromOffset(560, 530)
+	end
+	for _, r in rows do
+		r.Size = UDim2.new(1, -6, 0, rowHeight())
+	end
+	local mouse = Ui.input() == "Mouse"
+	controlsHeader.Visible = mouse
+	keyRow.Visible = mouse
+end
+Ui.onLayout(layoutSheet)
+Ui.onInput(layoutSheet)
+layoutSheet()
+
+local function open()
+	if Ui.hooks.clearWorldUi then
+		Ui.hooks.clearWorldUi() -- the manage panel and placing end under a modal
+	end
+	fillTeam()
+	layoutSheet()
+	sheet.Visible = true
+	backdrop.Visible = true
+	Ui.audio.play("panelOpen")
+end
+local function close()
+	if sheet.Visible then
+		Ui.audio.play("panelClose")
+	end
+	sheet.Visible = false
+	backdrop.Visible = false
+end
+sysBtn.Activated:Connect(function()
+	Ui.audio.play("click")
+	if sheet.Visible then
+		close()
+	else
+		open()
+	end
+end)
+closeSeal.Activated:Connect(close)
+backdrop.Activated:Connect(close)
+Ui.hooks.settings = function(on: boolean)
+	if on then
+		open()
+	else
+		close()
+	end
+	return sheet.Visible
+end
+
+if RunService:IsStudio() then
+	local dev = Instance.new("BindableFunction")
+	dev.Name = "DevSettings"
+	dev.OnInvoke = function(op: string, key: string?, value: any)
+		if op == "open" then
+			open()
+		elseif op == "close" then
+			close()
+		elseif op == "set" and key then
+			Prefs.set(key, value)
+		end
+		return Prefs.all()
+	end
+	dev.Parent = script
+end

@@ -177,3 +177,8 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-11 | A40 | PLACE labels live in `Placement.SHORT` in `src/shared/Placement.luau`, not a new `Strings.luau` | Auto | the refusal codes and their long texts are already there; one table per code |
 | 2026-12-11 | A41 | PLACE stays tappable when the spot is bad and answers with the refusal toast | Auto | T7 expects a toast on a tap with 0 coins; a dead button would say nothing |
 | 2026-12-11 | A42 | The stick mode is set only by `StarterPlayer.DevTouchMovementMode` | Auto | a LocalScript gets 'Insufficient permissions' setting it on the player |
+| 2026-12-11 | A43 | Compact manage panel buttons are 96 x 56 du in one row (UP, TARGET, SELL), not 150 x 50 | Auto | three 150 du buttons do not fit a 320 du panel; 56 du keeps 44 px at s 0.8 |
+| 2026-12-11 | A44 | Compact results: 700 x 316 du, buttons bottom centre, a dim behind the card | Auto | 330 du overflowed a 297 px phone during the pop; bottom right and left are the thumb reserves; without a dim, taps fell through to the hotbar |
+| 2026-12-11 | A45 | Compact Settings is a full-height sheet in the column between the thumb reserves | Auto | the stock stick and jump button draw over our layers, so rows in a reserve could not be tapped |
+| 2026-12-11 | A46 | Settings is `src/client/Settings.client.luau` plus `src/client/Prefs.luau` (not `src/ui/panels/`) | Auto | the M2 panels are still built inside their scripts; one move for all panels belongs with the M4 lobby |
+| 2026-12-11 | A47 | System button: compact at the right end of the top bar strip (52 du), regular at the top right of the Hud layer (46 du = 69 px) | Auto | the strip is 58 px tall, too short for a 69 px button |

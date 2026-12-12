@@ -129,7 +129,11 @@ local STYLE = {
 local live = {}
 local recent = {} -- [oniId] = { at, label, total }
 
+local Prefs = require(script.Parent.Prefs)
 local function number(pos: Vector3, amount: number, matchup: string, element: string?, oniId: number?)
+	if not Prefs.get("damageNumbers") then
+		return
+	end
 	-- Extra hits on the same oni within 0.1 s merge into one number.
 	local r = oniId and oniId ~= 0 and recent[oniId]
 	if r and os.clock() - r.at <= 0.1 and r.label.Parent then

@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Prefs = require(script.Parent.Prefs)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
@@ -293,7 +294,7 @@ local function layoutHotbar()
 	for i, s in slots do
 		s.card.Size = UDim2.fromOffset(c, c)
 		s.card.Position = UDim2.fromOffset((i - 1) * (c + gap), top)
-		s.key.Visible = not compact and Ui.input() == "Mouse"
+		s.key.Visible = not compact and Ui.input() == "Mouse" and Prefs.get("keyHints")
 		if placing and placing.slot == i then
 			s.card.Position -= UDim2.fromOffset(0, 6) -- the lifted card while placing
 		end
@@ -404,11 +405,17 @@ end
 function layoutPlacing()
 	local on = placing ~= nil
 	cluster.Visible = on and Ui.input() == "Touch"
-	hint.Visible = on and Ui.input() == "Mouse" and not Ui.compact()
+	hint.Visible = on and Ui.input() == "Mouse" and not Ui.compact() and Prefs.get("keyHints")
 	hint.Position = UDim2.new(0.5, 0, 1, -(bottom.Size.Y.Offset + 16))
 end
 Ui.onInput(function()
 	layoutPlacing()
+end)
+Prefs.onChange(function(key)
+	if key == "keyHints" then
+		layoutPlacing()
+		layoutHotbar()
+	end
 end)
 Ui.onLayout(function()
 	layoutPlacing()
@@ -565,11 +572,10 @@ local panel = Ui.new("CanvasGroup", {
 	BackgroundColor3 = Ui.PANEL,
 	BackgroundTransparency = 0.08,
 	Visible = false,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Panels"),
 })
 Ui.corner(panel, 12)
 Ui.stroke(panel, Ui.LINE, 2, true)
-Ui.fit(panel, 480, 520)
 
 local pName = Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(116, 28), Position = UDim2.fromOffset(44, 8), TextXAlignment = Enum.TextXAlignment.Left })
 local pElement: Frame? = nil
@@ -632,19 +638,73 @@ local function fillMatchups(element: string)
 	word(string.upper(weak), Ui.T.element[weak].bright)
 end
 
-Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 140), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+local upLabel = Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 140), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
 local vTotal = Ui.text(right, { Size = UDim2.fromOffset(140, 18), Position = UDim2.fromOffset(130, 140), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Right })
 local upgradeBtn = Ui.button(right, "UPGRADE", Ui.LIME, Color3.fromRGB(60, 160, 20), { Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 22 })
 local targetBtn = Ui.button(right, "TARGET", Color3.fromRGB(60, 120, 255), Color3.fromRGB(170, 60, 230), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(0, 206), TextSize = 16 })
 local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fromRGB(200, 20, 60), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(140, 206), TextSize = 20 })
 
-local closeBtn = Ui.button(Ui.gui, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
-	Size = UDim2.fromOffset(34, 34),
+-- Teammate's unit: stats show, the three buttons hide, one line names the owner (m3-spec 2.6).
+local ownerLine = Ui.text(right, { Name = "Owner", Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 16, TextColor3 = Color3.fromRGB(190, 190, 200), Visible = false })
+
+-- Close seal: 56 du transparent hit with a 34 du round mark, on the Panels layer, pinned to the
+-- panel's top right corner (outside the CanvasGroup so it is not clipped).
+local closeBtn = Ui.new("TextButton", {
+	Name = "Close",
+	Size = UDim2.fromOffset(56, 56),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	TextSize = 20,
+	BackgroundTransparency = 1,
+	Text = "",
 	Visible = false,
+	ZIndex = 5,
+	Parent = Ui.layer("Panels"),
 })
-closeBtn:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+local closeMark = Ui.new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = closeBtn })
+Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = closeMark })
+Ui.gradient(closeMark, Ui.RED, Color3.fromRGB(170, 20, 40))
+Ui.stroke(closeMark, Ui.INK, 2.5)
+Ui.text(closeMark, { Size = UDim2.fromScale(1, 1), Text = "X", Font = Ui.DISPLAY, TextSize = 20, ZIndex = 6 })
+closeBtn.Activated:Connect(function()
+	Ui.audio.play("click")
+end)
+
+-- Regular: ui-system 4.3, 440 x 262 du at left centre. Compact: 320 x 206 du at top right,
+-- no portrait, four stat rows, UPGRADE, TARGET, SELL in one row of 96 x 56 du (44 px at s 0.8).
+local statRows = { levelRow, vDamage.Parent :: Frame, vRange.Parent :: Frame, vCooldown.Parent :: Frame }
+local function layoutPanel()
+	local compact = Ui.compact()
+	portraitHolder.Visible = not compact
+	countChip.Visible = not compact
+	pRarity.Visible = not compact
+	matchLine.Visible = not compact
+	upLabel.Visible = not compact
+	vTotal.Visible = not compact
+	if compact then
+		panel.Size, panel.AnchorPoint, panel.Position = UDim2.fromOffset(320, 206), Vector2.new(1, 0), UDim2.new(1, -12, 0, 8)
+		pName.TextSize, pName.Position = 22, UDim2.fromOffset(40, 6)
+		right.Size, right.Position = UDim2.fromOffset(296, 164), UDim2.fromOffset(12, 36)
+		for i, r in statRows do
+			r.Size, r.Position = UDim2.fromOffset(296, 22), UDim2.fromOffset(0, (i - 1) * 24)
+		end
+		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(0, 104), 15
+		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(100, 104), 14
+		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(200, 104), 15
+		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(296, 56), UDim2.fromOffset(0, 104)
+	else
+		panel.Size, panel.AnchorPoint, panel.Position = UDim2.fromOffset(440, 262), Vector2.new(0, 0.5), UDim2.new(0, 16, 0.5, 0)
+		pName.TextSize, pName.Position = 26, UDim2.fromOffset(44, 8)
+		right.Size, right.Position = UDim2.fromOffset(272, 248), UDim2.fromOffset(160, 7)
+		for i, r in statRows do
+			r.Size, r.Position = UDim2.fromOffset(272, 26), UDim2.fromOffset(0, if i == 1 then 0 else 32 + (i - 2) * 30)
+		end
+		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(272, 40), UDim2.fromOffset(0, 160), 22
+		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(132, 40), UDim2.fromOffset(0, 206), 16
+		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(132, 40), UDim2.fromOffset(140, 206), 20
+		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(272, 40), UDim2.fromOffset(0, 160)
+	end
+end
+Ui.onLayout(layoutPanel)
+layoutPanel()
 
 local selRing: Model? = nil
 local selConns = {}
@@ -704,6 +764,16 @@ local function refreshPanel()
 	local share = if workspace:GetAttribute("MatchState") == "Vote" then Config.SELL_REFUND_PREWAVE else Config.SELL_REFUND
 	sellBtn.Text = `SELL  {math.floor((selected:GetAttribute("Spent") or 0) * share)}`
 	upgradeBtn.Visible, targetBtn.Visible, sellBtn.Visible = mine, mine, mine
+	ownerLine.Visible = not mine
+	if not mine then
+		local owner = Players:GetPlayerByUserId(selected:GetAttribute("Owner") or 0)
+		ownerLine.Text = `{if owner then owner.DisplayName else "A teammate"}'s unit`
+	end
+	if Ui.compact() then
+		upgradeBtn.Text = if nxt then `UP {nxt.cost}` else "MAX"
+		targetBtn.Text = string.upper(selected:GetAttribute("Target") or "First")
+		sellBtn.Text = `SELL {math.floor((selected:GetAttribute("Spent") or 0) * share)}`
+	end
 
 	if cur.range ~= selRange then
 		if selRing then
@@ -770,7 +840,11 @@ end
 RunService.RenderStepped:Connect(function()
 	if closeBtn.Visible then
 		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
-		closeBtn.Position = UDim2.fromOffset(p.X + s.X - 6, p.Y + 6)
+		local root = closeBtn.Parent :: GuiObject
+		local k = Ui.scale()
+		-- Compact: the panel touches the right edge, so the seal sits inside its corner.
+		local inset = if Ui.compact() then 24 * k else 6
+		closeBtn.Position = UDim2.fromOffset((p.X + s.X - inset - root.AbsolutePosition.X) / k, (p.Y + inset - root.AbsolutePosition.Y) / k)
 	end
 end)
 
@@ -889,6 +963,10 @@ local function tapScreen(p: Vector2)
 	return if selected then selected:GetAttribute("TowerId") else false
 end
 Ui.hooks.tapScreen = tapScreen
+Ui.hooks.clearWorldUi = function()
+	stopPlacing()
+	closePanel()
+end
 Ui.hooks.tapWorld = function(pos: Vector3)
 	local sp = camera:WorldToScreenPoint(pos)
 	return tapScreen(Vector2.new(sp.X, sp.Y))

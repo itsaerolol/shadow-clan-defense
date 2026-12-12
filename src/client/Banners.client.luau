@@ -176,8 +176,8 @@ local barSeal = Ui.new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UD
 local function layoutBossBar()
 	if Ui.compact() then
 		bossBar.Size, bossBar.Position = UDim2.fromOffset(260, 15), UDim2.new(0.5, 0, 0, 4)
-		bossBarName.Size, bossBarName.Position, bossBarName.TextSize, bossBarName.ZIndex = UDim2.new(1, -60, 1, 0), UDim2.fromOffset(16, 0), 13, 3
-		bossBarHp.TextSize = 12
+		bossBarName.Size, bossBarName.Position, bossBarName.TextSize, bossBarName.ZIndex = UDim2.new(1, -60, 1, 0), UDim2.fromOffset(16, 0), 14, 3
+		bossBarHp.TextSize = 14 -- 11 px floor down to s 0.8
 		barSeal.Size = UDim2.fromOffset(20, 20)
 	else
 		bossBar.Size, bossBar.Position = UDim2.fromOffset(360, 16), UDim2.new(0.5, 0, 0, 88)

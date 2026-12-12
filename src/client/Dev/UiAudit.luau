@@ -81,6 +81,17 @@ function Audit.run(reserves: { [string]: any }?)
 	local out = { small = {}, inReserve = {}, offSafe = {}, tinyText = {}, clipped = {}, overlap = {}, tooMany = {}, rects = {} }
 	local taps = {}
 	local groups = {}
+	-- A modal is open when the Backdrop layer shows something: layers under it cannot be
+	-- tapped, and the dim itself is a full-screen "tap to close".
+	local modalOrder = nil
+	local back = pg:FindFirstChild("Backdrop")
+	if back and back:IsA("ScreenGui") and back.Enabled then
+		for _, c in back:GetChildren() do
+			if c:IsA("GuiObject") and c.Visible then
+				modalOrder = back.DisplayOrder
+			end
+		end
+	end
 	for _, g in pg:GetDescendants() do
 		if not g:IsA("GuiObject") or not visible(g) then
 			continue
@@ -89,7 +100,20 @@ function Audit.run(reserves: { [string]: any }?)
 		if not sg or sg.Name == "Freecam" or sg.Name == "TouchGui" then
 			continue
 		end
+		if modalOrder and (sg.Name == "Backdrop" or sg.DisplayOrder < modalOrder) then
+			continue
+		end
 		local r = rect(g)
+		local full = r -- size checks use the whole control, even when scrolled half out of view
+		-- Inside a ScrollingFrame only the part in its window is on screen.
+		local scroller = g:FindFirstAncestorWhichIsA("ScrollingFrame")
+		if scroller then
+			local w = rect(scroller)
+			if not intersects(r, w) then
+				continue
+			end
+			r = { x0 = math.max(r.x0, w.x0), y0 = math.max(r.y0, w.y0), x1 = math.min(r.x1, w.x1), y1 = math.min(r.y1, w.y1) }
+		end
 		if g:GetAttribute("HudGroup") then
 			table.insert(groups, path(g))
 		end
@@ -103,7 +127,7 @@ function Audit.run(reserves: { [string]: any }?)
 		local isTap = tappable(g)
 		if isTap then
 			local pad = g:FindFirstChild("HitPad")
-			local w, h = r.x1 - r.x0, r.y1 - r.y0
+			local w, h = full.x1 - full.x0, full.y1 - full.y0
 			if pad and pad:IsA("GuiObject") then
 				w, h = math.max(w, pad.AbsoluteSize.X), math.max(h, pad.AbsoluteSize.Y)
 			end

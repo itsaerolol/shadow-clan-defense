@@ -157,7 +157,7 @@ local T = Ui.T
 local holder: Frame -- results card, built below
 local VOTE_TEXT = {
 	Start = { title = "READY UP", button = "READY" },
-	Skip = { title = "NEXT WAVE EARLY", button = "SEND IT" },
+	Skip = { title = "NEXT WAVE EARLY", short = "SEND EARLY", button = "SEND IT" },
 	Replay = { title = "PLAY AGAIN", button = "AGAIN" },
 }
 local voteCard = Ui.new("Frame", {
@@ -243,7 +243,7 @@ local function refreshVote()
 	if not text then
 		return
 	end
-	voteTitle.Text = text.title
+	voteTitle.Text = if Ui.compact() and text.short then text.short else text.title
 	local voted = player:GetAttribute("Voted") == true
 	voteBtn.Text = if voted then "WAITING" else text.button
 	local fillKind = if voted then T.button.steel else T.button.go
@@ -323,10 +323,14 @@ holder = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	BackgroundTransparency = 1,
 	Visible = false,
-	Parent = Ui.gui,
+	Parent = Ui.layer("Panels"),
 })
-Ui.fit(holder, W + 40, H + 200)
 local popScale = Ui.new("UIScale", { Parent = holder })
+-- Dim behind the results: the card is modal, so taps never fall through to the hotbar.
+local resultsDim = Ui.new("TextButton", { Name = "ResultsDim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Text = "", AutoButtonColor = false, Visible = false, Parent = Ui.screen("Backdrop") })
+holder:GetPropertyChangedSignal("Visible"):Connect(function()
+	resultsDim.Visible = holder.Visible
+end)
 
 local card = Ui.new("CanvasGroup", {
 	Size = UDim2.fromScale(1, 1),
@@ -363,7 +367,7 @@ local function tile(x, label, top, bottom)
 	Ui.gradient(t, top, bottom, 45)
 	Ui.stroke(t, Ui.INK, 2, true)
 	Ui.text(t, { Size = UDim2.new(1, -8, 0, 16), Position = UDim2.new(0, 5, 1, -18), Text = label, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
-	local count = Ui.text(reward, { Size = UDim2.fromOffset(80, 16), Position = UDim2.fromOffset(x + 2, 24), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
+	local count = Ui.text(t, { Name = "Count", Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(5, 3), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 	return t, count
 end
 local coinTile, coinCount = tile(16, "Coins", Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
@@ -394,8 +398,8 @@ local function unitRow(model: Model, maxDamage: number, order: number)
 	local r = Ui.new("Frame", { Size = UDim2.new(1, -6, 0, 58), BackgroundTransparency = 1, LayoutOrder = order, Parent = unitList })
 	Ui.portrait(r, unit.id, { Size = UDim2.fromOffset(52, 58) })
 	Ui.text(r, { Size = UDim2.new(1, -60, 0, 16), Position = UDim2.fromOffset(58, 2), Text = unit.name, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 18), Text = `Lv. {model:GetAttribute("Level") or 1}`, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left })
-	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 32), Text = `+{dmg} damage`, TextSize = 12, TextColor3 = Color3.fromRGB(255, 220, 60), TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 18), Text = `Lv. {model:GetAttribute("Level") or 1}`, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(r, { Size = UDim2.new(1, -60, 0, 14), Position = UDim2.fromOffset(58, 32), Text = `+{dmg} damage`, TextSize = 13, TextColor3 = Color3.fromRGB(255, 220, 60), TextXAlignment = Enum.TextXAlignment.Left })
 	local track = Ui.new("Frame", { Size = UDim2.new(1, -62, 0, 8), Position = UDim2.fromOffset(58, 48), BackgroundColor3 = Color3.fromRGB(50, 50, 56), Parent = r })
 	Ui.corner(track, 4)
 	local f = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 214, 40), Parent = track })
@@ -403,8 +407,40 @@ local function unitRow(model: Model, maxDamage: number, order: number)
 	return f, if maxDamage > 0 then dmg / maxDamage else 0
 end
 
-local closeX = Ui.button(holder, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
-	Size = UDim2.fromOffset(44, 44),
+-- Regular 760 x 420 du; compact 700 x 330 du with the same three boxes packed tighter and
+-- the buttons 150 x 56 at the bottom left (m3-spec 2.10).
+local closeX: TextButton -- built below
+local function layoutResults()
+	if Ui.compact() then
+		-- 316 du tall leaves room for the pop overshoot on a 297 px tall phone; the buttons sit
+		-- bottom centre, between the thumb reserves.
+		holder.Size, holder.Position = UDim2.fromOffset(700, 316), UDim2.fromScale(0.5, 0.5)
+		coinTile.Size, coinTile.Position = UDim2.fromOffset(72, 72), UDim2.fromOffset(16, 32)
+		oniTile.Size, oniTile.Position = UDim2.fromOffset(72, 72), UDim2.fromOffset(100, 32)
+		closeX.Position = UDim2.new(1, -28, 0, 28)
+		info.Size, info.Position = UDim2.fromOffset(420, 108), UDim2.fromOffset(16, 12)
+		playText.Position, playText.TextSize = UDim2.fromOffset(16, 54), 24
+		gateText.Position, gateText.TextSize = UDim2.fromOffset(16, 82), 15
+		reward.Size, reward.Position = UDim2.fromOffset(420, 112), UDim2.fromOffset(16, 126)
+		replayBtn.Size, replayBtn.Position, replayBtn.TextSize = UDim2.fromOffset(150, 56), UDim2.fromOffset(192, 250), 24
+		exitBtn.Size, exitBtn.Position, exitBtn.TextSize = UDim2.fromOffset(150, 56), UDim2.fromOffset(358, 250), 24
+		unitsBox.Size, unitsBox.Position = UDim2.fromOffset(240, 200), UDim2.fromOffset(448, 12) -- clear of the jump reserve
+	else
+		holder.Size, holder.Position = UDim2.fromOffset(W, H), UDim2.fromScale(0.5, 0.47)
+		coinTile.Size, coinTile.Position = UDim2.fromOffset(80, 80), UDim2.fromOffset(16, 40)
+		oniTile.Size, oniTile.Position = UDim2.fromOffset(80, 80), UDim2.fromOffset(108, 40)
+		closeX.Position = UDim2.new(1, -8, 0, 8)
+		info.Size, info.Position = UDim2.fromOffset(456, 150), UDim2.fromOffset(24, 24)
+		playText.Position, playText.TextSize = UDim2.fromOffset(16, 72), 28
+		gateText.Position, gateText.TextSize = UDim2.fromOffset(16, 112), 17
+		reward.Size, reward.Position = UDim2.fromOffset(456, 130), UDim2.fromOffset(24, 186)
+		replayBtn.Size, replayBtn.Position, replayBtn.TextSize = UDim2.fromOffset(200, 52), UDim2.fromOffset(36, 340), 28
+		exitBtn.Size, exitBtn.Position, exitBtn.TextSize = UDim2.fromOffset(200, 52), UDim2.fromOffset(268, 340), 28
+		unitsBox.Size, unitsBox.Position = UDim2.fromOffset(236, 372), UDim2.fromOffset(500, 24)
+	end
+end
+closeX = Ui.button(holder, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
+	Size = UDim2.fromOffset(52, 52),
 	Position = UDim2.new(1, -8, 0, 8),
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	TextSize = 24,
@@ -412,6 +448,8 @@ local closeX = Ui.button(holder, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
 	Visible = false,
 })
 closeX:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+Ui.onLayout(layoutResults)
+layoutResults()
 
 -- Two diagonal stripes for the wipe.
 local stripes = {}
@@ -441,7 +479,7 @@ local function fill_(state: string)
 	oniCount.Text = `{attr("Kills", 0)}x`
 
 	for _, c in unitList:GetChildren() do
-		if c:IsA("Frame") then
+		if c:IsA("GuiObject") then -- unit rows and the empty line from an earlier match
 			c:Destroy()
 		end
 	end
@@ -463,7 +501,7 @@ local function fill_(state: string)
 		table.insert(bars, { f, frac })
 	end
 	if #models == 0 then
-		Ui.text(unitList, { Size = UDim2.new(1, 0, 0, 40), Text = "No units deployed", TextSize = 16, TextColor3 = Color3.fromRGB(160, 160, 170) })
+		Ui.text(unitList, { Name = "Empty", Size = UDim2.new(1, 0, 0, 40), Text = "No units deployed", TextSize = 16, TextColor3 = Color3.fromRGB(160, 160, 170) })
 	end
 	return bars
 end
@@ -507,7 +545,7 @@ local function show(state: string)
 	Ui.audio.play("results")
 	holder.Visible = true
 	holder.Rotation = -3
-	holder.Position = UDim2.fromScale(0.5, 0.47)
+	holder.Position = if Ui.compact() then UDim2.fromScale(0.5, 0.5) else UDim2.fromScale(0.5, 0.47)
 	popScale.Scale = 0.94
 	card.GroupTransparency = 0.35
 	card.BackgroundColor3 = Ui.WHITE
