@@ -56,6 +56,28 @@ function api.audit()
 	return r
 end
 
+-- pixels WxH (M5 review R8): lay the screen out as if it were W x H under touch, then the
+-- smallest tappable side in px and every button under 44 px. Sizes are real for that scale;
+-- positions are not (the window keeps its own size).
+function api.pixels(size: string)
+	local Layout = { forceInput = Ui.forceInput, forceViewport = Ui.forceViewport, scale = Ui.scale }
+	local w, h = string.match(size, "(%d+)x(%d+)")
+	Layout.forceInput("Touch")
+	Layout.forceViewport(Vector2.new(tonumber(w) :: number, tonumber(h) :: number))
+	task.wait(0.3)
+	local r = Audit.run(nil)
+	local worst, name = math.huge, ""
+	for _, t in r.rects do
+		if math.min(t.w, t.h) < worst then
+			worst, name = math.min(t.w, t.h), t.name
+		end
+	end
+	local scale = Layout.scale()
+	Layout.forceViewport(nil)
+	Layout.forceInput(nil)
+	return { scale = scale, worst = worst, name = name, small = r.small, taps = #r.rects }
+end
+
 function api.input(mode: string)
 	Ui.forceInput(if mode == "auto" then nil else mode)
 	return Ui.input()

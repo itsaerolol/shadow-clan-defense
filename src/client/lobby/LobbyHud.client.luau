@@ -203,19 +203,21 @@ refreshBadges()
 local function layout()
 	local c = Ui.compact()
 	if c then
-		plate.Size, plate.Position = UDim2.fromOffset(150, 44), UDim2.fromOffset(12, 8)
-		crest.Size, crest.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(2, 2)
+		-- 56 du tall: 44.8 px at the smallest compact scale (0.8, 568 x 320). R8 measured the old
+		-- 44 du plate at 39 px on a real 666 x 373 viewport.
+		plate.Size, plate.Position = UDim2.fromOffset(150, 56), UDim2.fromOffset(12, 8)
+		crest.Size, crest.Position = UDim2.fromOffset(48, 48), UDim2.fromOffset(4, 4)
 		nameText.Visible = false
-		xpTrack.Size, xpTrack.Position = UDim2.fromOffset(96, 6), UDim2.fromOffset(48, 10)
-		xpText.Size, xpText.Position = UDim2.fromOffset(96, 14), UDim2.fromOffset(48, 20)
-		tip.Position = UDim2.fromOffset(12, 56)
+		xpTrack.Size, xpTrack.Position = UDim2.fromOffset(90, 6), UDim2.fromOffset(56, 16)
+		xpText.Size, xpText.Position = UDim2.fromOffset(90, 14), UDim2.fromOffset(56, 26)
+		tip.Position = UDim2.fromOffset(12, 68)
 		pill.Parent = Ui.layer("Topbar", SCENE)
 		pill.AnchorPoint, pill.Position = Vector2.new(1, 0.5), UDim2.new(1, -66, 0.5, 0)
 		deploy.Size, deploy.Position = UDim2.fromOffset(130, 56), UDim2.new(1, -12, 1, -142)
 		deploy.TextSize = 22
 		deployMark.Visible = false
 		zone.Position = UDim2.new(0.5, 0, 1, -66)
-		local w, h, gap = 56, 52, 6
+		local w, h, gap = 56, 56, 6 -- 44.8 px at compact scale 0.8 (R8)
 		belt.Size, belt.Position = UDim2.fromOffset(#tiles * w + (#tiles - 1) * gap, h), UDim2.new(0.5, 0, 1, -6)
 		for i, t in tiles do
 			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset((i - 1) * (w + gap), 0)

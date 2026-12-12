@@ -16,6 +16,7 @@ Ui.audio = Audio
 Ui.viewport = Layout.viewport
 Ui.input = Layout.input
 Ui.forceInput = Layout.forceInput
+Ui.forceViewport = Layout.forceViewport -- Studio checks only (DevClient pixels, DevMission pixels)
 Ui.onInput = Layout.onInput
 Ui.onLayout = Layout.onLayout
 Ui.compact = Layout.compact

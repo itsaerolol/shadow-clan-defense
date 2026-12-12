@@ -773,3 +773,13 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 
 `m6boss`: P9 Tailwind (near Gaki 9.10, far 7.00, after Arashi 7.00, `Hasted` matches, `bossState` hasted 1), P10 Tide Shell (shell 600 takes the hits first and HP stays whole; regrew after 4.06 s idle; with a 6 s burn it regrew 10.07 s after the burn began), P11 Gan on Ember Pass (West Gate hits 80, 80, 80), P14 co-op scale (team 4: Uzu HP 13,650, shell 1,950, shrine 56) pass. P10 applies the burn with `Enemies.applyBurn` (what an Okibi hit calls), not a placed Okibi. Client: cyan shell line above the boss bar with a regrow flash (none with Reduce Motion), boss banner rule line (Gan's only on Ember Pass), Haste mark on the oni bar, Arashi wind streaks from the FX pool. Suite 318 of 318, Output clean. **Owed (viewport 1 x 1):** captures of the shell line, the banner rule line and a hasted pack.
 
+### Owed checks run before S6 (viewport 666 x 353), 2026-12-12
+
+| Check | Result |
+|---|---|
+| R7 stress fields | **measured** (A148). `stress 60 28 40 off 3`: 764 draw calls at most (median 746), 445k triangles, 58 fps. `... okibi,sazanami`: 853 (824), 466k. `... hinowa,noroshi,yunagi,mizore,tsumuji`: 875 (862), 450k, 60 fps. 28 units, 45 oni alive, 3 extra hero rigs each time. Heartbeat mean 2.2 to 2.3 ms, max 6.2 ms |
+| A84 | **settled** (A148): under the 900 cap and 500k triangles; over the 600 budget |
+| R8 touch pixels | **pass after a fix** (A149). Real viewport 666 x 373 under touch, then `DevClient pixels` at 667 x 375 and 568 x 320. Before: the ClanPlate measured 39 px. After: lobby HUD, Ninjas, Recruit and the reveal smallest 49 to 50 px at 667 x 375 and 44 px at 568 x 320; match HUD (hotbar, vote card) 50 px and 44 px, live audit clean (no small, reserve, clip or safe-area hits). The Mission screen at the real viewport clips three labels (two map names, NIGHTFALL), sits 8 px above the safe area and puts three buttons in the thumb reserves: fixed in S6, which rebuilds that screen. The Ninjas and Recruit panels, open, cover the thumb reserves; they are modal full-screen panels, so the HUD reserve rule is not applied to them |
+| P1 captures (S2) | taken: `art/m6/p1-bamboo-marsh-graybox.jpg`, `art/m6/p1-ember-pass-graybox.jpg` |
+| Captures in general | **still owed at full size.** The Play window is 666 x 353, so `screen_capture` returns 225 x 126 thumbnails. The window is not resized (the owner's screen). V1 to V14, the M3 X1 and T2 captures and the M4 captures need a larger window; the numbers behind them pass by bridges |
+
