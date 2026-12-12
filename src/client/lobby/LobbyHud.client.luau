@@ -11,6 +11,8 @@ local ProfileView = require(Core.ProfileView)
 local UIFolder = script.Parent.Parent.Parent:WaitForChild("UI")
 local Belt = require(UIFolder:WaitForChild("Belt"))
 local Ninjas = require(UIFolder:WaitForChild("panels"):WaitForChild("Ninjas"))
+local RecruitPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Recruit"))
+local OddsSheet = require(UIFolder:WaitForChild("panels"):WaitForChild("OddsSheet"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -159,9 +161,11 @@ end)
 local ninjas = Ninjas.build(Ui, ProfileView, SCENE)
 Ui.panels = Ui.panels or {}
 Ui.panels.ninjas = ninjas -- the Mission screen's CHANGE opens it too
+local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet)
+Ui.panels.recruit = recruit -- the Ninjas panel's RECRUIT opens it
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
 local tiles = {}
-local actions = { ninjas = ninjas.open }
+local actions = { ninjas = ninjas.open, recruit = recruit.open }
 for i, t in Belt.enabled() do
 	local tile = Ui.new("TextButton", { Name = t.label, BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = belt })
 	Ui.corner(tile, 12)
@@ -176,8 +180,24 @@ for i, t in Belt.enabled() do
 			fn()
 		end
 	end)
-	table.insert(tiles, { tile = tile, seal = seal, label = label, mark = mark })
+	-- Badge (m5-spec 6.7): a SEAL pip while the first call is unused and koban covers it.
+	local badge = Ui.new("Frame", { Name = "Badge", Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 3, Parent = tile })
+	Ui.corner(badge, 7)
+	Ui.stroke(badge, T.PAPER, 2, true)
+	table.insert(tiles, { tile = tile, seal = seal, label = label, mark = mark, badge = badge, id = t.id })
 end
+local function refreshBadges()
+	local d = ProfileView.data
+	local k = player:GetAttribute("Koban") or (d and d.wallet.koban) or 0
+	for _, t in tiles do
+		if t.id == "recruit" then
+			t.badge.Visible = d ~= nil and not d.flags.firstCall and k >= 100
+		end
+	end
+end
+ProfileView.changed:Connect(refreshBadges)
+player:GetAttributeChangedSignal("Koban"):Connect(refreshBadges)
+refreshBadges()
 
 local function layout()
 	local c = Ui.compact()
@@ -280,6 +300,30 @@ if RunService:IsStudio() then
 				end
 			end
 			return out
+		elseif op == "recruitDev" then -- the same functions the Recruit panel's buttons call
+			local kind, a = arg[1], arg[2]
+			if kind == "open" then
+				recruit.open()
+			elseif kind == "call" then
+				recruit.call(a)
+			elseif kind == "odds" then
+				recruit.openOdds()
+				return recruit.odds.snapshot()
+			elseif kind == "closeOdds" then
+				recruit.odds.close()
+			elseif kind == "mini" then
+				recruit.tapMini(a)
+				return ninjas.snapshot()
+			elseif kind == "close" then
+				recruit.close()
+			elseif kind == "badge" then
+				for _, t in tiles do
+					if t.id == "recruit" then
+						return { badge = t.badge.Visible, tiles = #tiles }
+					end
+				end
+			end
+			return recruit.snapshot()
 		elseif op == "ninjasDev" then -- the same functions the panel's buttons call (m5-spec 13.4 by taps)
 			local kind, a = arg[1], arg[2]
 			if kind == "view" then -- "WxH" under touch, or nil for the real screen

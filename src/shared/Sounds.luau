@@ -74,4 +74,16 @@ return {
 	musicMatch = s(114866759876150, 0.22, { tier = 2, group = "Music", loop = true, voices = 1 }),
 	musicBoss = s(74553068502659, 0.28, { tier = 2, group = "Music", loop = true, voices = 1 }),
 	ambience = s(0, 0.05, { tier = 3, loop = true }),
+	-- M5 recruit and squad (m5-spec 9.5): silent placeholders until the sound pass finds ids.
+	["recruit.unroll"] = s(0, 0.3, { tier = 2 }),
+	["recruit.slam.common"] = s(0, 0.35, { tier = 2 }),
+	["recruit.slam.rare"] = s(0, 0.35, { tier = 2 }),
+	["recruit.slam.epic"] = s(0, 0.4, { tier = 2 }),
+	["recruit.slam.legendary"] = s(0, 0.45, { tier = 2 }),
+	["recruit.new"] = s(0, 0.35, { tier = 2 }),
+	["recruit.copy"] = s(0, 0.3, { tier = 2 }),
+	["recruit.star"] = s(0, 0.35, { tier = 2 }),
+	["squad.add"] = s(0, 0.25, { tier = 2 }),
+	["squad.bench"] = s(0, 0.25, { tier = 2 }),
+	["squad.refuse"] = s(0, 0.3, { tier = 2 }),
 }
