@@ -24,6 +24,9 @@
         },
         "Match": {
           "$path": "src/server/Match"
+        },
+        "Lobby": {
+          "$path": "src/server/Lobby"
         }
       }
     },
@@ -39,6 +42,9 @@
           },
           "Match": {
             "$path": "src/client/match"
+          },
+          "Lobby": {
+            "$path": "src/client/lobby"
           }
         },
         "UI": {

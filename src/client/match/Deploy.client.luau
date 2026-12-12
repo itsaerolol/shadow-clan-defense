@@ -44,7 +44,7 @@ local bottom = Ui.new("Frame", {
 	Position = UDim2.new(0.5, 0, 1, -10),
 	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
-	Parent = Ui.layer("Hud"),
+	Parent = Ui.layer("Hud", "Match"),
 })
 
 local cashStrip = Ui.new("Frame", {
@@ -132,7 +132,7 @@ local tip = Ui.new("Frame", {
 	BackgroundTransparency = 0.1,
 	Visible = false,
 	ZIndex = 40,
-	Parent = Ui.layer("Overlay"),
+	Parent = Ui.layer("Overlay", "Match"),
 })
 Ui.corner(tip, 10)
 Ui.stroke(tip, Ui.LINE, 2, true)
@@ -356,7 +356,7 @@ local cluster = Ui.new("Frame", {
 	Position = UDim2.new(1, -8, 0.45, 0),
 	BackgroundTransparency = 1,
 	Visible = false,
-	Parent = Ui.layer("Hud"),
+	Parent = Ui.layer("Hud", "Match"),
 })
 local placeBtn = Ui.button(cluster, "PLACE", Ui.LIME, Color3.fromRGB(60, 160, 20), {
 	Name = "Place",
@@ -370,7 +370,7 @@ local cancelBtn = Ui.button(cluster, "X", Ui.RED, Color3.fromRGB(170, 20, 40), {
 	Position = UDim2.fromScale(1, 1),
 	TextSize = 26,
 })
-local hint = Ui.text(Ui.layer("Hud"), {
+local hint = Ui.text(Ui.layer("Hud", "Match"), {
 	Name = "PlaceHint",
 	Size = UDim2.fromOffset(420, 26),
 	AnchorPoint = Vector2.new(0.5, 1),
@@ -585,7 +585,7 @@ local panel = Ui.new("CanvasGroup", {
 	BackgroundColor3 = Ui.PANEL,
 	BackgroundTransparency = 0.08,
 	Visible = false,
-	Parent = Ui.layer("Panels"),
+	Parent = Ui.layer("Panels", "Match"),
 })
 Ui.corner(panel, 12)
 Ui.stroke(panel, Ui.LINE, 2, true)
@@ -670,7 +670,7 @@ local closeBtn = Ui.new("TextButton", {
 	Text = "",
 	Visible = false,
 	ZIndex = 5,
-	Parent = Ui.layer("Panels"),
+	Parent = Ui.layer("Panels", "Match"),
 })
 local closeMark = Ui.new("Frame", { Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = closeBtn })
 Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = closeMark })
@@ -935,7 +935,7 @@ end
 local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then
+	if processed or player:GetAttribute("Scene") ~= "Match" then -- no placing from the lobby
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
@@ -993,7 +993,7 @@ end
 -- Its position is in viewport pixels (top inset included; measured in Studio, S3), so the
 -- inset comes off before the reserve test and the screen ray.
 UserInputService.TouchTapInWorld:Connect(function(position, processedByUI)
-	if processedByUI then
+	if processedByUI or player:GetAttribute("Scene") ~= "Match" then
 		return
 	end
 	local inset = game:GetService("GuiService"):GetGuiInset()

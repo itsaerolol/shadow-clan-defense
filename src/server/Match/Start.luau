@@ -316,6 +316,10 @@ end
 Roster.start()
 
 RunService.Heartbeat:Connect(function(dt)
+	-- Nobody in the match scene (Dev, everyone in the lobby): the match waits where it is.
+	if Roster.count() == 0 then
+		return
+	end
 	dt *= Debug.timeScale()
 	local s = Waves.state()
 	if s == "Vote" or s == "Wave" or s == "Break" then

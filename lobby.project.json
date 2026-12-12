@@ -21,6 +21,9 @@
         },
         "Dev": {
           "$path": "src/server/Dev"
+        },
+        "Lobby": {
+          "$path": "src/server/Lobby"
         }
       }
     },
@@ -33,6 +36,9 @@
           },
           "Dev": {
             "$path": "src/client/dev"
+          },
+          "Lobby": {
+            "$path": "src/client/lobby"
           }
         },
         "UI": {

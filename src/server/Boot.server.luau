@@ -9,6 +9,7 @@ local Save = require(Core.Save)
 local role = Place.role()
 print(`[ShadowClan] boot, role {role}`)
 
+require(Core.Scene).watch()
 Guard.ready = Save.ready
 Save.start()
 require(Core.Settings).start()

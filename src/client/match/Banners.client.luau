@@ -24,7 +24,7 @@ local holder = Ui.new("Frame", {
 	Visible = false,
 	Active = false,
 	ZIndex = 30,
-	Parent = Ui.layer("Overlay"),
+	Parent = Ui.layer("Overlay", "Match"),
 })
 local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
 -- Brush banner: body plus a dry-brush tail of three bars on the right.
@@ -130,7 +130,7 @@ local bossHolder = Ui.new("Frame", {
 	BackgroundTransparency = 1,
 	Visible = false,
 	ZIndex = 30,
-	Parent = Ui.layer("Overlay"),
+	Parent = Ui.layer("Overlay", "Match"),
 })
 local bossScale = Ui.new("UIScale", { Parent = bossHolder })
 local bossCard = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.PANEL, Parent = bossHolder })
@@ -158,7 +158,7 @@ local bossBar = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundColor3 = T.color.INK,
 	Visible = false,
-	Parent = Ui.layer("Hud"),
+	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.corner(bossBar, 4)
 Ui.stroke(bossBar, T.color.INK, 2, true)

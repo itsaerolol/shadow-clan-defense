@@ -72,31 +72,43 @@ local LAYERS = {
 local screens: { [string]: ScreenGui } = {}
 local roots: { [string]: Frame } = {}
 
-local function screen(name: string): ScreenGui
-	if screens[name] then
-		return screens[name]
+-- A layer for one scene (m4-spec 3.4) is its own ScreenGui with the same order, enabled only while
+-- the local player's `Scene` attribute is that scene. Shared layers (no scene) always show.
+local function screen(name: string, scene: string?): ScreenGui
+	local key = if scene then `{name}.{scene}` else name
+	if screens[key] then
+		return screens[key]
 	end
 	local def = assert(LAYERS[name], `no layer {name}`)
 	local g = Instance.new("ScreenGui")
-	g.Name = name
+	if scene then
+		local lp = Players.LocalPlayer
+		local function follow()
+			g.Enabled = lp:GetAttribute("Scene") == scene
+		end
+		follow()
+		lp:GetAttributeChangedSignal("Scene"):Connect(follow)
+	end
+	screens[key] = g
+	g.Name = if scene then name .. scene else name
 	g.ResetOnSpawn = false
 	g.ScreenInsets = def.insets
 	g.DisplayOrder = def.order
 	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	screens[name] = g
 	return g
 end
 
 -- The ScreenGui of a layer. M2 code still builds straight on Ui.gui (the Hud layer) with Ui.fit.
-function Ui.screen(name: string): ScreenGui
-	return screen(name)
+function Ui.screen(name: string, scene: string?): ScreenGui
+	return screen(name, scene)
 end
 
--- Root Frame of a layer, scaled by s.
-function Ui.layer(name: string): Frame
-	if roots[name] then
-		return roots[name]
+-- Root Frame of a layer, scaled by s. With a scene, the layer shows only in that scene.
+function Ui.layer(name: string, scene: string?): Frame
+	local key = if scene then `{name}.{scene}` else name
+	if roots[key] then
+		return roots[key]
 	end
 	local root = Instance.new("Frame")
 	root.Name = "Root"
@@ -111,8 +123,8 @@ function Ui.layer(name: string): Frame
 	end
 	update()
 	Layout.onLayout(update)
-	root.Parent = screen(name)
-	roots[name] = root
+	root.Parent = screen(name, scene)
+	roots[key] = root
 	return root
 end
 

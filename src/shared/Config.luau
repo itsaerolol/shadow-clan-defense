@@ -50,11 +50,11 @@ return {
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
 	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
-	-- startScene: where a Dev build Play starts, "Lobby" or "Match" (m4-spec 3.4). "Match" until the
-	-- lobby exists (S7).
+	-- startScene: where a Dev build Play starts, "Lobby" or "Match" (m4-spec 3.4). `scene Match` moves a
+	-- player into the match; the scripted checks do that first.
 	-- realStore: Studio talks to the real data store `Profiles_studio` (needs API access, owner step 4).
 	-- realTravel: Studio test teleports in the Lobby or Match build (needs place ids). Both ignored live.
-	DEV = { timeScale = 1, startScene = "Match", realStore = false, realTravel = false },
+	DEV = { timeScale = 1, startScene = "Lobby", realStore = false, realTravel = false },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,
 	-- by team size: each player character costs what about 3 to 5 oni do, so a full team gets
 	-- 45 (7.4 fix 6, m3 review H1, A82).

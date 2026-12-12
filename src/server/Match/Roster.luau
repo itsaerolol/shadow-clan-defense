@@ -142,11 +142,29 @@ function Roster.removeBot(bot: Instance)
 	end
 end
 
+-- Players are in the match while their Scene is "Match" (m4-spec 3.4). In the Match build that
+-- is always; in Dev a player moves between the lobby and the match with no rejoin.
 function Roster.start()
-	for _, p in Players:GetPlayers() do
-		Roster.add(p)
+	local Scene = require(script.Parent.Parent.Core.Scene)
+	local function follow(p: Player)
+		if Scene.get(p) == "Match" then
+			Roster.add(p)
+		else
+			Roster.remove(p)
+		end
 	end
-	Players.PlayerAdded:Connect(Roster.add)
+	local function watch(p: Player)
+		p:GetAttributeChangedSignal("Scene"):Connect(function()
+			if p.Parent then
+				follow(p)
+			end
+		end)
+		follow(p)
+	end
+	for _, p in Players:GetPlayers() do
+		watch(p)
+	end
+	Players.PlayerAdded:Connect(watch)
 	Players.PlayerRemoving:Connect(Roster.remove)
 end
 

@@ -1790,6 +1790,9 @@ function api.run(which: string?, scale: number?): string
 		api.timeScale(scale)
 	end
 	local names = if which == nil or which == "all" then ORDER else string.split(which, ",")
+	if Checks.beforeRun then
+		Checks.beforeRun()
+	end
 	local out = {}
 	local t0 = os.clock()
 	for _, name in names do

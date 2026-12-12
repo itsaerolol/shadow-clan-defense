@@ -40,7 +40,7 @@ local top = Ui.new("Frame", {
 	Position = UDim2.new(0.5, 0, 0, 6),
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
-	Parent = Ui.layer("Hud"),
+	Parent = Ui.layer("Hud", "Match"),
 })
 local bar = Ui.new("Frame", { Name = "ShrineBar", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
 Ui.corner(bar, 13)
@@ -64,7 +64,7 @@ local function layoutTop()
 		t:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, if compact then 11 else 0)
 	end
 	if compact then
-		top.Parent = if stripDu >= 430 then Ui.layer("Topbar") else Ui.layer("Hud")
+		top.Parent = if stripDu >= 430 then Ui.layer("Topbar", "Match") else Ui.layer("Hud", "Match")
 		top.Size = UDim2.fromOffset(418, 22)
 		top.AnchorPoint = if stripDu >= 430 then Vector2.new(0.5, 0.5) else Vector2.new(0.5, 0)
 		top.Position = if stripDu >= 430 then UDim2.fromScale(0.5, 0.5) else UDim2.new(0.5, 0, 0, 4)
@@ -76,7 +76,7 @@ local function layoutTop()
 		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(60, 22), UDim2.new(1, -60, 0, 0), 14
 		timerText.TextXAlignment = Enum.TextXAlignment.Center
 	else
-		top.Parent = Ui.layer("Hud")
+		top.Parent = Ui.layer("Hud", "Match")
 		top.Size, top.AnchorPoint, top.Position = UDim2.fromOffset(480, 60), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6)
 		bar.Size, bar.Position = UDim2.new(1, 0, 0, 26), UDim2.new()
 		hpText.TextSize = 17
@@ -95,7 +95,7 @@ task.defer(function()
 	layoutTop()
 end)
 
-local replayPill = Ui.button(Ui.gui, "REPLAY", Ui.LIME, Color3.fromRGB(60, 160, 20), {
+local replayPill = Ui.button(Ui.screen("Hud", "Match"), "REPLAY", Ui.LIME, Color3.fromRGB(60, 160, 20), {
 	Size = UDim2.fromOffset(150, 44),
 	Position = UDim2.new(0.5, 0, 0, 74),
 	AnchorPoint = Vector2.new(0.5, 0),
@@ -115,7 +115,7 @@ local bankList = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	BackgroundTransparency = 1,
 	Visible = false,
-	Parent = Ui.layer("Hud"),
+	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bankList })
 -- Rows are built when the player list changes; a coin change only sets that row's text.
@@ -170,7 +170,7 @@ local voteCard = Ui.new("Frame", {
 	BackgroundColor3 = T.color.INK,
 	BackgroundTransparency = 0.2,
 	Visible = false,
-	Parent = Ui.layer("Hud"),
+	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.corner(voteCard, 14)
 Ui.stroke(voteCard, T.color.LINE, 2, true)
@@ -331,11 +331,11 @@ holder = Ui.new("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	BackgroundTransparency = 1,
 	Visible = false,
-	Parent = Ui.layer("Panels"),
+	Parent = Ui.layer("Panels", "Match"),
 })
 local popScale = Ui.new("UIScale", { Parent = holder })
 -- Dim behind the results: the card is modal, so taps never fall through to the hotbar.
-local resultsDim = Ui.new("TextButton", { Name = "ResultsDim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Text = "", AutoButtonColor = false, Visible = false, Parent = Ui.screen("Backdrop") })
+local resultsDim = Ui.new("TextButton", { Name = "ResultsDim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Text = "", AutoButtonColor = false, Visible = false, Parent = Ui.screen("Backdrop", "Match") })
 holder:GetPropertyChangedSignal("Visible"):Connect(function()
 	resultsDim.Visible = holder.Visible
 end)
