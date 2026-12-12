@@ -67,6 +67,9 @@
         "LightingStyle": "Realistic",
         "PrioritizeLightingQuality": true
       }
+    },
+    "ReplicatedFirst": {
+      "$path": "src/first"
     }
   },
   "servePort": 34872

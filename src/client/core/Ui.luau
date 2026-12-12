@@ -511,4 +511,7 @@ function Ui.fit(target: GuiObject, w: number, h: number)
 	return scale
 end
 
+-- The loading curtain (m4-spec 8): adopts the first-frame ScreenGui from ReplicatedFirst.
+Ui.curtain = require(UIFolder:WaitForChild("kit"):WaitForChild("Curtain"))
+
 return Ui

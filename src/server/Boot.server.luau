@@ -13,6 +13,7 @@ require(Core.Scene).watch()
 Guard.ready = Save.ready
 Save.start()
 require(Core.Settings).start()
+require(Core.Remotes).event("Curtain") -- (on, tip?) server to client (m4-spec 8)
 
 local lobby = script.Parent:FindFirstChild("Lobby")
 if lobby and Place.hasLobby() and lobby:FindFirstChild("Start") then

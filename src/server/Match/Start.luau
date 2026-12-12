@@ -416,5 +416,6 @@ Debug.hooks.progression = Progression
 
 Dev.attach({ map = map, handlers = handlers, waves = Waves })
 Waves.reset()
+workspace:SetAttribute("MatchReady", true) -- the map is built (the curtain waits for this, T3)
 
 return {}
