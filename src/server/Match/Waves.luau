@@ -128,7 +128,7 @@ local function buildQueue(w: number)
 			table.insert(q, {
 				at = g.delay,
 				warnAt = g.delay - Config.BOSS_WARN_SECONDS,
-				spec = { type = "boss", element = g.element, hp = hp, reward = g.reward, leakRule = g.leak, name = b.name, boss = b, wave = w },
+				spec = { type = "boss", element = g.element, hp = hp, reward = g.reward, leakRule = g.leak, name = b.name, boss = b, wave = w, lane = g.lane, row = g },
 			})
 		else
 			local def = Oni.types[g.type]
@@ -136,7 +136,7 @@ local function buildQueue(w: number)
 			local gap = if count > 0 then g.gap * g.count / count else g.gap
 			local hp = math.floor(def.hp * row.hp + 0.5)
 			for i = 0, count - 1 do
-				table.insert(q, { at = g.delay + i * gap, spec = { type = g.type, element = g.element, hp = hp, wave = w } })
+				table.insert(q, { at = g.delay + i * gap, spec = { type = g.type, element = g.element, hp = hp, wave = w, lane = g.lane } })
 			end
 		end
 	end

@@ -202,12 +202,22 @@ function Gates.rebuildDone(g, by: Instance)
 	Gates.onRebuilt(g, by)
 end
 
--- Enemies.stopAt: the nearest standing gate ahead whose stop line this oni has not passed.
+-- Enemies.stopAt: the nearest standing gate ahead whose stop line this oni has not passed, on
+-- its lane (m6-spec 5.2: a gate with no lane stops every lane; its queue mixes them in one set of rows).
 -- Rows: the first 3 stop at gate.d - 2.5, the next 3 at gate.d - 5, up to 4 rows.
 function Gates.stopAt(e, _step: number)
 	local cfg = Config.GATE_STOP
+	local best = nil
 	for _, g in Gates.list do
-		if not g.broken and e.d < g.d - cfg.distance + 1e-3 then
+		if not g.broken and (g.data.lane == nil or g.data.lane == e.lane) and e.d < g.d - cfg.distance + 1e-3 then
+			if not best or g.d < best.d then
+				best = g
+			end
+		end
+	end
+	do
+		local g = best
+		if g then
 			for i = #g.queue, 1, -1 do
 				if not g.queue[i].alive then
 					table.remove(g.queue, i)

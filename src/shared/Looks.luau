@@ -353,6 +353,41 @@ local function brute(label: string, element: string): Look
 	})
 end
 
+-- M6 (m6-spec 6.1). Tobi: the Kakeri rig at 0.9 with two cloth streamers on the back, skin
+-- (96, 150, 170) with a little of the element skin so the element still reads. 10 pieces.
+local function leaper(label: string, element: string): Look
+	local l = runner(label, element)
+	local skin = C(96, 150, 170):Lerp(Looks.OniSkin[element], 0.3)
+	l.name = "OniLeaper"
+	l.scale = 0.9
+	l.body = { head = skin, torso = skin, arms = skin, legs = skin:Lerp(Color3.new(0, 0, 0), 0.35) }
+	for i, x in { -0.3, 0.3 } do
+		table.insert(l.pieces, { name = "Streamer" .. i, on = "UpperTorso", size = V(0.22, 1.6, 0.05), at = CFrame.new(x, -0.4, 0.62) * A(rad(22), 0, rad(if i == 1 then 8 else -8)), color = Looks.Element[element], mat = "Fabric", sway = 14 })
+	end
+	return l
+end
+
+-- Kanabo: the brute rig at 1.45 with one studded club (handle, head, studs strip), skin
+-- (120, 60, 40) with a little of the element skin. 12 pieces.
+local function breaker(label: string, element: string): Look
+	local l = brute(label, element)
+	local skin = C(120, 60, 40):Lerp(Looks.OniSkin[element], 0.3)
+	l.name = "OniBreaker"
+	l.scale = 1.45
+	l.body = { head = skin, torso = skin, arms = skin, legs = skin:Lerp(Color3.new(0, 0, 0), 0.35) }
+	local keep = {}
+	for _, p in l.pieces do
+		if p.name ~= "Shaft" and p.name ~= "KanaboHead" then
+			table.insert(keep, p)
+		end
+	end
+	table.insert(keep, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(2.4, 0.32, 0.32), at = CFrame.new(0, 2.8, -0.6) * A(rad(-30), 0, rad(-25)) * VERTICAL, color = WOOD, mat = "Wood" })
+	table.insert(keep, { name = "KanaboHead", on = "Shaft", size = V(1.8, 0.9, 0.9), at = CFrame.new(0.75, 0, 0), color = C(52, 40, 34), mat = "Wood" })
+	table.insert(keep, { name = "Studs", on = "KanaboHead", size = V(1.6, 1.0, 0.3), at = CFrame.new(0, 0, 0), color = IRON, mat = "Metal" })
+	l.pieces = keep
+	return l
+end
+
 local function boss(label: string, element: string): Look
 	local skin = Looks.OniSkin[element]:Lerp(Color3.new(0, 0, 0), 0.25)
 	local accent = Looks.Element[element]
@@ -401,7 +436,7 @@ local function boss(label: string, element: string): Look
 	})
 end
 
-local ONI = { gaki = grunt, kakeri = runner, dozan = brute, boss = boss }
+local ONI = { gaki = grunt, kakeri = runner, dozan = brute, boss = boss, tobi = leaper, kanabo = breaker }
 
 -- typeId: an Oni.types id (gaki, kakeri, dozan, boss). element: Fire | Wind | Earth | Water.
 function Looks.oni(typeId: string, label: string, element: string): Look

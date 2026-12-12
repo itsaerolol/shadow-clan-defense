@@ -760,3 +760,8 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 ### S2 map by id, 2026-12-12
 
 `m6maps`: D3 ground before dressing (Bamboo Marsh 1,111 legal spots on the 3 stud grid: Reed Gate queue 38 within 16, Mist Gate 38, 20 reach both at 18 and 9 at 16, back stretch 220, none in water; Ember Pass 1,735: Anvil 48, both branches at 16 33, Last Gate 28, West 39, East 34, none in lava; both spawns on ground), P1 boot each map (wave max, gate count and start HP per map, state Vote), P2 water (Twin Gate Isle and Heron Isle placed, (20, -46) refused `WATER`, logged `info`, no forged count), P3 lava (Anvil placed, (-5, -70) `LAVA`) pass. The client's `Placement.check` gives the same answers on both maps. Ember's "both branches" count is 33, well over the spec's estimate of 9: my count takes any point on either branch from d 0 to 115; it is a 11.7 "the Anvil is the only plan" watch item for S14. Suite 308 of 308, Output clean. **Owed (viewport 1 x 1):** P1 screenshots from each map's evaluation camera; P2's red ghost capture.
+
+### S3 lanes, 2026-12-12
+
+`m6lanes`: P5 two lanes (Ember wave 1: 6 west, 5 east, `Lane` attribute set, each stopped at its own branch gate and never the other, all 11 at the Last Gate), P6 fork timing (gap 0.000 s), P12 two bosses (warn to spawn 10.00 s and 9.93 s, Homura west and Arashi east, bar moved to Arashi, skip never opened, `Won`), P13 final leak (`Lost`, shrine 0) pass. Tobi and Kanabo looks added (10 and 12 pieces). Suite 312 of 312, Output clean. **Owed (viewport 1 x 1):** none new for S3.
+

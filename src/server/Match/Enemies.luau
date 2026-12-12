@@ -1,6 +1,8 @@
 -- Oni that walk the lane. The server moves them along the path by distance `d` (no physics).
 -- Each oni model in workspace.Match.Oni carries attributes the client reads for bars and marks:
--- Type, Element, Hp, MaxHp, Slowed, Burning, Stunned, Soaked, Boss.
+-- Type, Element, Hp, MaxHp, Slowed, Burning, Stunned, Soaked, Boss, Lane.
+-- M6 S3: a map may have several lanes; each oni walks its own (`e.lane`). Branches have equal
+-- length up to the join, so `d` means the same on every lane past it (m6-spec 3).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
@@ -27,34 +29,61 @@ Enemies.stopAt = function(_e, _step: number): (number?, ((any) -> ())?)
 end
 Enemies.onGateHit = function(_e) end
 
-local path, cum, total = {}, {}, 0
+local path, cum, total = {}, {}, 0 -- the first lane
+local lanes = {} -- [id] = { path, cum, total }
+local firstLane = "main"
 local folder: Instance
 local templates: Folder
 local ready = false
 local nextId = 0
 
-function Enemies.setPath(p)
-	path = p
-	cum = { 0 }
+local function makeLane(p: { Vector3 })
+	local c = { 0 }
 	for i = 2, #p do
-		cum[i] = cum[i - 1] + (p[i] - p[i - 1]).Magnitude
+		c[i] = c[i - 1] + (p[i] - p[i - 1]).Magnitude
 	end
-	total = cum[#p]
+	return { path = p, cum = c, total = c[#p] }
+end
+
+-- lanes: { { id, points } }. The first is the default for groups that name no lane.
+function Enemies.setLanes(list)
+	table.clear(lanes)
+	for _, l in list do
+		lanes[l.id] = makeLane(l.points)
+	end
+	firstLane = list[1].id
+	local first = lanes[firstLane]
+	path, cum, total = first.path, first.cum, first.total
+end
+
+function Enemies.setPath(p)
+	Enemies.setLanes({ { id = "main", points = p } })
+end
+
+function Enemies.laneIds(): { string }
+	local out = {}
+	for id in lanes do
+		table.insert(out, id)
+	end
+	table.sort(out)
+	return out
 end
 
 function Enemies.length(): number
 	return total
 end
 
-local function sample(d: number): (Vector3, Vector3)
-	for i = 2, #path do
-		if d <= cum[i] then
-			local a, b = path[i - 1], path[i]
-			local t = (d - cum[i - 1]) / (cum[i] - cum[i - 1])
+local function sample(d: number, laneId: string?): (Vector3, Vector3)
+	local l = lanes[laneId or firstLane]
+	local p, c = if l then l.path else path, if l then l.cum else cum
+	for i = 2, #p do
+		if d <= c[i] then
+			local a, b = p[i - 1], p[i]
+			local t = (d - c[i - 1]) / (c[i] - c[i - 1])
 			return a:Lerp(b, t), (b - a).Unit
 		end
 	end
-	return path[#path], (path[#path] - path[#path - 1]).Unit
+	return p[#p], (p[#p] - p[#p - 1]).Unit
 end
 Enemies.sample = sample
 
@@ -128,6 +157,7 @@ function Enemies.spawn(spec)
 		name = spec.name or def.name,
 		wave = spec.wave,
 		d = 0,
+		lane = if spec.lane and lanes[spec.lane] then spec.lane else firstLane,
 		side = (math.random() * 2 - 1) * Config.SIDE_OFFSET,
 		slow = 0,
 		slowUntil = 0,
@@ -167,9 +197,10 @@ function Enemies.spawn(spec)
 	model:SetAttribute("Burning", false)
 	model:SetAttribute("Stunned", false)
 	model:SetAttribute("Soaked", false)
+	model:SetAttribute("Lane", e.lane)
 	e.model = model
 	attr(e)
-	local pos, dir = sample(0)
+	local pos, dir = sample(0, e.lane)
 	local right = dir:Cross(Vector3.yAxis)
 	local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
 	model:PivotTo(CFrame.lookAt(at, at + dir))
@@ -210,7 +241,7 @@ function Enemies.position(e): Vector3
 	if e.fixedPos then
 		return e.fixedPos
 	end
-	return (sample(e.d))
+	return (sample(e.d, e.lane))
 end
 
 -- Returns the damage actually dealt (0 if it was already dead). by: the placed unit's record,
@@ -398,11 +429,11 @@ function Enemies.update(dt: number)
 		else
 			e.d += step
 		end
-		if e.d >= total then
+		if e.d >= (lanes[e.lane] or lanes[firstLane]).total then
 			remove(e)
 			Enemies.onLeak(e)
 		else
-			local pos, dir = sample(e.d)
+			local pos, dir = sample(e.d, e.lane)
 			local right = dir:Cross(Vector3.yAxis)
 			local at = pos + right * e.side + Vector3.new(0, e.standY, 0)
 			e.model:PivotTo(CFrame.lookAt(at, at + dir))

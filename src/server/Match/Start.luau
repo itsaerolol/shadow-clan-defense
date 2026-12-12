@@ -67,7 +67,7 @@ end
 local spawnHome: CFrame? = nil
 local function applyMap(m)
 	map = m
-	Enemies.setPath(m.path)
+	Enemies.setLanes(m.lanes)
 	workspace:SetAttribute("GroundY", m.ground)
 	Gates.setup(m.gateViews, m.data)
 	Economy.setPads(Gates.pads())
@@ -224,6 +224,13 @@ RunService.Heartbeat:Connect(function()
 			end
 		else
 			clearBoss()
+			-- Two bosses in one wave (m6-spec 5.4): the bar moves to the one still standing.
+			for _, e in Enemies.list do
+				if e.boss and e.alive and e.bossDef then
+					Waves.onBossSpawned(e)
+					break
+				end
+			end
 		end
 	elseif workspace:GetAttribute("BossName") ~= "" and not Enemies.bossAlive() then
 		clearBoss()
@@ -359,10 +366,10 @@ end)
 
 -- Studio test hooks.
 local Oni = require(ReplicatedStorage.Shared.Oni)
-Debug.hooks.spawn = function(typeId: string, element: string, hpScale: number?, d: number?)
+Debug.hooks.spawn = function(typeId: string, element: string, hpScale: number?, d: number?, lane: string?)
 	local def = Oni.types[typeId]
 	local base = if def.boss then 1600 else def.hp
-	local e = Enemies.spawn({ type = typeId, element = element, hp = math.floor(base * (hpScale or 1) + 0.5), name = if def.boss then "Gan" else nil })
+	local e = Enemies.spawn({ type = typeId, element = element, hp = math.floor(base * (hpScale or 1) + 0.5), name = if def.boss then "Gan" else nil, lane = lane })
 	if d then
 		e.d = d
 	end
