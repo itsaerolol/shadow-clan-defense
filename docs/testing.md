@@ -447,6 +447,45 @@ Done 2026-12-11 after the owner restored the window (captures in `testing/m3/`):
 - **Phone-S before S1** (`phone-s-*.jpg`): the M2 HUD is too big for 667 x 375; the wave banner overlaps the wave line. That is the S1 to S4 work.
 - **Frame baseline, gray map, Studio PC, Phone-S:** empty match dtMean 16.7 ms, p95 19.8, max 27 (60 fps, vsync). `stress 60 28 40`: client dtMean 20.4, p95 39.3, max 116; server heartbeat mean 6.3, max 19.8 (with the window rendering; 1.5 and 4.2 while minimized, so the minimized F6 pass does not stand). Over the PC guard and over 1.5 x the empty baseline on p95 and max. Studio runs server, client and editor in one process; the 7.4 fixes are applied after the art map, then F1, F2 and F6 are run again.
 
+### M5 balance log (m5-spec 10, 13.6), 2026-12-12
+
+Runner: M2's reference runner, now `Checks.runBuild(size, opts)` with a build list, a sell step, coins, stop rules, and per-wave gate damage, first break and final-boss tracking. Played through the real remotes at timeScale 4, solo, Normal unless stated. `start m5solo 4` (B2) and `start m5balance 4` (B3 to B6); `balanceMode led|b3` runs a subset.
+
+**B7, 3.4 from data** (`DevChecks balancePrint`). Single = one-target DPS, Ref = DPS on packs, coins per Ref at tier 4:
+
+| Unit | T1 coins/Ref | T4 single | T4 Ref | T4 coins/Ref |
+|---|---|---|---|---|
+| Kaen | 11.2 | 113.3 | 113.3 | 12.8 |
+| Soyo | 11.2 | 105.0 | 105.0 | 15.7 |
+| Iwao | 9.8 | 60.0 | 150.0 | 12.7 |
+| Shizuku | 29.2 | 42.5 | 42.5 | 38.8 |
+| Okibi | 13.3 | 67.1 | 127.1 | 13.4 |
+| Oroshi | 16.9 | 115.0 | 115.0 | 17.4 |
+| Tsubute | 11.0 | 160.0 | 160.0 | 11.9 |
+| Sazanami | 10.2 | 80.0 | 176.0 | 11.4 |
+| Noroshi | 42.9 | 50.0 | 50.0 | 53.0 (plus Rally) |
+| Tsumuji | 11.9 | 110.0 | 228.0 | 11.6 |
+| Jinari | 36.7 | 56.7 | 56.7 | 43.2 (plus Stun) |
+| Mizore | 43.2 | 50.0 | 50.0 | 49.0 (plus Soak) |
+| Hinowa | 8.7 | 133.8 | 429.6 | 9.4 |
+| Nowaki | 12.4 | 210.0 | 382.9 | 9.8 |
+| Ishizue | 16.4 | 86.7 | 216.7 | 18.9 |
+| Yunagi | 21.6 | 64.4 | 161.1 | 23.3 |
+
+Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsubute T4 is 1450/113.3 = 12.8 coins per single DPS for Kaen against 1900/160 = 11.9 for Tsubute, 7% (spec 10.3 says 7%). Pass.
+
+**Build spends:** Kaen-led reference (M2's `REF`, 19 steps) 6,250. Hinowa-led 6,875 (10.1's 6,750 end state plus a second Kaen opener sold at 50%). Rare-led 6,750.
+
+| Id | Result |
+|---|---|
+| B1 | **pass.** The full suite runs with the four starters at Level 1: 291/291 after S8, S9 and S10 |
+| B2 | **pass, 12/12.** Each new unit alone at tier 1 with its price: Okibi leaks in wave 2, Hinowa 3, Nowaki 4, the other nine in wave 1 |
+| B3 | **open.** Hinowa-led wins 20/20 on the third order, with gate damage in waves 2 to 9 and 12, but a gate breaks in wave 6 (the rule is none before wave 12). Earlier orders: Hinowa bought 5th with no spare Kaen, stuck at step 4, lost wave 7; Hinowa 5th with a spare Kaen sold after Tsubute, lost wave 12 with 11/13 steps. Hinowa T1 costs 950 for 40.7 single DPS, and the build is 18% under the reference on one target (10.1); waves 6 and 9 are where it gives. No 10.4 dial lowers a Legendary's price, so nothing was tuned (A134) |
+| B4 | **open, on the line.** Rare-led on the final order, two runs: Won 20/20 (first break wave 6, 14/15 steps), then Won 10/20 (gate damage in 11 waves, first break wave 6, 13/15 steps). The rule is 15 or more. The first order (Tsubute first) lost in wave 3: a lone Tsubute cannot hold wave 1 |
+| B5 | **pass, three runs.** Homura reaches a gate every time; the Kaen-led reference kills him in 25.1 to 26.1 s, Hinowa-led in 40.4 to 41.4 s |
+| Final run | `start m5balance 4`, 525 s real: ref pass, B3 fail (Won 20/20, break wave 6), B4 fail (Won 10/20), B5 pass, B6 pass |
+| B6 | **pass.** The four Commons at Level 25 with 5 stars, reference order, Hard: Won, shrine 20/20, no break, boss 25.3 s |
+
 ### M5 harness notes, 2026-12-12
 
 - **Viewport 1 x 1: no tweens.** While the Play window reads `ViewportSize` 1, 1, the client fires Heartbeat but not RenderStepped, and TweenService does not advance (a 0.3 s tween on a NumberValue and on a Frame stayed at 0 after 0.6 s). `task.delay` beats run on time. So reveal beats (seal, tag, end card, skip, Reduced Motion) are checked by time; tweened values (colour fade, unroll, slam scale, Spend count) are owed to a capture with a real viewport. Code that must end on a true value sets it on a Heartbeat timer as well (the koban pill).

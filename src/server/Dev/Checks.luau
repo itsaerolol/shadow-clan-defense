@@ -404,10 +404,11 @@ end
 
 -- Buys the runner's next step if it can. Returns true when a step was taken.
 local function refStep(r): boolean
-	local s = REF[r.step]
+	local s = r.build[r.step]
 	if not s then
 		return false
 	end
+	r.units[s[2]] = r.units[s[2]] or {}
 	local def = Units.get(s[2])
 	if s[1] == "place" then
 		if coins(r.e) < def.cost then
@@ -430,6 +431,15 @@ local function refStep(r): boolean
 		return false
 	end
 	local id = r.units[s[2]][s[3]]
+	if s[1] == "sell" then -- { "sell", unitId, n }: an opener that the end state does not keep
+		local ok, code = Debug.call(r.e, "SellUnit", id)
+		if ok then
+			r.step += 1
+		else
+			r.refused[code] = (r.refused[code] or 0) + 1
+		end
+		return ok
+	end
 	local t = id and towerFor(id)
 	local nxt = t and def.levels[t.level + 1]
 	if not nxt then
@@ -478,9 +488,17 @@ local function moveRunner(r, pos: Vector3?)
 	end
 end
 
-local function referenceRun(size: number)
+-- opts (M5 balance, m5-spec 13.6): build (steps like REF), stopWave (stop once this wave is
+-- over), stopOnLeak (stop at the first gate or shrine damage), noPads (never stand on a pad).
+-- Also reports the waves a gate took damage in, the first break, and the final boss.
+local function referenceRun(size: number, opts: any?)
+	opts = opts or {}
+	local build = opts.build or REF
 	clearBots()
 	api.newMatch()
+	if opts.coins then
+		api.coins(opts.coins)
+	end
 	local p = assert(player(), "no player")
 	local entries = { p }
 	for i = 1, size - 1 do
@@ -488,7 +506,7 @@ local function referenceRun(size: number)
 	end
 	local runners = {}
 	for _, e in entries do
-		local r = { e = e, step = 1, units = { kaen = {}, soyo = {}, iwao = {}, shizuku = {} }, refused = {}, at = nil }
+		local r = { e = e, step = 1, build = build, units = {}, refused = {}, at = nil }
 		table.insert(runners, r)
 		moveRunner(r, nil)
 	end
@@ -498,6 +516,12 @@ local function referenceRun(size: number)
 	local breaks, wasBroken = { outer = 0, inner = 0 }, {}
 	local gatePaid = 0
 	local deadline = os.clock() + 20 * 60 / Checks.timeScale()
+	local gateHp, damagedWaves, firstBreak, leakWave = {}, {}, nil, nil
+	local boss = { seen = nil, died = nil, reachedGate = false }
+	for _, g in Gates.list do
+		gateHp[g.id] = g.hp
+	end
+	local shrine0 = Debug.state().shrine.hp
 	while os.clock() < deadline do
 		local st = state()
 		if st == "Won" or st == "Lost" then
@@ -506,7 +530,40 @@ local function referenceRun(size: number)
 		if st == "Wave" and not startClock then
 			startClock = W.clock()
 		end
-		local job = gateJob()
+		local ds = Debug.state()
+		for _, g in Gates.list do
+			if g.hp < (gateHp[g.id] or g.hp) and st == "Wave" then
+				damagedWaves[ds.wave] = true
+				leakWave = leakWave or ds.wave
+			end
+			if g.broken and not firstBreak then
+				firstBreak = ds.wave
+			end
+			gateHp[g.id] = g.hp
+		end
+		if ds.shrine.hp < shrine0 then
+			leakWave = leakWave or ds.wave
+		end
+		local bossNow = false
+		for _, e in Enemies.list do
+			if e.boss and e.alive then
+				bossNow = true
+				boss.seen = boss.seen or W.clock()
+				if e.stopped then
+					boss.reachedGate = true
+				end
+			end
+		end
+		if boss.seen and not bossNow and not boss.died then
+			boss.died = W.clock()
+		end
+		if opts.stopOnLeak and leakWave then
+			break
+		end
+		if opts.stopWave and (ds.wave > opts.stopWave or (ds.wave == opts.stopWave and st ~= "Wave" and startClock)) then
+			break
+		end
+		local job = if opts.noPads then nil else gateJob()
 		for _, r in runners do
 			if job then
 				if r.at ~= job then
@@ -524,7 +581,7 @@ local function referenceRun(size: number)
 					end
 				end
 			end
-			if st == "Vote" and r.step > 2 and not r.e:GetAttribute("Voted") and workspace:GetAttribute("VoteKind") == "Start" then
+			if st == "Vote" and r.step > math.min(2, #r.build) and not r.e:GetAttribute("Voted") and workspace:GetAttribute("VoteKind") == "Start" then
 				Debug.call(r.e, "Vote", "Start")
 			end
 		end
@@ -544,7 +601,7 @@ local function referenceRun(size: number)
 	local minutes = if startClock then (endClock - startClock) / 60 else 0
 	local steps, refused = {}, {}
 	for i, r in runners do
-		table.insert(steps, `{Roster.name(r.e)} {r.step - 1}/{#REF}`)
+		table.insert(steps, `{Roster.name(r.e)} {r.step - 1}/{#r.build}`)
 		for code, n in r.refused do
 			table.insert(refused, `{code} x{n}`)
 		end
@@ -555,8 +612,18 @@ local function referenceRun(size: number)
 		end
 	end
 	moveRunner(runners[1], nil)
-	return st, minutes, breaks, gatePaid, steps, refused
+	local dw = {}
+	for w in damagedWaves do
+		table.insert(dw, w)
+	end
+	table.sort(dw)
+	return st, minutes, breaks, gatePaid, steps, refused, {
+		damagedWaves = dw, firstBreak = firstBreak, leakWave = leakWave, boss = boss,
+		bossSecs = if boss.seen and boss.died then boss.died - boss.seen else nil,
+	}
 end
+Checks.REF = REF
+Checks.runBuild = referenceRun
 
 local function refLine(name: string, size: number)
 	local st, minutes, breaks, gatePaid, steps, refused = referenceRun(size)
