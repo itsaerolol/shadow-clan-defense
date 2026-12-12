@@ -44,7 +44,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 
 	-- ── Frame ─────────────────────────────────────────────────────────────────
 	local backdrop = Ui.new("TextButton", { Name = "ForgeBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, Parent = Ui.screen("Backdrop", scene) })
-	local sheet = Ui.new("Frame", { Name = "Forge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(940, 530), BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.02, Visible = false, Active = true, Parent = Ui.layer("Panels", scene) })
+	local sheet = Ui.new("Frame", { Name = "Forge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(940, 530), BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.02, Visible = false, Active = true, ZIndex = 5, Parent = Ui.layer("Panels", scene) }) -- over Ninjas
 	Ui.corner(sheet, 14)
 	Ui.stroke(sheet, T.LINE, 2, true)
 	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = EMBER, Parent = sheet })
@@ -404,8 +404,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			aStat.Text = Items.stat(j.def.id, j.level)
 		else
 			aLevel.Text = `+{j.level} > +{j.level + 1}`
-			local word, nextV = string.match(Items.stat(j.def.id, j.level + 1), "^(%a+) (.+)$")
-			local _ = word
+			local nextV = string.match(Items.stat(j.def.id, j.level + 1), "^%a+ (.+)$")
 			aStat.Text = `{Items.stat(j.def.id, j.level)} > {nextV}`
 		end
 		aFits.Text = `Fits: {j.def.element or "any"}`

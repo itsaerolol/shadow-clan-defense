@@ -268,7 +268,7 @@ end
 
 -- M6 forge (m6-spec 9.5): a bad worn reference is removed with a warn; a piece is never deleted.
 -- A stack outside 0 to the cap is clamped. A temper outside 0 to 5 is clamped. A piece whose id
--- is unknown stays in the save but is taken off (A157).
+-- is unknown stays in the save but is taken off (A170).
 function Schema.repairGear(d: any, note: (string) -> ()): number
 	local n = 0
 	local function fix(what: string)
