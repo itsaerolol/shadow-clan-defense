@@ -52,3 +52,11 @@ Rejected on sight: uploads named after other games (ULTRAKILL, Zelda, One Piece,
 - **Data:** `src/shared/MapArtData.luau` from `art/studio-world/gen_map_art.py` (seed 3), 107 items and 63 blocker circles. `Placement.check` refuses within block + 1.
 - **Loop:** 8 scored passes, rows in `art/studio-world/LOOP.md`. Final 9/9 and 7/9.
 - **Fixed on the way:** roofs were built as valleys (a WedgePart is full height at +Z), the same mistake on lantern caps and gate base slopes; the spike barricade log stood upright; gate lanterns sat in the doorway.
+
+## Characters (M3 S7, 2026-12-12)
+
+- `Looks.luau` rewritten to the look sheet: hero 14 pieces, ninja 13 to 14 (11 shared plus the element weapon), grunt 14, runner 9, brute 14, boss 22. All catalog ids 0 (A4), each wear slot carries its search text for S12.
+- `Rig.luau`: Async `CreateHumanoidModelFromDescriptionAsync` with a blank-description retry, Humanoid trims (no neck kill, no break joints, states off), pieces cast no shadow, sway pieces on a named `Weld` with the `Sway` tag.
+- Piece offsets in `at` are fractions of the parent part's size. A 1.6 offset on a 6-stud staff put its band 9.6 studs up; fixed to 0.27.
+- `Sway.client.luau`: 1.6 s rock about the top edge, per-piece phase, 120 stud cut-off, off with Low detail or Reduce motion.
+- Fixes found by the lineup: oni stock faces under the Neon eyes (A57), clubs sunk into the ground (A56), ninja element unreadable at phone size (A55), three ninja silhouettes the same (A60).

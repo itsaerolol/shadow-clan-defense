@@ -17,7 +17,7 @@ Oni.bosses = {
 	uzu = { id = "uzu", name = "Uzu", title = "Uzu, the Tide Lord", element = "Water" },
 }
 
--- Skin colours for the rigs (looks are M3; this keeps types readable now).
+-- Old M2 skin colours per type. M3 looks colour oni by element (Looks.OniSkin); kept for reference.
 Oni.skin = {
 	gaki = Color3.fromRGB(176, 52, 46),
 	kakeri = Color3.fromRGB(196, 92, 60),

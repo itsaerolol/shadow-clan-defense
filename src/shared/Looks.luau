@@ -1,16 +1,27 @@
 --!strict
--- Character looks as pure data. A look is a stock Roblox R15 body (body colours only)
--- plus simple block pieces welded on top, the way Aether-style avatars wear accessories.
+-- Character looks as pure data (art-direction 3.5, m3-spec 5.1). A look is a stock Roblox R15
+-- body (HumanoidDescription scales and body colours) plus catalog wear and Part pieces.
+--
+-- Every wear, shirt, pants and face id is 0 in the repo (decision A4, M3-9): no catalog item is
+-- used until the owner approves the shortlist. A piece with `unless = <slot>` is the Part
+-- fallback for that slot and is built only while the slot's id is 0. Swapping in an approved
+-- id is one edit here: set the id and its fallback piece drops out.
 --
 -- Piece fields:
---   name   unique name, later pieces can sit on it
---   on     body part name (Head, UpperTorso, RightHand, ...) or an earlier piece name
---   shape  "Block" (default), "Wedge", "Cylinder" or "Ball"
---   fit    true: size is a multiple of the parent's size. false: size is in studs
---   size   Vector3
---   at     CFrame. Its position is in multiples of the parent's size, its rotation is used as is
---   color  Color3
---   mat    Enum.Material name, default SmoothPlastic
+--   name    unique name, later pieces can sit on it
+--   on      body part name (Head, UpperTorso, RightHand, ...) or an earlier piece name
+--   shape   "Block" (default), "Wedge", "Cylinder" or "Ball"
+--   fit     true: size is a multiple of the parent's size. false: size is in studs
+--   size    Vector3
+--   at      CFrame. Its position is in multiples of the parent's size, its rotation is used as is
+--   color   Color3
+--   mat     Enum.Material name, default SmoothPlastic
+--   unless  a wear slot: built only while that slot's id is 0
+--   sway    degrees: the client rocks this piece +- sway over 1.6 s (off in Low detail / Reduce motion)
+--
+-- Rules (art-direction 3.4): no bare box over 1 stud, one outline-breaking piece per look,
+-- three tones plus skin, no Neon except oni eyes and the boss sigil, at most 14 pieces per
+-- unit or oni and 24 for a boss (counted by a check).
 
 export type Piece = {
 	name: string,
@@ -21,7 +32,17 @@ export type Piece = {
 	at: CFrame?,
 	color: Color3,
 	mat: string?,
+	unless: string?,
+	sway: number?,
 }
+
+export type Wear = {
+	slot: string, -- "Hair" | "Hat" | "Face" | "Neck" | "Shoulders" | "Front" | "Back" | "Waist"
+	id: number, -- catalog asset id. 0 = not chosen yet
+	search: string, -- what to search for in the catalog (S12 shortlist)
+}
+
+export type Avatar = { height: number, width: number, depth: number, head: number, bodyType: number, proportion: number }
 
 export type Look = {
 	name: string,
@@ -29,7 +50,13 @@ export type Look = {
 	body: { head: Color3, torso: Color3, arms: Color3, legs: Color3 },
 	noFace: boolean,
 	scale: number,
+	avatar: Avatar,
+	shirt: number,
+	pants: number,
+	face: number,
+	wear: { Wear },
 	pieces: { Piece },
+	budget: number,
 }
 
 local C = Color3.fromRGB
@@ -46,147 +73,331 @@ Looks.Element = {
 	Water = C(54, 118, 214),
 }
 
-local CLOTH = C(38, 40, 48)
-local WRAP = C(118, 112, 104)
+-- Oni body colour says its element (art-direction 3.5).
+Looks.OniSkin = {
+	Fire = C(196, 58, 48),
+	Wind = C(70, 150, 118),
+	Earth = C(170, 124, 62),
+	Water = C(62, 98, 190),
+}
+
 local SKIN = C(232, 186, 150)
+local CLOTH = C(38, 40, 48) -- ninja base
+local TRIM = C(70, 74, 88) -- ninja mid tone
+local STEEL = C(176, 182, 194)
 local BONE = C(228, 218, 190)
 local IRON = C(92, 94, 100)
 local LEATHER = C(84, 58, 40)
 local WOOD = C(96, 66, 44)
-local INK = C(22, 22, 26)
-local CRIMSON = C(186, 36, 46)
+local PAPER = C(240, 234, 220)
+local VERMIL = C(206, 52, 40)
 local GOLD = C(214, 170, 58)
+local EYE = C(255, 214, 70)
+local HIDE = C(214, 160, 60)
 
-local function add(list: { Piece }, more: { Piece })
-	for _, p in more do
-		table.insert(list, p)
-	end
+local DOWN = A(rad(-90), 0, 0) -- a Wedge's thin end (-Z) pointing down
+local UP = A(rad(90), 0, 0) -- a Wedge's thin end pointing up
+local VERTICAL = A(0, 0, rad(90)) -- a Cylinder's axis (X) turned to Y
+
+local NINJA_AVATAR: Avatar = { height = 1.00, width = 0.85, depth = 0.85, head = 1.00, bodyType = 0, proportion = 0 }
+
+local function look(t: { [string]: any }): Look
+	t.noFace = t.noFace == true
+	t.scale = t.scale or 1
+	t.shirt = t.shirt or 0
+	t.pants = t.pants or 0
+	t.face = t.face or 0
+	t.wear = t.wear or {}
+	t.budget = t.budget or 14
+	return t :: any
 end
 
-local function wraps(list: { Piece }, color: Color3)
-	for _, part in { "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg" } do
-		table.insert(list, {
-			name = part .. "Wrap",
-			on = part,
-			fit = true,
-			size = V(1.04, 0.3, 1.04),
-			at = CFrame.new(0, -0.28, 0),
-			color = color,
-			mat = "Fabric",
-		})
-	end
-end
-
--- Ninja: hood open at the face, mask, element headband and scarf, belt, wraps.
-function Looks.ninja(label: string, accent: Color3, hero: boolean?): Look
+-- ── Hero (lookbook and the catalog shortlist; players keep their own avatar) ──
+function Looks.hero(): Look
 	local p: { Piece } = {
-		{ name = "HoodTop", on = "Head", fit = true, size = V(1.12, 0.3, 1.12), at = CFrame.new(0, 0.42, 0.02), color = CLOTH, mat = "Fabric" },
-		{ name = "HoodBack", on = "Head", fit = true, size = V(1.12, 1.08, 0.16), at = CFrame.new(0, 0.02, 0.5), color = CLOTH, mat = "Fabric" },
-		{ name = "HoodL", on = "Head", fit = true, size = V(0.14, 1.08, 1.1), at = CFrame.new(-0.52, 0.02, 0.02), color = CLOTH, mat = "Fabric" },
-		{ name = "HoodR", on = "Head", fit = true, size = V(0.14, 1.08, 1.1), at = CFrame.new(0.52, 0.02, 0.02), color = CLOTH, mat = "Fabric" },
-		{ name = "Mask", on = "Head", fit = true, size = V(1.06, 0.5, 0.12), at = CFrame.new(0, -0.27, -0.5), color = CLOTH, mat = "Fabric" },
-		{ name = "EyeL", on = "Head", size = V(0.16, 0.1, 0.04), at = CFrame.new(-0.18, 0.08, -0.51), color = INK },
-		{ name = "EyeR", on = "Head", size = V(0.16, 0.1, 0.04), at = CFrame.new(0.18, 0.08, -0.51), color = INK },
-		{ name = "Headband", on = "Head", fit = true, size = V(1.16, 0.12, 1.16), at = CFrame.new(0, 0.26, 0.02), color = accent, mat = "Fabric" },
-		{ name = "BandTailL", on = "Head", size = V(0.12, 0.5, 0.06), at = CFrame.new(-0.1, 0.1, 0.62) * A(rad(-25), 0, rad(14)), color = accent, mat = "Fabric" },
-		{ name = "BandTailR", on = "Head", size = V(0.12, 0.44, 0.06), at = CFrame.new(0.1, 0.1, 0.62) * A(rad(-25), 0, rad(-14)), color = accent, mat = "Fabric" },
-		{ name = "Scarf", on = "UpperTorso", fit = true, size = V(0.7, 0.22, 1.16), at = CFrame.new(0, 0.38, 0), color = accent, mat = "Fabric" },
-		{ name = "ScarfFront", on = "UpperTorso", size = V(0.3, 0.6, 0.06), at = CFrame.new(-0.16, 0.12, -0.54) * A(0, 0, rad(8)), color = accent, mat = "Fabric" },
-		{ name = "ScarfTail", on = "UpperTorso", size = V(0.34, hero and 1.5 or 1.0, 0.08), at = CFrame.new(0.22, hero and -0.08 or 0.05, 0.56) * A(rad(8), 0, rad(-6)), color = accent, mat = "Fabric" },
-		{ name = "Belt", on = "LowerTorso", fit = true, size = V(1.04, 0.7, 1.08), at = CFrame.new(0, 0.1, 0), color = LEATHER },
-		{ name = "Knot", on = "LowerTorso", size = V(0.3, 0.26, 0.1), at = CFrame.new(0, 0.1, -0.58), color = accent, mat = "Fabric" },
+		{ name = "Kasa", on = "Head", shape = "Cylinder", size = V(0.28, 3.0, 3.0), at = CFrame.new(0, 0.62, 0) * VERTICAL, color = C(196, 160, 96), mat = "Fabric", unless = "Hat" },
+		{ name = "KasaTop", on = "Kasa", shape = "Cylinder", size = V(0.34, 1.5, 1.5), at = CFrame.new(0.9, 0, 0), color = C(170, 134, 76), mat = "Fabric", unless = "Hat" },
+		{ name = "Mask", on = "Head", fit = true, size = V(1.04, 0.46, 1.04), at = CFrame.new(0, -0.27, 0), color = CLOTH, mat = "Fabric", unless = "Face" },
+		{ name = "Scarf", on = "UpperTorso", fit = true, size = V(0.7, 0.22, 1.16), at = CFrame.new(0, 0.38, 0), color = VERMIL, mat = "Fabric", unless = "Neck" },
+		{ name = "ScarfTail", on = "UpperTorso", size = V(0.34, 1.7, 0.08), at = CFrame.new(0.12, -0.14, 0.56) * A(rad(10), 0, rad(-6)), color = VERMIL, mat = "Fabric", unless = "Neck", sway = 6 },
+		{ name = "Belt", on = "LowerTorso", fit = true, size = V(1.04, 0.8, 1.08), at = CFrame.new(0, 0.15, 0), color = LEATHER, mat = "Leather" },
+		{ name = "Pack", on = "UpperTorso", fit = true, size = V(0.5, 0.5, 0.2), at = CFrame.new(0, -0.15, 0.6), color = LEATHER, mat = "Leather" },
 	}
-	wraps(p, WRAP)
-
-	if hero then
-		-- Hero: coin stack on the back (the core loop), katana at the hip.
-		add(p, {
-			{ name = "Kasa", on = "Head", shape = "Cylinder", size = V(0.28, 3.0, 3.0), at = CFrame.new(0, 0.66, 0) * A(0, 0, rad(90)), color = C(196, 160, 96), mat = "Fabric" },
-			{ name = "KasaTop", on = "Kasa", shape = "Cylinder", size = V(0.3, 1.6, 1.6), at = CFrame.new(0.9, 0, 0), color = C(176, 140, 80), mat = "Fabric" },
-			{ name = "KasaTip", on = "Kasa", shape = "Cylinder", size = V(0.28, 0.6, 0.6), at = CFrame.new(1.8, 0, 0), color = C(150, 116, 64), mat = "Fabric" },
-		})
-		table.insert(p, { name = "Pack", on = "UpperTorso", fit = true, size = V(0.5, 0.5, 0.2), at = CFrame.new(0, -0.15, 0.6), color = LEATHER })
-		for i = 0, 5 do
-			table.insert(p, {
-				name = "Coin" .. i,
-				on = "UpperTorso",
-				shape = "Cylinder",
-				size = V(0.16, 0.82, 0.82),
-				at = CFrame.new(0, (-0.2 + i * 0.17) / 1.6, 0.98) * A(0, 0, rad(90)),
-				color = GOLD,
-				mat = "Metal",
-			})
-		end
-		add(p, {
-			{ name = "Sheath", on = "LowerTorso", size = V(0.14, 2.2, 0.12), at = CFrame.new(-0.62, 0, 0.1) * A(rad(-72), 0, 0), color = INK },
-			{ name = "Guard", on = "Sheath", size = V(0.3, 0.06, 0.28), at = CFrame.new(0, -0.52, 0), color = C(150, 124, 70), mat = "Metal" },
-			{ name = "Grip", on = "Sheath", size = V(0.12, 0.6, 0.12), at = CFrame.new(0, -0.66, 0), color = C(60, 40, 36) },
-		})
-	else
-		-- Clan ninja: katana across the back.
-		add(p, {
-			{ name = "Sheath", on = "UpperTorso", size = V(0.16, 2.6, 0.14), at = CFrame.new(0, -0.05, 0.62) * A(0, 0, rad(38)), color = INK },
-			{ name = "Guard", on = "Sheath", size = V(0.34, 0.07, 0.3), at = CFrame.new(0, 0.52, 0), color = C(150, 124, 70), mat = "Metal" },
-			{ name = "Grip", on = "Sheath", size = V(0.12, 0.7, 0.12), at = CFrame.new(0, 0.66, 0), color = C(60, 40, 36) },
-		})
+	-- The coin stack on the pack: the core loop on the hero's back.
+	for i = 0, 3 do
+		table.insert(p, { name = "Coin" .. i, on = "UpperTorso", shape = "Cylinder", size = V(0.16, 0.82, 0.82), at = CFrame.new(0, (-0.2 + i * 0.17) / 1.6, 0.98) * VERTICAL, color = GOLD, mat = "Metal" })
 	end
-
-	return {
-		name = hero and "Hero" or "Ninja",
-		label = label,
+	table.insert(p, { name = "Sheath", on = "LowerTorso", shape = "Cylinder", size = V(2.2, 0.16, 0.16), at = CFrame.new(-0.6, 0, 0.1) * A(0, rad(90), 0) * A(0, 0, rad(-18)), color = C(22, 22, 26), unless = "Back" })
+	table.insert(p, { name = "SheathTip", on = "Sheath", shape = "Wedge", size = V(0.16, 0.16, 0.3), at = CFrame.new(-0.56, 0, 0) * A(0, rad(90), 0), color = C(22, 22, 26), unless = "Back" })
+	table.insert(p, { name = "Guard", on = "Sheath", shape = "Cylinder", size = V(0.07, 0.36, 0.36), at = CFrame.new(0.42, 0, 0), color = GOLD, mat = "Metal", unless = "Back" })
+	return look({
+		name = "Hero",
+		label = "Hero",
+		avatar = { height = 1.05, width = 0.90, depth = 0.90, head = 1.00, bodyType = 0, proportion = 0 },
 		body = { head = SKIN, torso = CLOTH, arms = CLOTH, legs = CLOTH },
-		noFace = true,
-		scale = 1,
+		wear = {
+			{ slot = "Hat", id = 0, search = "straw kasa hat / ronin straw hat" },
+			{ slot = "Face", id = 0, search = "black ninja mask, lower face cloth" },
+			{ slot = "Hair", id = 0, search = "black short messy anime hair (shows under the hat)" },
+			{ slot = "Neck", id = 0, search = "long red scarf" },
+			{ slot = "Back", id = 0, search = "sheathed katana back accessory" },
+		},
 		pieces = p,
-	}
+	})
 end
 
--- Oni: coloured skin, horns, tusks, glowing eyes, tiger-hide wrap, element sash, club.
-function Looks.oni(label: string, skin: Color3, element: Color3, brute: boolean?): Look
-	local dark = skin:Lerp(Color3.new(0, 0, 0), 0.35)
-	local hide = C(214, 160, 60)
+-- ── Element ninja: one builder for all four; only the accent and the weapon change ──
+local WEAPONS: { [string]: { Piece } } = {
+	-- Twin kunai held ready, blades up and out from each hand (measured on a live rig: the
+	-- left blade's top end sits outside the hand with a +roll): two spikes off the outline (V8
+	-- silhouette test; hanging tips-down they vanished into the legs at 64 px).
+	Fire = {
+		{ name = "KunaiL", on = "LeftHand", size = V(0.1, 1.4, 0.24), at = CFrame.new(-0.4, 1.9, -0.1) * A(0, 0, rad(45)), color = STEEL, mat = "Metal" },
+		{ name = "KunaiR", on = "RightHand", size = V(0.1, 1.4, 0.24), at = CFrame.new(0.4, 1.9, -0.1) * A(0, 0, rad(-45)), color = STEEL, mat = "Metal" },
+	},
+	-- Open war fan slung over the right shoulder: a round shape above the outline. The accent
+	-- rim sits behind the paper, so from the back the fan is an element-coloured disc.
+	Wind = {
+		{ name = "Fan", on = "UpperTorso", shape = "Cylinder", size = V(0.06, 2.1, 2.1), at = CFrame.new(0.9, 1.25, 0.7) * A(0, rad(90), 0), color = PAPER, mat = "Fabric" },
+		{ name = "FanRim", on = "Fan", shape = "Cylinder", size = V(0.04, 2.3, 2.3), at = CFrame.new(-0.05, 0, 0), color = C(0, 0, 0), mat = "Fabric" },
+	},
+	-- Bo staff held upright in the right hand, foot near the ground, top above the head.
+	-- Offsets in `at` are fractions of the parent part's size (Rig.addPiece), so 3.4 on a
+	-- 0.3-stud hand is 1 stud up, and 0.27 on the 6-stud staff is 1.6 studs along it.
+	Earth = {
+		{ name = "Staff", on = "RightHand", shape = "Cylinder", size = V(6.0, 0.3, 0.3), at = CFrame.new(0.15, 3.4, -0.25) * VERTICAL, color = WOOD, mat = "Wood" },
+		{ name = "BandA", on = "Staff", shape = "Cylinder", size = V(0.2, 0.38, 0.38), at = CFrame.new(0.27, 0, 0), color = IRON, mat = "Metal" },
+		{ name = "BandB", on = "Staff", shape = "Cylinder", size = V(0.2, 0.38, 0.38), at = CFrame.new(-0.27, 0, 0), color = IRON, mat = "Metal" },
+	},
+	-- Naginata on the back: long shaft, blade and a tapered tip.
+	Water = {
+		{ name = "Shaft", on = "UpperTorso", shape = "Cylinder", size = V(4.2, 0.18, 0.18), at = CFrame.new(0, 0, 0.75) * A(0, 0, rad(70)), color = WOOD, mat = "Wood" },
+		{ name = "Blade", on = "Shaft", size = V(0.9, 0.24, 0.06), at = CFrame.new(0.6, 0, 0) * A(0, 0, rad(-6)), color = STEEL, mat = "Metal" },
+		{ name = "BladeTip", on = "Blade", shape = "Wedge", size = V(0.06, 0.24, 0.5), at = CFrame.new(0.78, 0, 0) * A(0, rad(-90), 0), color = STEEL, mat = "Metal" },
+	},
+}
+
+function Looks.ninja(label: string, element: string): Look
+	local accent = Looks.Element[element]
+	assert(accent, `Looks.ninja: unknown element {element}`)
 	local p: { Piece } = {
-		{ name = "Brow", on = "Head", fit = true, size = V(1.04, 0.14, 0.14), at = CFrame.new(0, 0.16, -0.5), color = dark },
-		{ name = "EyeL", on = "Head", size = V(0.2, 0.1, 0.04), at = CFrame.new(-0.22, 0.04, -0.51), color = C(255, 214, 70) },
-		{ name = "EyeR", on = "Head", size = V(0.2, 0.1, 0.04), at = CFrame.new(0.22, 0.04, -0.51), color = C(255, 214, 70) },
-		{ name = "Mouth", on = "Head", size = V(0.5, 0.08, 0.04), at = CFrame.new(0, -0.24, -0.51), color = C(40, 16, 16) },
-		{ name = "TuskL", on = "Head", size = V(0.1, 0.2, 0.1), at = CFrame.new(-0.18, -0.2, -0.52), color = BONE },
-		{ name = "TuskR", on = "Head", size = V(0.1, 0.2, 0.1), at = CFrame.new(0.18, -0.2, -0.52), color = BONE },
-		{ name = "HornL", on = "Head", size = V(0.26, 0.34, 0.26), at = CFrame.new(-0.32, 0.62, 0) * A(0, 0, rad(18)), color = BONE },
-		{ name = "HornLTip", on = "HornL", size = V(0.16, 0.32, 0.16), at = CFrame.new(0, 0.9, 0) * A(0, 0, rad(12)), color = BONE },
-		{ name = "HornR", on = "Head", size = V(0.26, 0.34, 0.26), at = CFrame.new(0.32, 0.62, 0) * A(0, 0, rad(-18)), color = BONE },
-		{ name = "HornRTip", on = "HornR", size = V(0.16, 0.32, 0.16), at = CFrame.new(0, 0.9, 0) * A(0, 0, rad(-12)), color = BONE },
-		{ name = "Mane", on = "Head", fit = true, size = V(1.06, 0.5, 0.4), at = CFrame.new(0, 0.28, 0.36), color = C(30, 26, 30) },
-		{ name = "Sash", on = "UpperTorso", fit = true, size = V(0.16, 1.25, 1.08), at = CFrame.new(0, 0, 0) * A(0, 0, rad(40)), color = element, mat = "Fabric" },
-		{ name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 0.95, 1.08), at = CFrame.new(0, -0.1, 0), color = hide, mat = "Fabric" },
-		{ name = "Stripe1", on = "LowerTorso", fit = true, size = V(1.07, 0.14, 1.1), at = CFrame.new(0, 0.05, 0), color = INK },
-		{ name = "Stripe2", on = "LowerTorso", fit = true, size = V(1.07, 0.14, 1.1), at = CFrame.new(0, -0.35, 0), color = INK },
-		{ name = "Flap", on = "LowerTorso", fit = true, size = V(0.5, 1.9, 0.08), at = CFrame.new(0, -1.25, -0.55), color = hide, mat = "Fabric" },
-		{ name = "CuffL", on = "LeftLowerArm", fit = true, size = V(1.12, 0.32, 1.12), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" },
-		{ name = "CuffR", on = "RightLowerArm", fit = true, size = V(1.12, 0.32, 1.12), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" },
-		{ name = "Shaft", on = "RightHand", size = V(0.26, brute and 2.6 or 2.0, 0.26), at = CFrame.new(0, -3.4, 0) * A(rad(-12), 0, 0), color = WOOD, mat = "Wood" },
-		{ name = "ClubHead", on = "Shaft", size = V(0.55, 1.0, 0.55), at = CFrame.new(0, -0.4, 0), color = WOOD, mat = "Wood" },
+		-- The element signal: band, two tails, sash, sash tail and shoulder pads in the element
+		-- colour. The pads are what reads from the match camera at phone size (V9).
+		{ name = "Hood", on = "Head", shape = "Ball", size = V(1.46, 1.46, 1.46), at = CFrame.new(0, 0.1, 0.22), color = CLOTH, mat = "Fabric", unless = "Hat" },
+		{ name = "Mask", on = "Head", fit = true, size = V(1.04, 0.46, 1.04), at = CFrame.new(0, -0.27, 0), color = CLOTH, mat = "Fabric", unless = "Face" },
+		{ name = "Headband", on = "Head", shape = "Cylinder", fit = true, size = V(0.12, 1.26, 1.26), at = CFrame.new(0, 0.22, 0.18) * VERTICAL, color = accent, mat = "Fabric" },
+		{ name = "BandTailL", on = "Head", size = V(0.14, 0.7, 0.06), at = CFrame.new(-0.1, 0.0, 0.88) * A(rad(-25), 0, rad(14)), color = accent, mat = "Fabric", sway = 8 },
+		{ name = "BandTailR", on = "Head", size = V(0.14, 0.58, 0.06), at = CFrame.new(0.1, 0.02, 0.88) * A(rad(-25), 0, rad(-14)), color = accent, mat = "Fabric", sway = 8 },
+		{ name = "Sash", on = "LowerTorso", fit = true, size = V(1.05, 0.9, 1.08), at = CFrame.new(0, 0.1, 0), color = accent, mat = "Fabric" },
+		{ name = "SashTail", on = "LowerTorso", size = V(0.3, 1.1, 0.08), at = CFrame.new(-0.32, -1.45, -0.56) * A(0, 0, rad(6)), color = accent, mat = "Fabric", sway = 6 },
+		{ name = "ShoulderL", on = "LeftUpperArm", fit = true, size = V(1.12, 0.3, 1.12), at = CFrame.new(0, 0.38, 0), color = accent, mat = "Fabric" },
+		{ name = "ShoulderR", on = "RightUpperArm", fit = true, size = V(1.12, 0.3, 1.12), at = CFrame.new(0, 0.38, 0), color = accent, mat = "Fabric" },
+		{ name = "WrapL", on = "LeftLowerArm", fit = true, size = V(1.06, 0.3, 1.06), at = CFrame.new(0, -0.28, 0), color = TRIM, mat = "Fabric" },
+		{ name = "WrapR", on = "RightLowerArm", fit = true, size = V(1.06, 0.3, 1.06), at = CFrame.new(0, -0.28, 0), color = TRIM, mat = "Fabric" },
 	}
-	for i, off in { V(0.55, 0.1, 0), V(-0.55, -0.15, 0), V(0, 0.2, 0.55), V(0, -0.2, -0.55) } do
-		table.insert(p, { name = "Spike" .. i, on = "ClubHead", size = V(0.14, 0.14, 0.14), at = CFrame.new(off), color = IRON, mat = "Metal" })
+	for _, w in WEAPONS[element] do
+		local piece = table.clone(w)
+		if piece.name == "FanRim" then
+			piece.color = accent
+		end
+		table.insert(p, piece)
 	end
-	if brute then
-		add(p, {
-			{ name = "PadL", on = "LeftUpperArm", fit = true, size = V(1.25, 0.35, 1.25), at = CFrame.new(0, 0.42, 0), color = IRON, mat = "Metal" },
-			{ name = "PadR", on = "RightUpperArm", fit = true, size = V(1.25, 0.35, 1.25), at = CFrame.new(0, 0.42, 0), color = IRON, mat = "Metal" },
-		})
-	end
-
-	return {
-		name = brute and "OniBrute" or "Oni",
+	return look({
+		name = "Ninja",
 		label = label,
-		body = { head = skin, torso = skin, arms = skin, legs = dark },
-		noFace = true,
-		scale = brute and 1.6 or 1.1,
+		avatar = NINJA_AVATAR,
+		body = { head = SKIN, torso = CLOTH, arms = CLOTH, legs = CLOTH },
+		wear = {
+			{ slot = "Hat", id = 0, search = "black ninja hood / shinobi cowl (open face)" },
+			{ slot = "Face", id = 0, search = "black ninja mask, lower face cloth" },
+		},
 		pieces = p,
-	}
+	})
 end
 
-Looks.Colors = { CRIMSON = CRIMSON }
+-- ── Oni ──
+-- Two-part horn: a base and a Wedge tip, turned outward by `lean` degrees.
+local function horn(p: { Piece }, side: string, x: number, size: number, lean: number, color: Color3, tipColor: Color3?)
+	local sx = if side == "L" then -1 else 1
+	table.insert(p, { name = "Horn" .. side, on = "Head", size = V(0.26, 0.4, 0.26) * size, at = CFrame.new(x * sx, 0.62, 0) * A(0, 0, rad(-lean * sx)), color = color, mat = "SmoothPlastic", unless = "Hat" })
+	table.insert(p, { name = "Horn" .. side .. "Tip", on = "Horn" .. side, shape = "Wedge", size = V(0.2, 0.2, 0.44) * size, at = CFrame.new(0, 1.0, 0) * A(0, 0, rad(-12 * sx)) * UP, color = tipColor or color, unless = "Hat" })
+end
+
+local function eyes(p: { Piece }, width: number)
+	-- Glowing slits: the one Neon allowed on oni.
+	table.insert(p, { name = "EyeL", on = "Head", size = V(width, 0.08, 0.04), at = CFrame.new(-0.19, 0.06, -0.51) * A(0, 0, rad(-10)), color = EYE, mat = "Neon" })
+	table.insert(p, { name = "EyeR", on = "Head", size = V(width, 0.08, 0.04), at = CFrame.new(0.19, 0.06, -0.51) * A(0, 0, rad(10)), color = EYE, mat = "Neon" })
+end
+
+local function grunt(label: string, element: string): Look
+	local skin = Looks.OniSkin[element]
+	local p: { Piece } = {}
+	horn(p, "L", 0.3, 1, 18, BONE)
+	horn(p, "R", 0.3, 1, 18, BONE)
+	eyes(p, 0.22)
+	table.insert(p, { name = "TuskL", on = "Head", shape = "Wedge", size = V(0.08, 0.08, 0.24), at = CFrame.new(-0.18, -0.22, -0.52) * UP, color = BONE })
+	table.insert(p, { name = "TuskR", on = "Head", shape = "Wedge", size = V(0.08, 0.08, 0.24), at = CFrame.new(0.18, -0.22, -0.52) * UP, color = BONE })
+	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.16, 1.25, 1.08), at = A(0, 0, rad(40)), color = Looks.Element[element], mat = "Fabric" })
+	table.insert(p, { name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 1.1, 1.08), at = CFrame.new(0, -0.15, 0), color = HIDE, mat = "Fabric" })
+	table.insert(p, { name = "CuffL", on = "LeftLowerArm", fit = true, size = V(1.12, 0.32, 1.12), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
+	table.insert(p, { name = "CuffR", on = "RightLowerArm", fit = true, size = V(1.12, 0.32, 1.12), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
+	-- Club held low in the right hand: shaft and a thicker head at the bottom end.
+	-- Club raised in the right hand, head up (held low, it sank into the ground).
+	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(2.0, 0.26, 0.26), at = CFrame.new(0, 2.4, -0.6) * A(rad(-25), 0, 0) * VERTICAL, color = WOOD, mat = "Wood" })
+	table.insert(p, { name = "ClubHead", on = "Shaft", shape = "Cylinder", size = V(1.0, 0.6, 0.6), at = CFrame.new(0.6, 0, 0), color = WOOD, mat = "Wood" })
+	return look({
+		name = "OniGrunt",
+		label = label,
+		noFace = true,
+		scale = 1.05,
+		avatar = { height = 0.95, width = 1.00, depth = 1.00, head = 1.00, bodyType = 0, proportion = 0 },
+		body = { head = skin, torso = skin, arms = skin, legs = skin:Lerp(Color3.new(0, 0, 0), 0.35) },
+		wear = {
+			{ slot = "Hat", id = 0, search = "oni horns / demon horns, bone colour, short" },
+			{ slot = "Hair", id = 0, search = "wild black spiky hair" },
+		},
+		pieces = p,
+	})
+end
+
+local function runner(label: string, element: string): Look
+	local skin = Looks.OniSkin[element]:Lerp(Color3.new(1, 1, 1), 0.12)
+	local p: { Piece } = {
+		{ name = "Horn", on = "Head", size = V(0.22, 0.36, 0.22), at = CFrame.new(0.15, 0.6, -0.05) * A(0, 0, rad(-10)), color = BONE, unless = "Hat" },
+		{ name = "HornTip", on = "Horn", shape = "Wedge", size = V(0.16, 0.16, 0.4), at = CFrame.new(0, 1.0, 0) * UP, color = BONE, unless = "Hat" },
+	}
+	eyes(p, 0.2)
+	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.12, 1.25, 1.08), at = A(0, 0, rad(-40)), color = Looks.Element[element], mat = "Fabric" })
+	-- Long thin tail streaming behind: the speed read.
+	table.insert(p, { name = "SashTail", on = "LowerTorso", size = V(0.25, 1.8, 0.06), at = CFrame.new(0.25, -2.2, 0.58) * A(rad(18), 0, 0), color = Looks.Element[element], mat = "Fabric", sway = 12 })
+	table.insert(p, { name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 0.9, 1.08), at = CFrame.new(0, -0.1, 0), color = C(40, 34, 32), mat = "Fabric" })
+	table.insert(p, { name = "DaggerL", on = "LeftHand", shape = "Wedge", size = V(0.06, 0.18, 0.8), at = CFrame.new(0, -1.8, -0.1) * DOWN, color = BONE })
+	table.insert(p, { name = "DaggerR", on = "RightHand", shape = "Wedge", size = V(0.06, 0.18, 0.8), at = CFrame.new(0, -1.8, -0.1) * DOWN, color = BONE })
+	return look({
+		name = "OniRunner",
+		label = label,
+		noFace = true,
+		scale = 0.9,
+		avatar = { height = 0.90, width = 0.70, depth = 0.75, head = 0.95, bodyType = 0, proportion = 0 },
+		body = { head = skin, torso = skin, arms = skin, legs = skin:Lerp(Color3.new(0, 0, 0), 0.35) },
+		wear = {
+			{ slot = "Hat", id = 0, search = "single small demon horn / one-horn headband" },
+			{ slot = "Face", id = 0, search = "half oni mask or bandana mask" },
+		},
+		pieces = p,
+	})
+end
+
+local function brute(label: string, element: string): Look
+	local skin = Looks.OniSkin[element]:Lerp(Color3.new(0, 0, 0), 0.12)
+	local p: { Piece } = {}
+	horn(p, "L", 0.34, 1.35, 26, BONE)
+	horn(p, "R", 0.34, 1.35, 26, BONE)
+	eyes(p, 0.24)
+	table.insert(p, { name = "PadL", on = "LeftUpperArm", fit = true, size = V(1.3, 0.4, 1.3), at = CFrame.new(0, 0.42, 0), color = IRON, mat = "Metal", unless = "Shoulders" })
+	table.insert(p, { name = "PadR", on = "RightUpperArm", fit = true, size = V(1.3, 0.4, 1.3), at = CFrame.new(0, 0.42, 0), color = IRON, mat = "Metal", unless = "Shoulders" })
+	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.3, 1.25, 1.08), at = A(0, 0, rad(40)), color = Looks.Element[element], mat = "Fabric" })
+	table.insert(p, { name = "Wrap", on = "LowerTorso", fit = true, size = V(1.05, 1.1, 1.08), at = CFrame.new(0, -0.15, 0), color = HIDE, mat = "Fabric" })
+	table.insert(p, { name = "CuffL", on = "LeftLowerArm", fit = true, size = V(1.14, 0.34, 1.14), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
+	table.insert(p, { name = "CuffR", on = "RightLowerArm", fit = true, size = V(1.14, 0.34, 1.14), at = CFrame.new(0, -0.3, 0), color = IRON, mat = "Metal" })
+	-- Two-handed kanabo: long shaft, a heavy head, an iron cap band.
+	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(2.6, 0.3, 0.3), at = CFrame.new(0, 3.0, -0.6) * A(rad(-30), 0, rad(-25)) * VERTICAL, color = WOOD, mat = "Wood" })
+	table.insert(p, { name = "KanaboHead", on = "Shaft", shape = "Cylinder", size = V(1.6, 0.8, 0.8), at = CFrame.new(0.7, 0, 0), color = C(60, 42, 34), mat = "Wood" })
+	return look({
+		name = "OniBrute",
+		label = label,
+		noFace = true,
+		scale = 1.6,
+		avatar = { height = 1.00, width = 1.00, depth = 1.00, head = 0.95, bodyType = 0, proportion = 0 },
+		body = { head = skin, torso = skin, arms = skin, legs = skin:Lerp(Color3.new(0, 0, 0), 0.35) },
+		wear = {
+			{ slot = "Hat", id = 0, search = "large oni horns, bone colour" },
+			{ slot = "Shoulders", id = 0, search = "iron spiked pauldrons / samurai shoulder armor, dark" },
+			{ slot = "Hair", id = 0, search = "wild black mane hair, long" },
+		},
+		pieces = p,
+	})
+end
+
+local function boss(label: string, element: string): Look
+	local skin = Looks.OniSkin[element]:Lerp(Color3.new(0, 0, 0), 0.25)
+	local accent = Looks.Element[element]
+	local p: { Piece } = {}
+	-- Long curved horns: four stacked pieces each, each smaller and turned in, gold tip.
+	for _, side in { "L", "R" } do
+		local sx = if side == "L" then -1 else 1
+		table.insert(p, { name = "Horn" .. side .. "1", on = "Head", size = V(0.34, 0.5, 0.34), at = CFrame.new(0.36 * sx, 0.62, 0) * A(0, 0, rad(-34 * sx)), color = BONE, unless = "Hat" })
+		table.insert(p, { name = "Horn" .. side .. "2", on = "Horn" .. side .. "1", size = V(0.28, 0.5, 0.28), at = CFrame.new(0, 0.9, 0) * A(0, 0, rad(16 * sx)), color = BONE, unless = "Hat" })
+		table.insert(p, { name = "Horn" .. side .. "3", on = "Horn" .. side .. "2", size = V(0.22, 0.45, 0.22), at = CFrame.new(0, 0.9, 0) * A(0, 0, rad(14 * sx)), color = BONE, unless = "Hat" })
+		table.insert(p, { name = "Horn" .. side .. "4", on = "Horn" .. side .. "3", shape = "Wedge", size = V(0.18, 0.18, 0.45), at = CFrame.new(0, 0.95, 0) * A(0, 0, rad(12 * sx)) * UP, color = GOLD, mat = "Metal", unless = "Hat" })
+	end
+	eyes(p, 0.26)
+	-- Chest sigil: the one allowed glow on the boss.
+	table.insert(p, { name = "Sigil", on = "UpperTorso", shape = "Cylinder", size = V(0.05, 0.5, 0.5), at = CFrame.new(0, 0.1, -0.52) * A(0, rad(90), 0), color = accent, mat = "Neon" })
+	-- Rope belt with three paper strips.
+	table.insert(p, { name = "Rope", on = "LowerTorso", fit = true, size = V(1.1, 0.9, 1.12), at = CFrame.new(0, 0.2, 0), color = PAPER, mat = "Fabric" })
+	for i, x in { -0.25, 0, 0.25 } do
+		table.insert(p, { name = "Shide" .. i, on = "LowerTorso", size = V(0.16, 0.5, 0.04), at = CFrame.new(x, -0.9, -0.57) * A(0, 0, rad(if i == 2 then 0 else 8 * (i - 2))), color = PAPER, mat = "Fabric" })
+	end
+	-- Sode shoulder plates.
+	table.insert(p, { name = "SodeL", on = "LeftUpperArm", fit = true, size = V(1.2, 0.36, 1.2), at = CFrame.new(-0.12, 0.3, 0) * A(0, 0, rad(28)), color = C(30, 28, 34), mat = "Metal", unless = "Shoulders" })
+	table.insert(p, { name = "SodeR", on = "RightUpperArm", fit = true, size = V(1.2, 0.36, 1.2), at = CFrame.new(0.12, 0.3, 0) * A(0, 0, rad(-28)), color = C(30, 28, 34), mat = "Metal", unless = "Shoulders" })
+	-- Back banner in the element colour.
+	table.insert(p, { name = "Pole", on = "UpperTorso", shape = "Cylinder", size = V(5, 0.16, 0.16), at = CFrame.new(0.3, 0.9, 0.7) * VERTICAL, color = WOOD, mat = "Wood", unless = "Back" })
+	table.insert(p, { name = "Flag", on = "Pole", size = V(3, 1.4, 0.06), at = CFrame.new(0.2, -4.6, 0), color = accent, mat = "Fabric", unless = "Back", sway = 5 })
+	-- Great kanabo with a gold band.
+	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(3.4, 0.36, 0.36), at = CFrame.new(0, 3.8, -0.6) * A(rad(-25), 0, rad(-30)) * VERTICAL, color = WOOD, mat = "Wood" })
+	table.insert(p, { name = "KanaboHead", on = "Shaft", shape = "Cylinder", size = V(2.2, 1.1, 1.1), at = CFrame.new(0.7, 0, 0), color = C(44, 32, 28), mat = "Wood" })
+	table.insert(p, { name = "GoldBand", on = "KanaboHead", shape = "Cylinder", size = V(0.2, 1.2, 1.2), at = CFrame.new(-0.3, 0, 0), color = GOLD, mat = "Metal" })
+	return look({
+		name = "OniBoss",
+		label = label,
+		noFace = true,
+		scale = 2.4,
+		budget = 24,
+		avatar = { height = 1.05, width = 1.00, depth = 1.00, head = 0.95, bodyType = 0, proportion = 0 },
+		body = { head = skin, torso = skin, arms = skin, legs = C(30, 28, 34) },
+		wear = {
+			{ slot = "Face", id = 0, search = "red oni mask / hannya mask" },
+			{ slot = "Hat", id = 0, search = "kabuto samurai helmet with horns, dark" },
+			{ slot = "Shoulders", id = 0, search = "large samurai sode shoulder armor, dark with gold trim" },
+			{ slot = "Back", id = 0, search = "tattered dark cape or war banner on back" },
+		},
+		pieces = p,
+	})
+end
+
+local ONI = { gaki = grunt, kakeri = runner, dozan = brute, boss = boss }
+
+-- typeId: an Oni.types id (gaki, kakeri, dozan, boss). element: Fire | Wind | Earth | Water.
+function Looks.oni(typeId: string, label: string, element: string): Look
+	local make = ONI[typeId]
+	assert(make, `Looks.oni: unknown type {typeId}`)
+	assert(Looks.OniSkin[element], `Looks.oni: unknown element {element}`)
+	return make(label, element)
+end
+
+-- Is this wear slot still empty (so its `unless` fallback pieces build)?
+function Looks.slotEmpty(l: Look, slot: string): boolean
+	for _, w in l.wear do
+		if w.slot == slot and w.id ~= 0 then
+			return false
+		end
+	end
+	return true
+end
+
+-- The pieces Rig builds for a look (fallbacks drop out once their slot has an id).
+function Looks.built(l: Look): { Piece }
+	local out = {}
+	for _, p in l.pieces do
+		if p.unless == nil or Looks.slotEmpty(l, p.unless) then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+Looks.Colors = { CRIMSON = C(186, 36, 46), VERMIL = VERMIL }
 
 return Looks

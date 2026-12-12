@@ -71,8 +71,8 @@ function Enemies.setup(oniFolder: Instance)
 		for _, typeId in { "gaki", "kakeri", "dozan", "boss" } do
 			local def = Oni.types[typeId]
 			for _, element in Elements.LIST do
-				local look = Looks.oni(def.name, Oni.skin[typeId], Looks.Element[element], def.brute)
-				look.scale = def.scale
+				local look = Looks.oni(typeId, def.name, element)
+				look.scale = def.scale -- gameplay size lives in Oni data
 				local model = Rig.trySpawn(look, Vector3.new(0, 0, 0), 0, templates, { label = false, still = true })
 				if model then
 					model.Name = templateName(typeId, element)

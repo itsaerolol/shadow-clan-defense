@@ -27,10 +27,10 @@ local nextId = 0
 local templates: Folder
 
 local LOOKS = {
-	kaen = Looks.ninja("Kaen", Looks.Element.Fire),
-	soyo = Looks.ninja("Soyo", Looks.Element.Wind),
-	iwao = Looks.ninja("Iwao", Looks.Element.Earth),
-	shizuku = Looks.ninja("Shizuku", Looks.Element.Water),
+	kaen = Looks.ninja("Kaen", "Fire"),
+	soyo = Looks.ninja("Soyo", "Wind"),
+	iwao = Looks.ninja("Iwao", "Earth"),
+	shizuku = Looks.ninja("Shizuku", "Water"),
 }
 
 -- Builds one still template per unit in ReplicatedStorage.UnitTemplates.

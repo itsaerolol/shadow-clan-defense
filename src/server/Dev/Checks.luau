@@ -218,7 +218,7 @@ end
 
 local checks = {}
 local clearBots -- defined with the co-op checks
-local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "waves", "votes", "gates", "boss", "coop", "review", "won", "lost" }
+local ORDER = { "boot", "unaffordable", "onPath", "upgradeSell", "prewave", "forged", "rate", "units", "types", "looks", "waves", "votes", "gates", "boss", "coop", "review", "won", "lost" }
 
 local function line(ok: boolean, name: string, detail: string): string
 	return `{if ok then "PASS" else "FAIL"} {name}: {detail}`
@@ -966,6 +966,47 @@ function checks.types()
 	return out
 end
 
+-- V10 (m3-spec 8.5): Part pieces per built look, 14 or fewer, boss 24 or fewer, counted on the
+-- live templates. V8: every catalog id is 0 until the owner approves the shortlist (A4).
+function checks.looks()
+	local Looks = require(ReplicatedStorage.Shared.Looks)
+	local out = {}
+	local worst, over = 0, {}
+	local count = 0
+	local function scan(folder: Instance?)
+		for _, m in if folder then folder:GetChildren() else {} do
+			local n = m:GetAttribute("Pieces")
+			if typeof(n) == "number" then
+				count += 1
+				local cap = if string.find(m.Name, "^boss") then 24 else 14
+				if n > cap then
+					table.insert(over, `{m.Name} {n}/{cap}`)
+				end
+				worst = math.max(worst, n)
+			end
+		end
+	end
+	scan(ReplicatedStorage:FindFirstChild("UnitTemplates"))
+	scan(ServerStorage:FindFirstChild("OniTemplates"))
+	table.insert(out, line(count == 20 and #over == 0, "looks/V10 piece budget", `{count} templates, most {worst}, over: {table.concat(over, ", ")}`))
+	local ids = 0
+	local all = { Looks.hero() }
+	for _, el in { "Fire", "Wind", "Earth", "Water" } do
+		table.insert(all, Looks.ninja(el, el))
+		for _, t in { "gaki", "kakeri", "dozan", "boss" } do
+			table.insert(all, Looks.oni(t, t, el))
+		end
+	end
+	for _, l in all do
+		ids += l.shirt + l.pants + l.face
+		for _, w in l.wear do
+			ids += w.id
+		end
+	end
+	table.insert(out, line(ids == 0, "looks/V8 no catalog ids", `sum of ids {ids} over {#all} looks`))
+	return out
+end
+
 -- F14 to F16, A17 (skip with early call), A22 (replay resets everything).
 function checks.votes()
 	local p = assert(player(), "no player")
@@ -1050,7 +1091,8 @@ function checks.gates()
 		table.insert(ds, string.format("%.1f", e.d))
 	end
 	local hp0, t0 = gate("outer").hp, Enemies.time
-	gameWait(3)
+	-- 6 s, not 3: hits land on a tick, and one tick at the window edge moved a 3 s rate to 14.2.
+	gameWait(6)
 	local rate = (hp0 - gate("outer").hp) / (Enemies.time - t0)
 	local shrine = workspace:GetAttribute("BaseHP")
 	table.insert(out, line(list[1].d == outer.d - 2.5 and list[3].d == outer.d - 2.5 and math.abs(rate - 12) < 1.5 and shrine == 20, "gates/A10 block",
@@ -1448,7 +1490,7 @@ function checks.review()
 
 	-- R3 (M2): template builds and oni spawns that throw do not stall anything.
 	Rig.failNext = 3
-	local model, err = Rig.trySpawn(require(ReplicatedStorage.Shared.Looks).ninja("Test", require(ReplicatedStorage.Shared.Looks).Element.Fire), Vector3.zero, 0, ServerStorage, { still = true, label = false })
+	local model, err = Rig.trySpawn(require(ReplicatedStorage.Shared.Looks).ninja("Test", "Fire"), Vector3.zero, 0, ServerStorage, { still = true, label = false })
 	Rig.failNext = 0
 	table.insert(out, line(model == nil and err ~= nil, "review/R3 template build failure is caught", `model {model ~= nil}, error {err}`))
 	team(1)

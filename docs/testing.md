@@ -294,6 +294,20 @@ Built as one slice: the gates, pads and shrine had to move to the art build in t
 
 Hand gap list against the Aether frames (owner's eye is the last gate): their cliffs carry grass caps and moss, ours are bare blocks (MAJOR for the look, not for the scorer); their foliage is darker; our boulders read pale. Ideas logged.
 
+### S7 characters, 2026-12-12
+
+Lineup spawned from a server probe on a stage beside the map (the same calls as `Lookbook.server.luau`), map 1 lighting. Captures in `testing/m3/`.
+
+| Id | Result |
+|---|---|
+| V8 | **pass after one fix round.** `v8-lineup-front.jpg`, `v8-lineup-back.jpg`, `v8-ninjas-close.jpg`, `v8-oni-close.jpg`, `v8-match-camera.jpg`. Checklist (art-direction 6.3): no cube heads, hoods are balls (yes). Silhouette at 64 px (`v8-silhouettes-64px.png`): first pass **failed**, Fire, Wind and Earth were the same shape. Fixed: kunai held up and out, fan over the shoulder, bo staff upright above the head (A60). Now hat, spikes, disc, pole, curved blade, club, bare runner and size each name the look; Fire is the weakest. One accent and three tones or fewer per look (yes). Element from the back: pads, band tails and sash (yes). Every wear id is 0 (suite `looks/V8`) and Output shows only the known 203785492 line (yes). Detail at match distance: about Aether's, not more (judged on `v8-match-camera.jpg`) |
+| V9 | **pass.** `v9-phone-size.jpg`: the match camera at Phone-S pixel size (A59). Each unit names its element by its shoulder pads (A55); grunt red, runner teal and small, brute blue and large. Before the pads only the oni read |
+| V10 | **pass.** Suite `looks/V10`: 20 templates, most 22 pieces (boss, cap 24); others 9 to 14 (cap 14) |
+| Sway | client only: 24 tagged pieces in templates, the ones in workspace move (`Match.Oni.Kakeri.SashTail` C0 changed over 0.4 s); off with Low detail or Reduce motion |
+| Suite | **94 of 95**, then the fail rerun. `gates/A10 block` measured 14.2/s over a 3 s window (band 12 +- 1.5) once; the same group passed twice at 11.7. The window is now 6 game seconds (one hit tick at the edge was the cause); passes at 11.8 |
+
+T1 is re-captured with the owed visual checks after S9 (A61): S8 and S9 change the frame again.
+
 ### Visual and geometry checks still owed (M3)
 
 Retry `screen_capture` at the start of each visual slice. When it works, do these and strike them here.

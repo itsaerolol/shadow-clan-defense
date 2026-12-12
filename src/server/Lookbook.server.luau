@@ -11,15 +11,16 @@ end
 local Looks = require(ReplicatedStorage.Shared.Looks)
 local Rig = require(script.Parent.Rig)
 
-local E = Looks.Element
 local lineup = {
-	Looks.ninja("Hero", Looks.Colors.CRIMSON, true),
-	Looks.ninja("Fire", E.Fire),
-	Looks.ninja("Wind", E.Wind),
-	Looks.ninja("Earth", E.Earth),
-	Looks.ninja("Water", E.Water),
-	Looks.oni("Oni", Color3.fromRGB(176, 52, 46), E.Fire),
-	Looks.oni("Oni Brute", Color3.fromRGB(70, 82, 150), E.Water, true),
+	Looks.hero(),
+	Looks.ninja("Fire", "Fire"),
+	Looks.ninja("Wind", "Wind"),
+	Looks.ninja("Earth", "Earth"),
+	Looks.ninja("Water", "Water"),
+	Looks.oni("gaki", "Grunt", "Fire"),
+	Looks.oni("kakeri", "Runner", "Wind"),
+	Looks.oni("dozan", "Brute", "Water"),
+	Looks.oni("boss", "Boss", "Earth"),
 }
 
 local folder = Instance.new("Folder")
@@ -34,6 +35,8 @@ for i, look in lineup do
 	local x = startX + (i - 1) * SPACING
 	if look.name == "OniBrute" then
 		x += 1.5
+	elseif look.name == "OniBoss" then
+		x += 5
 	end
 	task.spawn(function()
 		local model = Rig.spawn(look, Vector3.new(x, 0, Z), math.pi, folder)
