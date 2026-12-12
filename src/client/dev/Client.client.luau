@@ -16,6 +16,7 @@
 --   D:Invoke("audio", "play", name)      -- play one row now
 --   D:Invoke("fx", "hit", Vector3, "Fire", "strong") -- fire one effect from FxPool.effects (X1)
 --   D:Invoke("fxScale", 0.2)             -- slow every effect and emitter (X2 timelines)
+--   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -387,6 +388,16 @@ function api.perf(op: string, seconds: number?)
 	r.dtMax = if n > 0 then sorted[n] else 0
 	r.fps = if r.dtMean > 0 then 1000 / r.dtMean else 0
 	return r
+end
+
+-- D:Invoke("remote", name, ...) calls a lobby RemoteFunction from the real client (m6-spec F6, F7).
+function api.remote(name: string, ...)
+	local r = game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):FindFirstChild(name)
+	if not r then
+		return `no remote {name}`
+	end
+	local ok, code, text, data = (r :: RemoteFunction):InvokeServer(...)
+	return { ok = ok, code = code, text = text, data = data }
 end
 
 local bf = Instance.new("BindableFunction")

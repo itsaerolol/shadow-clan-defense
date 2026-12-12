@@ -12,6 +12,8 @@ local Progress = require(ReplicatedStorage.Shared.Progress)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Omens = require(ReplicatedStorage.Shared.Omens)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Forge = require(ReplicatedStorage.Shared.Forge)
+local Items = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Items"))
 
 local Mission = {}
 
@@ -83,7 +85,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local oniRow = Ui.new("Frame", { Name = "Oni", BackgroundTransparency = 1, Parent = how })
 	Ui.text(oniRow, { Name = "Label", Size = UDim2.fromOffset(84, 28), Text = "Oni here:", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
 	local spoilsRow = Ui.new("Frame", { Name = "Spoils", BackgroundTransparency = 1, Parent = how })
-	Ui.text(spoilsRow, { Name = "Label", Size = UDim2.fromOffset(84, 36), Text = "Spoils:", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	local spoilsLabel = Ui.text(spoilsRow, { Name = "Label", Size = UDim2.fromOffset(84, 36), Text = "Spoils:", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
 	local function spoilTile(top: Color3, bottom: Color3): TextLabel
 		local t = Ui.new("Frame", { BackgroundColor3 = Ui.WHITE, Parent = spoilsRow })
 		Ui.corner(t, 8)
@@ -96,6 +98,12 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local spoilXp = spoilTile(Color3.fromRGB(120, 200, 255), Color3.fromRGB(30, 80, 190))
 	spoilXp.Name = "ClanXp"
 	Ui.text(spoilXp.Parent, { Size = UDim2.fromOffset(28, 36), Position = UDim2.fromOffset(2, 0), Text = "XP", Font = Ui.DISPLAY, TextSize = 13 })
+	-- M6 (m6-spec 9.6): the Iron Sand a full win pays.
+	local ironTile = Ui.new("Frame", { Name = "Iron", BackgroundColor3 = Ui.WHITE, Parent = spoilsRow })
+	Ui.corner(ironTile, 8)
+	Ui.gradient(ironTile, Color3.fromRGB(150, 158, 176), Color3.fromRGB(70, 76, 92), 45)
+	Items.material(Ui, ironTile, "iron", 30, nil, { Position = UDim2.fromOffset(3, 3) })
+	local spoilIron = Ui.text(ironTile, { Name = "Value", Size = UDim2.new(1, -36, 1, 0), Position = UDim2.fromOffset(34, 0), Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left })
 	local bestText = Ui.text(how, { Name = "Best", TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 	-- Omens of this map and difficulty (m6-spec 7.3): round seals with the name and, on regular
 	-- screens, the one line.
@@ -357,6 +365,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local first = if wonBefore then 0 else Progress.firstClear(diff.reward, mrow.factor)
 		spoilKoban.Text = tostring(r.koban + first)
 		spoilXp.Text = tostring(r.clanXp)
+		spoilIron.Text = tostring(Forge.drops(mrow.waves, true, diff.reward, mrow.factor, mrow.material, diff.horns, {}).iron or 0)
 		bestText.Text = if row and (row.bestWave or 0) > 0 then `Best: wave {row.bestWave}` else "Best: not played yet"
 		-- WHO
 		local friends = 0
@@ -476,9 +485,14 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		omenLayout.FillDirection = if c then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
 		omenList.Position = if c then UDim2.fromOffset(170, 16) else UDim2.fromOffset(10, 32 + s + 112)
 		omenList.Size = if c then UDim2.fromOffset(240, 28) else UDim2.fromOffset(cw[2] - 20, 80)
-		local tw = if c then 74 else 110
-		spoilKoban.Parent.Size, spoilKoban.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(84, 0)
-		spoilXp.Parent.Size, spoilXp.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(84 + tw + 6, 0)
+		-- Three tiles share the row after the label: the column sets their width.
+		-- Compact has no room for the word as well as three tiles.
+		spoilsLabel.Visible = not c
+		local x0 = if c then 0 else 84
+		local tw = math.min(if c then 74 else 110, math.floor((cw[2] - 20 - x0 - 12) / 3))
+		spoilKoban.Parent.Size, spoilKoban.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(x0, 0)
+		spoilXp.Parent.Size, spoilXp.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(x0 + tw + 6, 0)
+		ironTile.Size, ironTile.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(x0 + 2 * (tw + 6), 0)
 		local fw, fh = if c then 56 else 84, if c then 96 else 200 -- an empty flag is a button (M8)
 		local fg = if c then 6 else 10
 		flagRow.Size = UDim2.fromOffset(4 * fw + 3 * fg, fh)

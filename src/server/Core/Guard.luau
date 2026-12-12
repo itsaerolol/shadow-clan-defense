@@ -42,6 +42,10 @@ Guard.FORGED = {
 	NOT_OWNED = true,
 	DUPLICATE = true,
 	BAD_SCROLL = true,
+	-- M6 (m6-spec 10.1): the Forge panel cannot build these
+	BAD_GEAR = true,
+	BAD_SLOT = true,
+	WRONG_ELEMENT = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -92,6 +96,13 @@ Guard.TEXT = {
 	NOT_OWNED = "You do not have that ninja",
 	DUPLICATE = "A ninja can only be in the squad once",
 	BAD_SCROLL = "That scroll is not open",
+	-- M6 (m6-spec 10.1)
+	BAD_GEAR = "Bad request",
+	BAD_SLOT = "Bad request",
+	WRONG_ELEMENT = "That gear fits another element",
+	GEAR_CAP = "Your forge is full",
+	NO_MATS = "Short on materials",
+	MAX_TEMPER = "Already at +5",
 	ERROR = "Something went wrong. Nothing was spent.",
 }
 

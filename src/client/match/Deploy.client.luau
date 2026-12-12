@@ -18,6 +18,7 @@ local function mapInPlay(): any
 end
 local Units = require(ReplicatedStorage.Shared.Units)
 local Progress = require(ReplicatedStorage.Shared.Progress)
+local Gear = require(ReplicatedStorage.Shared.Gear)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
 local Ui = require(script.Parent.Parent.Core.Ui)
 
@@ -103,6 +104,13 @@ local showPreview, hidePreview -- forward
 local placing = nil -- { unit, ghost, standY, ring, highlight, facing, pos, valid, code, busy, slot }
 local refreshPlaceBtn, layoutPlacing -- forward
 
+-- M6 gear (m6-spec 10.3): the charm's range per ninja, from the Loadout payload. Display only.
+local cardGear: { [string]: { damage: number, range: number } } = {}
+local function reach(unit): number
+	local g = cardGear[unit.id]
+	return unit.levels[1].range + (if g then g.range else 0)
+end
+
 -- Range ring around the player while a card is hovered or held (before buying).
 local preview: { unit: any, ring: Model }? = nil
 function hidePreview(unit: any?)
@@ -116,7 +124,7 @@ function showPreview(unit)
 		return
 	end
 	hidePreview()
-	preview = { unit = unit, ring = Ui.rangeRing(unit.levels[1].range, workspace) }
+	preview = { unit = unit, ring = Ui.rangeRing(reach(unit), workspace) }
 	preview.ring.Name = "PreviewRing"
 end
 RunService.RenderStepped:Connect(function()
@@ -151,7 +159,7 @@ end
 local function showTip(unit, card: GuiObject)
 	local l = unit.levels[1]
 	tipTitle.Text = string.upper(unit.name)
-	tipStats.Text = `Damage {l.damage} . Range {l.range} . Cooldown {l.cooldown}s`
+	tipStats.Text = `Damage {l.damage} . Range {reach(unit)} . Cooldown {l.cooldown}s`
 	tipMatch.Text = `strong vs {string.upper(Elements.beats[unit.element])} . weak vs {string.upper(Elements.weakTo[unit.element])}`
 	local s = Ui.scale()
 	local root = tip.Parent :: GuiObject
@@ -558,7 +566,7 @@ function startPlacing(unit)
 		Parent = ghost,
 	})
 	ghost.Parent = workspace
-	local ring = Ui.rangeRing(unit.levels[1].range, workspace)
+	local ring = Ui.rangeRing(reach(unit), workspace)
 
 	placing = {
 		unit = unit,
@@ -618,6 +626,8 @@ Ui.stroke(panel, Ui.LINE, 2, true)
 
 local pName = Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(116, 28), Position = UDim2.fromOffset(44, 8), TextXAlignment = Enum.TextXAlignment.Left })
 local pElement: Frame? = nil
+-- "Storm Kunai +2, Gale Charm +1" under the name, or nothing (m6-spec 9.6).
+local pGear = Ui.text(panel, { Name = "Gear", TextSize = 14, TextWrapped = true, Visible = false, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(255, 214, 90) })
 local pRarity = Ui.text(panel, { TextSize = 14, Size = UDim2.fromOffset(150, 16), Position = UDim2.fromOffset(12, 36), TextXAlignment = Enum.TextXAlignment.Left })
 local portraitHolder = Ui.new("Frame", { Size = UDim2.fromOffset(150, 170), Position = UDim2.fromOffset(4, 54), BackgroundTransparency = 1, Parent = panel })
 local countChip = Ui.new("Frame", { Size = UDim2.fromOffset(52, 22), Position = UDim2.fromOffset(10, 230), BackgroundColor3 = Ui.INK, Parent = panel })
@@ -785,9 +795,24 @@ local function refreshPanel()
 
 	-- In-match upgrade is a Tier; the saved Level scales damage (m4-spec 7.4, 7.6).
 	vLevel.Text = if nxt then `{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{level + 1}</font>` else `{level} (max)`
-	local lf = Progress.power(selected:GetAttribute("OwnerLevel"), selected:GetAttribute("OwnerStars"))
+	local lf = Progress.power(selected:GetAttribute("OwnerLevel"), selected:GetAttribute("OwnerStars"), selected:GetAttribute("OwnerGearDamage"))
+	local charm = selected:GetAttribute("OwnerGearRange") or 0
+	local range = cur.range + charm
 	vDamage.Text = stat(Progress.round(cur.damage * lf), nxt and Progress.round(nxt.damage * lf))
-	vRange.Text = stat(cur.range, nxt and nxt.range)
+	vRange.Text = stat(range, nxt and nxt.range + charm)
+	local gearLine = Gear.line(selected:GetAttribute("OwnerGear"))
+	pGear.Visible = gearLine ~= ""
+	local compact = Ui.compact()
+	pGear.Text = gearLine
+	if compact then
+		pGear.Size, pGear.Position, pGear.TextSize = UDim2.fromOffset(128, 34), UDim2.fromOffset(160, 2), 14
+		pGear.Text = gearLine:gsub(", ", "\n")
+	else
+		pGear.Size, pGear.Position, pGear.TextSize = UDim2.fromOffset(150, 34), UDim2.fromOffset(12, 54), 13
+	end
+	-- The portrait gives the line its room.
+	portraitHolder.Size = UDim2.fromOffset(150, if pGear.Visible then 138 else 170)
+	portraitHolder.Position = UDim2.fromOffset(4, if pGear.Visible then 88 else 54)
 	vCooldown.Text = stat(cur.cooldown, nxt and nxt.cooldown) .. "s"
 	vTotal.Text = `Spent {selected:GetAttribute("Spent") or 0}`
 
@@ -817,12 +842,12 @@ local function refreshPanel()
 		sellBtn.Text = `SELL {math.floor((selected:GetAttribute("Spent") or 0) * share)}`
 	end
 
-	if cur.range ~= selRange then
+	if range ~= selRange then
 		if selRing then
 			selRing:Destroy()
 		end
-		selRange = cur.range
-		selRing = Ui.rangeRing(cur.range, workspace)
+		selRange = range
+		selRing = Ui.rangeRing(range, workspace)
 		local p = selected:GetPivot().Position
 		selRing:PivotTo(CFrame.new(p.X, workspace:GetAttribute("GroundY") or 0, p.Z))
 	end
@@ -1112,9 +1137,13 @@ local function applyLoadout(payload: any)
 	if placing then
 		stopPlacing()
 	end
+	table.clear(cardGear)
 	for i = 1, Config.HOTBAR_SLOTS do
 		local s = payload[i]
 		local unit = type(s) == "table" and Units.get(s.unitId) or nil
+		if unit and type(s.gear) == "table" then
+			cardGear[unit.id] = { damage = tonumber(s.gear.damage) or 0, range = tonumber(s.gear.range) or 0 }
+		end
 		buildCard(i, unit)
 		local c = cards[i]
 		local label = c and c.tag:FindFirstChild("Level") :: TextLabel?
