@@ -1,5 +1,5 @@
 -- M4 S7 hooks and checks (m4-spec 12.1 `scene`, 12.3 L1): the lobby world and the scene switch.
--- Until mock travel (S12), `scene` flips the attribute, moves the character and starts a match.
+-- From S12 `scene` travels through the mock (m4-spec 9.4).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -7,29 +7,34 @@ local Checks = require(script.Parent.Checks)
 local Server = ServerScriptService.Server
 local Scene = require(Server.Core.Scene)
 local Roster = require(Server.Match.Roster)
+local Arrival = require(Server.Match.Arrival)
+local Travel = require(Server.Core.Travel)
+local Save = require(Server.Core.Save)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local L = require(ReplicatedStorage.Shared.LobbyData)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local line = Checks.line
+local H = Checks.helpers
 local api, checks = {}, {}
 
-local function matchSpawn(): CFrame
-	for _, s in workspace:GetChildren() do
-		if s:IsA("SpawnLocation") then
-			return s.CFrame + Vector3.new(0, 4, 0)
-		end
-	end
-	return CFrame.new(0, 6, 20)
-end
-
--- scene Lobby | scene Match [map] [difficulty]
+-- scene Lobby | scene Match [map] [difficulty]: mock travel for the local player (12.1). Checks
+-- from M1 to M3 call `scene Match` first. Already in the match: just the attributes and a reset.
 function api.scene(name: string, map: string?, difficulty: string?)
 	local p = assert(Checks.player(), "no player")
 	if name == "Match" then
-		Scene.set(p, "Match")
-		task.wait() -- the roster follows the attribute a frame later (deferred signals)
-		if p.Character then
-			p.Character:PivotTo(matchSpawn())
+		if Scene.get(p) ~= "Match" then
+			local ok, code = Travel.toMatch({
+				party = "",
+				map = map or Maps.first,
+				diff = difficulty or "normal",
+				leader = p.UserId,
+				entries = { p },
+			})
+			assert(ok, `travel {code}`)
+			H.waitFor(function()
+				return Save.of(p) ~= nil and not Arrival.gathering
+			end, 15)
 		end
 		workspace:SetAttribute("Difficulty", difficulty or "normal")
 		if map then
@@ -38,8 +43,12 @@ function api.scene(name: string, map: string?, difficulty: string?)
 		Checks.api.newMatch()
 		return "Match"
 	end
-	Scene.set(p, "Lobby")
-	task.wait()
+	if Scene.get(p) ~= "Lobby" then
+		Arrival.toLobby({ p })
+		H.waitFor(function()
+			return Save.of(p) ~= nil
+		end, 15)
+	end
 	return "Lobby"
 end
 

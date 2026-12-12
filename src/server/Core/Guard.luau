@@ -156,6 +156,9 @@ local function rateOk(entry: Instance): boolean
 	return true
 end
 
+-- Logs a refusal that did not come through a remote (arrival checks, m4-spec 9.3).
+Guard.note = record
+
 -- The entry left: drop its rate bucket and log times.
 function Guard.forget(entry: Instance)
 	buckets[entry] = nil

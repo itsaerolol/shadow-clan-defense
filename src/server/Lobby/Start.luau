@@ -52,6 +52,37 @@ Lobby.Zones = Zones
 Lobby.Remotes = LobbyRemotes
 LobbyRemotes.start()
 Zones.start()
+
+-- Travel (S12, m4-spec 9): START takes the party to the match; arrivals back are welcomed.
+local Travel = require(Core.Travel)
+local Welcome = require(script.Parent.Welcome)
+Party.travel = function(party: any): (boolean, string?)
+	local entries = {}
+	for _, uid in party.members do
+		local e = Party.entries[uid]
+		if e and e.Parent then
+			table.insert(entries, e)
+		end
+	end
+	return Travel.toMatch({
+		party = party.id,
+		map = party.map,
+		diff = party.difficulty,
+		leader = party.leader,
+		entries = entries,
+		onDepart = function()
+			Party.dissolve(party)
+		end,
+	})
+end
+Party.available = function(): (boolean, string?)
+	if not Party.travel then
+		return false, nil
+	end
+	return Travel.available()
+end
+Travel.hooks.arriveLobby = Welcome.arrive
+Lobby.Welcome = Welcome
 Players.PlayerRemoving:Connect(function(p)
 	Party.forget(p)
 end)

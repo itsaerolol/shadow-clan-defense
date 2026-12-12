@@ -105,8 +105,8 @@ h.PartyStart = W("PartyStart", {}, function(e)
 	if not party then
 		return false, code
 	end
-	local ok, c, d = Party.start(party)
-	return ok, c, d or (c and `state {party.state}`)
+	local ok, c, d, text = Party.start(party)
+	return ok, c, d or (c and `state {party.state}`), text
 end)
 h.PartyInvite = W("PartyInvite", { "number" }, function(e, uid)
 	local party, code = need(e)

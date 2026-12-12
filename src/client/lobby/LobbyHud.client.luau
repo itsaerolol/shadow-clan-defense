@@ -86,6 +86,11 @@ local deployMark = Ui.mark(deploy, "Gate", 28, T.WHITE, { Position = UDim2.new(0
 local inParty = false
 local busy = false
 local function onDeploy()
+	local mission = Ui.panels and Ui.panels.mission
+	if mission and mission.state and not mission.open then
+		mission.openScreen() -- a re-formed party (9.5): DEPLOY shows its Mission screen
+		return
+	end
 	if busy or inParty then
 		return
 	end
@@ -226,7 +231,8 @@ layout()
 -- In a party the Mission screen takes over (S10): DEPLOY and the zone prompt step aside.
 remotes:WaitForChild("PartyState").OnClientEvent:Connect(function(state)
 	inParty = state ~= nil
-	deploy.Visible = not inParty
+	-- A re-formed party (m4-spec 9.5) keeps DEPLOY up: it opens the Mission screen.
+	deploy.Visible = not inParty or (state.reformed == true)
 	if inParty then
 		zone.Visible = false
 	end

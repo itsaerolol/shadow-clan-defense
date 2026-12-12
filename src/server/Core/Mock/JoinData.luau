@@ -4,8 +4,8 @@ local JoinData = {}
 local byUser: { [number]: any } = {}
 local nextForged: any = nil
 
-function JoinData.get(player: Player): any
-	local uid = player.UserId
+function JoinData.get(player: Instance): any
+	local uid = if player:IsA("Player") then player.UserId else (player:GetAttribute("UserId") or 0)
 	if nextForged ~= nil then
 		local f = nextForged
 		nextForged = nil

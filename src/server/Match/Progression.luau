@@ -131,7 +131,7 @@ end
 function Progression.finish(result: string)
 	local won = result == "Won"
 	for _, e in table.clone(Roster.list) do
-		if e:IsA("Player") then
+		if Save.of(e) then -- players, and lobby bots that travelled with a profile (T3)
 			Progression.grant(e, won)
 		end
 	end

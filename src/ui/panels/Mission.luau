@@ -487,7 +487,9 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			return
 		end
 		render()
-		openScreen()
+		if not (state.reformed and not m.open) then
+			openScreen()
+		end
 		if state.state == "Departing" and state.departIn then
 			local token = departToken
 			local ends = os.clock() + state.departIn

@@ -53,7 +53,8 @@ local function gateAt(pos: Vector3): string?
 end
 
 function Zones.step()
-	local now = Clock.now()
+	local now = Clock.now() -- whole seconds: cooldowns
+	local t = Clock.clock() -- fractional: the 0.6 s dwell (os.time would round it to 0 or 1 s)
 	for _, p in Players:GetPlayers() do
 		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local here = nil
@@ -67,9 +68,9 @@ function Zones.step()
 				p:SetAttribute("Zone", nil)
 			end
 		elseif not d or d.gate ~= here then
-			dwell[p] = { gate = here, since = now, refused = false }
+			dwell[p] = { gate = here, since = t, refused = false }
 			p:SetAttribute("Zone", here)
-		elseif not d.refused and now - d.since >= L.ZONE_DWELL then
+		elseif not d.refused and t - d.since >= L.ZONE_DWELL then
 			local ok, code = Zones.enter(p, here)
 			if ok then
 				dwell[p] = nil

@@ -11,6 +11,8 @@ local Mission = require(UIFolder:WaitForChild("panels"):WaitForChild("Mission"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local m = Mission.build(Ui, ProfileView, remotes, "Lobby")
+Ui.panels = Ui.panels or {}
+Ui.panels.mission = m -- DEPLOY opens a re-formed party's screen (m4-spec 9.5)
 
 -- Studio only: press the screen's buttons through the same handlers, and read it back.
 if RunService:IsStudio() then

@@ -28,8 +28,9 @@ Party.cooldown = {} :: { [number]: number } -- [userId] = clock time a gate may 
 Party.inviteSent = {} :: { [string]: number } -- [partyId .. ":" .. target] = clock time
 -- Travel to the match (S12). nil: START is refused NO_TRAVEL.
 Party.travel = nil :: ((party: any) -> (boolean, string?))?
-Party.available = function(): boolean
-	return Party.travel ~= nil
+-- Whether a START can travel now, and the text when not ("The pass is in use" in Dev, 9.4).
+Party.available = function(): (boolean, string?)
+	return Party.travel ~= nil, nil
 end
 
 local PartyState = Remotes.event("PartyState")
@@ -192,6 +193,7 @@ function Party.view(party: any): any
 		id = party.id, gate = party.gate, leader = party.leader, members = members,
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
 		difficulty = diff.id, difficultyName = diff.name, privacy = party.privacy, state = party.state,
+		reformed = party.reformed == true,
 		departIn = if party.departEnds then math.max(0, party.departEnds - Clock.now()) else nil, max = P.size, unlocked = unlockedFor(party), canStart = Party.canStart(party),
 	}
 end
@@ -415,7 +417,7 @@ function Party.setReady(party: any, e: Instance, on: boolean)
 end
 
 -- START (5.4): Departing for 3 s, then travel. Any unready or leave in between cancels.
-function Party.start(party: any): (boolean, string?, string?)
+function Party.start(party: any): (boolean, string?, string?, string?)
 	local ok, why = Party.canStart(party)
 	if not ok then
 		return false, why
@@ -426,8 +428,9 @@ function Party.start(party: any): (boolean, string?, string?)
 	if not unlockedFor(party)[party.difficulty] then
 		return false, "LOCKED"
 	end
-	if not Party.available() then
-		return false, "NO_TRAVEL"
+	local avail, text = Party.available()
+	if not avail then
+		return false, "NO_TRAVEL", nil, text
 	end
 	party.state = "Departing"
 	party.departEnds = Clock.now() + P.departSeconds
@@ -461,6 +464,10 @@ function Party.dissolve(party: any)
 		local e = Party.entries[uid]
 		if e then
 			e:SetAttribute("PartyId", nil)
+			lock(e, false)
+			if e:IsA("Player") then
+				PartyState:FireClient(e, nil)
+			end
 		end
 		Party.byUser[uid] = nil
 		Party.entries[uid] = nil

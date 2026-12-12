@@ -413,6 +413,9 @@ end
 local Progression = require(Match.Progression) -- M4: saved squad, levels, rewards (m4-spec 7.5, 7.6)
 Progression.start()
 Debug.hooks.progression = Progression
+local Arrival = require(Match.Arrival) -- M4: tickets, RETURN, auto return (m4-spec 9.3, 9.5)
+Arrival.start()
+Debug.hooks.arrival = Arrival
 
 Dev.attach({ map = map, handlers = handlers, waves = Waves })
 Waves.reset()

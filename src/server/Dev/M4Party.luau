@@ -299,6 +299,8 @@ function checks.party()
 	table.insert(out, line(party.leader == eveId, "party/L13 idle leader", `leader Eve {party.leader == eveId}`))
 
 	-- START without travel: NO_TRAVEL. L14 with a stub travel: a member unreadies while Departing.
+	local realTravel = Party.travel
+	Party.travel = nil
 	local _, cNo = call(bots.Eve, "PartyStart")
 	local travelled = 0
 	Party.travel = function()
@@ -316,7 +318,7 @@ function checks.party()
 	Clock.setScale(1)
 	table.insert(out, line(cNo == "NO_TRAVEL" and okS and dep == "Departing" and depGate == "Departing" and party.state == "Forming" and travelled == 0,
 		"party/L14 cancel", `no travel {cNo}, start {okS}, {dep} -> {party.state}, travelled {travelled}`))
-	Party.travel = nil
+	Party.travel = realTravel
 
 	-- L15 forged: wrong types, unknown map, 300 characters, a missing invite, kicking a non-member.
 	api.bot("leave", "Eve")

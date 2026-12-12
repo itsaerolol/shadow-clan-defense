@@ -801,9 +801,15 @@ local function show(state: string)
 	end)
 end
 
--- RETURN goes back to the lobby once travel exists (S12); until then it closes the card.
+-- RETURN (or the close seal) travels back to the lobby at once, alone (m4-spec 9.5).
 local Results = { onReturn = function()
 	hide()
+	task.spawn(function()
+		local ok, text = remotes:WaitForChild("ReturnToLobby"):InvokeServer()
+		if not ok and text then
+			Ui.toast(text, "error")
+		end
+	end)
 end }
 againBtn.Activated:Connect(function()
 	remotes.Vote:FireServer("Replay")

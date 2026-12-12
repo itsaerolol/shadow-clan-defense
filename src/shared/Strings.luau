@@ -17,6 +17,8 @@ return {
 	["party.passInUse"] = "The pass is in use",
 	["party.notOpen"] = "Missions are not open yet",
 	["party.leaderPassed"] = "%s leads the party now",
+	["travel.refused"] = "That match is closed",
+	["travel.lowered"] = "Playing on %s",
 	["party.together"] = "Your party is together. Press DEPLOY to go again.",
 	["party.invited"] = "%s invites you. %s, %s",
 	-- Match (7, 9)

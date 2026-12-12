@@ -63,6 +63,16 @@ return {
 		inviteEvery = 10, -- 1 invite per target per 10 s
 		openInvites = 6, -- per party
 	},
+	-- Travel between the lobby and a match (m4-spec 9). Seconds; autoReturn and reform on the
+	-- mock-able clock.
+	TRAVEL = {
+		curtainLead = 0.35, -- the curtain covers before anyone moves (9.1 step 1)
+		tries = 5, -- TeleportAsync attempts, retryGap apart (9.1 step 3)
+		retryGap = 1,
+		gatherSeconds = 20, -- the match waits this long for every ticket member (9.1 step 7)
+		autoReturn = 90, -- results with nobody acting: everyone back to the lobby (9.5)
+		reformWindow = 30, -- old party members arriving this close re-form (9.5)
+	},
 	DEV = { timeScale = 1, startScene = "Lobby", realStore = false, realTravel = false },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,
 	-- by team size: each player character costs what about 3 to 5 oni do, so a full team gets
