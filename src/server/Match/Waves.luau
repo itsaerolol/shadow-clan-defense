@@ -14,6 +14,7 @@ local Roster = require(script.Parent.Roster)
 
 local Waves = {}
 Waves.hold = false -- Studio tests: freeze the start vote timer
+Waves.gathering = false -- M4: the team is still arriving (Arrival); the start vote stays closed (review M1)
 Waves.onStateChanged = function(_state: string) end
 Waves.onWaveStart = function(_wave: number) end
 Waves.onBossWarn = function(_boss, _element: string, _spawnsAt: number) end

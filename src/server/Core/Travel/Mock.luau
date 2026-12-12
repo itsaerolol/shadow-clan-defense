@@ -22,7 +22,6 @@ Mock.dropTicket = false -- the next arrival has no ticket
 Mock.trips = {} :: { any } -- last 10: { kind, count, ok, tries }
 
 local Travel: any = nil
-local Curtain = Remotes.event("Curtain")
 local Toast = Remotes.event("Toast")
 
 function Mock.setup(t: any)
@@ -44,11 +43,7 @@ local function note(kind: string, count: number, ok: boolean, tries: number)
 end
 
 local function curtain(entries: { Instance }, on: boolean)
-	for _, e in entries do
-		if e:IsA("Player") and e.Parent then
-			Curtain:FireClient(e, on)
-		end
-	end
+	Travel.curtain(entries, on)
 end
 
 -- One teleport attempt, retried (9.1 step 3). true once one gets through.
@@ -96,13 +91,18 @@ function Mock.toMatch(trip: any): (boolean, string?)
 	end
 	curtain(trip.entries, true)
 	task.wait(C.curtainLead)
-	local ticket = Travel.ticket(trip)
 	local ok, tries = teleport()
 	note("toMatch", #trip.entries, ok, tries)
 	if not ok then
 		curtain(trip.entries, false)
 		return false, "TRAVEL_FAILED"
 	end
+	-- The teleport went through: the ticket names who is still going (review M9).
+	Travel.refresh(trip)
+	if #trip.entries == 0 then
+		return false, "NO_PLAYERS"
+	end
+	local ticket = Travel.ticket(trip)
 	if trip.onDepart then
 		trip.onDepart()
 	end

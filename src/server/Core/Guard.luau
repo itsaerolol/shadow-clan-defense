@@ -93,8 +93,8 @@ Guard.state = function(): string
 end
 
 local LOG_MAX = 200
-local buckets = {} -- [entry] = { tokens, at }
-local lastLog = {} -- [entry] = { [remote .. code] = time of the last logged line }
+local buckets = setmetatable({}, { __mode = "k" }) -- [entry] = { tokens, at }
+local lastLog = setmetatable({}, { __mode = "k" }) -- [entry] = { [remote .. code] = time of the last logged line }
 
 local function now(): number
 	return os.clock()
@@ -163,6 +163,25 @@ Guard.note = record
 function Guard.forget(entry: Instance)
 	buckets[entry] = nil
 	lastLog[entry] = nil
+end
+
+-- Review M7: the lobby has no roster, so every player is forgotten on leave here too.
+game:GetService("Players").PlayerRemoving:Connect(function(p)
+	Guard.forget(p)
+end)
+
+-- Entries Guard holds state for (the lobby memory check reads it).
+function Guard.size(): number
+	local n = 0
+	for _ in buckets do
+		n += 1
+	end
+	for e in lastLog do
+		if not buckets[e] then
+			n += 1
+		end
+	end
+	return n
 end
 
 -- Debug.call refills before each call so scripted tests do not trip the limit.

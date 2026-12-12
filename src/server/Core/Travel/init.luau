@@ -71,6 +71,82 @@ function Travel.ticket(trip: Trip): Ticket
 	}
 end
 
+-- The curtain (m4-spec 8), through one place so the server knows whose curtain is up (review M6).
+Travel.curtainUp = {} :: { [Player]: number } -- [player] = os.clock() when it went up
+function Travel.curtain(entries: { Instance }, on: boolean)
+	local Remotes = require(script.Parent.Remotes)
+	for _, e in entries do
+		if e:IsA("Player") and e.Parent then
+			Travel.curtainUp[e :: Player] = if on then os.clock() else nil
+			Remotes.event("Curtain"):FireClient(e, on)
+		end
+	end
+end
+
+-- CurtainEscape (8, review M6): after curtainEscape seconds the client offers RETURN TO HOLD. The
+-- server honours it only while it put the curtain up that long ago, then cancels (lobby) or goes
+-- back (match) through the scene's hook.
+Travel.hooks.escape = function(p: Player)
+	Travel.curtain({ p }, false)
+end
+function Travel.escape(p: Player): (boolean, string?, string?)
+	local since = Travel.curtainUp[p]
+	if not since then
+		return false, "BAD_STATE", "no curtain"
+	end
+	if os.clock() - since < Config.TRAVEL.curtainEscape - 5 then
+		return false, "BAD_STATE", `curtain up {math.floor(os.clock() - since)} s`
+	end
+	Travel.curtainUp[p] = nil
+	Travel.hooks.escape(p)
+	return true, nil, nil
+end
+
+function Travel.start()
+	local Guard = require(script.Parent.Guard)
+	local Remotes = require(script.Parent.Remotes)
+	local Players = game:GetService("Players")
+	local handler = Guard.wrap("CurtainEscape", { args = {}, member = false }, function(p: Instance)
+		if not p:IsA("Player") then
+			return false, "BAD_TARGET"
+		end
+		return Travel.escape(p :: Player)
+	end)
+	Travel.escapeHandler = handler
+	Remotes.event("CurtainEscape").OnServerEvent:Connect(function(p, ...)
+		handler(p, ...)
+	end)
+	Players.PlayerRemoving:Connect(function(p)
+		Travel.curtainUp[p] = nil
+	end)
+	-- The curtain is down on the server's side once the player is in the next scene.
+	require(script.Parent.Scene).changed:Connect(function(e)
+		if e:IsA("Player") then
+			task.delay(Config.TRAVEL.curtainEscape, function()
+				Travel.curtainUp[e :: Player] = nil
+			end)
+		end
+	end)
+end
+
+-- Review M9: just before the teleport, the trip is narrowed to who is still going. Anyone dropped
+-- gets the curtain off.
+function Travel.refresh(trip: any)
+	if not trip.refresh then
+		return
+	end
+	local now, leader = trip.refresh()
+	local dropped = {}
+	for _, e in trip.entries do
+		if not table.find(now, e) then
+			table.insert(dropped, e)
+		end
+	end
+	Travel.curtain(dropped, false)
+	trip.entries = now
+	trip.leader = leader
+end
+
 -- The adapter, by the 6.5 selection table (Services.mock.travel).
 local adapter: any = nil
 function Travel.adapter(): any

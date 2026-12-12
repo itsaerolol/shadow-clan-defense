@@ -63,6 +63,7 @@ function Store.new(name: string?)
 	self.versions = {} :: { [string]: number }
 	self.fail = { n = 0, code = "" }
 	self.latency = 0
+	self.keyLatency = {} :: { [string]: number }
 	self.budgetOverride = nil :: number?
 	self.players = 1
 	self.window = { start = os.clock(), used = 0 }
@@ -112,8 +113,9 @@ function Store:_begin(key: string)
 	end
 	self.inFlight[key] = (self.inFlight[key] or 0) + 1
 	self.stats.maxInFlight = math.max(self.stats.maxInFlight, self.inFlight[key])
-	if self.latency > 0 then
-		task.wait(self.latency)
+	local wait = self.keyLatency[key] or self.latency
+	if wait > 0 then
+		task.wait(wait)
 	end
 end
 
@@ -122,7 +124,7 @@ function Store:_end(key: string)
 end
 
 function Store:_maybeFail(key: string)
-	if self.fail.n > 0 then
+	if self.fail.n > 0 and (self.fail.key == nil or self.fail.key == key) then
 		self.fail.n -= 1
 		self.stats.failures += 1
 		self:_end(key)
@@ -179,12 +181,18 @@ function Store:dump(key: string): any
 	return decode(self.data[key])
 end
 
-function Store:failNext(n: number, code: string?)
-	self.fail = { n = n, code = code or "502" }
+-- The next n calls fail; with key, only calls on that key (other profiles' autosaves pass).
+function Store:failNext(n: number, code: string?, key: string?)
+	self.fail = { n = n, code = code or "502", key = key }
 end
 
 function Store:setLatency(s: number)
 	self.latency = s
+end
+
+-- One key slower than the rest (a late arrival, review R6). nil clears it.
+function Store:setKeyLatency(key: string, s: number?)
+	self.keyLatency[key] = s
 end
 
 function Store:setBudget(n: number?)
@@ -200,6 +208,7 @@ function Store:reset()
 	table.clear(self.versions)
 	self.fail = { n = 0, code = "" }
 	self.latency = 0
+	table.clear(self.keyLatency)
 	self.budgetOverride = nil
 	self.stats = { requests = 0, writes = 0, cancels = 0, failures = 0, maxInFlight = 0, rejects = 0, lastReject = "" }
 end

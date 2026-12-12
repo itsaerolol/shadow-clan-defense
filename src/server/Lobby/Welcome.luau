@@ -67,7 +67,7 @@ local function reform(e: Instance, hint: any)
 	local id = Welcome.reformed[old]
 	local party = id and Party.list[id]
 	if party and party.state == "Forming" and free(e) then
-		if Party.join(party, e, true) then
+		if Party.join(party, e) then
 			toast(e, "info", Strings["party.together"])
 		end
 		return
@@ -82,11 +82,12 @@ local function reform(e: Instance, hint: any)
 	local first = table.remove(list, 1) :: any
 	party = Party.create(first.entry, nil)
 	party.reformed = true
+	party.privacy = "Open" -- no gate, so only the old members (and invites) can reach it
 	if Maps.get(hint.map) then
 		Party.setMap(party, hint.map)
 	end
 	Party.setDifficulty(party, hint.diff)
-	Party.join(party, e, true)
+	Party.join(party, e)
 	Welcome.reformed[old] = party.id
 	Party.send(party)
 	for _, m in { first.entry, e } do
@@ -94,17 +95,69 @@ local function reform(e: Instance, hint: any)
 	end
 end
 
--- Travel.hooks.arriveLobby: runs after the profile load started for this arrival.
-function Welcome.arrive(e: Instance, hint: any)
+-- A client can teleport itself to the lobby with its own teleport data, so the hint is checked
+-- like a ticket (A2) and must name the arriving user (review L6).
+local function short(v: any): boolean
+	return type(v) == "string" and #v < 64
+end
+function Welcome.validHint(hint: any, uid: number): boolean
+	if type(hint) ~= "table" or hint.v ~= 1 or hint.kind ~= "return" then
+		return false
+	end
+	if not (short(hint.party) and short(hint.map) and short(hint.diff)) then
+		return false
+	end
+	local m = hint.members
+	if type(m) ~= "table" or #m < 1 or #m > 4 then
+		return false
+	end
+	return table.find(m, uid) ~= nil
+end
+
+local function waitProfile(e: Instance): boolean
 	local t0 = os.clock()
-	while e.Parent and not Save.of(e) and os.clock() - t0 < 20 do
+	while e.Parent and not Save.of(e) and os.clock() - t0 < Config.TRAVEL.welcomeWait do
 		task.wait(0.1)
 	end
-	if not Save.of(e) or type(hint) ~= "table" or hint.kind ~= "return" then
+	return Save.of(e) ~= nil
+end
+
+-- Travel.hooks.arriveLobby: runs after the profile load started for this arrival.
+function Welcome.arrive(e: Instance, hint: any)
+	if not waitProfile(e) or type(hint) ~= "table" or hint.kind ~= "return" then
 		return
 	end
 	greet(e)
-	reform(e, hint)
+	if Welcome.validHint(hint, uidOf(e)) then
+		reform(e, hint)
+	end
+end
+
+-- INVITE FRIENDS (5.2, review M10): the Roblox prompt carries "party:<id>" as LaunchData. On
+-- arrival the player joins that party if it is still Forming, has room, and lets them in by its
+-- own rule (Friends: a friend of the leader). A guessed or replayed id joins nothing it could
+-- not walk into. Returns ok, code.
+local GUID = "^party:(%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x)$"
+function Welcome.launch(e: Instance, launchData: any): (boolean, string?)
+	if type(launchData) ~= "string" or #launchData > 64 then
+		return false, "BAD_ARGS"
+	end
+	local id = string.match(string.lower(launchData), GUID)
+	if not id then
+		return false, "BAD_ARGS"
+	end
+	if not waitProfile(e) then
+		return false, "NO_PROFILE"
+	end
+	local party = Party.list[string.upper(id)] or Party.list[id]
+	if not party then
+		return false, "NO_INVITE"
+	end
+	local ok, code = Party.join(party, e) -- canJoin: state, room, privacy, after the friend lookup
+	if ok then
+		toast(e, "info", Strings["party.together"])
+	end
+	return ok, code
 end
 
 function Welcome.reset()

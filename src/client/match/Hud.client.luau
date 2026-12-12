@@ -224,6 +224,9 @@ end)
 
 voteBtn.Activated:Connect(function()
 	local k = attr("VoteKind", "")
+	if k == "Start" and attr("Gathering", false) then
+		return -- the team is still arriving (review M1); the server refuses it too
+	end
 	if k ~= "" and not player:GetAttribute("Voted") then
 		remotes.Vote:FireServer(k)
 	end
@@ -249,8 +252,9 @@ local function refreshVote()
 	end
 	voteTitle.Text = if Ui.compact() and text.short then text.short else text.title
 	local voted = player:GetAttribute("Voted") == true
-	voteBtn.Text = if voted then "WAITING" else text.button
-	local fillKind = if voted then T.button.steel else T.button.go
+	local gathering = k == "Start" and attr("Gathering", false) == true
+	voteBtn.Text = if voted or gathering then "WAITING" else text.button
+	local fillKind = if voted or gathering then T.button.steel else T.button.go
 	Ui.setButtonColors(voteBtn, fillKind[1], fillKind[2])
 	local players, yes = attr("VotePlayers", 1), attr("VoteYes", 0)
 	for _, c in pipRow:GetChildren() do
@@ -272,7 +276,7 @@ local function refreshVote()
 	end
 end
 refreshVoteFwd = refreshVote
-for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers", "MatchState", "BossName" } do
+for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers", "MatchState", "BossName", "Gathering" } do
 	workspace:GetAttributeChangedSignal(a):Connect(refreshVote)
 end
 player:GetAttributeChangedSignal("Voted"):Connect(refreshVote)

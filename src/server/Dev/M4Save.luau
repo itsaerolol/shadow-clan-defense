@@ -194,7 +194,7 @@ function checks.save()
 		-- P13 autosave retry: fails 3 times, succeeds on the 4th, waits near 1, 2, 4.
 		local uid13 = fakeId()
 		local p13 = main:load(uid13, nil)
-		Store:failNext(3, "502")
+		Store:failNext(3, "502", Save.key(uid13))
 		local r13 = main:saveNow(p13, "autosave")
 		local w = p13.waits
 		local near = #w == 3 and math.abs(w[1] - 1) <= 0.25 and math.abs(w[2] - 2) <= 0.5 and math.abs(w[3] - 4) <= 1
@@ -324,6 +324,21 @@ function checks.save()
 	local reload = Schema.load(envV.data, envV.v)
 	table.insert(out, line(rV == "invalid" and afterEnv == goodEnv and stateV == "failing" and relV == "ok" and envV.lock == nil and envV.data.wallet.koban == 321 and reload ~= nil,
 		"save/M3 write validation", `save {rV}, store unchanged {afterEnv == goodEnv}, SaveState {stateV}, release {relV}, stored koban {envV.data.wallet.koban}, loads {reload ~= nil}`))
+
+	-- L1: a release whose data the store can never take (NaN, error 104) gives the lock back over
+	-- the last good save after the retry ladder instead of retrying until the server closes.
+	local uidN = fakeId()
+	local pN = main:load(uidN, nil)
+	pN.data.wallet.koban = 432
+	main:saveNow(pN)
+	pN.data.flags.bad = 0 / 0
+	Clock.setScale(40)
+	local tN = os.clock()
+	local relN = main:release(pN)
+	Clock.setScale(1)
+	local envN = Store:dump(Save.key(uidN))
+	table.insert(out, line(relN == "ok" and envN.lock == nil and envN.data.wallet.koban == 432 and main.profiles[uidN] == nil,
+		"save/L1 release that can never store", `release {relN} after {#pN.waits} waits ({string.format("%.1f", os.clock() - tN)} s real), unlocked {envN.lock == nil}, stored koban {envN.data.wallet.koban}`))
 
 	-- R1 (review H1) shutdown order, case 1: PlayerRemoving queued all three releases first (latency
 	-- 1 s); closeAll must still wait for those writes before it returns.

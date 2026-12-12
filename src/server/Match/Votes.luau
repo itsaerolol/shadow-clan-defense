@@ -14,6 +14,11 @@ Votes.onPass = function(_kind: string) end
 local kind = ""
 local voters = {} -- [entry] = true
 
+-- Waves requires Votes, so it is looked up late.
+local function Waves(): any
+	return require(script.Parent.Waves)
+end
+
 local function need(): number
 	return Config.VOTE.need[math.clamp(Roster.count(), 1, 4)]
 end
@@ -75,6 +80,9 @@ function Votes.cast(e: Instance, k: string)
 	end
 	if kind ~= k then
 		return false, "VOTE_CLOSED", `kind {k}, open {if kind == "" then "none" else kind}`
+	end
+	if k == "Start" and Waves().gathering then
+		return false, "VOTE_CLOSED", "team still arriving"
 	end
 	if voters[e] then
 		return false, "ALREADY_VOTED", `kind {k}`

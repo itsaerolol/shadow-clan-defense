@@ -23,6 +23,9 @@ function Roster.add(entry: Instance): boolean
 	if table.find(Roster.list, entry) then
 		return true
 	end
+	if entry:GetAttribute("Refused") then
+		return false -- an arrival the ticket checks sent back (review M5)
+	end
 	if #Roster.list >= Config.MAX_TEAM then
 		if entry:IsA("Player") then
 			entry:Kick(Roster.FULL_TEXT)

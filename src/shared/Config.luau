@@ -75,6 +75,12 @@ return {
 		gatherSeconds = 20, -- the match waits this long for every ticket member (9.1 step 7)
 		autoReturn = 90, -- results with nobody acting: everyone back to the lobby (9.5)
 		reformWindow = 30, -- old party members arriving this close re-form (9.5)
+		curtainStill = 20, -- the curtain tip turns to "Still travelling..." (8)
+		curtainEscape = 45, -- the curtain offers RETURN TO HOLD (8); the server honours it from here
+		curtainMin = 1.2, -- the curtain stays up at least this long (8)
+		floodedWait = 15, -- TeleportInitFailed Flooded: wait, then one retry (R12)
+		initRetryWait = 1, -- any other TeleportInitFailed: wait, then one retry
+		welcomeWait = 20, -- the lobby waits this long for an arrival's profile before the welcome
 	},
 	DEV = { timeScale = 1, startScene = "Lobby", realStore = false, realTravel = false },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,

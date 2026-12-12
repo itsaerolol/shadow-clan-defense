@@ -38,7 +38,12 @@ local function probeGui(): ScreenGui?
 	return probe
 end
 
+local forcedViewport: Vector2? = nil
+
 function Layout.viewport(): Vector2
+	if forcedViewport then
+		return forcedViewport
+	end
 	local g = probeGui()
 	if g and g.AbsoluteSize.X > 2 then
 		return g.AbsoluteSize
@@ -71,20 +76,30 @@ function Layout.input(): string
 	return "Mouse"
 end
 
--- du to px.
-function Layout.scale(): number
-	local v = Layout.viewport()
-	if Layout.compact() then
+-- du to px for a viewport and input mode (pure; the pixel checks use it for sizes they cannot open).
+function Layout.scaleFor(v: Vector2, input: string): number
+	if math.min(v.X, v.Y) < Config.UI.compactBelow then
 		return math.clamp(math.min(v.Y / 420, v.X / 740), Config.UI.compactScale[1], Config.UI.compactScale[2])
 	end
-	local smin = if Layout.input() == "Touch" then Config.UI.touchMinScale else Config.UI.mouseMinScale
+	local smin = if input == "Touch" then Config.UI.touchMinScale else Config.UI.mouseMinScale
 	return math.clamp(math.min(v.X / 1280, v.Y / 720), smin, 2)
+end
+
+-- du to px.
+function Layout.scale(): number
+	return Layout.scaleFor(Layout.viewport(), Layout.input())
 end
 
 local function fire(list)
 	for _, fn in list do
 		task.spawn(fn, Layout.compact(), Layout.scale())
 	end
+end
+
+-- Studio checks: lay every panel out as if the screen were v (nil: the real screen again).
+function Layout.forceViewport(v: Vector2?)
+	forcedViewport = v
+	fire(layoutListeners)
 end
 
 function Layout.forceInput(mode: string?)

@@ -25,7 +25,7 @@ Party.list = {} :: { [string]: any } -- [id] = party
 Party.byUser = {} :: { [number]: string } -- [userId] = party id
 Party.entries = {} :: { [number]: Instance } -- [userId] = player or bot, for everyone in a party
 Party.cooldown = {} :: { [number]: number } -- [userId] = clock time a gate may trigger again
-Party.inviteSent = {} :: { [string]: number } -- [partyId .. ":" .. target] = clock time
+Party.inviteSent = {} :: { [string]: number } -- [sender .. ":" .. target] = clock time, pruned on leave
 -- Travel to the match (S12). nil: START is refused NO_TRAVEL.
 Party.travel = nil :: ((party: any) -> (boolean, string?))?
 -- Whether a START can travel now, and the text when not ("The pass is in use" in Dev, 9.4).
@@ -266,7 +266,21 @@ function Party.create(e: Instance, gateId: string?): any
 end
 
 -- Join checks shared by the gate zone and invites. Returns ok, code.
+-- Review M4: the friend lookup yields, so it runs first and every other check runs after it, with
+-- no yield between them and the insert in Party.join.
 function Party.canJoin(party: any, e: Instance, viaInvite: boolean?): (boolean, string?)
+	if party.privacy == "Friends" and not viaInvite then
+		local ok, yes = pcall(Services.Social.isFriend, uidOf(e), party.leader)
+		if not (ok and yes) then
+			return false, "FRIENDS_ONLY"
+		end
+	end
+	if Party.list[party.id] ~= party then
+		return false, "LEAVING"
+	end
+	if e.Parent == nil or e:GetAttribute("Scene") == "Match" then
+		return false, "BAD_STATE"
+	end
 	if Party.of(e) then
 		return false, "IN_PARTY"
 	end
@@ -275,12 +289,6 @@ function Party.canJoin(party: any, e: Instance, viaInvite: boolean?): (boolean, 
 	end
 	if #party.members >= P.size then
 		return false, "PARTY_FULL"
-	end
-	if party.privacy == "Friends" and not viaInvite then
-		local ok, yes = pcall(Services.Social.isFriend, uidOf(e), party.leader)
-		if not (ok and yes) then
-			return false, "FRIENDS_ONLY"
-		end
 	end
 	return true, nil
 end
@@ -510,7 +518,7 @@ function Party.invite(party: any, from: Instance, target: Instance?): (boolean, 
 	end
 	local now = Clock.now()
 	local tid = uidOf(target)
-	local key = party.id .. ":" .. tid
+	local key = uidOf(from) .. ":" .. tid -- per sender, so a new party does not reset it (review M7)
 	if Party.inviteSent[key] and now - Party.inviteSent[key] < P.inviteEvery then
 		return false, "RATE", "invite repeat"
 	end
@@ -525,7 +533,6 @@ function Party.invite(party: any, from: Instance, target: Instance?): (boolean, 
 	end
 	Party.inviteSent[key] = now
 	party.invites[tid] = now + P.inviteSeconds
-	Party.entries[tid] = Party.entries[tid] or target
 	local diff = Difficulties.get(party.difficulty) or Difficulties.byId.normal
 	if target:IsA("Player") then
 		PartyInvited:FireClient(target, party.id, nameOf(from), (Maps.get(party.map) or Maps.list[1]).name, diff.name, party.invites[tid])
@@ -601,6 +608,17 @@ function Party.forget(e: Instance)
 	Party.cooldown[uid] = nil
 	for _, party in Party.list do
 		party.invites[uid] = nil
+	end
+	if Party.entries[uid] == e then
+		Party.entries[uid] = nil
+	end
+	-- Review M7: drop the invite rate keys this user sent or received.
+	local tag = tostring(uid)
+	for key in table.clone(Party.inviteSent) do
+		local a, b = string.match(key, "^(-?%d+):(-?%d+)$")
+		if a == tag or b == tag then
+			Party.inviteSent[key] = nil
+		end
 	end
 end
 

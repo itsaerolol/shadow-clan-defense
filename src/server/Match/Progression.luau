@@ -25,6 +25,7 @@ local cur = {
 	team = {} :: { number }, -- user ids when wave 1 started (friend bonus)
 	friends = {} :: { [number]: number }, -- [userId] = friends in the team, looked up at wave 1 (7.1)
 	granted = {} :: { [number]: boolean },
+	present = {} :: { [number]: boolean }, -- [userId] = joined this match's roster (review M2)
 	started = os.clock(),
 }
 Progression.current = cur
@@ -68,6 +69,10 @@ function Progression.newMatch()
 	table.clear(cur.team)
 	table.clear(cur.friends)
 	table.clear(cur.granted)
+	table.clear(cur.present)
+	for _, e in Roster.list do
+		cur.present[Roster.userId(e)] = true
+	end
 	cur.started = os.clock()
 	workspace:SetAttribute("MatchId", cur.id)
 	if workspace:GetAttribute("Difficulty") == nil then
@@ -95,6 +100,9 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	local uid = Save.userIdOf(entry)
 	if cur.granted[uid] then
 		return nil, "granted"
+	end
+	if not Progression.mayGrant(entry) then
+		return nil, "not on the ticket"
 	end
 	-- H2: nothing in here yields. The friend count was looked up at wave 1, so the profile read
 	-- below is the one the grant changes and the checkpoint writes, in the same frame.
@@ -135,10 +143,15 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	return result
 end
 
+-- Arrival narrows this to the ticket's members (review M5).
+Progression.mayGrant = function(_entry: Instance): boolean
+	return true
+end
+
 function Progression.finish(result: string)
 	local won = result == "Won"
 	for _, e in table.clone(Roster.list) do
-		if Save.of(e) then -- players, and lobby bots that travelled with a profile (T3)
+		if Save.of(e) and Progression.mayGrant(e) then -- players, and lobby bots that travelled with a profile (T3)
 			Progression.grant(e, won)
 		end
 	end
@@ -180,10 +193,26 @@ function Progression.start()
 	end
 	Waves.onFinished = Progression.finish
 	-- Leaving mid-match (7.1): loss-rate reward for the waves cleared, before the release write.
-	table.insert(Save.beforeRelease, function(_profile, entry)
+	-- Reads cur.present, not Roster: PlayerRemoving handlers run in no set order, and the roster
+	-- may already have dropped the leaver (review M2).
+	table.insert(Save.beforeRelease, function(profile, entry)
 		local st = Waves.state()
-		if Roster.has(entry) and (st == "Wave" or st == "Break") then
+		local uid = profile.userId
+		if entry and cur.present[uid] and (st == "Wave" or st == "Break") then
 			Progression.grant(entry, false)
+		end
+		cur.present[uid] = nil
+	end)
+	local prevAdded = Roster.onAdded
+	Roster.onAdded = function(e)
+		prevAdded(e)
+		cur.present[Roster.userId(e)] = true
+	end
+	-- Leaving the match scene (Dev travel) ends presence; PlayerRemoving does not.
+	local Scene = require(script.Parent.Parent.Core.Scene)
+	Scene.changed:Connect(function(e, scene)
+		if scene ~= "Match" then
+			cur.present[Save.userIdOf(e)] = nil
 		end
 	end)
 	-- The hotbar follows the saved squad once the profile is in.

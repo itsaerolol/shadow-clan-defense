@@ -297,7 +297,8 @@ end
 -- One write. Returns "ok", "lost", "invalid" with the reason, or "error" with the message.
 -- M3: the copy is validated as `load` would read it. Data that would not load is never stored: a
 -- save is refused, a release gives the lock back over the last good data already in the store.
-function Save:_write(profile, release: boolean): (string, string?)
+-- keepStored (L1): a release that gives the lock back and leaves the stored data as it is.
+function Save:_write(profile, release: boolean, keepStored: boolean?): (string, string?)
 	local lost = false
 	local invalid: string? = nil
 	local now = self.clock.now()
@@ -307,6 +308,9 @@ function Save:_write(profile, release: boolean): (string, string?)
 			if type(old) ~= "table" or type(old.lock) ~= "table" or old.lock.id ~= profile.lockId then
 				lost = true
 				return nil
+			end
+			if keepStored then
+				return { v = old.v, data = old.data, lock = nil, n = (old.n or 0) + 1, t = now }
 			end
 			local data = Schema.copy(profile.data) -- the copy is taken at the moment of the write
 			local good, why = Schema.validate(data)
@@ -407,6 +411,21 @@ function Save:_run(profile, job): string
 		end
 		if release and self.closed then
 			return "failed"
+		end
+		-- L1: 104 (cannot store) and 105 (too large) never work on a retry. After the ladder the
+		-- release gives the lock back over the last good save, so the player can rejoin.
+		local fixed = string.match(tostring(err), "^10[45]") ~= nil
+		if release and fixed and tries >= #waits then
+			local r2 = self:_write(profile, true, true)
+			if r2 == "ok" or r2 == "lost" then
+				warn(`[save] {profile.key} release could not store this session ({err}); the lock is given back over the last good save`)
+				profile.released = true
+				self:_setState(profile, "failing")
+				if self.profiles[profile.userId] == profile then
+					self.profiles[profile.userId] = nil
+				end
+				return if r2 == "ok" then "ok" else "lost"
+			end
 		end
 		self:_setState(profile, if profile.failedPeriods >= CFG.failingPeriods then "failing" else "retrying")
 		local w = jitter(waits[math.min(tries, #waits)])

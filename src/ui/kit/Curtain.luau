@@ -2,12 +2,15 @@
 -- it for every change of place. Minimum show time 1.2 s so the seal beat lands. After 20 s the
 -- tip says "Still travelling..."; after 45 s a RETURN TO HOLD button appears (onEscape).
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
 local Curtain = {}
-Curtain.MIN = 1.2
-Curtain.STILL = 20
-Curtain.ESCAPE = 45
+Curtain.MIN = Config.TRAVEL.curtainMin
+Curtain.STILL = Config.TRAVEL.curtainStill
+Curtain.ESCAPE = Config.TRAVEL.curtainEscape
 Curtain.onEscape = nil :: (() -> ())?
 Curtain.log = {} :: { any } -- { event, t, shownFor? } for T14
 Curtain.strings = { still = "Still travelling...", escape = "RETURN TO HOLD" }

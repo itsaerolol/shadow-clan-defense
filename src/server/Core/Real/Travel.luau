@@ -19,7 +19,6 @@ local Real = {}
 Real.trips = {} :: { any }
 
 local Travel: any = nil
-local Curtain = Remotes.event("Curtain")
 local Toast = Remotes.event("Toast")
 local pending: { [Player]: { retried: boolean } } = {}
 local warned = false
@@ -35,18 +34,14 @@ local function players(entries: { Instance }): { Player }
 end
 
 local function curtain(list: { Player }, on: boolean)
-	for _, p in list do
-		if p.Parent then
-			Curtain:FireClient(p, on)
-		end
-	end
+	Travel.curtain(list :: any, on)
 end
 
 local function failed(p: Player, why: string)
 	pending[p] = nil
 	warn(`[travel] teleport failed user={p.UserId} {why}`)
 	if p.Parent then
-		Curtain:FireClient(p, false)
+		Travel.curtain({ p }, false)
 		Toast:FireClient(p, "error", Strings["party.travelFailed"])
 	end
 end
@@ -83,7 +78,7 @@ local function onInitFailed(p: Player, result: Enum.TeleportResult, message: str
 		return
 	end
 	state.retried = true
-	task.wait(if result == Enum.TeleportResult.Flooded then 15 else 1)
+	task.wait(if result == Enum.TeleportResult.Flooded then C.floodedWait else C.initRetryWait)
 	local ok, e = pcall(function()
 		return TeleportService:TeleportAsync(placeId, { p }, options)
 	end)
@@ -123,6 +118,11 @@ function Real.toMatch(trip: any): (boolean, string?)
 	end
 	curtain(list, true)
 	task.wait(C.curtainLead)
+	Travel.refresh(trip)
+	list = players(trip.entries)
+	if #list == 0 then
+		return false, "NO_PLAYERS"
+	end
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
 	options:SetTeleportData(Travel.ticket(trip))

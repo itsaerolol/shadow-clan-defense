@@ -100,6 +100,7 @@ function api.bot(op: string, name: string?, arg: any?)
 		return arg
 	elseif op == "remove" then
 		Party.forget(b)
+		Guard.forget(b) -- what PlayerRemoving does for a player (review M7)
 		Save.main:leave(b)
 		Services.Social.setFriends(me().UserId, b:GetAttribute("UserId"), false)
 		bots[name] = nil

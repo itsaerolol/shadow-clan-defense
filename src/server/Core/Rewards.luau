@@ -74,8 +74,10 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	c.totalXp = (c.totalXp or 0) + r.clanXp
 
 	local units = {}
+	local seen = {} -- L8: a unit in two slots earns once
 	for _, uid in data.loadout.slots do
-		local u = uid ~= "" and data.units.owned[uid]
+		local u = uid ~= "" and not seen[uid] and data.units.owned[uid]
+		seen[uid] = true
 		if u and info.placed and info.placed[uid] ~= nil then
 			local l0, x0 = u.level, u.xp
 			local gain = if u.level >= Progress.UNIT_LEVEL_CAP then 0 else r.unitXp

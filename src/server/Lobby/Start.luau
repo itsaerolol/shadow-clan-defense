@@ -70,6 +70,18 @@ Party.travel = function(party: any): (boolean, string?)
 		diff = party.difficulty,
 		leader = party.leader,
 		entries = entries,
+		-- Review M9: members who left or dropped while Traveling are not in the ticket or the trip,
+		-- and the ticket names the leader as of now.
+		refresh = function(): ({ Instance }, number)
+			local now = {}
+			for _, uid in party.members do
+				local e = Party.entries[uid]
+				if e and e.Parent then
+					table.insert(now, e)
+				end
+			end
+			return now, party.leader
+		end,
 		onDepart = function()
 			Party.dissolve(party)
 		end,
@@ -82,6 +94,18 @@ Party.available = function(): (boolean, string?)
 	return Travel.available()
 end
 Travel.hooks.arriveLobby = Welcome.arrive
+-- Escape in the lobby (review M6): the curtain comes off; a party stuck Traveling lets them go.
+local escapeBase = Travel.hooks.escape
+Travel.hooks.escape = function(p: Player)
+	if p:GetAttribute("Scene") ~= "Lobby" then
+		return escapeBase(p)
+	end
+	Travel.curtain({ p }, false)
+	local party = Party.of(p)
+	if party and party.state == "Traveling" then
+		Party.leave(p, "escape")
+	end
+end
 Lobby.Welcome = Welcome
 local Place = require(Core.Place)
 if Place.role() == "Lobby" then
@@ -89,7 +113,11 @@ if Place.role() == "Lobby" then
 	local function arrived(p: Player)
 		local data = Services.JoinData.get(p)
 		local hint = type(data) == "table" and (if data.TeleportData ~= nil then data.TeleportData else data) or nil
-		Welcome.arrive(p, hint)
+		if type(data) == "table" and type(data.LaunchData) == "string" and data.LaunchData ~= "" then
+			Welcome.launch(p, data.LaunchData) -- INVITE FRIENDS (5.2)
+		else
+			Welcome.arrive(p, hint)
+		end
 	end
 	Players.PlayerAdded:Connect(function(p)
 		task.spawn(arrived, p)

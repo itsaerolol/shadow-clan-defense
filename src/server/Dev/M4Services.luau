@@ -22,6 +22,9 @@ function api.store(op: string, a: any, b: any)
 	elseif op == "latency" then
 		S:setLatency(tonumber(a) or 0)
 		return `latency {a}`
+	elseif op == "keyLatency" then -- store keyLatency <userId> <s|off>: one player's loads and saves slow
+		S:setKeyLatency(require(ServerScriptService.Server.Core.Save).key(tonumber(a) :: number), if b == "off" then nil else tonumber(b))
+		return `key latency {a} {b}`
 	elseif op == "budget" then
 		S:setBudget(if a == "off" then nil else tonumber(a))
 		return `budget {a}`

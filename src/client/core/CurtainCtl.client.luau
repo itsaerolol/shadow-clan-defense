@@ -79,7 +79,7 @@ remotes:WaitForChild("Curtain").OnClientEvent:Connect(function(on: boolean, t: s
 end)
 
 Curtain.onEscape = function()
-	local esc = remotes:FindFirstChild("CurtainEscape")
+	local esc = remotes:WaitForChild("CurtainEscape", 5)
 	if esc then
 		(esc :: RemoteEvent):FireServer()
 	end

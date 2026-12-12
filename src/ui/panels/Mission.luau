@@ -28,9 +28,9 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local backdrop = Ui.new("Frame", { Name = "MissionBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Visible = false, Parent = Ui.screen("Backdrop", scene) })
 	local sheet = Ui.new("CanvasGroup", { Name = "Mission", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.PANEL, Visible = false, Parent = Ui.layer("Panels", scene) })
 	Ui.corner(sheet, 14)
-	local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Color3.fromRGB(70, 40, 120), Parent = sheet })
+	local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = Color3.fromRGB(70, 40, 120), Parent = sheet })
 	Ui.text(banner, { Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(18, 0), Text = "MISSION", Font = Ui.DISPLAY, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left })
-	local leaveBtn = Ui.button(sheet, "LEAVE", B.steel[1], B.steel[2], { Name = "Leave", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(120, 48), Position = UDim2.new(1, -10, 0, 2), TextSize = 22, ZIndex = 3 })
+	local leaveBtn = Ui.button(sheet, "LEAVE", B.steel[1], B.steel[2], { Name = "Leave", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(130, 56), Position = UDim2.new(1, -8, 0, 2), TextSize = 22, ZIndex = 3 })
 
 	local function column(title: string)
 		local c = Ui.new("Frame", { Name = title, BackgroundColor3 = T.PANEL_LO, Parent = sheet })
@@ -121,18 +121,18 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	Ui.corner(inviteSheet, 12)
 	Ui.stroke(inviteSheet, T.LINE, 2, true)
 	Ui.text(inviteSheet, { Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(16, 6), Text = "INVITE", Font = Ui.DISPLAY, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 11 })
-	local inviteClose = Ui.button(inviteSheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(50, 50), Position = UDim2.new(1, -6, 0, 4), TextSize = 20, ZIndex = 11 })
+	local inviteClose = Ui.button(inviteSheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(56, 56), Position = UDim2.new(1, -6, 0, 4), TextSize = 20, ZIndex = 11 })
 	inviteClose:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
 	local inviteList = Ui.new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 1, -130), BackgroundTransparency = 1, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 11, Parent = inviteSheet })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = inviteList })
-	local friendsBtn = Ui.button(inviteSheet, "INVITE FRIENDS", B.info[1], B.info[2], { Name = "InviteFriends", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(260, 52), Position = UDim2.new(0.5, 0, 1, -10), TextSize = 20, ZIndex = 11 })
+	local friendsBtn = Ui.button(inviteSheet, "INVITE FRIENDS", B.info[1], B.info[2], { Name = "InviteFriends", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(260, 56), Position = UDim2.new(0.5, 0, 1, -10), TextSize = 20, ZIndex = 11 })
 
-	local card = Ui.new("Frame", { Name = "InviteCard", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(420, 120), BackgroundColor3 = T.INK, Visible = false, ZIndex = 20, Parent = Ui.layer("Overlay", scene) })
+	local card = Ui.new("Frame", { Name = "InviteCard", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(420, 132), BackgroundColor3 = T.INK, Visible = false, ZIndex = 20, Parent = Ui.layer("Overlay", scene) })
 	Ui.corner(card, 12)
 	Ui.stroke(card, T.GOLD, 2, true)
 	local cardText = Ui.text(card, { Name = "Text", Size = UDim2.new(1, -80, 0, 56), Position = UDim2.fromOffset(16, 8), TextSize = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21 })
-	local joinBtn = Ui.button(card, "JOIN", B.go[1], B.go[2], { Name = "Join", AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(150, 48), Position = UDim2.new(0, 16, 1, -8), TextSize = 22, ZIndex = 21 })
-	local cardClose = Ui.button(card, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(50, 50), Position = UDim2.new(1, -6, 0, 6), TextSize = 20, ZIndex = 21 })
+	local joinBtn = Ui.button(card, "JOIN", B.go[1], B.go[2], { Name = "Join", AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(150, 56), Position = UDim2.new(0, 16, 1, -8), TextSize = 22, ZIndex = 21 })
+	local cardClose = Ui.button(card, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(56, 56), Position = UDim2.new(1, -6, 0, 6), TextSize = 20, ZIndex = 21 })
 	cardClose:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
 
 	-- ── Calls ───────────────────────────────────────────────────────────────
@@ -417,8 +417,8 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local tw = if c then 74 else 110
 		spoilKoban.Parent.Size, spoilKoban.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(84, 0)
 		spoilXp.Parent.Size, spoilXp.Parent.Position = UDim2.fromOffset(tw, 36), UDim2.fromOffset(84 + tw + 6, 0)
-		local fw, fh = if c then 52 else 84, if c then 120 else 200
-		local fg = if c then 8 else 10
+		local fw, fh = if c then 56 else 84, if c then 120 else 200 -- an empty flag is a button (M8)
+		local fg = if c then 6 else 10
 		flagRow.Size = UDim2.fromOffset(4 * fw + 3 * fg, fh)
 		for i, f in flags do
 			f.frame.Size, f.frame.Position = UDim2.fromOffset(fw, fh), UDim2.fromOffset((i - 1) * (fw + fg), 0)
@@ -428,12 +428,12 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			f.status.Size, f.status.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 26)
 		end
 		bonusText.Position, bonusText.Size = UDim2.fromOffset(10, 32 + fh + 6), UDim2.fromOffset(cw[3] - 20, 16)
-		privacyBtn.Size, privacyBtn.Position = UDim2.fromOffset(if c then 130 else 170, 44), UDim2.fromOffset(10, colH - 50)
+		privacyBtn.Size, privacyBtn.Position = UDim2.fromOffset(if c then 150 else 170, 56), UDim2.fromOffset(10, colH - 62)
 		local card = if c then 50 else 64
 		local by = top + colH + (if c then 30 else 44)
 		local left = if c then 8 else 12
 		squadRow.Position, squadRow.Size = UDim2.fromOffset(left, by), UDim2.fromOffset(5 * (card + 6), card)
-		local ch = if c then 44 else 48
+		local ch = 56 -- 44 px at the smallest compact scale, 0.8 (review M8)
 		changeBtn.Size, changeBtn.Position = UDim2.fromOffset(if c then 100 else 120, ch), UDim2.fromOffset(left + 5 * (card + 6) + 8, by + (card - ch) / 2)
 		startBtn.Size, startBtn.Position = UDim2.fromOffset(if c then 150 else 240, if c then 56 else 72), UDim2.new(1, if c then -10 else -16, 1, if c then -10 else -16)
 		reasonText.Size, reasonText.Position = UDim2.fromOffset(300, 18), UDim2.new(1, if c then -10 else -16, 1, if c then -70 else -94)
@@ -518,10 +518,10 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		for _, p in Players:GetPlayers() do
 			if p ~= player and p:GetAttribute("Scene") == "Lobby" and p:GetAttribute("PartyId") == nil then
 				n += 1
-				local row = Ui.new("Frame", { Name = p.Name, Size = UDim2.new(1, -6, 0, 52), BackgroundColor3 = T.INK, LayoutOrder = n, ZIndex = 11, Parent = inviteList })
+				local row = Ui.new("Frame", { Name = p.Name, Size = UDim2.new(1, -6, 0, 64), BackgroundColor3 = T.INK, LayoutOrder = n, ZIndex = 11, Parent = inviteList })
 				Ui.corner(row, 8)
 				Ui.text(row, { Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(12, 0), Text = p.DisplayName, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 })
-				local b = Ui.button(row, "INVITE", B.go[1], B.go[2], { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(120, 44), Position = UDim2.new(1, -4, 0.5, 0), TextSize = 18, ZIndex = 12 })
+				local b = Ui.button(row, "INVITE", B.go[1], B.go[2], { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(120, 56), Position = UDim2.new(1, -4, 0.5, 0), TextSize = 18, ZIndex = 12 })
 				b.Activated:Connect(function()
 					actions.invite(p.UserId)
 				end)

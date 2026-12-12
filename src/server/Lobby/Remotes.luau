@@ -113,6 +113,9 @@ h.PartyInvite = W("PartyInvite", { "number" }, function(e, uid)
 	if not party then
 		return false, code
 	end
+	if party.state ~= "Forming" then
+		return false, "BAD_STATE", `state {party.state}` -- review M9, L7
+	end
 	return Party.invite(party, e, target(uid))
 end)
 h.PartyAnswer = W("PartyAnswer", { "string64", "boolean" }, function(e, partyId, accept)
@@ -123,6 +126,9 @@ h.PartyKick = W("PartyKick", { "number" }, function(e, uid)
 	local party, code = leader(e)
 	if not party then
 		return false, code
+	end
+	if party.state ~= "Forming" then
+		return false, "BAD_STATE", `state {party.state}` -- review M9, L7
 	end
 	if uid == party.leader or not table.find(party.members, uid) then
 		return false, "BAD_TARGET", `user {uid}`

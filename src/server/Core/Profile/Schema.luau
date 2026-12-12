@@ -102,10 +102,13 @@ function Schema.validate(d: any): (boolean, string?)
 		end), "units.owned")
 		local slots = d.loadout and d.loadout.slots
 		need(type(slots) == "table" and #slots == 5, "loadout.slots")
+		local used = {}
 		for i = 1, 5 do
 			local uid = slots[i]
 			need(type(uid) == "string", `loadout slot {i}`)
 			need(uid == "" or u.owned[uid] ~= nil, `loadout slot {i} names a unit not owned`)
+			need(uid == "" or not used[uid], `loadout slot {i} repeats a unit`) -- L8
+			used[uid] = true
 		end
 		need(type(d.progress) == "table" and type(d.progress.maps) == "table" and type(d.progress.stats) == "table", "progress")
 		need(type(d.settings) == "table" and type(d.flags) == "table", "settings/flags")

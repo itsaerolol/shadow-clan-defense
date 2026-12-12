@@ -75,6 +75,6 @@ function Template.new(): any
 end
 
 -- Caps written next to lists that could grow forever (rule 11).
-Template.CAPS = { ledgerMatches = 20, presets = 5, receipts = 100, inbox = 50, dailyList = 10 }
+Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10 }
 
 return Template

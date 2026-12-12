@@ -40,7 +40,15 @@ local function refuse(entry: Instance, why: string, forged: boolean)
 	else
 		print(`[arrival] sent back user={Travel.userIdOf(entry)} {why}`)
 	end
-	task.defer(Travel.toLobby, { entry }, { v = 1, kind = "refused" })
+	-- Review M5: out of the roster at once (no vote, no seat, no pay) and kept out until it leaves.
+	entry:SetAttribute("Refused", true)
+	Roster.remove(entry)
+	task.defer(function()
+		local n = Travel.toLobby({ entry }, { v = 1, kind = "refused" })
+		if n == 0 and entry:IsA("Player") and entry.Parent and entry:GetAttribute("Scene") == "Match" then
+			(entry :: Player):Kick(Strings["travel.refused"] or "That match is closed")
+		end
+	end)
 	return false
 end
 
@@ -165,6 +173,8 @@ local function gather(t: any)
 	gatherToken += 1
 	local token = gatherToken
 	Arrival.gathering = true
+	Waves.gathering = true
+	workspace:SetAttribute("Gathering", true) -- the vote card greys READY (review M1)
 	Waves.hold = true
 	task.spawn(function()
 		local ends = Services.Clock.now() + C.gatherSeconds
@@ -195,8 +205,12 @@ local function gather(t: any)
 		if not settled then
 			settleDifficulty(t)
 		end
-		workspace:SetAttribute("TeamSize", math.clamp(Roster.count(), 1, 4))
+		if Waves.state() == "Vote" then -- never rewrite the team size of a running wave (M2 rule)
+			workspace:SetAttribute("TeamSize", math.clamp(Roster.count(), 1, 4))
+		end
 		Waves.hold = false
+		Waves.gathering = false
+		workspace:SetAttribute("Gathering", false)
 		Arrival.gathering = false
 	end)
 end
@@ -213,6 +227,7 @@ end
 -- Every arriving player or travelling bot. false: refused and on the way back to the lobby.
 function Arrival.check(entry: Instance, data: any): boolean
 	local uid = Travel.userIdOf(entry)
+	entry:SetAttribute("Refused", nil)
 	if Arrival.ticket and not Arrival.occupied() then
 		Arrival.ticket = nil -- the last match emptied: this is a new server (9.5 "it closes on its own")
 	end
@@ -344,6 +359,27 @@ end
 
 function Arrival.start()
 	Travel.hooks.arriveMatch = Arrival.check
+	-- Escape in the match (review M6): back to the lobby.
+	local escapeBase = Travel.hooks.escape
+	Travel.hooks.escape = function(p: Player)
+		if p:GetAttribute("Scene") ~= "Match" then
+			return escapeBase(p)
+		end
+		Travel.curtain({ p }, false)
+		Arrival.toLobby({ p })
+	end
+	-- Review M5: rewards only for the ticket's members (any entry while no ticket is open).
+	local Progression = require(script.Parent.Progression)
+	Progression.mayGrant = function(e: Instance): boolean
+		local t = Arrival.ticket
+		if e:GetAttribute("Refused") then
+			return false
+		end
+		if not e:IsA("Player") then
+			return true -- Studio bots: the M2 test bots never hold a ticket seat
+		end
+		return t == nil or table.find(t.members, Travel.userIdOf(e)) ~= nil
+	end
 	Travel.hooks.matchFree = function()
 		return not Arrival.occupied()
 	end
@@ -353,9 +389,24 @@ function Arrival.start()
 		Arrival.scheduleReturn()
 	end
 	-- RETURN on results (or the close seal): that player, alone, at once.
+	-- L5: one return at a time per player; a second tap while the first is in flight is refused.
+	local returning: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	Arrival.returning = returning
 	local handler = Guard.wrap("ReturnToLobby", { args = {}, states = { Won = true, Lost = true } }, function(p: Instance)
-		task.spawn(Arrival.toLobby, { p })
+		if returning[p] then
+			return false, "BAD_STATE", "already returning"
+		end
+		returning[p] = true
+		task.spawn(function()
+			local n = Arrival.toLobby({ p })
+			if n == 0 then
+				returning[p] = nil -- failed: RETURN works again
+			end
+		end)
 		return true
+	end)
+	Scene.changed:Connect(function(e)
+		returning[e] = nil
 	end)
 	Arrival.handlers = { ReturnToLobby = handler } -- checks call it as the remote would
 	Remotes.func("ReturnToLobby").OnServerInvoke = function(p, ...)
