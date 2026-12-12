@@ -1,6 +1,6 @@
 -- Oni that walk the lane. The server moves them along the path by distance `d` (no physics).
 -- Each oni model in workspace.Match.Oni carries attributes the client reads for bars and marks:
--- Type, Element, Hp, MaxHp, Slowed, Burning, Boss.
+-- Type, Element, Hp, MaxHp, Slowed, Burning, Stunned, Soaked, Boss.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local RunService = game:GetService("RunService")
@@ -133,6 +133,10 @@ function Enemies.spawn(spec)
 		slowUntil = 0,
 		burn = nil, -- { base, untilT, nextT, by, element, matchup }: one burn per oni (m5-spec 3.3)
 		fixedPos = nil, -- Studio dummies: a flat spot off the lane
+		stunUntil = 0, -- does not move or hit a gate until then (m5-spec 3.3)
+		immuneUntil = 0, -- cannot be stunned again until then
+		mark = 0, -- soak: takes x (1 + mark) from every hit and burn tick
+		markUntil = 0,
 		stopped = nil, -- gate id while stopped
 		gateTimer = 0,
 		alive = true,
@@ -161,6 +165,8 @@ function Enemies.spawn(spec)
 	model:SetAttribute("Boss", e.boss)
 	model:SetAttribute("Slowed", false)
 	model:SetAttribute("Burning", false)
+	model:SetAttribute("Stunned", false)
+	model:SetAttribute("Soaked", false)
 	e.model = model
 	attr(e)
 	local pos, dir = sample(0)
@@ -248,9 +254,52 @@ function Enemies.burning(e): boolean
 	return e.burn ~= nil and e.burn.untilT > Enemies.time
 end
 
--- Damage taken is multiplied by this (soak, S3).
-function Enemies.takeFactor(_e): number
-	return 1
+-- Soak (m5-spec 3.3): every hit and burn tick, from any player, is x (1 + mark). One soak per
+-- oni; a stronger one replaces it, and the time resets.
+function Enemies.applySoak(e, mark: number, seconds: number): boolean
+	if not e.alive then
+		return false
+	end
+	local active = e.markUntil > Enemies.time
+	if active and mark < e.mark then
+		return false
+	end
+	e.mark = mark
+	e.markUntil = Enemies.time + seconds
+	e.model:SetAttribute("Soaked", true)
+	return true
+end
+
+function Enemies.soaked(e): boolean
+	return e.markUntil > Enemies.time
+end
+
+function Enemies.takeFactor(e): number
+	return if e.markUntil > Enemies.time then 1 + e.mark else 1
+end
+
+-- Stun (m5-spec 3.3): the oni does not move and does not hit a gate. When it ends the oni cannot
+-- be stunned for STUN_IMMUNE seconds. Bosses get a quarter of the time. Returns true if it took.
+function Enemies.applyStun(e, seconds: number): boolean
+	if not e.alive or not Enemies.stunnable(e) then
+		return false
+	end
+	if e.boss then
+		seconds *= Config.BOSS.stunFactor
+	end
+	e.stunUntil = Enemies.time + seconds
+	e.immuneUntil = e.stunUntil + Config.STUN_IMMUNE
+	e.model:SetAttribute("Stunned", true)
+	return true
+end
+
+function Enemies.stunned(e): boolean
+	return e.stunUntil > Enemies.time
+end
+
+-- Not stunned and not immune.
+function Enemies.stunnable(e): boolean
+	return e.stunUntil <= Enemies.time and e.immuneUntil <= Enemies.time
 end
 
 local function tickBurn(e)
@@ -319,6 +368,15 @@ function Enemies.update(dt: number)
 			if not e.alive then
 				continue
 			end
+		end
+		if e.mark > 0 and e.markUntil <= Enemies.time then
+			e.mark = 0
+			e.model:SetAttribute("Soaked", false)
+		end
+		if e.stunUntil > Enemies.time then
+			continue -- stunned: no step, no gate hit (its gate timer waits too)
+		elseif e.model:GetAttribute("Stunned") then
+			e.model:SetAttribute("Stunned", false)
 		end
 		if e.stopped then
 			-- Stopped at a gate: hit it on its own timer. The gate module clears `stopped` when it breaks.

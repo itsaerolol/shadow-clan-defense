@@ -161,6 +161,8 @@ function Towers.record(model: Model, unit, ownerId: number, pos: Vector3, slot: 
 		uid = slot and slot.uid, -- the saved unit this came from (XP goes to it)
 		ownerLevel = if slot then slot.level else 1, -- saved Level: damage x Progress.levelFactor
 		hits = 0, kills = 0, burnDamage = 0, jumps = 0, stuns = 0, soaks = 0,
+		rally = 1, -- x (1 + the strongest rally aura within reach), worked out on place, upgrade, sell
+		ownerStars = if slot then slot.stars or 0 else 0, -- saved stars (M5): damage x Progress.power
 	}
 end
 
@@ -183,7 +185,26 @@ function Towers.devPlace(ownerId: number, unitId: string, pos: Vector3, tier: nu
 	t.level = math.clamp(tier or 1, 1, #unit.levels)
 	table.insert(Towers.list, t)
 	sync(t)
+	Towers.recomputeRally()
 	return t
+end
+
+-- Rally (m5-spec 3.3): every other unit within a rally unit's aura radius, any owner, deals
+-- x (1 + aura). Only the strongest counts. Worked out when a unit is placed, upgraded or sold.
+function Towers.recomputeRally()
+	for _, t in Towers.list do
+		local best = 0
+		for _, u in Towers.list do
+			local s = u.unit.levels[u.level]
+			if u ~= t and s.aura and (Vector3.new(u.pos.X, 0, u.pos.Z) - Vector3.new(t.pos.X, 0, t.pos.Z)).Magnitude <= s.auraRadius then
+				best = math.max(best, s.aura)
+			end
+		end
+		t.rally = 1 + best
+		if t.model.Parent then
+			t.model:SetAttribute("Rallied", best > 0)
+		end
+	end
 end
 
 -- Request handlers. Each returns ok, code?, detail?, text? (see Guard).
@@ -233,6 +254,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	local t = Towers.record(model, unit, Roster.userId(p), pos, slot)
 	table.insert(Towers.list, t)
 	sync(t)
+	Towers.recomputeRally()
 	p:SetAttribute("UnitCount", owned(p))
 	Towers.onPlaced(pos)
 	return true
@@ -268,6 +290,7 @@ function Towers.upgrade(p: Instance, id: number)
 	t.level += 1
 	t.spent += nextLevel.cost
 	sync(t)
+	Towers.recomputeRally()
 	return true
 end
 
@@ -291,6 +314,7 @@ function Towers.sell(p: Instance, id: number)
 		model:Destroy()
 	end)
 	table.remove(Towers.list, table.find(Towers.list, t))
+	Towers.recomputeRally()
 	Towers.onSold(t)
 	p:SetAttribute("UnitCount", owned(p))
 	return true
@@ -322,6 +346,12 @@ local PREFER = {
 	unburned = function(e)
 		return not Enemies.burning(e)
 	end,
+	unstunned = function(e)
+		return Enemies.stunnable(e)
+	end,
+	unsoaked = function(e)
+		return not Enemies.soaked(e)
+	end,
 }
 Towers.PREFER = PREFER
 
@@ -347,9 +377,9 @@ end
 local pending = {} -- hits in flight: { at, t, target, stats, aim }
 local clock = 0
 
--- The unit's power factor (m5-spec 3.3, 5): saved Level now, stars from S5.
+-- The unit's power factor (m5-spec 3.3, 5): saved Level and stars, fixed at placement.
 function Towers.power(t): number
-	return Progress.levelFactor(t.ownerLevel)
+	return Progress.power(t.ownerLevel, t.ownerStars)
 end
 
 -- One hit on one oni, then the unit's traits on it (m5-spec 3.3):
@@ -358,7 +388,7 @@ end
 local function applyHit(t, e, stats, step: number?): number
 	local wheel = Elements.matchup(t.unit.element, e.element)
 	local power = Towers.power(t)
-	local amount = Elements.damage(stats.damage * power * (step or 1) * Enemies.takeFactor(e), t.unit.element, e.element)
+	local amount = Elements.damage(stats.damage * power * (t.rally or 1) * Enemies.takeFactor(e) * (step or 1), t.unit.element, e.element)
 	if Debug.god then
 		amount *= 100
 	end
@@ -376,6 +406,12 @@ local function applyHit(t, e, stats, step: number?): number
 	if stats.burn then
 		local base = if Debug.noDamage then 0 else stats.burn * Config.BURN_TICK * power * Elements.multiplier(t.unit.element, e.element)
 		Enemies.applyBurn(e, base, stats.burnTime, t, t.unit.element, wheel)
+	end
+	if stats.stun and Enemies.applyStun(e, stats.stun) then
+		t.stuns += 1
+	end
+	if stats.mark and Enemies.applySoak(e, stats.mark, stats.markTime) then
+		t.soaks += 1
 	end
 	return dealt
 end

@@ -35,6 +35,12 @@ function Progress.levelFactor(level: number?): number
 	return 1 + 0.02 * ((level or 1) - 1)
 end
 
+-- M5 (m5-spec 5): +4% a star, added to the Level bonus. Level 25 with 5 stars is x1.68.
+Progress.STAR_BONUS = 0.04
+function Progress.power(level: number?, stars: number?): number
+	return 1 + 0.02 * ((level or 1) - 1) + Progress.STAR_BONUS * (stars or 0)
+end
+
 -- Adds `gain` XP to a level and XP into it. Returns level, xp, levels gained. At `cap` XP stops.
 function Progress.roll(level: number, xp: number, gain: number, need: (number) -> number, cap: number?): (number, number, number)
 	local ups = 0
