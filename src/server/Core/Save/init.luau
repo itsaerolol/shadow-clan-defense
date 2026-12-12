@@ -294,18 +294,29 @@ function Save:_work(profile)
 	profile.working = false
 end
 
--- One write. Returns "ok", "lost", or "error" with the message.
+-- One write. Returns "ok", "lost", "invalid" with the reason, or "error" with the message.
+-- M3: the copy is validated as `load` would read it. Data that would not load is never stored: a
+-- save is refused, a release gives the lock back over the last good data already in the store.
 function Save:_write(profile, release: boolean): (string, string?)
 	local lost = false
+	local invalid: string? = nil
 	local now = self.clock.now()
 	local ok, err = pcall(function()
 		self.store:UpdateAsync(profile.key, function(old)
-			lost = false
+			lost, invalid = false, nil
 			if type(old) ~= "table" or type(old.lock) ~= "table" or old.lock.id ~= profile.lockId then
 				lost = true
 				return nil
 			end
 			local data = Schema.copy(profile.data) -- the copy is taken at the moment of the write
+			local good, why = Schema.validate(data)
+			if not good then
+				invalid = why or "invalid"
+				if release then
+					return { v = old.v, data = old.data, lock = nil, n = (old.n or 0) + 1, t = now }
+				end
+				return nil
+			end
 			data.meta.playSeconds = (data.meta.playSeconds or 0) + math.max(0, math.floor(now - profile.playStamp))
 			data.meta.lastSeen = now
 			return {
@@ -319,6 +330,9 @@ function Save:_write(profile, release: boolean): (string, string?)
 	end)
 	if ok and lost then
 		return "lost"
+	end
+	if ok and invalid then
+		return "invalid", invalid
 	end
 	if ok then
 		profile.data.meta.playSeconds = (profile.data.meta.playSeconds or 0) + math.max(0, math.floor(now - profile.playStamp))
@@ -355,6 +369,22 @@ function Save:_run(profile, job): string
 		if r == "lost" then
 			self:_lost(profile)
 			return "lost"
+		elseif r == "invalid" then
+			-- Not a store fault: retrying writes the same bad data. Keep what is stored.
+			profile.lastError = `invalid: {err}`
+			if profile.lastInvalid ~= err then
+				profile.lastInvalid = err
+				warn(`[save] {profile.key} {job.kind} refused: the profile would not load ({err}). The store keeps the last good save.`)
+			end
+			self:_setState(profile, "failing")
+			if release then
+				profile.released = true
+				if self.profiles[profile.userId] == profile then
+					self.profiles[profile.userId] = nil
+				end
+				return "ok"
+			end
+			return "invalid"
 		elseif r == "ok" then
 			profile.failedPeriods = 0
 			self:_setState(profile, "ok")

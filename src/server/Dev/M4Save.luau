@@ -10,6 +10,7 @@ local Core = ServerScriptService.Server.Core
 local Services = require(Core.Services)
 local Save = require(Core.Save)
 local Template = require(Core.Profile.Template)
+local Schema = require(Core.Profile.Schema)
 
 local line = Checks.line
 local H = Checks.helpers
@@ -305,6 +306,24 @@ function checks.save()
 		end
 	end
 	table.insert(out, line(pending == 0 and unlocked == 3 and took < 25, "save/P16 shutdown", `{unlocked} of 3 unlocked in {string.format("%.1f", took)} s`))
+
+	-- M3 (review R4): data that would not load is never stored. A save is refused with SaveState
+	-- failing; the release gives the lock back over the last good data.
+	local uidV = fakeId()
+	local pV = main:load(uidV, nil)
+	pV.data.wallet.koban = 321
+	main:saveNow(pV)
+	local goodEnv = HttpService:JSONEncode(Store:dump(Save.key(uidV)))
+	pV.data.wallet.koban = 12.5
+	pV.data.loadout.slots[5] = "u999"
+	local rV = main:saveNow(pV)
+	local afterEnv = HttpService:JSONEncode(Store:dump(Save.key(uidV)))
+	local stateV = pV.saveState
+	local relV = main:release(pV)
+	local envV = Store:dump(Save.key(uidV))
+	local reload = Schema.load(envV.data, envV.v)
+	table.insert(out, line(rV == "invalid" and afterEnv == goodEnv and stateV == "failing" and relV == "ok" and envV.lock == nil and envV.data.wallet.koban == 321 and reload ~= nil,
+		"save/M3 write validation", `save {rV}, store unchanged {afterEnv == goodEnv}, SaveState {stateV}, release {relV}, stored koban {envV.data.wallet.koban}, loads {reload ~= nil}`))
 
 	-- R1 (review H1) shutdown order, case 1: PlayerRemoving queued all three releases first (latency
 	-- 1 s); closeAll must still wait for those writes before it returns.
