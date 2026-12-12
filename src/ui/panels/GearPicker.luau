@@ -18,7 +18,8 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 
 	local shade = Ui.new("TextButton", { Name = "PickerShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10, Parent = parent })
 	Ui.corner(shade, 14)
-	local box = Ui.new("Frame", { Name = "Picker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = shade })
+	-- A button so a tap on its blank space does not reach the shade, which closes.
+	local box = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Name = "Picker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = shade })
 	Ui.corner(box, 12)
 	Ui.stroke(box, T.LINE, 2, true)
 	local title = Ui.text(box, { Name = "Title", Text = "WHO WEARS IT?", Font = Ui.DISPLAY, TextSize = 20, Size = UDim2.new(1, -90, 0, 40), Position = UDim2.fromOffset(14, 8), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 })

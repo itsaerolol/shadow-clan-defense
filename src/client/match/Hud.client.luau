@@ -638,6 +638,20 @@ local function fillMission(state: string)
 	waveText.Text = `Waves {attr("Wave", 0)} / {attr("WaveMax", 12)}`
 end
 
+local function fillMaterials(mats: any?, token: number)
+	matRow:ClearAllChildren()
+	local i = 0
+	for _, m in Forge.MATERIALS do
+		local n = mats and mats[m.id]
+		if n and n > 0 then
+			local t = Items.material(Ui, matRow, m.id, 52, "+0", { Position = UDim2.fromOffset(i * (52 + (if Ui.compact() then 6 else 3)), 0) })
+			countUp(t:FindFirstChild("Count") :: TextLabel, n, 0.8, token)
+			i += 1
+		end
+	end
+	matRow.Visible = i > 0
+end
+
 -- Spoils and the ninja list from a MatchResult (or empty when there is none).
 local function fillSpoils(r: any?, token: number)
 	for _, c in unitList:GetChildren() do
@@ -697,20 +711,6 @@ local function fillSpoils(r: any?, token: number)
 	end
 	fillMaterials(r and r.mats, token)
 	filledFor = r and r.matchId
-end
-
-local function fillMaterials(mats: any?, token: number)
-	matRow:ClearAllChildren()
-	local i = 0
-	for _, m in Forge.MATERIALS do
-		local n = mats and mats[m.id]
-		if n and n > 0 then
-			local t = Items.material(Ui, matRow, m.id, 52, "+0", { Position = UDim2.fromOffset(i * (52 + (if Ui.compact() then 6 else 3)), 0) })
-			countUp(t:FindFirstChild("Count") :: TextLabel, n, 0.8, token)
-			i += 1
-		end
-	end
-	matRow.Visible = i > 0
 end
 
 local function currentResult(): any?

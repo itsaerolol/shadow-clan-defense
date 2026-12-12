@@ -70,7 +70,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local matBtn = Ui.button(sheet, "MATERIALS", B.steel[1], B.steel[2], { Name = "MaterialsButton", TextSize = 17 })
 	local matShade = Ui.new("TextButton", { Name = "MaterialShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10, Parent = sheet })
 	Ui.corner(matShade, 14)
-	local matSheet = Ui.new("Frame", { Name = "MaterialSheet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(440, 250), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = matShade })
+	local matSheet = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Name = "MaterialSheet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(440, 250), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = matShade })
 	Ui.corner(matSheet, 12)
 	Ui.stroke(matSheet, T.LINE, 2, true)
 	local stripCounts: { [string]: TextLabel } = {}

@@ -786,6 +786,12 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local forge = Ui.panels and Ui.panels.forge
 		local uid = st.selected and instOf(st.selected)
 		if forge and uid then
+			-- Hidden, not closed: a Frame does not stop taps reaching the buttons under it.
+			sheet.Visible, backdrop.Visible = false, false
+			forge.onClose = function()
+				render()
+				sheet.Visible, backdrop.Visible = true, true
+			end
 			forge.open({ tab = "TEMPER", slot = slot, unit = uid })
 		end
 	end
