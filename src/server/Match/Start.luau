@@ -50,20 +50,47 @@ for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit" } do
 	func(name)
 end
 
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local map = Map.build()
-Enemies.setPath(map.path)
 local oniFolder = Instance.new("Folder")
 oniFolder.Name = "Oni"
 oniFolder.Parent = map.folder
 Enemies.setup(oniFolder)
-workspace:SetAttribute("GroundY", map.ground)
 -- Template builds call a web service. A failure must not stop the remotes below from existing.
 local towersOk, towersErr = pcall(Towers.setup, map.towers, map.ground)
 if not towersOk then
 	warn(`[main] Towers.setup failed, units may be missing: {towersErr}`)
 end
-Gates.setup(map.gateViews)
-Economy.setPads(Gates.pads())
+
+-- The map in play reaches every module through here (m6-spec 14 S2): path, gates, pads, wave
+-- table, spawn point. A change of map happens only between matches (Arrival.open, Dev scene).
+local spawnHome: CFrame? = nil
+local function applyMap(m)
+	map = m
+	Enemies.setPath(m.path)
+	workspace:SetAttribute("GroundY", m.ground)
+	Gates.setup(m.gateViews, m.data)
+	Economy.setPads(Gates.pads())
+	Waves.setMap(m.data, Maps.waves(m.data.id))
+	for _, s in workspace:GetChildren() do
+		if s:IsA("SpawnLocation") then
+			spawnHome = spawnHome or s.CFrame
+			local sp = m.data.spawn
+			s.CFrame = if sp then CFrame.new(sp.X, (spawnHome :: CFrame).Y, sp.Z) else spawnHome :: CFrame
+		end
+	end
+end
+applyMap(map)
+-- Builds another map in place of this one. false: it is already the map in play.
+local function loadMap(id: string): boolean
+	if Map.id == id or not Maps.get(id) then
+		return false
+	end
+	Enemies.clear()
+	Towers.clear()
+	applyMap(Map.build(id))
+	return true
+end
 
 Waves.timeScale = Debug.timeScale
 
@@ -417,7 +444,13 @@ local Arrival = require(Match.Arrival) -- M4: tickets, RETURN, auto return (m4-s
 Arrival.start()
 Debug.hooks.arrival = Arrival
 
-Dev.attach({ map = map, handlers = handlers, waves = Waves })
+Arrival.loadMap = loadMap
+Dev.attach({ map = map, handlers = handlers, waves = Waves, loadMap = function(id: string)
+	local changed = loadMap(id)
+	return changed
+end, mapNow = function()
+	return map
+end })
 Waves.reset()
 workspace:SetAttribute("MatchReady", true) -- the map is built (the curtain waits for this, T3)
 

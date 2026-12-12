@@ -10,6 +10,12 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Maps = require(ReplicatedStorage.Shared.Maps)
+-- The map in play (m6-spec 10.2): the ghost runs the same check as the server, on the same map.
+local function mapInPlay(): any
+	local id = workspace:GetAttribute("MapId")
+	return if Maps.row(id) then Maps.data(id) else Maps.data(Maps.first)
+end
 local Units = require(ReplicatedStorage.Shared.Units)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
@@ -448,7 +454,7 @@ local function setGhost(pos: Vector3)
 		return
 	end
 	placing.pos = pos
-	local ok, code = Placement.check(pos, otherPositions())
+	local ok, code = Placement.check(mapInPlay(), pos, otherPositions())
 	placing.valid = ok
 	placing.code = code
 	local color = if placing.valid then GHOST_OK else GHOST_BAD
@@ -482,7 +488,7 @@ local function confirm()
 		return
 	end
 	if not placing.valid then
-		local _, _, reason = Placement.check(placing.pos, otherPositions())
+		local _, _, reason = Placement.check(mapInPlay(), placing.pos, otherPositions())
 		Ui.toast(reason or "Can't place here")
 		return
 	end

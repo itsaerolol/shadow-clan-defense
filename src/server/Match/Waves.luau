@@ -5,9 +5,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local WaveData = require(ReplicatedStorage.Shared.Waves)
+local WaveData = require(ReplicatedStorage.Shared.Waves) -- the map in play's table (Waves.setMap)
 local Oni = require(ReplicatedStorage.Shared.Oni)
-local MapData = require(ReplicatedStorage.Shared.MapData)
+local MapData = require(ReplicatedStorage.Shared.MapData) -- the map in play (Waves.setMap)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -243,6 +243,14 @@ function Waves.advance()
 			Waves.startWave(wave + 1)
 		end
 	end
+end
+
+-- The map in play and its wave table (m6-spec 3). The next reset uses them.
+function Waves.setMap(data: any, waves: any)
+	MapData, WaveData = data, waves
+end
+function Waves.rows(): any
+	return WaveData
 end
 
 -- A new match, in the start vote.

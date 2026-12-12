@@ -216,8 +216,12 @@ local function gather(t: any)
 end
 
 -- A fresh match from the first valid ticket (the reserved server, 9.4).
+Arrival.loadMap = function(_id: string): boolean -- set by Match/Start: builds the ticket's map
+	return false
+end
 local function open(t: any)
 	Arrival.ticket = t
+	Arrival.loadMap(t.map)
 	workspace:SetAttribute("MapId", t.map)
 	workspace:SetAttribute("Difficulty", t.diff)
 	Waves.reset() -- Progression gives it a new MatchId

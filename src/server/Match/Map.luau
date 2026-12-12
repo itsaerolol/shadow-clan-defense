@@ -1,11 +1,17 @@
--- Builds map 1 from MapData: lane, oni portal, two gates with their pads, and the Clan Shrine.
+-- Builds the map in play from its data (m6-spec 3, 14 S2): lanes, oni portals, gates with their
+-- pads, and the Clan Shrine. Map 1 gets its M3 art; a map without art yet is built as a graybox
+-- (plain blocks: ground, water or lava, lanes, portals, shrine). `Map.data` is the map in play.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local MapData = require(ReplicatedStorage.Shared.MapData)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local MapArt = require(script.Parent.MapArt)
 
 local Map = {}
+Map.id = nil :: string?
+Map.data = nil :: any
+-- Maps with M3-style art (S7, S8 add theirs). The rest are grayboxed.
+Map.ART = { crow_pine_pass = true }
 
 local function block(parent, name, size, cf, color, material)
 	local p = Instance.new("Part")
@@ -61,7 +67,7 @@ local function buildGate(folder: Instance, data, path, y: number)
 	end
 	-- The gate faces the oni (back towards the portal), so its front is at -look.LookVector.
 	local look = CFrame.lookAt(pos, pos - dir)
-	local art = MapArt.gate(model, look, data.id == "inner")
+	local art = MapArt.gate(model, look, data.id == "inner" or data.startHp >= 420)
 	local fPos = Vector3.new(data.fortifyPad.X, y, data.fortifyPad.Z)
 	local rPos = Vector3.new(data.rebuildPad.X, y, data.rebuildPad.Z)
 	local fTile, fFill = MapArt.pad(model, "FortifyPad", fPos, Color3.fromRGB(206, 52, 40))
@@ -98,38 +104,124 @@ local function buildGate(folder: Instance, data, path, y: number)
 	return view
 end
 
--- Returns { folder, towers, path = {Vector3}, shrine = Part, gateViews = { view }, ground = number }
-function Map.build()
-	local old = workspace:FindFirstChild("Match")
-	if old then
-		old:Destroy()
+-- Graybox for a map with no art yet: every piece is a plain block, so gameplay can be played and
+-- measured before S7 and S8. Returns the shrine Part.
+local function shape(parent, name, sh, y: number, top: number, color: Color3, material: Enum.Material?)
+	if sh.kind == "rect" then
+		local sx, sz = sh.maxX - sh.minX, sh.maxZ - sh.minZ
+		return block(parent, name, Vector3.new(sx, 1, sz), CFrame.new((sh.minX + sh.maxX) / 2, y + top - 0.5, (sh.minZ + sh.maxZ) / 2), color, material)
 	end
-	local folder = Instance.new("Folder")
-	folder.Name = "Match"
-	folder.Parent = workspace
-	local towers = Instance.new("Folder")
-	towers.Name = "Towers"
-	towers.Parent = folder
+	local p = block(parent, name, Vector3.new(1, sh.r * 2, sh.r * 2), CFrame.new(sh.x, y + top - 0.5, sh.z) * CFrame.Angles(0, 0, math.rad(90)), color, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+local function graybox(folder: Instance, data: any, lanes, y: number): BasePart
+	local art = Instance.new("Folder")
+	art.Name = "Art"
+	art.Parent = folder
+	local b = data.bounds or Config.PLACE.bounds
+	local margin = 12
+	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
+	local size = Vector3.new(b.maxX - b.minX + margin * 2, 1, b.maxZ - b.minZ + margin * 2)
+	local land = Color3.fromRGB(86, 150, 78)
+	if data.ground and data.ground.allow then
+		-- Water over the whole field; the allowed ground stands on it.
+		local water = block(art, "Water", size, CFrame.new(cx, y - 0.9, cz), Color3.fromRGB(70, 170, 190), Enum.Material.Glass)
+		water.Transparency = 0.2
+		for i, sh in data.ground.allow do
+			shape(art, "Ground" .. i, sh, y, 0, land, Enum.Material.Grass)
+		end
+	else
+		local ground = block(art, "Ground", size, CFrame.new(cx, y - 0.5, cz), Color3.fromRGB(196, 176, 150), Enum.Material.Sand)
+		ground.Name = "Ground"
+	end
+	for i, d in (data.ground and data.ground.deny) or {} do
+		local lava = shape(art, "Lava" .. i, d.shape, y, 0.05, Color3.fromRGB(255, 130, 40), Enum.Material.Neon)
+		lava.CanCollide = false
+	end
+	-- Lanes: one strip per segment, the walkway over water and the path over land.
+	for _, l in lanes do
+		local pts = l.points
+		for i = 2, #pts do
+			local a, c = pts[i - 1], pts[i]
+			local mid = Vector3.new((a.X + c.X) / 2, y + 0.06, (a.Z + c.Z) / 2)
+			local len = Vector3.new(c.X - a.X, 0, c.Z - a.Z).Magnitude + data.laneWidth
+			block(art, "Lane", Vector3.new(data.laneWidth, 0.12, len), CFrame.lookAt(mid, Vector3.new(c.X, mid.Y, c.Z)), Color3.fromRGB(170, 128, 86), Enum.Material.WoodPlanks)
+		end
+		local p0 = pts[1]
+		local portal = block(art, "Portal", Vector3.new(8, 8, 1), CFrame.new(p0.X, y + 4, p0.Z - 2), Color3.fromRGB(80, 30, 90), Enum.Material.Neon)
+		portal:SetAttribute("Portal", true)
+		portal:SetAttribute("Lane", l.id)
+	end
+	local base = data.base.pos
+	local hut = block(folder, "Shrine", Vector3.new(10, 6, 8), CFrame.new(base.X, y + 3, base.Z + 6), Color3.fromRGB(200, 60, 50), Enum.Material.WoodPlanks)
+	return hut
+end
+
+-- Returns { folder, towers, oni, path = {Vector3} (first lane), lanes = { { id, points } }, shrine,
+-- gateViews = { view }, ground, data }. Towers and Oni folders survive a map change.
+function Map.build(id: string?)
+	id = id or Maps.first
+	local data = Maps.data(id :: string)
+	local folder = workspace:FindFirstChild("Match")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Match"
+		folder.Parent = workspace
+	end
+	-- Everything but the unit and oni folders goes; the new map is built in its place.
+	for _, c in (folder :: Instance):GetChildren() do
+		if c.Name ~= "Towers" and c.Name ~= "Oni" then
+			c:Destroy()
+		end
+	end
+	local towers = folder:FindFirstChild("Towers")
+	if not towers then
+		towers = Instance.new("Folder")
+		towers.Name = "Towers"
+		towers.Parent = folder
+	end
 
 	local y = groundY()
-	local path = {}
-	for i, p in MapData.lane do
-		path[i] = Vector3.new(p.X, y, p.Z)
+	local lanes = {}
+	for _, l in Maps.lanes(data) do
+		local pts = {}
+		for i, p in l.points do
+			pts[i] = Vector3.new(p.X, y, p.Z)
+		end
+		table.insert(lanes, { id = l.id, points = pts })
 	end
+	local path = lanes[1].points
 
-	-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
-	MapArt.applyLighting("map1")
-	local shrine = MapArt.build(folder, path, y)
+	local shrine
+	if Map.ART[id :: string] then
+		-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
+		MapArt.applyLighting("map1")
+		shrine = MapArt.build(folder, path, y)
+	else
+		MapArt.applyLighting("map1")
+		shrine = graybox(folder, data, lanes, y)
+	end
 
 	local gateFolder = Instance.new("Folder")
 	gateFolder.Name = "Gates"
 	gateFolder.Parent = folder
 	local gateViews = {}
-	for _, data in MapData.gates do
-		table.insert(gateViews, buildGate(gateFolder, data, path, y))
+	for _, g in data.gates do
+		-- A lane gate sits on its own lane; a shared gate on the first lane past the join.
+		local lanePts = path
+		for _, l in lanes do
+			if l.id == g.lane then
+				lanePts = l.points
+			end
+		end
+		table.insert(gateViews, buildGate(gateFolder, g, lanePts, y))
 	end
 
-	return { folder = folder, towers = towers, path = path, shrine = shrine, gateViews = gateViews, ground = y }
+	Map.id, Map.data = id, data
+	workspace:SetAttribute("MapId", id)
+	return { folder = folder, towers = towers, path = path, lanes = lanes, shrine = shrine, gateViews = gateViews, ground = y, data = data }
 end
 
 return Map

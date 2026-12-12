@@ -1195,7 +1195,7 @@ function checks.gates()
 		end
 		return true
 	end, realTime(15))
-	local model = ctx.map.gateViews[1].model
+	local model = (if ctx.mapNow then ctx.mapNow() else ctx.map).gateViews[1].model
 	table.insert(out, line(g.broken and moved and model.FortifyPad.Transparency == 1 and model.RebuildPad.Transparency == 0, "gates/A11 break",
 		`broken {g.broken}, pile at the Inner Gate {moved}, fortify pad hidden {model.FortifyPad.Transparency == 1}, rebuild pad shown {model.RebuildPad.Transparency == 0}`))
 	Debug.killAll()
@@ -1996,6 +1996,11 @@ Checks.helpers = {
 		clearBots()
 	end,
 }
+-- The match context from Match/Start ({ map, mapNow, loadMap, handlers, waves }).
+function Checks.context()
+	return ctx
+end
+
 function Checks.extend(mod)
 	for k, fn in mod.api or {} do
 		api[k] = fn

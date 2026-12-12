@@ -6,7 +6,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local MapData = require(ReplicatedStorage.Shared.MapData)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -20,7 +19,8 @@ Gates.onRebuilt = function(_g, _by: Instance) end
 Gates.onFortified = function(_g, _by: Instance) end
 Gates.factor = 1 -- oni count factor, set from the team size
 
-local LEVELS = MapData.gate.levels
+local LEVELS = 5 -- set from the map in play (Gates.setup)
+local GATE -- the map's `gate` row: levels and growth
 
 local function round10(x: number): number
 	return math.floor(x / 10 + 0.5) * 10
@@ -60,8 +60,12 @@ local function fortifyCost(g): number
 end
 
 -- view: { model, show(g) } built by Map.
-function Gates.setup(views)
-	for i, data in MapData.gates do
+function Gates.setup(views, mapData)
+	table.clear(Gates.list)
+	table.clear(Gates.byId)
+	GATE = mapData.gate
+	LEVELS = GATE.levels
+	for i, data in mapData.gates do
 		local g = {
 			id = data.id,
 			name = data.name,
@@ -73,7 +77,7 @@ function Gates.setup(views)
 			broken = false,
 			queue = {},
 			rebuilds = 0,
-			fortifyPrices = prices(data.fortifyPrice, MapData.gate.fortifyGrowth, LEVELS),
+			fortifyPrices = prices(data.fortifyPrice, GATE.fortifyGrowth, LEVELS),
 			view = views[i],
 			model = views[i].model,
 			lastHitFx = 0,
@@ -193,7 +197,7 @@ function Gates.rebuildDone(g, by: Instance)
 	g.hp = g.max
 	g.rebuilds += 1
 	g.rebuild.paid = 0
-	g.rebuild.cost = round10(g.rebuild.cost * MapData.gate.rebuildGrowth)
+	g.rebuild.cost = round10(g.rebuild.cost * GATE.rebuildGrowth)
 	sync(g)
 	Gates.onRebuilt(g, by)
 end

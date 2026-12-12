@@ -16,6 +16,7 @@ local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
 local Debug = require(script.Parent.Debug)
+local Map = require(script.Parent.Map)
 
 local Towers = {}
 -- owner: the roster entry now playing it; ownerId: its UserId, which owns the unit for the
@@ -182,7 +183,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	local slot = lo and lo[unitId]
 	pos = Vector3.new(pos.X, ground, pos.Z)
 	facing = facing % (2 * math.pi)
-	local ok, code, text = Placement.check(pos, positions())
+	local ok, code, text = Placement.check(Map.data, pos, positions())
 	if not ok then
 		return false, code, `at {math.floor(pos.X)},{math.floor(pos.Z)}`, text
 	end

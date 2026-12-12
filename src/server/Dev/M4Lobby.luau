@@ -19,7 +19,8 @@ local H = Checks.helpers
 local api, checks = {}, {}
 
 -- scene Lobby | scene Match [map] [difficulty]: mock travel for the local player (12.1). Checks
--- from M1 to M3 call `scene Match` first. Already in the match: just the attributes and a reset.
+-- from M1 to M3 call `scene Match` first. Already in the match: the map is built if it changed
+-- (m6-spec 13.1), then the attributes and a reset.
 function api.scene(name: string, map: string?, difficulty: string?)
 	local p = assert(Checks.player(), "no player")
 	if name == "Match" then
@@ -35,6 +36,10 @@ function api.scene(name: string, map: string?, difficulty: string?)
 			H.waitFor(function()
 				return Save.of(p) ~= nil and not Arrival.gathering
 			end, 15)
+		end
+		local c = Checks.context()
+		if c and c.loadMap then
+			c.loadMap(map or Maps.first) -- no map named: map 1, as M2 to M5 checks expect
 		end
 		workspace:SetAttribute("Difficulty", difficulty or "normal")
 		if map then
@@ -57,6 +62,8 @@ Checks.beforeRun = function()
 	local p = Checks.player()
 	if p and Scene.get(p) ~= "Match" then
 		api.scene("Match")
+	elseif p and workspace:GetAttribute("MapId") ~= Maps.first then
+		api.scene("Match") -- an M6 check left another map in play
 	end
 end
 
