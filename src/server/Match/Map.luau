@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local MapArt = require(script.Parent.MapArt)
+local LightingData = require(ReplicatedStorage.Shared.LightingData)
 
 local Map = {}
 Map.id = nil :: string?
@@ -96,6 +97,10 @@ local function graybox(folder: Instance, data: any, lanes, y: number): BasePart
 	local art = Instance.new("Folder")
 	art.Name = "Art"
 	art.Parent = folder
+	local bp = workspace:FindFirstChild("Baseplate")
+	if bp and bp:IsA("BasePart") then
+		bp.CanCollide = true -- Bamboo Marsh art turns it off
+	end
 	local b = data.bounds or Config.PLACE.bounds
 	local margin = 12
 	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
@@ -171,12 +176,11 @@ function Map.build(id: string?)
 	local path = lanes[1].points
 
 	local shrine
+	MapArt.applyLighting(if LightingData[id :: string] then id else "map1")
 	if Map.ART[id :: string] then
 		-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
-		MapArt.applyLighting("map1")
 		shrine = MapArt.build(folder, path, y)
 	else
-		MapArt.applyLighting("map1")
 		shrine = graybox(folder, data, lanes, y)
 	end
 

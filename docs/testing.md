@@ -825,3 +825,28 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 | U7 Mission screen | real viewport 666 x 373 under touch: 3 map cards (Ember Pass shows the Lock mark and "Win Bamboo Marsh on Normal to open"), Hard seal shows the SWIFT omen seal in the banner, Spoils 1350 koban and 150 clan XP (900 + 450 first clear). Audit: no small, clipped, off-safe or overlapping items; `pixels` 667 x 375 and 568 x 320: nothing under 44 px. Thumbnail `art/m6/u7-mission-hard-compact.jpg` (full size owed) |
 | M4 reward checks | m4rewards and m4match R14 pass in the suite |
 | Suite | 325 of 325 (after the A154 check fixes) |
+
+### G8 gates stop the oni, 2026-12-12
+
+| Check | Result |
+|---|---|
+| Cause | 20 stale pre-restructure scripts in the saved place; old `Server.Main` errored in `Gates.setup` (`Gates:66`) after clearing the gate list |
+| Repro | `Server.Main` put back for one run: map 1 loaded 0 of 2 gates on all 3 difficulties (`m6gates` FAIL, both lines) |
+| `m6gates/G8 stale scripts` | PASS after parking: only the Rojo tree runs |
+| `m6gates/G8 stops` | PASS: 3 maps x 3 difficulties; boss, dozan, gaki, kakeri, kanabo stopped at every standing gate on every lane and took hp off it |
+| Suite | 329 of 329 on the cleaned place |
+
+### Owed captures, short round at 2282 x 994, 2026-12-12
+
+Captures arrive downscaled to 1074 x 514. In `art/m6/owed/`:
+
+| Capture | File | Seen |
+|---|---|---|
+| L16 lobby HUD | `l16-lobby-hud.jpg` | the three Mission Gate billboards overlap each other |
+| V2 Ninjas, new profile | `v2-ninjas-new.jpg` | 4 owned, locked silhouettes, slot 5 empty, COVERS lit, 4 / 16 |
+| U7 Mission, desktop | `u7-mission-solo.jpg` | the lock rule was cut after one line; fixed (two lines) |
+| V5 Recruit, new profile | `v5-recruit-new.jpg` | RARE OR BETTER, 0 / 10, CALL 5 disabled with the reason |
+| V7 ODDS | `v7-odds.jpg` | total 100.00% |
+| V12 match hotbar | `v12-match-hotbar.jpg` | 4 cards and an empty slot. The level number looks hidden under the key cap |
+
+R7 / A84 and R8 were settled earlier (A148, A149). **Still owed:** V1, V3, V4, V6, V8 to V11, V13 close up, X1, T2, T14, T19 and T20 by real taps, R16.

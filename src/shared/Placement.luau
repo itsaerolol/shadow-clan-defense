@@ -37,7 +37,17 @@ function Placement.blockers(map: any): { any }
 	if map == MapData or map.id == MapData.id then
 		return MapArtData.blockers
 	end
-	return map.blockers or {}
+	if map.blockers then
+		return map.blockers
+	end
+	-- Generated dressing for the map (m6-spec 4.3, 5.3): shared/mapart/<id>.
+	local folder = script.Parent:FindFirstChild("mapart")
+	local mod = folder and map.id and folder:FindFirstChild(map.id)
+	if mod then
+		map.blockers = (require(mod) :: any).blockers
+		return map.blockers
+	end
+	return {}
 end
 
 -- PLACE button labels while the spot is bad (m3-spec 2.5).

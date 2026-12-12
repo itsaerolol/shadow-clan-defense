@@ -2,6 +2,7 @@
 
 Status: design spec, 2026-12-11. Owner: Designer. Builders read section 7 first.
 Scope: every screen through M7. Code-drawn only (Frames, UICorner, UIStroke, UIGradient, text). No uploaded images yet.
+Update 2026-12-12: `ui-v2-gap-report.md` (U2-1 to U2-8) extends this kit. It allows owner-uploaded images (Path A) and adds spring motion; this kit's identity stays.
 
 Kit name: **Ink and Seal**. The feel is Aether's (dark panels, chunky stroked type, bright block buttons, red/yellow/blue stat chips, toasts, stripe wipe). The specifics are ours (brush banners, seal stamps, hanging-scroll panels, element marks, a bottom belt instead of a side grid).
 
