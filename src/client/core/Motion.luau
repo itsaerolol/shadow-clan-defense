@@ -31,7 +31,7 @@ function Motion.to(obj: Instance, preset: string, goals: { [string]: any })
 	local spring, fade, instant = Spring.split(goals, Motion.reduced())
 	for prop, v in instant do
 		Spring.stop(obj, prop)
-		(obj :: any)[prop] = v
+		;(obj :: any)[prop] = v
 	end
 	if next(fade) then
 		tween(obj, M.fade, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, fade)
