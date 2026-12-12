@@ -495,28 +495,34 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 
 ## 3c. v1 gate panel and team limit
 
-Checks (Server): `return game.ServerStorage.DevChecks:Invoke("run", "v1gate,v1refuse,v1team")`
+The gate follows `design/world-pass-spec.md` 3.5.1 to 3.5.3. Not run in Studio yet.
+
+Checks (Server): `return game.ServerStorage.DevChecks:Invoke("run", "v1gate,wg9,v1team,v1motion,gates,coop,review")`
 
 | Check | Proves |
 |---|---|
-| `v1gate` | A `GateAct` request fortifies, repairs a hurt gate and rebuilds a broken one, and charges the shown price. No pad parts exist |
-| `v1refuse` | Unknown gate, bad kind, stale or wrong price, bad args, short on coins, full level 5 gate, ended match, not in the match and a flood are refused. Nothing is charged |
+| `v1gate` | `GateAction` fortifies, heals a hurt gate, rebuilds a broken one and repairs at the last level, each at the full price. No pad parts exist |
+| `wg9` | WG9: bad gate id, bad or wrong action, bad args, 0 coins, 20 calls in a second, a full last level gate, `Won`, not in the match. Each has its code. Nothing is charged |
 | `v1team` | No ninja has a `cap`. 30 of one ninja go down, the 31st is refused with a line that names the counter, a teammate still places, selling frees a place |
+| `v1motion` | Now 11 lines: the `gate` spring preset is new |
 
-`Invoke("v1fill", n)` fills the player's team to `n` for captures.
+`Invoke("gate", "outer", "fortify")` is one tap on the panel's button, for a script. `Invoke("v1fill", n)` fills the player's team to `n`.
 
 Client hooks (`execute_luau` on the client), on `Players.LocalPlayer.PlayerScripts.Client.Match.Deploy.DevDeploy`:
-`openGate "outer"`, `gate` (panel text and pixel sizes), `gateBuy`, `team` (counter text and red glow), `close`.
-A real tap goes through `DevClient:Invoke("tapWorld", x, z)` at a gate's position (map 1 outer gate: 5, -50).
+`openGate "outer"`, `gate` (panel text, button px, each gate's pick area), `gateBuy`, `gatePixels` (WG7: every gate opened in turn), `team`, `close`.
 
-Captures owed, each at 1920 x 1080 and 667 x 375:
+WG7: run `gatePixels` at 667 x 375 and 1920 x 1080 on each map. `pickW` and `pickH` are 60 or more. `buttonPx` is 44 or more tall. `panel` is inside the screen and does not overlap the `avoid` rects.
 
-1. Gate panel open on a fresh Outer Gate (FORTIFY 250).
-2. The same on a hurt gate (REPAIR) and on a broken gate (REPAIR at the rebuild price).
-3. Team counter at 12 / 30.
-4. Team counter at 30 / 30, red, with a ninja card picked (PLACE reads TEAM FULL) and the toast after a place try.
+WG8, by real taps on map 1: tap the Outer Gate, FORTIFY with enough coins, then with too few (price red, "Need n more", price shakes). Break it, tap the rubble, REBUILD. Reach level 5, REPAIR. Tap off. A double tap sends one request.
 
-Also by eye: a tap beside the panel closes it, a tap on a ninja next to a gate opens the ninja, and a far gate still opens on a tap.
+Captures, each at 1920 x 1080 and 667 x 375 (WG10 adds Reduce motion):
+
+1. Panel open on a fresh Outer Gate, on a hurt gate, on a broken gate, and with too few coins.
+2. Open, press, paid (gold flash, coins in flight), close.
+3. The gate bars with a grey and a gold hammer.
+4. Team counter at 12 / 30, and at 30 / 30 with PLACE reading TEAM FULL.
+
+Also by eye or by taps: a ninja next to a gate opens the ninja when the tap is nearer it; a tap on a gate while placing does nothing but place; the panel flips under a gate at the top of the screen; `Esc` closes it; with a mouse the gate tints and the pointer changes (the cursor asset is not verified); the coach line shows once on a fresh profile when a gate drops under 70%.
 
 ## 4. Results
 
