@@ -164,4 +164,7 @@ return {
 		lateReply = 15, -- s: a call reply this late still plays its reveal (review L3)
 	},
 	REVEAL = { dim = 0.1, unroll = 0.25, slam = 0.9, tag = 1.6, total = 3.2, legendExtra = 0.4, legendTotal = 3.8, batchStagger = 0.12, batchTotal = 3.6, reducedEnd = 0.6 },
+	-- World pass (world-pass-spec 6.0): empty until the roads and motion streams fill them.
+	ROAD = {},
+	MOTION = {},
 }
