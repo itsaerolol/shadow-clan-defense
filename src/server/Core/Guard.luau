@@ -26,6 +26,14 @@ Guard.FORGED = {
 	UNKNOWN_TOWER = true,
 	NOT_OWNER = true,
 	BAD_KIND = true,
+	BAD_MAP = true,
+	BAD_DIFF = true,
+	NOT_LEADER = true,
+	BAD_TARGET = true,
+	NO_INVITE = true,
+	LOCKED = true,
+	BAD_KEY = true,
+	BAD_TICKET = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -50,10 +58,16 @@ Guard.TEXT = {
 	MAX_LEVEL = "Max level",
 	BAD_KIND = "Bad request",
 	VOTE_CLOSED = "No vote open",
+	NO_PROFILE = "Still loading your clan",
+	BAD_KEY = "Bad request",
 	ALREADY_VOTED = "Already voted",
 }
 
 Guard.roster = Roster
+-- C3 for remotes outside the match (m4-spec 5.5): the caller has a loaded profile. Boot points it at Save.
+Guard.ready = function(_entry: Instance): boolean
+	return true
+end
 
 Guard.log = {} -- last 200: { level, t, userId, remote, code, detail }
 Guard.counts = {} -- [code] = n, for this match
@@ -141,6 +155,14 @@ local function finite(n: number): boolean
 end
 
 local function argOk(v: any, want: string): boolean
+	if string.find(want, "|", 1, true) then -- a union such as "boolean|number"
+		for _, w in string.split(want, "|") do
+			if argOk(v, w) then
+				return true
+			end
+		end
+		return false
+	end
 	local t = typeof(v)
 	if t ~= want then
 		return false
@@ -159,7 +181,9 @@ local function textFor(code: string, text: string?): string
 	return text or Guard.TEXT[code] or code
 end
 
--- opts: { args = { typeName }, states = { [state] = true }? }.
+-- opts: { args = { typeName }, states = { [state] = true }?, member = false?, profile = true? }.
+-- member false skips C3's roster check (lobby and core remotes); profile true checks a loaded
+-- profile instead (NO_PROFILE). A type may be a union: "boolean|number".
 -- Returns handler(entry, ...) -> ok, code, text.
 function Guard.wrap(remote: string, opts, fn)
 	return function(entry: Instance, ...)
@@ -181,9 +205,13 @@ function Guard.wrap(remote: string, opts, fn)
 				return false, "BAD_ARGS", textFor("BAD_ARGS")
 			end
 		end
-		if not Roster.has(entry) then
+		if opts.member ~= false and not Roster.has(entry) then
 			record(entry, remote, "NOT_IN_MATCH", nil)
 			return false, "NOT_IN_MATCH", textFor("NOT_IN_MATCH")
+		end
+		if opts.profile and not Guard.ready(entry) then
+			record(entry, remote, "NO_PROFILE", nil)
+			return false, "NO_PROFILE", textFor("NO_PROFILE")
 		end
 		local st = Guard.state()
 		if opts.states and not opts.states[st] then

@@ -10,7 +10,7 @@ local line = Checks.line
 local api, checks = {}, {}
 
 -- store seed <key> <json> | store fail <n> [code] | store latency <s> | store budget <n|off>
--- | store dump <key> | store stats | store reset. (foreignLock arrives with Save, S3.)
+-- | store dump <key> | store stats | store reset | store foreignLock <age> [userId]
 function api.store(op: string, a: any, b: any)
 	local S = Services.Store
 	if op == "seed" then
@@ -29,6 +29,9 @@ function api.store(op: string, a: any, b: any)
 		return S:dump(a)
 	elseif op == "stats" then
 		return S.stats
+	elseif op == "foreignLock" then
+		local storeLock = Checks.api and Checks.api.storeLock
+		return if storeLock then storeLock(tonumber(a) or 0, tonumber(b)) else "needs M4Save"
 	elseif op == "reset" then
 		S:reset()
 		return "reset"

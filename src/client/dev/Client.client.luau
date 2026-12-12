@@ -321,6 +321,21 @@ function api.audio(op: string, a: any, b: any)
 	return "load | counts | reset | step group n | play name"
 end
 
+-- P18 (m4-spec 12.2): what the client's ProfileView holds. Top keys only, plus a few values.
+function api.profileView()
+	local PV = require(script.Parent.Parent.Core.ProfileView)
+	local d = PV.data
+	if not d then
+		return { loaded = false }
+	end
+	local keys = {}
+	for k in d do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	return { loaded = true, keys = keys, koban = d.wallet and d.wallet.koban, units = d.units and d.units.owned and d.units.owned.u1 ~= nil, ledger = d.ledger ~= nil, receipts = d.shop ~= nil, lock = d.lock ~= nil, music = Prefs.get("music") }
+end
+
 function api.perf(op: string, seconds: number?)
 	if op == "start" then
 		table.clear(samples)

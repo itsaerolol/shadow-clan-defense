@@ -1870,6 +1870,7 @@ end
 -- each returns { api = {...}, checks = {...}, order = { names } }. Their checks run before won/lost.
 Checks.line = line
 Checks.player = player
+Checks.api = api
 function Checks.extend(mod)
 	for k, fn in mod.api or {} do
 		api[k] = fn

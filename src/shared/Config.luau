@@ -75,7 +75,24 @@ return {
 		oniBarDistance = 120, -- studs, BillboardGui MaxDistance (spec 7.2)
 		swayDistance = 120, -- studs: no cloth sway beyond this
 	},
-	-- Touch and layout numbers (m3-spec 2; review M6).
+	-- Save sessions (m4-spec 6.3, 6.4). Seconds unless named.
+	SAVE = {
+		autosave = 150, -- period
+		stagger = 30, -- random 0 to this, once per player
+		deadLock = 600, -- a lock with no save for this long is dead
+		firstRetry = 2, -- load: second try
+		retry = 3, -- load: later tries
+		steal = 40, -- take over a live lock after trying this long
+		giveUp = 60, -- kick if not loaded by then
+		retries = { 1, 2, 4, 8, 16 }, -- autosave and checkpoint waits; release repeats the last
+		jitter = 0.25, -- plus or minus, on each wait
+		budgetFloor = 5, -- autosave waits while UpdateAsync budget is under players + this
+		budgetWait = 10,
+		failingPeriods = 3, -- SaveState "failing" after this many autosave periods with no success
+		shutdownWait = 25, -- of the 30 the platform gives
+		syncEvery = 1, -- ProfileSync at most this often
+	},
+		-- Touch and layout numbers (m3-spec 2; review M6).
 	UI = {
 		compactBelow = 500, -- px: compact layout when the shorter screen side is under this
 		compactScale = { 0.8, 1.1 }, -- s clamp in compact

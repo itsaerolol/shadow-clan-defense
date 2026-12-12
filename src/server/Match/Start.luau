@@ -21,8 +21,7 @@ local Gates = require(Match.Gates)
 local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
-local remotes = Instance.new("Folder")
-remotes.Name = "Remotes"
+local remotes = require(script.Parent.Parent.Core.Remotes).folder() -- shared with Core and Lobby (M4)
 local function event(name: string): RemoteEvent
 	local r = Instance.new("RemoteEvent")
 	r.Name = name
@@ -65,7 +64,6 @@ if not towersOk then
 end
 Gates.setup(map.gateViews)
 Economy.setPads(Gates.pads())
-remotes.Parent = ReplicatedStorage
 
 Waves.timeScale = Debug.timeScale
 
