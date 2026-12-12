@@ -216,6 +216,12 @@ local function finish(result: string)
 	Waves.onSkipWindow(false)
 end
 
+-- Studio tests: end the match now ("Won" or "Lost"), to look at the results screen.
+function Waves.finishNow(result: string)
+	assert(result == "Won" or result == "Lost", "Won or Lost")
+	finish(result)
+end
+
 -- The next wave, early (skip vote) or by timer.
 function Waves.advance()
 	if state == "Wave" or state == "Break" then

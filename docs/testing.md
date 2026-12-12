@@ -226,11 +226,17 @@ Retry `screen_capture` at the start of each visual slice. When it works, do thes
 
 | Check | From | Why owed |
 |---|---|---|
-| M2 A3, A11, A19, A20, A21, A24 screenshots | M2 | window minimized |
-| P3, P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | need real geometry or mouse input |
-| F2, F3, F5 frame times and memory over a match | M3 S11 | client does not render while minimized |
-| Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | client effects only; pooling checked by counts |
-| A3 click sound on a real button press; place sound 130 ms after the flash; the mix by ear (owner) | M3 S10 | needs mouse input and ears |
+| P4 (Tablet, Desk-HD), P5, P9 | M3 S0 | done in S1 with the real layout |
+| F1, F2, F3, F5 on the art map | M3 S11 | the art map (S5, S6) is not built yet; baseline below |
+| Batched shuriken and pad coins look the same as before (smooth arcs, coins up to 3 per batch) | M2 review M3 | needs a capture during a pad payment; S8 |
+| Place sound 130 ms after the flash; the mix by ear (owner) | M3 S10 | timing with S8 effects; ears |
+
+Done 2026-12-11 after the owner restored the window (captures in `testing/m3/`):
+
+- **M2 A19, A20, A21, A24 and boss bar on Desk-HD** (`m2-desk-*.jpg`): boss banner with element and "weak to", boss bar, gate fallen toast, oni bars after first hit, unit marks, manage panel with range ring, won and lost results. Two flaws for the S4 results pass: the "0x" counts sit on the REWARD label, and "No units deployed" shows next to a unit row on the lost screen.
+- **M2 A3 by input:** a real press on READY (`user_mouse_input`) passes the start vote and plays the button sound. **P3: yes**, on Phone-S a mouse click arrives as `UserInputType.Touch`. **S10 A3 click: pass.**
+- **Phone-S before S1** (`phone-s-*.jpg`): the M2 HUD is too big for 667 x 375; the wave banner overlaps the wave line. That is the S1 to S4 work.
+- **Frame baseline, gray map, Studio PC, Phone-S:** empty match dtMean 16.7 ms, p95 19.8, max 27 (60 fps, vsync). `stress 60 28 40`: client dtMean 20.4, p95 39.3, max 116; server heartbeat mean 6.3, max 19.8 (with the window rendering; 1.5 and 4.2 while minimized, so the minimized F6 pass does not stand). Over the PC guard and over 1.5 x the empty baseline on p95 and max. Studio runs server, client and editor in one process; the 7.4 fixes are applied after the art map, then F1, F2 and F6 are run again.
 
 ## 4. Results
 

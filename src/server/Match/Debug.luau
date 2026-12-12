@@ -92,6 +92,7 @@ Debug.spawn = hook("spawn")
 Debug.killAll = hook("killAll")
 Debug.damageGate = hook("damageGate")
 Debug.state = hook("state")
+Debug.finish = hook("finish") -- ends the match now as "Won" or "Lost" (results captures)
 
 function Debug.timeScale(): number
 	if not ENABLED then

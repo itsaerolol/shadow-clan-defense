@@ -349,6 +349,7 @@ Debug.hooks.startMatch = function()
 	end
 end
 Debug.hooks.gotoWave = Waves.gotoWave
+Debug.hooks.finish = Waves.finishNow
 Debug.hooks.damageGate = function(id: string, n: number)
 	local g = Gates.byId[id]
 	assert(g, `no gate {id}`)
