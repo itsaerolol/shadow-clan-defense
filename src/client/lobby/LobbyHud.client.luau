@@ -85,6 +85,7 @@ refreshKoban()
 -- ── DEPLOY ───────────────────────────────────────────────────────────────────
 local B = Ui.T.button
 local deploy = Ui.button(hud, "DEPLOY", B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 28 })
+Ui.shine(deploy)
 local deployMark = Ui.mark(deploy, "Gate", 28, T.WHITE, { Position = UDim2.new(0, 12, 0.5, -14) })
 local inParty = false
 local busy = false

@@ -218,6 +218,7 @@ local voteBtn = Ui.button(voteCard, "READY", T.button.go[1], T.button.go[2], {
 	TextSize = 20,
 })
 voteBtn:SetAttribute("Sfx", "vote")
+Ui.shine(voteBtn)
 
 -- Regular: 330 x 58 top centre y 70, button 120 x 50 on the right.
 -- Compact: 150 x 106 on the right edge, centre at 42% height, button 150 x 56 under the title
@@ -452,6 +453,7 @@ Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.La
 local B = Ui.T.button
 local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
+Ui.shine(againBtn)
 
 local rowH = 58
 local closeX: TextButton -- built below
@@ -487,16 +489,11 @@ local function layoutResults()
 	bonusText.Position = UDim2.fromOffset(12, if c then 128 else 138)
 	bonusText.Size = UDim2.new(1, -24, 0, if c then 16 else 34)
 end
-closeX = Ui.button(holder, "X", T.SEAL, Color3.fromRGB(150, 24, 24), {
-	Name = "Close",
-	Size = UDim2.fromOffset(50, 50),
+closeX = Ui.seal(holder, {
 	Position = UDim2.new(1, -8, 0, 8),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	TextSize = 22,
-	ZIndex = 5,
 	Visible = false,
 })
-closeX:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
 Ui.onLayout(layoutResults)
 layoutResults()
 
