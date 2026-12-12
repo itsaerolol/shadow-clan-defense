@@ -58,4 +58,65 @@ function G.bonus(weapon: { id: string, level: number }?, charm: { id: string, le
 	return dmg, range
 end
 
+-- What a ninja wears, from the profile's items table and the ninja's `gear` field: weapon damage
+-- share, charm range in studs, and a tag "id:level,id:level" (weapon first) for attributes.
+function G.worn(items: any, unitGear: any): (number, number, string)
+	local function piece(slot: string): any
+		local uid = type(unitGear) == "table" and unitGear[slot]
+		local p = uid and type(items) == "table" and type(items.gear) == "table" and items.gear[uid]
+		return if type(p) == "table" and G.byId[p.id] then p else nil
+	end
+	local weapon, charm = piece("weapon"), piece("charm")
+	local dmg, range = G.bonus(weapon, charm)
+	local tag = {}
+	for _, p in { weapon, charm } :: { any } do
+		table.insert(tag, `{p.id}:{p.level}`)
+	end
+	return dmg, range, table.concat(tag, ",")
+end
+
+-- The pieces named in a tag, in order: { { piece = Piece, level = n } }.
+function G.parse(tag: any): { { piece: Piece, level: number } }
+	local out = {}
+	if type(tag) ~= "string" then
+		return out
+	end
+	for id, level in string.gmatch(tag, "([%w_]+):(%d+)") do
+		local p = G.byId[id]
+		if p then
+			table.insert(out, { piece = p, level = tonumber(level) or 0 })
+		end
+	end
+	return out
+end
+
+-- "Storm Kunai +2, Gale Charm +1", or "" (the manage panel line, 9.6).
+function G.line(tag: any): string
+	local out = {}
+	for _, w in G.parse(tag) do
+		table.insert(out, `{w.piece.name} +{w.level}`)
+	end
+	return table.concat(out, ", ")
+end
+
+-- The parts a worn weapon recolours, per ninja (at most two, no new parts; A173).
+G.TRIM = {
+	kaen = { "KunaiL", "KunaiR" },
+	soyo = { "Fan", "FanRim" },
+	iwao = { "BandA", "BandB" },
+	shizuku = { "Blade", "BladeTip" },
+	okibi = { "Pot", "PotChain" },
+	noroshi = { "Baton", "BannerBar" },
+	hinowa = { "WheelEdge", "WheelGrip" },
+	oroshi = { "BowUpper", "BowLower" },
+	tsumuji = { "BladeA", "BladeB" },
+	nowaki = { "FanRimR", "FanRimL" },
+	tsubute = { "MaulHead", "MaulBand" },
+	jinari = { "KnuckleR", "KnuckleL" },
+	ishizue = { "SlabBandTop", "SlabBandLow" },
+	sazanami = { "GourdCord", "Ladle" },
+	mizore = { "CanopyRing", "Tip" },
+	yunagi = { "Ring", "Staff" },
+}
+
 return G

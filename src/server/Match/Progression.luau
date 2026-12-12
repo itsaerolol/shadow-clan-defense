@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Squad = require(ReplicatedStorage.Shared.Squad)
+local Gear = require(ReplicatedStorage.Shared.Gear)
 local Core = script.Parent.Parent.Core
 local Save = require(Core.Save)
 local Rewards = require(Core.Rewards)
@@ -34,6 +35,12 @@ local cur = {
 Progression.current = cur
 Progression.last = {} :: { [number]: any } -- [userId] = last MatchResult (checks read it)
 
+-- The worn pieces of one saved ninja (m6-spec 10.3): damage share, range studs and the tag.
+local function gearOf(data: any, u: any): any
+	local damage, range, tag = Gear.worn(data.items, u.gear)
+	return { damage = damage, range = range, tag = tag }
+end
+
 -- { [unitId] = { uid, level } } for a player, false with no profile, nil for a bot.
 function Progression.loadoutOf(entry: Instance): any
 	if not entry:IsA("Player") then
@@ -47,7 +54,7 @@ function Progression.loadoutOf(entry: Instance): any
 	for _, uid in prof.data.loadout.slots do
 		local u = uid ~= "" and prof.data.units.owned[uid]
 		if u and not map[u.id] then
-			map[u.id] = { uid = uid, level = u.level, stars = u.stars or 0 }
+			map[u.id] = { uid = uid, level = u.level, stars = u.stars or 0, gear = gearOf(prof.data, u) }
 		end
 	end
 	return map
@@ -79,7 +86,9 @@ local function payloadOf(p: Player): { any }?
 	for i = 1, Squad.SIZE do
 		local uid = prof.data.loadout.slots[i] or ""
 		local u = uid ~= "" and prof.data.units.owned[uid]
-		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0 } else false
+		local g = u and gearOf(prof.data, u)
+		-- `gear` is for the ghost ring and the manage panel only: the server never reads it back.
+		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0, gear = { damage = g.damage, range = g.range } } else false
 	end
 	return out
 end
