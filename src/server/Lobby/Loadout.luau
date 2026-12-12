@@ -37,7 +37,8 @@ function Loadout.set(e: Instance, slots: any)
 	if party then
 		Party.send(party)
 	end
-	return true
+	-- Spec 11.1: the saved slots come back, so the panel draws the reply, not a stale sync.
+	return true, nil, nil, nil, { slots = table.clone(prof.data.loadout.slots) }
 end
 
 Loadout.handler = Guard.wrap("LoadoutSet", { args = { "table" }, member = false, profile = true }, Loadout.set)

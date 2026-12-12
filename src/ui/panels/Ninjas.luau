@@ -63,6 +63,12 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		slots = nil :: { string }?, -- last known squad (the reply's, or the profile's)
 		locked = false, -- party Departing or Traveling
 		known = nil :: { [string]: boolean }?, -- unit ids owned when the panel first saw the profile
+		queue = {} :: { () -> () },
+		heldAt = -math.huge,
+		toasts = 0,
+		replies = 0,
+		lastToast = nil :: string?,
+		lastReply = nil :: string?,
 		tapped = {} :: { [string]: boolean },
 	}
 
@@ -555,8 +561,30 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		end)
 	end
 
+	-- The reply's slots are held until a profile sync shows the same squad (or HOLD seconds
+	-- pass), so a sync that left before the write cannot draw the old squad (review H1).
+	-- Taps during a round trip queue (up to 3) and run after the reply, built from it.
+	local HOLD = 5
+	local function sameSlots(a: { string }?, b: { string }?): boolean
+		if not a or not b then
+			return false
+		end
+		for i = 1, Squad.SIZE do
+			if (a[i] or "") ~= (b[i] or "") then
+				return false
+			end
+		end
+		return true
+	end
+	local function toast(msg: string, kind: string)
+		st.lastToast = msg
+		st.toasts += 1
+		Ui.toast(msg, kind)
+	end
+	local drain: () -> ()
+
 	local function send(new: { string })
-		if st.busy or st.locked then
+		if st.locked then
 			return
 		end
 		st.busy = true
@@ -566,8 +594,8 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		task.delay(TIMEOUT, function()
 			if st.busy and st.token == token then
 				st.busy = false
-				st.slots = nil
-				Ui.toast(Strings["code.NO_ANSWER"], "error")
+				table.clear(st.queue)
+				toast(Strings["code.NO_ANSWER"], "error")
 				render()
 			end
 		end)
@@ -577,13 +605,19 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 				return -- timed out already
 			end
 			st.busy = false
+			st.replies += 1
 			if ok and type(reply) == "table" and type(reply.slots) == "table" then
-				st.slots = reply.slots
+				st.slots, st.heldAt = reply.slots, os.clock()
+				st.lastReply = table.concat(reply.slots, ",")
+				Ui.audio.play("squad.add")
 			else
-				st.slots = nil -- redraw from the last known squad
-				Ui.toast(text or Strings[`code.{code}`] or "Not right now", "error")
+				-- Refused: keep the last squad this panel knows is saved (held reply, else profile).
+				table.clear(st.queue)
+				toast(text or Strings[`code.{code}`] or "Not right now", "error")
+				Ui.audio.play("squad.refuse")
 			end
 			render()
+			drain()
 		end)
 	end
 
@@ -594,8 +628,33 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		render()
 	end
 
+	-- A queued tap runs with the selection it was made with, then gives back the newest one.
+	local function enqueue(fn: () -> ()): boolean
+		if not st.busy then
+			return false
+		end
+		if #st.queue < 3 then
+			local sel = st.selected
+			table.insert(st.queue, function()
+				local now = st.selected
+				st.selected = sel
+				fn()
+				st.selected = now
+			end)
+		end
+		return true
+	end
+	drain = function()
+		local fn = table.remove(st.queue, 1)
+		if fn then
+			fn()
+		end
+	end
+
 	function panel.tapSlot(i: number)
-		if st.busy or st.locked then
+		if st.locked or enqueue(function()
+			panel.tapSlot(i)
+		end) then
 			return
 		end
 		local cur = table.clone(slots())
@@ -626,7 +685,12 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 
 	function panel.tapAction()
 		local unit = st.selected and Units.get(st.selected)
-		if not unit or st.busy then
+		if not unit then
+			return
+		end
+		if instOf(unit.id) and enqueue(function()
+			panel.tapAction()
+		end) then
 			return
 		end
 		local uid = instOf(unit.id)
@@ -650,7 +714,8 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			local ok, code = Squad.validate(cur, owned())
 			if not ok then
 				shake(action)
-				Ui.toast(Strings[`code.{code}`] or "Not right now", "error")
+				toast(Strings[`code.{code}`] or "Not right now", "error")
+				Ui.audio.play("squad.refuse")
 				return
 			end
 			send(cur)
@@ -692,8 +757,9 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	action.Activated:Connect(panel.tapAction)
 
 	ProfileView.changed:Connect(function()
-		if not st.busy then
-			st.slots = nil -- the profile is the truth again once synced
+		local d = data()
+		if not st.busy and st.slots and (sameSlots(st.slots, d and d.loadout.slots) or os.clock() - st.heldAt > HOLD) then
+			st.slots = nil -- the sync caught up: the profile is the truth again
 		end
 		if sheet.Visible then
 			render()
@@ -767,7 +833,9 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 
 	-- ── Open and close ────────────────────────────────────────────────────────
 	function panel.open()
-		st.slots = nil
+		if not st.busy and os.clock() - st.heldAt > HOLD then
+			st.slots = nil
+		end
 		render()
 		backdrop.Visible = true
 		sheet.Visible = true
@@ -856,6 +924,11 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			spinner = spinner.Visible,
 			locked = st.locked,
 			busy = st.busy,
+			queued = #st.queue,
+			toasts = st.toasts,
+			lastToast = st.lastToast,
+			replies = st.replies,
+			lastReply = st.lastReply,
 			stripAlpha = strip.GroupTransparency,
 			detailVisible = detail.Visible,
 			small = small,
