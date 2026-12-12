@@ -495,6 +495,24 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 
 ## 4. Results
 
+### 2026-12-12, M5 acceptance (m5-spec 13), after S12
+
+**Suite: 292 of 292 pass** (`start nil 4`, 236 s real; wait about 200 s in one call, then poll `report` in another). Output clean: only expected refusals, forced-failure lines, mock store retries and repair warnings. M5 adds the groups `m5data`, `m5traits`, `m5traits2`, `m5odds`, `m5collection`, `m5power`, `m5squad`, `m5hotbar`, `m5roundtrip`, `m5recruit` (with `m5recruitsave` lines). Long, outside the suite: `m5solo` (B2, 112 s) and `m5balance` (B3 to B6, 525 s).
+
+**Hooks** (13.1, `ServerStorage.DevChecks`): `koban`, `recruit state|call|seed|force|sim|pity`, `own`, `grant`, `squad [set a,b,c,d,e]`, `partyState`, `dummy`, `unitStats`, `balancePrint`, `buildSpend`, `balanceMode`. Client bridge `DevLobby`: `ninjasDev open|card|slot|action|tab|sort|tier|view WxH|none` and `recruitDev open|call|odds|closeOdds|mini|close|badge|reveal|skip|revealButton|reduce|rawResult`. They call the same functions as the panels' buttons.
+
+| Section | Ids | Result |
+|---|---|---|
+| 13.2 Data | C1 to C6 | **pass** (`m5data`) |
+| 13.3 Recruit | Q1 to Q23 | **pass.** Q1 to Q4 `m5odds` (Q3 off 60.10/27.94/9.01/2.94, on 56.71/26.35/12.34/4.60; Q4 50.6% and 49.9%); Q5 to Q11, Q16 to Q22 `m5recruit`; Q12 to Q15, Q23 `m5collection` and `m5power` (Kaen L6 2 stars: 24 neutral, 35 Wind). Q2 against the sheet: the ODDS sheet on the standard and oath tables shows 16 rows totalling exactly 100.00% |
+| 13.4 Squad and hotbar | N1 to N17 | **pass.** N1 to N9 `m5squad`; N10 to N16 `m5hotbar`; N17 `m5roundtrip` (Sazanami recruited NEW, squad unchanged across the trip, L1 0 xp to L2 80 xp in the profile and the lobby view). By the panel: N1, N2, N5 by taps; Nowaki after a won match reads LEVEL 2 in slot 5 |
+| 13.5 Traits | U1 to U19 | **pass** (`m5traits`, `m5traits2`) |
+| 13.6 Balance | B1 to B7 | B1, B2, B5, B6, B7 **pass**; B3 **open**, B4 **on the line**. See "M5 balance log" and A134 |
+| 13.7 Forged | F1 to F12 | **pass.** F1, F4, F9, F12 in `m5recruit`; F6, F7, F8 in `m5squad`. From the real client (S6, S7): F2 and F3 `BAD_ARGS` or `BAD_SCROLL` each; F4 30 calls in a frame with 1,000 koban gave 1 ok, 18 `RATE`, 11 `BUSY`, 100 spent; F5 extras ignored, price unchanged; F6 all `BAD_ARGS` except the string-key case (see harness notes); F10 client fires of `ProfileSync`, `Loadout`, `PartyState` change nothing (koban stays 900); F11 grep: no remote named Grant, Give, AddUnit, SetStars or SetKoban; `Recruit.roll` and `Recruit.pick` are only called from `Lobby/Recruit.luau`, `simulate` only from `Dev/` |
+| 13.8 Screens | V1 to V14 | **captures owed** (viewport 1 x 1 at every slice). Checked by numbers through the bridges: V2 (4 / 16, 12 locked, slot 5 empty), V3 (Hinowa T2 damage, trait, price lines), V4 (RECRUIT, `info`), V5 (first-call tag, CALL 5 disabled at 200, why line), V6 (9 stamps, "Next call: EPIC or better"), V7 (16 rows, 100.00%), V8 beats by time (silhouette 0.35 s, seal 0.9 s, tag 1.6 s, end 3.05 to 3.2 s; Legendary 3.65 s), V10 (five strips, "2 new. 3 copies. 1 star.", RETURN, NINJAS, CALL AGAIN), V11 (all strips final at once, end card 0.63 s), V14 (smallest button 50 px at 667 x 375 in Ninjas, Recruit and the reveal; 84 px at 1920 x 1080). Owed to a capture: V1, V9, V12, V13, the colour fade, unroll and slam motion (tweens do not run at 1 x 1), clipped text, and the INK silhouette's look |
+
+**Fixed in S12:** `Banners` read the boss element as "" for a moment after a boss died (U10's dummy boss), indexing a nil element; it falls back to Fire now.
+
 ### 2026-12-12, M4 acceptance (m4-spec 12), after S14
 
 **Builds.** One repo, three project files (m4-spec 3.1). Build all three after every slice:

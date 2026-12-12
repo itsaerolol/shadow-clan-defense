@@ -339,4 +339,54 @@ function checks.m5hotbar()
 	return out
 end
 
-return { api = api, checks = checks, order = { "m5squad", "m5hotbar" } }
+-- N17: recruit, add to the squad, play and win, come back: squad unchanged, the new ninja's
+-- Level or XP moved, and the lobby's view of the profile carries it (the Ninjas panel reads it).
+function checks.m5roundtrip()
+	local out = {}
+	local p = me()
+	local A = Checks.api
+	A.scene("Lobby")
+	local k = keep(p)
+	local prof = Save.of(p)
+	-- Start from the four starters only, so the recruit is NEW.
+	for uid, x in prof.data.units.owned do
+		if not table.find(Units.STARTERS, x.id) then
+			prof.data.units.owned[uid] = nil
+		end
+	end
+	prof.data.loadout.slots = { Collection.find(prof.data, "kaen") or "", Collection.find(prof.data, "soyo") or "", Collection.find(prof.data, "iwao") or "", Collection.find(prof.data, "shizuku") or "", "" }
+	Save.main:touch(prof)
+	A.koban(1000)
+	A.recruit("force", "sazanami")
+	local r = A.recruit("call", 1)
+	local got = r.ok and r.data and r.data.results[1]
+	local okAdd = set("kaen,soyo,iwao,shizuku,sazanami")
+	local before = A.squad()
+	A.scene("Match")
+	prof = Save.of(p)
+	local uid, x0 = Collection.find(prof.data, "sazanami")
+	local l0, xp0 = x0 and x0.level, x0 and x0.xp
+	A.coins(2000)
+	local placed = A.place(H.SPOT.X, H.SPOT.Z, 0, "sazanami")
+	A.endMatch("won")
+	H.waitFor(function()
+		local x = Save.of(p) and uid and Save.of(p).data.units.owned[uid]
+		return x ~= nil and (x.level ~= l0 or x.xp ~= xp0)
+	end, 8)
+	A.scene("Lobby")
+	prof = Save.of(p)
+	local after = A.squad()
+	local x1 = uid and prof.data.units.owned[uid]
+	local view = Schema.view(prof.data)
+	local vx = view.units and view.units.owned and view.units.owned[uid]
+	local ok = got and got.unitId == "sazanami" and got.kind == "new" and okAdd and placed.ok and before == after
+		and x1 and (x1.level ~= l0 or x1.xp ~= xp0) and vx and vx.level == x1.level and vx.xp == x1.xp
+	table.insert(out, line(ok, "m5roundtrip/N17 round trip",
+		`recruit {got and got.unitId} {got and got.kind}; squad {before} -> {after}; placed {placed.ok};`
+			.. ` sazanami L{l0} {xp0} xp -> L{x1 and x1.level} {x1 and x1.xp}; lobby view L{vx and vx.level} {vx and vx.xp}`))
+	restore(p, k)
+	A.scene("Match")
+	return out
+end
+
+return { api = api, checks = checks, order = { "m5squad", "m5hotbar", "m5roundtrip" } }

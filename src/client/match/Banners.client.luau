@@ -259,7 +259,11 @@ local function refreshBoss()
 	bossBar.Visible = show
 	if show then
 		bossHolder.Visible = false
-		local element = workspace:GetAttribute("BossElement") or "Fire"
+		-- The server clears BossElement to "" just before BossName: fall back while that lands.
+		local element = workspace:GetAttribute("BossElement")
+		if not T.element[element or ""] then
+			element = "Fire"
+		end
 		bossBarName.Text = string.upper(name)
 		barSeal.BackgroundColor3 = T.element[element].dark
 		if not barSeal:FindFirstChild(element .. "Mark") then
