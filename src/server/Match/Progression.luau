@@ -44,7 +44,7 @@ function Progression.loadoutOf(entry: Instance): any
 	for _, uid in prof.data.loadout.slots do
 		local u = uid ~= "" and prof.data.units.owned[uid]
 		if u and not map[u.id] then
-			map[u.id] = { uid = uid, level = u.level }
+			map[u.id] = { uid = uid, level = u.level, stars = u.stars or 0 }
 		end
 	end
 	return map
@@ -58,7 +58,7 @@ function Progression.sendLoadout(p: Player)
 	local out = {}
 	for i, uid in prof.data.loadout.slots do
 		local u = uid ~= "" and prof.data.units.owned[uid]
-		out[i] = if u then { uid = uid, unitId = u.id, level = u.level } else { uid = "", unitId = "", level = 0 }
+		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0 } else { uid = "", unitId = "", level = 0, stars = 0 }
 	end
 	Loadout:FireClient(p, out)
 end

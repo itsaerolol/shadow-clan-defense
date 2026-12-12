@@ -1,7 +1,11 @@
 --!strict
 -- Load pipeline for profile data (m4-spec 6.6, 6.7): migrate, reconcile, validate, view.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Template = require(script.Parent.Template)
 local Migrations = require(script.Parent.Migrations)
+local Units = require(ReplicatedStorage.Shared.Units)
+local Rarity = require(ReplicatedStorage.Shared.Rarity)
 
 local Schema = {}
 
@@ -100,6 +104,20 @@ function Schema.validate(d: any): (boolean, string?)
 		need(isMapOf(u.owned, function(_, x)
 			return type(x) == "table" and type(x.id) == "string" and isInt(x.level, 1) and isInt(x.xp, 0)
 		end), "units.owned")
+		-- M5 (m5-spec 5): a known unit id, one instance per id, stars 0 to 5, copies below the
+		-- next star's need (0 at 5 stars).
+		local ids = {}
+		for uid, x in u.owned do
+			local def = Units.get(x.id)
+			need(def ~= nil, `units.owned.{uid} names an unknown unit`)
+			need(not ids[x.id], `units.owned holds {x.id} twice`)
+			ids[x.id] = true
+			local stars = x.stars or 0
+			need(isInt(stars, 0) and stars <= Rarity.MAX_STARS, `units.owned.{uid}.stars`)
+			local copies = x.copies or 0
+			local cap = Rarity.need(def.rarity, stars) or 1
+			need(isInt(copies, 0) and copies < cap, `units.owned.{uid}.copies`)
+		end
 		local slots = d.loadout and d.loadout.slots
 		need(type(slots) == "table" and #slots == 5, "loadout.slots")
 		local used = {}
@@ -116,6 +134,10 @@ function Schema.validate(d: any): (boolean, string?)
 		for _, id in d.ledger.matches do
 			need(type(id) == "string", "ledger.matches entry")
 		end
+		local r = d.recruit
+		need(type(r) == "table" and isInt(r.pulls or 0, 0) and type(r.pity) == "table", "recruit")
+		need(isInt(r.pity.oath or 0, 0) and isInt(r.pity.legend or 0, 0), "recruit.pity")
+		need(r.log == nil or (type(r.log) == "table" and #r.log <= Template.CAPS.recruitLog), "recruit.log")
 		local inv = d.social and d.social.partyInvites
 		need(inv == "Everyone" or inv == "Friends" or inv == "Nobody", "social.partyInvites")
 	end)
@@ -123,6 +145,88 @@ function Schema.validate(d: any): (boolean, string?)
 		return false, why
 	end
 	return true, nil
+end
+
+-- Smallest fixes for M5's collection rules (m5-spec 5), each with a warn: an unknown unit id is
+-- dropped (and its slots emptied), two instances of one id fold into one (higher Level, copies
+-- summed, then merged into stars), stars and copies are clamped. Returns the number of fixes.
+function Schema.repair(d: any, key: string?): number
+	local fixes = 0
+	local u = type(d) == "table" and d.units
+	if type(u) ~= "table" or type(u.owned) ~= "table" then
+		return 0
+	end
+	local function note(what: string)
+		fixes += 1
+		warn(`[profile] {key or "?"} repaired: {what}`)
+	end
+	local slots = type(d.loadout) == "table" and type(d.loadout.slots) == "table" and d.loadout.slots or {}
+	local function unslot(uid: string, to: string)
+		for i, s in slots do
+			if s == uid then
+				slots[i] = to
+			end
+		end
+	end
+	local byId = {}
+	local uids = {}
+	for uid in u.owned do
+		table.insert(uids, uid)
+	end
+	table.sort(uids)
+	for _, uid in uids do
+		local x = u.owned[uid]
+		if type(x) ~= "table" or not Units.get(x.id) then
+			u.owned[uid] = nil
+			unslot(uid, "")
+			note(`dropped {uid} (unknown unit)`)
+			continue
+		end
+		local keep = byId[x.id]
+		if keep then
+			local a = u.owned[keep]
+			local winner, loser, wuid, luid = a, x, keep, uid
+			if (x.level or 1) > (a.level or 1) then
+				winner, loser, wuid, luid = x, a, uid, keep
+			end
+			winner.copies = (winner.copies or 0) + (loser.copies or 0)
+			winner.stars = math.max(winner.stars or 0, loser.stars or 0)
+			u.owned[luid] = nil
+			unslot(luid, wuid)
+			byId[x.id] = wuid
+			note(`folded {luid} into {wuid} ({x.id})`)
+		else
+			byId[x.id] = uid
+		end
+	end
+	-- a uid named twice after folding: keep the first
+	local seenSlot = {}
+	for i, s in slots do
+		if s ~= "" then
+			if seenSlot[s] then
+				slots[i] = ""
+				note(`slot {i} repeated {s}`)
+			end
+			seenSlot[s] = true
+		end
+	end
+	for uid, x in u.owned do
+		local rarity = Units.get(x.id).rarity
+		local stars = if type(x.stars) == "number" and x.stars == x.stars then math.clamp(math.floor(x.stars), 0, Rarity.MAX_STARS) else 0
+		local copies = if type(x.copies) == "number" and x.copies == x.copies then math.max(0, math.floor(x.copies)) else 0
+		while stars < Rarity.MAX_STARS and copies >= (Rarity.need(rarity, stars) :: number) do
+			copies -= Rarity.need(rarity, stars) :: number
+			stars += 1
+		end
+		if stars >= Rarity.MAX_STARS then
+			copies = 0
+		end
+		if (x.stars ~= nil or x.copies ~= nil) and (stars ~= (x.stars or 0) or copies ~= (x.copies or 0)) then
+			note(`{uid} stars {x.stars} copies {x.copies} -> {stars} {copies}`)
+		end
+		x.stars, x.copies = stars, copies -- pre-M5 instances get their defaults, silently
+	end
+	return fixes
 end
 
 -- What the client sees (6.7): never ledger, shop.receipts, meta or the lock.
@@ -136,6 +240,7 @@ function Schema.view(d: any): any
 		settings = deepCopy(d.settings),
 		flags = deepCopy(d.flags),
 		social = { partyInvites = d.social and d.social.partyInvites },
+		recruit = d.recruit and { pulls = d.recruit.pulls, pity = deepCopy(d.recruit.pity), log = deepCopy(d.recruit.log) } or nil, -- M5 (11.2)
 	}
 end
 
@@ -146,6 +251,7 @@ function Schema.load(data: any, v: number?): (any, string?)
 		return nil, why
 	end
 	Schema.reconcile(migrated)
+	Schema.repair(migrated)
 	local ok, bad = Schema.validate(migrated)
 	if not ok then
 		return nil, bad

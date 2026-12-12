@@ -276,11 +276,11 @@ function checks.m4review()
 	local r1 = { Arrival.handlers.ReturnToLobby(p) }
 	local r2 = { Arrival.handlers.ReturnToLobby(p) }
 	H.waitFor(function()
-		return scene(p) == "Lobby" and Save.of(p) ~= nil
+		return scene(p) == "Lobby" and Save.of(p) ~= nil and Arrival.returning[p] == nil -- the flag clears a moment after the scene
 	end, 10)
 	Mock.delay = 0
 	table.insert(out, line(r1[1] == true and r2[1] == false and r2[2] == "BAD_STATE" and scene(p) == "Lobby" and Arrival.returning[p] == nil,
-		"m4review/L5 one return at a time", `first {r1[1]}, second {r2[2]}, now {scene(p)}`))
+		"m4review/L5 one return at a time", `first {r1[1]}, second {r2[2]}, now {scene(p)}, returning {Arrival.returning[p] ~= nil}`))
 	home()
 	Mock.reset()
 	local inMatch = {}

@@ -141,6 +141,7 @@ function Towers.devPlace(ownerId: number, unitId: string, pos: Vector3, tier: nu
 	model:SetAttribute("Element", unit.element)
 	model:SetAttribute("Owner", ownerId)
 	model:SetAttribute("OwnerLevel", 1)
+	model:SetAttribute("OwnerStars", 0)
 	model.Parent = folder
 	local t = Towers.record(model, unit, ownerId, pos, nil)
 	t.level = math.clamp(tier or 1, 1, #unit.levels)
@@ -209,6 +210,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	model:SetAttribute("Element", unit.element)
 	model:SetAttribute("Owner", Roster.userId(p))
 	model:SetAttribute("OwnerLevel", if slot then slot.level else 1)
+	model:SetAttribute("OwnerStars", if slot then slot.stars or 0 else 0)
 	model.Parent = folder
 	Rig.animate(model)
 

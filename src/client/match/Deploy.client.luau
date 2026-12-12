@@ -759,7 +759,7 @@ local function refreshPanel()
 
 	-- In-match upgrade is a Tier; the saved Level scales damage (m4-spec 7.4, 7.6).
 	vLevel.Text = if nxt then `{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{level + 1}</font>` else `{level} (max)`
-	local lf = Progress.levelFactor(selected:GetAttribute("OwnerLevel"))
+	local lf = Progress.power(selected:GetAttribute("OwnerLevel"), selected:GetAttribute("OwnerStars"))
 	vDamage.Text = stat(Progress.round(cur.damage * lf), nxt and Progress.round(nxt.damage * lf))
 	vRange.Text = stat(cur.range, nxt and nxt.range)
 	vCooldown.Text = stat(cur.cooldown, nxt and nxt.cooldown) .. "s"

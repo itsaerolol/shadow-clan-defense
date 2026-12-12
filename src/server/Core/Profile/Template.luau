@@ -27,10 +27,11 @@ local function fresh()
 			nextUid = 5,
 			cap = 60, -- roster size, M5
 			owned = { -- [uid] = unit instance
-				u1 = { id = "kaen", level = 1, xp = 0, got = 0, src = "starter" },
-				u2 = { id = "soyo", level = 1, xp = 0, got = 0, src = "starter" },
-				u3 = { id = "iwao", level = 1, xp = 0, got = 0, src = "starter" },
-				u4 = { id = "shizuku", level = 1, xp = 0, got = 0, src = "starter" },
+				-- M5: stars 0 to 5 and copies toward the next star (m5-spec 5). One instance per unit id.
+				u1 = { id = "kaen", level = 1, xp = 0, got = 0, src = "starter", stars = 0, copies = 0 },
+				u2 = { id = "soyo", level = 1, xp = 0, got = 0, src = "starter", stars = 0, copies = 0 },
+				u3 = { id = "iwao", level = 1, xp = 0, got = 0, src = "starter", stars = 0, copies = 0 },
+				u4 = { id = "shizuku", level = 1, xp = 0, got = 0, src = "starter", stars = 0, copies = 0 },
 			},
 			seen = { kaen = true, soyo = true, iwao = true, shizuku = true }, -- M5
 		},
@@ -50,7 +51,9 @@ local function fresh()
 			story = {},
 			gift = { day = 0, streak = 0, claimedDay = 0 },
 		},
-		recruit = { pulls = 0, pity = {} }, -- M5
+		-- M5 (m5-spec 5): pity keyed by guarantee track, never by scroll (M5-20). log: newest last,
+		-- cap 20, entries { t, id, r, k } (time, unit id, rarity, kind new | copy | star | koban).
+		recruit = { pulls = 0, pity = { oath = 0, legend = 0 }, log = {} },
 		shop = { -- M7, placeholder ids only (A2)
 			passes = {}, boosts = {},
 			receipts = {}, -- cap 100
@@ -75,6 +78,6 @@ function Template.new(): any
 end
 
 -- Caps written next to lists that could grow forever (rule 11).
-Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10 }
+Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10, recruitLog = 20 }
 
 return Template
