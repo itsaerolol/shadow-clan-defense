@@ -810,3 +810,18 @@ Viewport read 1 x 1 before S1: captures are owed (listed per slice).
 | `m6gates/G8 stale scripts` | PASS after parking: only the Rojo tree runs |
 | `m6gates/G8 stops` | PASS: 3 maps x 3 difficulties; boss, dozan, gaki, kakeri, kanabo stopped at every standing gate on every lane and took hp off it |
 | Suite | 329 of 329 on the cleaned place |
+
+### Owed captures, short round at 2282 x 994, 2026-12-12
+
+Captures arrive downscaled to 1074 x 514. In `art/m6/owed/`:
+
+| Capture | File | Seen |
+|---|---|---|
+| L16 lobby HUD | `l16-lobby-hud.jpg` | the three Mission Gate billboards overlap each other |
+| V2 Ninjas, new profile | `v2-ninjas-new.jpg` | 4 owned, locked silhouettes, slot 5 empty, COVERS lit, 4 / 16 |
+| U7 Mission, desktop | `u7-mission-solo.jpg` | the lock rule was cut after one line; fixed (two lines) |
+| V5 Recruit, new profile | `v5-recruit-new.jpg` | RARE OR BETTER, 0 / 10, CALL 5 disabled with the reason |
+| V7 ODDS | `v7-odds.jpg` | total 100.00% |
+| V12 match hotbar | `v12-match-hotbar.jpg` | 4 cards and an empty slot. The level number looks hidden under the key cap |
+
+R7 / A84 and R8 were settled earlier (A148, A149). **Still owed:** V1, V3, V4, V6, V8 to V11, V13 close up, X1, T2, T14, T19 and T20 by real taps, R16.
