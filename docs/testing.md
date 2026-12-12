@@ -495,6 +495,14 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 
 ## 4. Results
 
+### 2026-12-12, M5 review fixes (`reviews/m5-review.md`, `design/m5-balance-call.md`)
+
+| Item | Result |
+|---|---|
+| H1, R1 | **pass, from the Play client through the panel** (`DevLobby ninjasDev`, the real `LoadoutSet` remote). `LoadoutSet` now answers `{ slots }`. Add Okibi: reply `u1,u2,u3,u4,u5`, squad kaen,soyo,iwao,shizuku,okibi, no toast. Two taps 100 ms apart (Okibi to slot 1, Tsubute swapped into slot 2): 3 replies, no toast, `Forged` +0, squad okibi,tsubute,iwao,shizuku,kaen, the same as the server's. Studio answers inside 100 ms, so three taps back to back test the queue: 2 queued, 3 replies in order (bench Tsubute, add Soyo, Hinowa into slot 3), squad okibi,soyo,hinowa,shizuku,kaen on panel and server, no toast, `Forged` +0. The first run of that showed a queued slot tap reading a selection changed by an earlier queued tap; each queued tap now keeps its own selection |
+| N1, N2, N5 by the panel's reply | **pass.** N1 and N2 as above. N5: squad hinowa,nowaki,ishizue,yunagi,kaen; Noroshi into slot 5 comes back `NO_STARTER` with the toast "Your squad needs a ninja that costs 500 coins or less.", the panel keeps the saved squad; Soyo into slot 1 then saves. `Forged` +0 |
+| M1, R2 | **pass as a simulation.** `LoadoutGet` (Guard, no extra arguments, profile required) answers the same five entries as the `Loadout` event (`m5hotbar/R2`). The match client asks once its handler is connected and retries every 1.5 s while the profile loads. `DevDeploy forgetLoadout` leaves five empty cards; `askLoadout` brings back kaen,soyo,iwao,shizuku,okibi. A real late connect after a teleport cannot be staged in Studio |
+
 ### 2026-12-12, M5 acceptance (m5-spec 13), after S12
 
 **Suite: 292 of 292 pass** (`start nil 4`, 236 s real; wait about 200 s in one call, then poll `report` in another). Output clean: only expected refusals, forced-failure lines, mock store retries and repair warnings. M5 adds the groups `m5data`, `m5traits`, `m5traits2`, `m5odds`, `m5collection`, `m5power`, `m5squad`, `m5hotbar`, `m5roundtrip`, `m5recruit` (with `m5recruitsave` lines). Long, outside the suite: `m5solo` (B2, 112 s) and `m5balance` (B3 to B6, 525 s).

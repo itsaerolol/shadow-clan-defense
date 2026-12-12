@@ -1097,10 +1097,12 @@ refreshCards()
 
 -- The saved squad (m5-spec 7.4): 5 slots, { uid, unitId, level, stars } or false. Each card is
 -- rebuilt for its ninja, or drawn empty. Placing stops if the squad changes under it.
-remotes:WaitForChild("Loadout").OnClientEvent:Connect(function(payload)
+local loadoutSeen = 0 -- payloads applied (Studio checks read it)
+local function applyLoadout(payload: any)
 	if type(payload) ~= "table" then
 		return
 	end
+	loadoutSeen += 1
 	if placing then
 		stopPlacing()
 	end
@@ -1110,20 +1112,56 @@ remotes:WaitForChild("Loadout").OnClientEvent:Connect(function(payload)
 		buildCard(i, unit)
 		local c = cards[i]
 		local label = c and c.tag:FindFirstChild("Level") :: TextLabel?
-		if label then
+		if label and type(s) == "table" then
 			label.Text = `Level {s.level or 1}`
 		end
 	end
 	layoutHotbar()
 	refreshCards()
-end)
+end
+remotes:WaitForChild("Loadout").OnClientEvent:Connect(applyLoadout)
+
+-- Review M1: a Loadout fired before this handler connected would leave five empty cards for
+-- the whole match. Ask once now, and retry while the profile is still loading.
+local function askLoadout(): boolean
+	local get = remotes:WaitForChild("LoadoutGet", 30) :: RemoteFunction?
+	if not get then
+		return false
+	end
+	for _ = 1, 20 do
+		if loadoutSeen > 0 then
+			return true
+		end
+		local ok, _, payload = get:InvokeServer()
+		if ok and loadoutSeen == 0 then
+			applyLoadout(payload)
+			return true
+		end
+		task.wait(1.5)
+	end
+	return false
+end
+task.spawn(askLoadout)
 
 -- Studio only: lets Studio MCP checks open the manage panel and the range preview without a mouse.
 if RunService:IsStudio() then
 	local dev = Instance.new("BindableFunction")
 	dev.Name = "DevDeploy"
 	dev.OnInvoke = function(op: string, arg: any)
-		if op == "open" then
+		if op == "forgetLoadout" then -- as if no Loadout had ever reached this client (R2)
+			applyLoadout({ false, false, false, false, false })
+			loadoutSeen = 0
+			return true
+		elseif op == "askLoadout" then
+			return askLoadout()
+		elseif op == "cards" then
+			local out = {}
+			for i = 1, Config.HOTBAR_SLOTS do
+				local c = cards[i]
+				out[i] = if c and c.unit then c.unit.id else "-"
+			end
+			return { cards = table.concat(out, ","), seen = loadoutSeen }
+		elseif op == "open" then
 			local f = towersFolder()
 			for _, m in (if f then f:GetChildren() else {}) do
 				if m:GetAttribute("TowerId") == arg then

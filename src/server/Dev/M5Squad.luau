@@ -249,6 +249,16 @@ function checks.m5hotbar()
 	table.insert(out, line(shapeOk and table.concat(ids, ",") == "kaen,soyo,iwao,shizuku,okibi" and last.level == 3 and last.stars == 1,
 		"m5hotbar/N10 payload", `{table.concat(ids, ",")}; okibi L{last and last.level} {last and last.stars}*`))
 
+	-- R2 server side (review M1): LoadoutGet answers the same five entries, so a client that
+	-- missed the Loadout event can rebuild its hotbar.
+	local gOk, _, _, gData = Progression.getHandler(p)
+	local same = gOk and type(gData) == "table"
+	for i = 1, 5 do
+		local a1, b1 = gData and gData[i], pay and pay[i]
+		same = same and ((a1 == false and b1 == false) or (type(a1) == "table" and type(b1) == "table" and a1.uid == b1.uid and a1.level == b1.level))
+	end
+	table.insert(out, line(same, "m5hotbar/R2 LoadoutGet", `{gOk} {gData and #gData} entries, same as the Loadout event {same}`))
+
 	-- N11 server side: Okibi placed through PlaceUnit, 350 taken.
 	A.coins(2000)
 	local r11 = A.place(H.SPOT.X, H.SPOT.Z, 0, "okibi")

@@ -10,6 +10,7 @@ local Core = script.Parent.Parent.Core
 local Save = require(Core.Save)
 local Rewards = require(Core.Rewards)
 local Remotes = require(Core.Remotes)
+local Guard = require(script.Parent.Guard)
 local Roster = require(script.Parent.Roster)
 local Towers = require(script.Parent.Towers)
 local Waves = require(script.Parent.Waves)
@@ -68,10 +69,10 @@ function Progression.readSquad(p: Player): number
 	return #fixes
 end
 
-function Progression.sendLoadout(p: Player)
+local function payloadOf(p: Player): { any }?
 	local prof = Save.of(p)
 	if not prof then
-		return
+		return nil
 	end
 	local out = {}
 	for i = 1, Squad.SIZE do
@@ -79,8 +80,33 @@ function Progression.sendLoadout(p: Player)
 		local u = uid ~= "" and prof.data.units.owned[uid]
 		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0 } else false
 	end
+	return out
+end
+
+function Progression.sendLoadout(p: Player)
+	local out = payloadOf(p)
+	if not out then
+		return
+	end
 	Progression.lastLoadout[p.UserId] = out
 	Loadout:FireClient(p, out)
+end
+
+-- LoadoutGet (review M1): the client asks once its hotbar handler is connected, so a Loadout
+-- fired before the client was listening is never lost. Same payload, as the reply's data.
+Progression.loadoutGets = 0
+Progression.getHandler = Guard.wrap("LoadoutGet", { args = {}, member = false, profile = true }, function(p: Instance)
+	local out = p:IsA("Player") and payloadOf(p :: Player)
+	if not out then
+		return false, "NO_PROFILE"
+	end
+	Progression.loadoutGets += 1
+	Progression.lastLoadout[(p :: Player).UserId] = out
+	return true, nil, nil, nil, out
+end)
+Remotes.func("LoadoutGet").OnServerInvoke = function(p: Player)
+	local ok, code, _, data = Progression.getHandler(p)
+	return ok, code, data
 end
 Progression.lastLoadout = {} :: { [number]: any } -- [userId] = last payload sent (checks read it)
 
