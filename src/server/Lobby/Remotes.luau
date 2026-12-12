@@ -140,12 +140,21 @@ h.PartyKick = W("PartyKick", { "number" }, function(e, uid)
 	return true
 end)
 h.LoadoutSet = require(script.Parent.Loadout).handler -- M5 (m5-spec 7.3)
+local RecruitServer = require(script.Parent.Recruit) -- M5 (m5-spec 6, 11)
+h.RecruitGet = RecruitServer.getHandler
+h.RecruitCall = RecruitServer.callHandler
 LobbyRemotes.handlers = h
+
+-- M5 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
+local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true }
 
 function LobbyRemotes.start()
 	for name, fn in h do
 		Remotes.func(name).OnServerInvoke = function(p, ...)
-			local ok, _, text = fn(p, ...)
+			local ok, code, text, data = fn(p, ...)
+			if FULL[name] then
+				return ok, code, text, data
+			end
 			return ok, text
 		end
 	end

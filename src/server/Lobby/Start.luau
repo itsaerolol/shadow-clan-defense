@@ -51,6 +51,7 @@ Lobby.Party = Party
 Lobby.Zones = Zones
 Lobby.Remotes = LobbyRemotes
 LobbyRemotes.start()
+require(Core.Policy).start() -- M5 (m5-spec 6.8): cached, not acted on
 Zones.start()
 
 -- Travel (S12, m4-spec 9): START takes the party to the match; arrivals back are welcomed.

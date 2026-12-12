@@ -208,6 +208,7 @@ function checks.m5squad()
 	table.insert(out, line(not okS and cS == "BAD_STATE", "m5squad/F8 loadout from the match", tostring(cS)))
 
 	restore(p, k)
+	Checks.api.scene("Match") -- later checks run in the match
 	return out
 end
 

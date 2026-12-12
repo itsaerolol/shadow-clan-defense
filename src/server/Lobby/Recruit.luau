@@ -1,0 +1,205 @@
+-- RecruitGet and RecruitCall (m5-spec 6, 11.1, 11.2). The server owns the scroll clock, every
+-- roll and both guarantee counters. A call is accepted only for the scroll the player was shown
+-- (STALE_SCROLL) and is applied in one frame with no yield: fully or not at all.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Core = script.Parent.Parent.Core
+local Guard = require(Core.Guard)
+local Save = require(Core.Save)
+local Services = require(Core.Services)
+local Collection = require(Core.Collection)
+local Schema = require(Core.Profile.Schema)
+local Template = require(Core.Profile.Template)
+local Recruit = require(ReplicatedStorage.Shared.Recruit)
+local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Units = require(ReplicatedStorage.Shared.Units)
+local Party = require(script.Parent.Party)
+
+local RecruitServer = {}
+
+-- One generator per server, seeded by the engine. Never touched by anything a client sends.
+RecruitServer.rng = Random.new()
+-- Studio hooks (13.1 recruit force): queued unit ids or rarity names; each call takes the first.
+RecruitServer.forced = {} :: { string }
+RecruitServer.FLOOR = 0.5 -- seconds between calls per player (11.2 Rate)
+
+local inFlight: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local lastCall: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+local LOCKED = { Departing = true, Traveling = true }
+
+local function pityOf(d: any): { oath: number, legend: number }
+	local p = d.recruit.pity
+	return { oath = p.oath or 0, legend = p.legend or 0 }
+end
+
+-- The RecruitGet data for a profile at a time.
+function RecruitServer.state(d: any, now: number?): any
+	local t = now or Services.Clock.now()
+	local scrollId, element, endsAt = Recruit.scrollAt(t)
+	local pity = pityOf(d)
+	local nextTable = Recruit.tableFor(pity, d.flags)
+	local odds = {}
+	for _, o in Recruit.oddsList(nextTable, scrollId) do
+		table.insert(odds, { unitId = o.unitId, bp = o.bp })
+	end
+	return {
+		scrollId = scrollId,
+		element = element,
+		endsAt = endsAt,
+		now = t,
+		featured = Recruit.featured(scrollId),
+		price = { call1 = Recruit.PRICE[1], call5 = Recruit.PRICE[5] },
+		pity = pity,
+		oathSize = Recruit.OATH_SIZE,
+		legendSize = Recruit.LEGEND_SIZE,
+		next = nextTable,
+		odds = odds,
+		koban = d.wallet.koban or 0,
+	}
+end
+
+local function sceneOk(e: Instance): boolean
+	local s = e:GetAttribute("Scene")
+	return s == nil or s == "Lobby"
+end
+
+local function rarityOf(name: string): string?
+	for _, r in Rarity.ORDER do
+		if string.lower(r) == string.lower(name) then
+			return r
+		end
+	end
+	return nil
+end
+
+-- One result: a forced entry if queued (counters still move), else a roll on the table.
+local function rollOne(tableId: string, scrollId: string): (string, string)
+	local f = table.remove(RecruitServer.forced, 1)
+	if f then
+		local u = Units.get(f)
+		if u then
+			return u.id, u.rarity
+		end
+		local r = rarityOf(f)
+		if r then
+			return Recruit.pick(RecruitServer.rng, r, scrollId), r
+		end
+	end
+	return Recruit.roll(RecruitServer.rng, tableId, scrollId)
+end
+
+-- Steps 2 to 7 of 11.2. Returns ok, code, detail, text, data. Never yields.
+local function apply(e: Instance, prof: any, scrollId: string, count: number)
+	local d = prof.data
+	local price = Recruit.PRICE[count]
+	-- 2: roll every result on a working copy of the counters
+	local pity = pityOf(d)
+	local flags = { firstCall = d.flags.firstCall }
+	local rolls = {}
+	for _ = 1, count do
+		local tableId = Recruit.tableFor(pity, flags)
+		local id, rarity = rollOne(tableId, scrollId)
+		table.insert(rolls, { id = id, rarity = rarity, tableId = tableId })
+		Recruit.advance(pity, rarity)
+		flags.firstCall = true
+	end
+	-- snapshot of everything steps 3 to 5 touch
+	local snap = {
+		wallet = Schema.copy(d.wallet),
+		lifetime = Schema.copy(d.lifetime),
+		units = Schema.copy(d.units),
+		recruit = Schema.copy(d.recruit),
+		flags = Schema.copy(d.flags),
+		stats = Schema.copy(d.progress.stats),
+	}
+	-- 3: price
+	d.wallet.koban -= price
+	-- 4: results
+	local now = Services.Clock.now()
+	local results = {}
+	for _, r in rolls do
+		local g = Collection.grant(d, r.id, now)
+		table.insert(results, { unitId = g.unitId, rarity = g.rarity, kind = g.kind, stars = g.stars, copies = g.copies, need = g.need, koban = g.koban, table = r.tableId })
+		table.insert(d.recruit.log, { t = math.floor(now), id = g.unitId, r = g.rarity, k = g.kind })
+	end
+	-- 5: counters, log cap, flags, stats
+	d.recruit.pity = { oath = pity.oath, legend = pity.legend }
+	d.recruit.pulls = (d.recruit.pulls or 0) + count
+	while #d.recruit.log > Template.CAPS.recruitLog do
+		table.remove(d.recruit.log, 1)
+	end
+	d.flags.firstCall = true
+	d.progress.stats.calls = (d.progress.stats.calls or 0) + count
+	-- 6: validate; on failure put everything back, charge nothing
+	local ok, bad = Schema.validate(d)
+	if not ok or RecruitServer.failValidate then
+		d.wallet, d.lifetime, d.units, d.recruit, d.flags = snap.wallet, snap.lifetime, snap.units, snap.recruit, snap.flags
+		d.progress.stats = snap.stats
+		warn(`[recruit] user {Guard.roster.userId(e)} call refused by the validator: {bad or "test"}`)
+		return false, "ERROR", bad or "test"
+	end
+	-- 7: checkpoint and sync
+	Save.main:touch(prof)
+	Save.main:enqueue(prof, "checkpoint")
+	return true, nil, nil, nil, { results = results, spent = price, wallet = d.wallet.koban, state = RecruitServer.state(d, now) }
+end
+
+function RecruitServer.get(e: Instance)
+	if not sceneOk(e) then
+		return false, "BAD_STATE", "scene"
+	end
+	local prof = Save.of(e)
+	if not prof then
+		return false, "NO_PROFILE"
+	end
+	return true, nil, nil, nil, RecruitServer.state(prof.data)
+end
+
+function RecruitServer.call(e: Instance, scrollId: string, count: number)
+	if not sceneOk(e) then
+		return false, "BAD_STATE", "scene"
+	end
+	if count ~= 1 and count ~= 5 then
+		return false, "BAD_ARGS", `count {count}`
+	end
+	if not Recruit.ELEMENT[scrollId] then
+		return false, "BAD_SCROLL", `scroll {string.sub(scrollId, 1, 24)}`
+	end
+	local t = os.clock()
+	if inFlight[e] or (lastCall[e] and t - lastCall[e] < RecruitServer.FLOOR) then
+		return false, "BUSY"
+	end
+	local party = Party.of(e)
+	if party and LOCKED[party.state] then
+		return false, "BAD_STATE", `party {party.state}`
+	end
+	local open = Recruit.scrollAt(Services.Clock.now())
+	if scrollId ~= open then
+		return false, "STALE_SCROLL", `{scrollId}, open {open}`
+	end
+	local prof = Save.of(e)
+	if not prof then
+		return false, "NO_PROFILE"
+	end
+	local price = Recruit.PRICE[count]
+	if (prof.data.wallet.koban or 0) < price then
+		return false, "NO_KOBAN", `{prof.data.wallet.koban} of {price}`, `Need {price} koban. Win missions to earn more.`
+	end
+	-- 1 and 8: the in-flight flag around the frame that applies the call
+	inFlight[e] = true
+	lastCall[e] = t
+	local ok, a, b, c, data = apply(e, prof, scrollId, count)
+	inFlight[e] = nil
+	return ok, a, b, c, data
+end
+
+RecruitServer.getHandler = Guard.wrap("RecruitGet", { args = {}, member = false, profile = true }, RecruitServer.get)
+RecruitServer.callHandler = Guard.wrap("RecruitCall", { args = { "string", "number" }, member = false, profile = true }, RecruitServer.call)
+
+-- Studio: clears the per-player floor so checks can call back to back.
+function RecruitServer.resetFloor(e: Instance)
+	lastCall[e] = nil
+	inFlight[e] = nil
+end
+
+return RecruitServer

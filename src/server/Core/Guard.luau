@@ -243,7 +243,7 @@ end
 -- opts: { args = { typeName }, states = { [state] = true }?, member = false?, profile = true? }.
 -- member false skips C3's roster check (lobby and core remotes); profile true checks a loaded
 -- profile instead (NO_PROFILE). A type may be a union: "boolean|number".
--- Returns handler(entry, ...) -> ok, code, text.
+-- Returns handler(entry, ...) -> ok, code, text, data (data only on success).
 function Guard.wrap(remote: string, opts, fn)
 	return function(entry: Instance, ...)
 		local n = select("#", ...)
@@ -277,9 +277,9 @@ function Guard.wrap(remote: string, opts, fn)
 			record(entry, remote, "BAD_STATE", `state {st}`)
 			return false, "BAD_STATE", textFor("BAD_STATE")
 		end
-		local ok, code, detail, text = fn(entry, table.unpack(args, 1, #opts.args))
+		local ok, code, detail, text, data = fn(entry, table.unpack(args, 1, #opts.args))
 		if ok then
-			return true, nil, nil
+			return true, nil, nil, data -- M5: a handler may return data as its fifth value
 		end
 		code = code or "BAD_ARGS"
 		record(entry, remote, code, detail)

@@ -125,6 +125,19 @@ function Recruit.percentList(odds: { { unitId: string, bp: number } }): { { unit
 	return out
 end
 
+-- The ninja inside a rarity, by the scroll's weights.
+function Recruit.pick(rng: Random, rarity: string, scrollId: string): string
+	local list, sum = pool(rarity, scrollId)
+	local k = rng:NextInteger(1, sum)
+	for _, x in list do
+		k -= x.w
+		if k <= 0 then
+			return x.id
+		end
+	end
+	return list[#list].id
+end
+
 -- One roll: rarity from the table, then the ninja inside the rarity. `rng` is a Random.
 function Recruit.roll(rng: Random, tableId: string, scrollId: string): (string, string)
 	local weights = Recruit.TABLES[tableId]
@@ -137,15 +150,7 @@ function Recruit.roll(rng: Random, tableId: string, scrollId: string): (string, 
 			break
 		end
 	end
-	local list, sum = pool(rarity, scrollId)
-	local k = rng:NextInteger(1, sum)
-	for _, x in list do
-		k -= x.w
-		if k <= 0 then
-			return x.id, rarity
-		end
-	end
-	return list[#list].id, rarity
+	return Recruit.pick(rng, rarity, scrollId), rarity
 end
 
 -- Counters after a result (6.5): Epic or Legendary clears the Oath Card, Legendary clears both.
