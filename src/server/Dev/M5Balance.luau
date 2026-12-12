@@ -11,47 +11,59 @@ local Core = ServerScriptService.Server.Core
 local Save = require(Core.Save)
 local Schema = require(Core.Profile.Schema)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Config = require(ReplicatedStorage.Shared.Config)
 
 local line = Checks.line
 local api, checks = {}, {}
 
 -- 10.1's end states, as build orders (place, then upgrades in a sensible order).
 local BUILDS = {
-	-- Openers hold wave 1 on the 500 start coins (a lone Tsubute leaks wave 1, B2), then the
-	-- big buys come as early as income allows. End states are 10.1's.
-	rare = {
-		squad = "tsubute,sazanami,okibi,shizuku,kaen",
-		steps = {
-			{ "place", "sazanami" }, { "place", "tsubute" }, { "up", "sazanami", 1 }, { "place", "shizuku" },
-			{ "place", "tsubute" }, { "up", "tsubute", 1 }, { "up", "sazanami", 1 }, { "place", "okibi" },
-			{ "up", "tsubute", 2 }, { "up", "tsubute", 1 }, { "up", "sazanami", 1 }, { "up", "okibi", 1 },
-			{ "up", "tsubute", 2 }, { "up", "tsubute", 1 }, { "up", "tsubute", 2 },
-		},
-	},
+	-- design/m5-balance-call.md 2.1 (M5B-2 to M5B-4): the M2 reference's Kaen opening (two
+	-- Kaen, both to tier 2), the build's one-target unit before its biggest buy, spare Kaen sold
+	-- at 50%, ending on 10.1's end states. Income runs out one step short (M5B-11).
 	hinowa = {
 		squad = "hinowa,tsubute,kaen,shizuku,-",
 		steps = {
-			-- A second Kaen holds the early waves while Hinowa's 950 is saved, then is sold (50%).
-			{ "place", "kaen" }, { "place", "kaen" }, { "place", "shizuku" }, { "up", "kaen", 1 },
-			{ "place", "hinowa" }, { "up", "hinowa", 1 }, { "place", "tsubute" }, { "sell", "kaen", 2 },
-			{ "up", "hinowa", 1 }, { "up", "tsubute", 1 }, { "up", "hinowa", 1 }, { "up", "tsubute", 1 },
-			{ "up", "tsubute", 1 },
+			{ "place", "kaen" }, { "place", "kaen" }, { "up", "kaen", 1 }, { "up", "kaen", 2 },
+			{ "place", "tsubute" }, { "place", "hinowa" }, { "place", "shizuku" }, { "up", "hinowa", 1 },
+			{ "sell", "kaen", 2 }, { "up", "tsubute", 1 }, { "up", "hinowa", 1 }, { "up", "hinowa", 1 },
+			{ "up", "tsubute", 1 }, { "up", "tsubute", 1 },
+		},
+	},
+	rare = {
+		squad = "tsubute,sazanami,okibi,shizuku,kaen",
+		steps = {
+			{ "place", "kaen" }, { "place", "kaen" }, { "up", "kaen", 1 }, { "up", "kaen", 2 },
+			{ "place", "tsubute" }, { "place", "sazanami" }, { "place", "tsubute" }, { "up", "sazanami", 1 },
+			{ "up", "tsubute", 1 }, { "sell", "kaen", 2 }, { "place", "shizuku" }, { "sell", "kaen", 1 },
+			{ "up", "sazanami", 1 }, { "place", "okibi" }, { "up", "tsubute", 2 }, { "up", "tsubute", 1 },
+			{ "up", "sazanami", 1 }, { "up", "okibi", 1 }, { "up", "tsubute", 2 }, { "up", "tsubute", 1 },
+			{ "up", "tsubute", 2 },
 		},
 	},
 }
 
+-- Net coins the build spends. A sale gives back half of what that unit cost so far, as the
+-- game does (Config.SELL_REFUND after the start vote; M5B-10).
 local function spend(steps): number
 	local total, tiers = 0, {}
+	local function paid(u, tier: number): number
+		local sum = u.cost
+		for t = 2, tier do
+			sum += u.levels[t].cost
+		end
+		return sum
+	end
 	for _, s in steps do
 		local u = Units.get(s[2]) :: any
-		if s[1] == "sell" then
-			total -= math.floor(u.cost * 0.5) -- a T1 opener sold at the 50% refund
-		elseif s[1] == "place" then
+		tiers[s[2]] = tiers[s[2]] or {}
+		local list = tiers[s[2]]
+		if s[1] == "place" then
 			total += u.cost
-			tiers[s[2]] = tiers[s[2]] or {}
-			table.insert(tiers[s[2]], 1)
+			table.insert(list, 1)
+		elseif s[1] == "sell" then
+			total -= math.floor(paid(u, list[s[3]]) * Config.SELL_REFUND)
 		else
-			local list = tiers[s[2]]
 			list[s[3]] += 1
 			total += u.levels[list[s[3]]].cost
 		end
@@ -114,8 +126,10 @@ function api.balanceMode(mode: string?)
 	api.balanceOnly = mode
 	return mode or "all"
 end
+local last = {} -- the latest m5balance run's results (m5balance5 reads them)
 function checks.m5balance()
 	local out = {}
+	table.clear(last)
 	local p = me()
 	Checks.api.scene("Lobby")
 	local k = keep(p)
@@ -132,11 +146,12 @@ function checks.m5balance()
 	setup(BUILDS.hinowa.squad, 1, 0, "normal")
 	local stH, mH, xH, sH = run(BUILDS.hinowa.steps)
 	local b3 = stH.state == "Won" and #xH.damagedWaves > 0 and (xH.firstBreak == nil or xH.firstBreak >= 12)
+	last.b3, last.hinowaBoss, last.hinowaReached, last.refBoss = b3, xH.bossSecs, xH.boss.reachedGate, xR.bossSecs
 	table.insert(out, line(b3, "m5balance/B3 Hinowa-led", `{summary(stH, mH, xH)}; spend {spend(BUILDS.hinowa.steps)}; {sH}`))
 
 	-- B5: Homura reaches the Outer Gate against Hinowa-led, and the Kaen-led reference kills him sooner.
 	local b5 = xH.boss.reachedGate and xR.bossSecs ~= nil and xH.bossSecs ~= nil and xR.bossSecs < xH.bossSecs
-	table.insert(out, line(b5, "m5balance/B5 final boss",
+	table.insert(out, line(b5, "m5balance/B5 one run (the rule is over 5, m5balance5)",
 		`Hinowa-led: boss {if xH.bossSecs then string.format("%.1f s", xH.bossSecs) else "alive"}, reached gate {xH.boss.reachedGate};`
 			.. ` Kaen-led: {if xR.bossSecs then string.format("%.1f s", xR.bossSecs) else "alive"}, reached gate {xR.boss.reachedGate}`))
 
@@ -149,7 +164,8 @@ function checks.m5balance()
 	-- B4: Rare-led on Normal: Won, shrine 15 or more.
 	setup(BUILDS.rare.squad, 1, 0, "normal")
 	local stA, mA, xA, sA = run(BUILDS.rare.steps)
-	table.insert(out, line(stA.state == "Won" and stA.shrine.hp >= 15, "m5balance/B4 Rare-led", `{summary(stA, mA, xA)}; spend {spend(BUILDS.rare.steps)}; {sA}`))
+	last.b4, last.rareShrine = stA.state == "Won" and stA.shrine.hp >= 15, stA.shrine.hp
+	table.insert(out, line(last.b4, "m5balance/B4 Rare-led", `{summary(stA, mA, xA)}; spend {spend(BUILDS.rare.steps)}; {sA}`))
 
 	-- B6: the four Commons at Level 25 with 5 stars, reference build order, on Hard: Won.
 	if api.balanceOnly == "led" then
@@ -165,6 +181,39 @@ function checks.m5balance()
 	Checks.api.scene("Lobby")
 	restore(p, k)
 	Checks.api.scene("Match")
+	return out
+end
+
+-- M5B-8, M5B-9: five `led` runs. B3 and B4 need 5 of 5 (4 of 5 earns five more, outside this
+-- check). B5: Homura reaches a gate in every Hinowa-led run, and the Kaen-led mean kill time
+-- is shorter than the Hinowa-led mean. About 35 minutes at timeScale 4.
+function checks.m5balance5()
+	local out = {}
+	local prev = api.balanceOnly
+	api.balanceOnly = "led"
+	local b3, b4, reached, refT, hinT, refN, hinN = 0, 0, 0, 0, 0, 0, 0
+	local runs = 5
+	for i = 1, runs do
+		for _, l in checks.m5balance() do
+			table.insert(out, (string.gsub(l, "m5balance/", `m5balance5/run {i} `, 1)))
+		end
+		b3 += if last.b3 then 1 else 0
+		b4 += if last.b4 then 1 else 0
+		reached += if last.hinowaReached then 1 else 0
+		if last.refBoss then
+			refT, refN = refT + last.refBoss, refN + 1
+		end
+		if last.hinowaBoss then
+			hinT, hinN = hinT + last.hinowaBoss, hinN + 1
+		end
+	end
+	api.balanceOnly = prev
+	local refMean = if refN > 0 then refT / refN else math.huge
+	local hinMean = if hinN > 0 then hinT / hinN else math.huge
+	table.insert(out, line(b3 == runs, "m5balance5/B3", `{b3} of {runs}`))
+	table.insert(out, line(b4 == runs, "m5balance5/B4", `{b4} of {runs}`))
+	table.insert(out, line(reached == runs and refMean < hinMean, "m5balance5/B5",
+		`Homura reached a gate in {reached} of {runs} Hinowa-led runs; mean kill Kaen-led {string.format("%.1f", refMean)} s ({refN} runs), Hinowa-led {string.format("%.1f", hinMean)} s ({hinN} runs)`))
 	return out
 end
 

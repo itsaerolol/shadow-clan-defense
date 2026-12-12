@@ -503,6 +503,42 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 | N1, N2, N5 by the panel's reply | **pass.** N1 and N2 as above. N5: squad hinowa,nowaki,ishizue,yunagi,kaen; Noroshi into slot 5 comes back `NO_STARTER` with the toast "Your squad needs a ninja that costs 500 coins or less.", the panel keeps the saved squad; Soyo into slot 1 then saves. `Forged` +0 |
 | M1, R2 | **pass as a simulation.** `LoadoutGet` (Guard, no extra arguments, profile required) answers the same five entries as the `Loadout` event (`m5hotbar/R2`). The match client asks once its handler is connected and retries every 1.5 s while the profile loads. `DevDeploy forgetLoadout` leaves five empty cards; `askLoadout` brings back kaen,soyo,iwao,shizuku,okibi. A real late connect after a teleport cannot be staged in Studio |
 
+### 2026-12-12, M5 review M2: balance call 2.1 applied (`design/m5-balance-call.md`)
+
+`M5Balance.luau` only: the Hinowa (14 steps) and Rare (21 steps) orders from 2.1, and `spend()` now refunds half of what that unit cost so far (`Config.SELL_REFUND`). No `src/shared` value changed. `buildSpend`: ref 6,250, hinowa **6,975**, rare **7,200**. New check `m5balance5` runs `balanceMode led` 5 times and reads M5B-8 and M5B-9 (1,857 s real at timeScale 4).
+
+| Run | Ref (Kaen-led) | B3 Hinowa-led | B4 Rare-led |
+|---|---|---|---|
+| 1 | Won, 20/20, break 12, boss 25.5 s | Won, 20/20, damage [3 5 6 9 12], break 12, boss 26.6 s | Won, 20/20, damage [6 9 12], no break |
+| 2 | Won, 20/20, no break, 25.1 s | Won, damage [3 5 6 12], no break, 26.3 s | Won, damage [3 6 8 9 12], no break |
+| 3 | Won, 20/20, no break, 25.2 s | Won, damage [3 5 6 9 12], break 12, 27.0 s | Won, damage [3 6 8 9 12], no break |
+| 4 | Won, 20/20, no break, 26.0 s | Won, damage [3 5 6 9 12], break 12, 26.9 s | Won, damage [6 9 12], no break |
+| 5 | Won, 20/20, no break, 25.3 s | Won, damage [3 5 6 9 10 12], no break, 26.9 s | Won, damage [3 6 9 12], no break |
+
+- **B3 5 of 5**: every run Won, a gate took damage, no break before wave 12.
+- **B4 5 of 5**: every run Won with the shrine at 20.
+- **B5 pass** by M5B-8: Homura reached a gate in 5 of 5 Hinowa-led runs; mean kill Kaen-led 25.4 s, Hinowa-led 26.7 s.
+- Steps: Hinowa 13 of 14 and Rare 20 of 21 every run. Income runs out one step short, as M5B-11 says.
+
+### 2026-12-12, M5 review M3: Epic and Legendary rigs against the triangle cap (static)
+
+The viewport still reads 1 x 1, so this is a count from `UnitLooks.get`, not a render reading. Every unit shares the base body, dynamic head (1,800) and wear; only the kit and trim pieces differ. Triangles per primitive: Block 12, Wedge 8 (Roblox's own meshes); Cylinder about 100 and Ball about 430, both worked back from the S11 oni head trial (60 cylinder heads 450k, 60 sphere heads 470k, against the 552k run with 1,800-triangle heads).
+
+| Unit | Rarity | Field cap | Block, Wedge, Cyl, Ball | Piece triangles |
+|---|---|---|---|---|
+| kaen, soyo, iwao, shizuku | Common | 6, 6, 4, 3 | 11/0/1/1, 9/0/3/1, 9/0/4/1, 10/1/2/1 | 662, 838, 938, 758 |
+| okibi, sazanami | Rare | 4, 3 | 10/0/1/3, 9/0/2/3 | **1,510, 1,598** |
+| tsubute, oroshi | Rare | 4, 3 | 12/0/1/1, 11/0/2/1 | 674, 762 |
+| mizore, noroshi, tsumuji, jinari | Epic | 2, 1, 2, 2 | 10/0/5/1, 15/0/3/1, 12/0/3/1, 16/0/1/1 | 1,050, 910, 874, 722 |
+| hinowa, nowaki, yunagi, ishizue | Legendary | 1 each | 14/0/4/1, 19/0/1/1, 16/0/3/1, 18/0/1/1 | 998, 758, 922, 746 |
+
+The S11 stress field was 28 Common units (about 800 piece triangles each). With 4 players the field is still 28 units (7 each, A82). Worst cases against that field:
+
+- All Epic and Legendary, at their field caps (per player: hinowa, noroshi, yunagi, mizore x2, tsumuji x2): about 954 each, **+4k**. Projection 434k to 474k.
+- Worst of any squad (Okibi x4 and Sazanami x3 per player): about 1,550 each, **+21k**. Projection 451k to 491k.
+
+Both stay under the 500k cap, so the Epic and Legendary rigs need no cut. The Rares' three Balls are the heaviest kit, not the Epic or Legendary pieces. If a real reading comes in over, the cheapest saving is those Balls as Cylinders or Blocks (each about 420 triangles), before anything else in 7.4. Measure with `stress 60 28 40 off 3` and an Okibi and Sazanami field once the window is visible (A137).
+
 ### 2026-12-12, M5 acceptance (m5-spec 13), after S12
 
 **Suite: 292 of 292 pass** (`start nil 4`, 236 s real; wait about 200 s in one call, then poll `report` in another). Output clean: only expected refusals, forced-failure lines, mock store retries and repair warnings. M5 adds the groups `m5data`, `m5traits`, `m5traits2`, `m5odds`, `m5collection`, `m5power`, `m5squad`, `m5hotbar`, `m5roundtrip`, `m5recruit` (with `m5recruitsave` lines). Long, outside the suite: `m5solo` (B2, 112 s) and `m5balance` (B3 to B6, 525 s).
@@ -512,12 +548,12 @@ Guard rail "no new unit beats Kaen on one target per coin by more than 10%": Tsu
 | Section | Ids | Result |
 |---|---|---|
 | 13.2 Data | C1 to C6 | **pass** (`m5data`) |
-| 13.3 Recruit | Q1 to Q23 | **pass.** Q1 to Q4 `m5odds` (Q3 off 60.10/27.94/9.01/2.94, on 56.71/26.35/12.34/4.60; Q4 50.6% and 49.9%); Q5 to Q11, Q16 to Q22 `m5recruit`; Q12 to Q15, Q23 `m5collection` and `m5power` (Kaen L6 2 stars: 24 neutral, 35 Wind). Q2 against the sheet: the ODDS sheet on the standard and oath tables shows 16 rows totalling exactly 100.00% |
-| 13.4 Squad and hotbar | N1 to N17 | **pass.** N1 to N9 `m5squad`; N10 to N16 `m5hotbar`; N17 `m5roundtrip` (Sazanami recruited NEW, squad unchanged across the trip, L1 0 xp to L2 80 xp in the profile and the lobby view). By the panel: N1, N2, N5 by taps; Nowaki after a won match reads LEVEL 2 in slot 5 |
+| 13.3 Recruit | Q1 to Q23 | **pass** (Q2 rounding fixed in review L7: equal odds now show equal digits, `m5odds/Q2` counts them). Q1 to Q4 `m5odds` (Q3 off 60.10/27.94/9.01/2.94, on 56.71/26.35/12.34/4.60; Q4 50.6% and 49.9%); Q5 to Q11, Q16 to Q22 `m5recruit`; Q12 to Q15, Q23 `m5collection` and `m5power` (Kaen L6 2 stars: 24 neutral, 35 Wind). Q2 against the sheet: the ODDS sheet on the standard and oath tables shows 16 rows totalling exactly 100.00% |
+| 13.4 Squad and hotbar | N1 to N17 | **pass.** N1 to N9 `m5squad`; N10 to N16 `m5hotbar`; N17 `m5roundtrip` (Sazanami recruited NEW, squad unchanged across the trip, L1 0 xp to L2 80 xp in the profile and the lobby view). By the panel: N1, N2, N5 by taps (review L8: these first read only the server profile; re-run by the panel's own reply after H1, see "M5 review fixes", R1); Nowaki after a won match reads LEVEL 2 in slot 5 |
 | 13.5 Traits | U1 to U19 | **pass** (`m5traits`, `m5traits2`) |
 | 13.6 Balance | B1 to B7 | B1, B2, B5, B6, B7 **pass**; B3 **open**, B4 **on the line**. See "M5 balance log" and A134 |
-| 13.7 Forged | F1 to F12 | **pass.** F1, F4, F9, F12 in `m5recruit`; F6, F7, F8 in `m5squad`. From the real client (S6, S7): F2 and F3 `BAD_ARGS` or `BAD_SCROLL` each; F4 30 calls in a frame with 1,000 koban gave 1 ok, 18 `RATE`, 11 `BUSY`, 100 spent; F5 extras ignored, price unchanged; F6 all `BAD_ARGS` except the string-key case (see harness notes); F10 client fires of `ProfileSync`, `Loadout`, `PartyState` change nothing (koban stays 900); F11 grep: no remote named Grant, Give, AddUnit, SetStars or SetKoban; `Recruit.roll` and `Recruit.pick` are only called from `Lobby/Recruit.luau`, `simulate` only from `Dev/` |
-| 13.8 Screens | V1 to V14 | **captures owed** (viewport 1 x 1 at every slice). Checked by numbers through the bridges: V2 (4 / 16, 12 locked, slot 5 empty), V3 (Hinowa T2 damage, trait, price lines), V4 (RECRUIT, `info`), V5 (first-call tag, CALL 5 disabled at 200, why line), V6 (9 stamps, "Next call: EPIC or better"), V7 (16 rows, 100.00%), V8 beats by time (silhouette 0.35 s, seal 0.9 s, tag 1.6 s, end 3.05 to 3.2 s; Legendary 3.65 s), V10 (five strips, "2 new. 3 copies. 1 star.", RETURN, NINJAS, CALL AGAIN), V11 (all strips final at once, end card 0.63 s), V14 (smallest button 50 px at 667 x 375 in Ninjas, Recruit and the reveal; 84 px at 1920 x 1080). Owed to a capture: V1, V9, V12, V13, the colour fade, unroll and slam motion (tweens do not run at 1 x 1), clipped text, and the INK silhouette's look |
+| 13.7 Forged | F1 to F12 | **partial** (review L8). F1, F4, F9, F12, F6 to F8 pass in the suite; F2 to F5 are client runs from S6 and S7 that no check repeats, and F6's string key case passes only because the engine drops the key (A128). F1, F4, F9, F12 in `m5recruit`; F6, F7, F8 in `m5squad`. From the real client (S6, S7): F2 and F3 `BAD_ARGS` or `BAD_SCROLL` each; F4 30 calls in a frame with 1,000 koban gave 1 ok, 18 `RATE`, 11 `BUSY`, 100 spent; F5 extras ignored, price unchanged; F6 all `BAD_ARGS` except the string-key case (see harness notes); F10 client fires of `ProfileSync`, `Loadout`, `PartyState` change nothing (koban stays 900); F11 grep: no remote named Grant, Give, AddUnit, SetStars or SetKoban; `Recruit.roll` and `Recruit.pick` are only called from `Lobby/Recruit.luau`, `simulate` only from `Dev/` |
+| 13.8 Screens | V1 to V14 | **partial: captures owed**, and V14 (review L8) is measured only in the Ninjas, Recruit and reveal panels (smallest button 50 px); the match hotbar, belt tile, Mission squad slot and thumb reserves wait for R8 at 667 x 375 and 568 x 320 with a real viewport. (viewport 1 x 1 at every slice). Checked by numbers through the bridges: V2 (4 / 16, 12 locked, slot 5 empty), V3 (Hinowa T2 damage, trait, price lines), V4 (RECRUIT, `info`), V5 (first-call tag, CALL 5 disabled at 200, why line), V6 (9 stamps, "Next call: EPIC or better"), V7 (16 rows, 100.00%), V8 beats by time (silhouette 0.35 s, seal 0.9 s, tag 1.6 s, end 3.05 to 3.2 s; Legendary 3.65 s), V10 (five strips, "2 new. 3 copies. 1 star.", RETURN, NINJAS, CALL AGAIN), V11 (all strips final at once, end card 0.63 s), V14 (smallest button 50 px at 667 x 375 in Ninjas, Recruit and the reveal; 84 px at 1920 x 1080). Owed to a capture: V1, V9, V12, V13, the colour fade, unroll and slam motion (tweens do not run at 1 x 1), clipped text, and the INK silhouette's look |
 
 **Fixed in S12:** `Banners` read the boss element as "" for a moment after a boss died (U10's dummy boss), indexing a nil element; it falls back to Fire now.
 
