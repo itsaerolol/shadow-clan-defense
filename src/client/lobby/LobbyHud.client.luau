@@ -152,6 +152,8 @@ end)
 
 -- ── Belt ─────────────────────────────────────────────────────────────────────
 local ninjas = NinjasLite.build(Ui, ProfileView, SCENE)
+Ui.panels = Ui.panels or {}
+Ui.panels.ninjas = ninjas -- the Mission screen's CHANGE opens it too
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
 local tiles = {}
 local actions = { ninjas = ninjas.open }

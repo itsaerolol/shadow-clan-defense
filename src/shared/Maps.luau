@@ -19,6 +19,37 @@ M.byId = Maps
 M.list = list
 M.first = list[1].id
 
+-- Oni elements a map shows on the Mission screen (m4-spec 5.3): every element in its wave table,
+-- in wheel order. Crow Pine Pass reads shared/Waves.
+local WAVES = { crow_pine_pass = "Waves" }
+local WHEEL = { "Fire", "Wind", "Earth", "Water" }
+function M.elements(id: string): { string }
+	local src = WAVES[id]
+	local mod = src and script.Parent:FindFirstChild(src)
+	local seen = {}
+	local function scan(t: any, depth: number)
+		if type(t) ~= "table" or depth > 6 then
+			return
+		end
+		if type(t.element) == "string" then
+			seen[t.element] = true
+		end
+		for _, v in t do
+			scan(v, depth + 1)
+		end
+	end
+	if mod then
+		scan(require(mod :: ModuleScript), 0)
+	end
+	local out = {}
+	for _, e in WHEEL do
+		if seen[e] then
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
 function M.get(id: any): Map?
 	if type(id) ~= "string" then
 		return nil

@@ -138,9 +138,15 @@ function NinjasLite.build(Ui: any, ProfileView: any, scene: string)
 		backdrop.Visible = true
 		sheet.Visible = true
 	end
+	panel.onClose = nil :: (() -> ())?
 	function panel.close()
 		backdrop.Visible = false
 		sheet.Visible = false
+		local fn = panel.onClose
+		panel.onClose = nil
+		if fn then
+			fn()
+		end
 	end
 	function panel.isOpen(): boolean
 		return sheet.Visible

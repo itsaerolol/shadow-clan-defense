@@ -49,7 +49,8 @@ local function me(): Player
 end
 
 -- bot add <name> [friend] | bot gate <name> <A|B|C> | bot ready <name> | bot leave <name>
--- | bot remove <name> | bot invites <name> <Everyone|Friends|Nobody> | bot clear
+-- | bot remove <name> | bot invites <name> <Everyone|Friends|Nobody> | bot invite <name> <userId>
+-- | bot answer <name> [false] | bot clear
 function api.bot(op: string, name: string?, arg: any?)
 	if op == "clear" then
 		for n in table.clone(bots) do
@@ -89,6 +90,10 @@ function api.bot(op: string, name: string?, arg: any?)
 		return { call(b, "PartyReady", arg ~= false) }
 	elseif op == "leave" then
 		return { call(b, "PartyLeave") }
+	elseif op == "invite" then -- bot invite <name> <userId>
+		return { call(b, "PartyInvite", tonumber(arg)) }
+	elseif op == "answer" then -- bot answer <name> [false]
+		return { call(b, "PartyAnswer", b:GetAttribute("Invited") or "", arg ~= false) }
 	elseif op == "invites" then
 		local prof = Save.of(b)
 		prof.data.social.partyInvites = arg

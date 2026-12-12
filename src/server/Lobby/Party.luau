@@ -192,7 +192,7 @@ function Party.view(party: any): any
 		id = party.id, gate = party.gate, leader = party.leader, members = members,
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
 		difficulty = diff.id, difficultyName = diff.name, privacy = party.privacy, state = party.state,
-		departEnds = party.departEnds, max = P.size, unlocked = unlockedFor(party), canStart = Party.canStart(party),
+		departIn = if party.departEnds then math.max(0, party.departEnds - Clock.now()) else nil, max = P.size, unlocked = unlockedFor(party), canStart = Party.canStart(party),
 	}
 end
 
@@ -256,6 +256,7 @@ function Party.create(e: Instance, gateId: string?): any
 	Party.list[party.id] = party
 	Party.byUser[uid] = party.id
 	Party.entries[uid] = e
+	e:SetAttribute("PartyId", party.id) -- the invite sheet lists players without one
 	lock(e, true)
 	placeOnMarks(party)
 	changed(party)
@@ -291,6 +292,7 @@ function Party.join(party: any, e: Instance, viaInvite: boolean?): (boolean, str
 	table.insert(party.members, uid)
 	Party.byUser[uid] = party.id
 	Party.entries[uid] = e
+	e:SetAttribute("PartyId", party.id)
 	party.invites[uid] = nil
 	lock(e, true)
 	placeOnMarks(party)
@@ -316,6 +318,7 @@ function Party.leave(e: Instance, why: string?): boolean
 	party.ready[uid] = nil
 	Party.byUser[uid] = nil
 	Party.entries[uid] = nil
+	e:SetAttribute("PartyId", nil)
 	cancelDepart(party)
 	if e.Parent then
 		lock(e, false)
@@ -455,6 +458,10 @@ end
 -- Ends a party whose members have travelled (S12).
 function Party.dissolve(party: any)
 	for _, uid in table.clone(party.members) do
+		local e = Party.entries[uid]
+		if e then
+			e:SetAttribute("PartyId", nil)
+		end
 		Party.byUser[uid] = nil
 		Party.entries[uid] = nil
 	end
