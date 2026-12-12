@@ -404,6 +404,8 @@ if RunService:IsStudio() then
 				ninjas.tapSort()
 			elseif kind == "tier" then
 				ninjas.tapTier(a)
+			elseif kind == "gear" then
+				ninjas.tapGear(a)
 			end
 			return ninjas.snapshot()
 		elseif op == "forgeDev" then -- the same functions the Forge's buttons call (m6-spec F16)

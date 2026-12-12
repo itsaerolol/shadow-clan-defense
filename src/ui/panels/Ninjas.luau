@@ -13,6 +13,8 @@ local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Squad = require(ReplicatedStorage.Shared.Squad)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Gear = require(ReplicatedStorage.Shared.Gear)
+local Items = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Items"))
 
 local Ninjas = {}
 
@@ -148,7 +150,42 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		starMarks[i] = Ui.mark(starRow, "Star", 16, T.GREY, { LayoutOrder = i })
 	end
 	local dCopies = Ui.text(levelRow, { Name = "Copies", Size = UDim2.new(1, -96, 0, 14), Position = UDim2.fromOffset(94, 20), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.MUTE, Text = "" })
-	local tierRow = row("Tier", 56, 6)
+	-- M6 gear slots (m6-spec 9.6): weapon and charm. Tap opens the Forge on TEMPER for that slot.
+	local gearRow = row("Gear", 56, 6)
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = gearRow })
+	local gearSlots = {}
+	for i, slot in Gear.SLOTS do
+		local b = Ui.new("TextButton", { Name = slot, Text = "", AutoButtonColor = true, Size = UDim2.fromOffset(116, 56), BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = gearRow })
+		Ui.corner(b, 8)
+		local holder = Ui.new("Frame", { Name = "Holder", BackgroundTransparency = 1, Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(4, 4), Parent = b })
+		local label = Ui.text(b, { Name = "Label", Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -58, 1, 0), Text = if slot == "weapon" then "Weapon" else "Charm", TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
+		gearSlots[slot] = { button = b, holder = holder, label = label, key = "?" }
+	end
+	local function renderGear(x: any)
+		gearRow.Visible = x ~= nil
+		if not x then
+			return
+		end
+		local d = ProfileView.data
+		local items = d and d.items
+		for slot, g in gearSlots do
+			local uid = x.gear and x.gear[slot]
+			local piece = uid and items and items.gear[uid]
+			local def = piece and Gear.get(piece.id)
+			local key = if def then `{piece.id}:{piece.level}` else "empty"
+			if g.key ~= key then
+				g.key = key
+				g.holder:ClearAllChildren()
+				if def then
+					Items.gear(Ui, g.holder, piece.id, 48, piece.level)
+				else
+					Ui.mark(g.holder, "Plus", 24, T.GREY, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, T.PANEL_HI)
+				end
+			end
+			g.label.Text = if def then def.name else (if slot == "weapon" then "Weapon" else "Charm")
+		end
+	end
+	local tierRow = row("Tier", 56, 7)
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = tierRow })
 	local tierBtns = {}
 	for t = 1, 4 do
@@ -157,7 +194,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local l = Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 15, Text = `T{t}`, TextColor3 = T.STEEL })
 		tierBtns[t] = { button = b, label = l }
 	end
-	local chipRow = row("Chips", 40, 7)
+	local chipRow = row("Chips", 40, 8)
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = chipRow })
 	local function chip(label: string, order: number): TextLabel
 		local c = Ui.new("Frame", { Size = UDim2.fromOffset(78, 40), BackgroundColor3 = T.INK, LayoutOrder = order, Parent = chipRow })
@@ -166,9 +203,9 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		return Ui.text(c, { Name = "Value", Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(5, 17), Text = "", TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left })
 	end
 	local vDamage, vRange, vCooldown = chip("Damage", 1), chip("Range", 2), chip("Speed", 3)
-	local dTrait = Ui.text(row("Trait", 32, 8), { Name = "Trait", Size = UDim2.fromScale(1, 1), TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" })
-	local dMatch = Ui.text(row("Matchup", 16, 9), { Name = "Matchup", Size = UDim2.fromScale(1, 1), TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
-	local dPrice = Ui.text(row("Price", 32, 10), { Name = "Price", Size = UDim2.fromScale(1, 1), TextSize = 13, TextWrapped = true, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" })
+	local dTrait = Ui.text(row("Trait", 32, 9), { Name = "Trait", Size = UDim2.fromScale(1, 1), TextSize = 13, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" })
+	local dMatch = Ui.text(row("Matchup", 16, 10), { Name = "Matchup", Size = UDim2.fromScale(1, 1), TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local dPrice = Ui.text(row("Price", 32, 11), { Name = "Price", Size = UDim2.fromScale(1, 1), TextSize = 13, TextWrapped = true, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" })
 	local action = Ui.button(detail, "ADD TO SQUAD", B.go[1], B.go[2], { Name = "Action", TextSize = 20 })
 	local help = Ui.text(detail, { Name = "Help", Text = "", TextSize = 13, TextColor3 = T.MUTE })
 	local hint = Ui.text(detail, { Name = "Hint", Text = "Tap a ninja", TextSize = 17, Font = Ui.DISPLAY, TextColor3 = T.MUTE, Size = UDim2.fromScale(1, 1) })
@@ -460,9 +497,15 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			tb.label.TextColor3 = if on then T.INK else T.STEEL
 		end
 		local s = unit.levels[st.tier]
-		local f = if x then Progress.power(x.level, x.stars) else 1
+		renderGear(x)
+		-- Damage and range show what this ninja does with their gear on (m6-spec 9.3).
+		local gearDamage, gearRange = 0, 0
+		if x and data() and data().items then
+			gearDamage, gearRange = Gear.worn(data().items, x.gear)
+		end
+		local f = if x then Progress.power(x.level, x.stars, gearDamage) else 1
 		vDamage.Text = tostring(Progress.round(s.damage * f))
-		vRange.Text = tostring(s.range)
+		vRange.Text = tostring(s.range + gearRange)
 		vCooldown.Text = `{s.cooldown}s`
 		dTrait.Text = traitLine(s, unit)
 		dMatch.Text = `strong {string.upper(Elements.beats[unit.element])} . weak {string.upper(Elements.weakTo[unit.element])}`
@@ -738,6 +781,20 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		render()
 	end
 
+	-- The Forge opens over this panel; closing it comes back here.
+	function panel.tapGear(slot: string)
+		local forge = Ui.panels and Ui.panels.forge
+		local uid = st.selected and instOf(st.selected)
+		if forge and uid then
+			forge.open({ tab = "TEMPER", slot = slot, unit = uid })
+		end
+	end
+	for slot, g in gearSlots do
+		g.button.Activated:Connect(function()
+			panel.tapGear(slot)
+		end)
+	end
+
 	function panel.tapTier(t: number)
 		st.tier = t
 		renderDetail()
@@ -918,6 +975,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			price = dPrice.Text,
 			copies = dCopies.Text,
 			level = dLevel.Text,
+			gear = gearRow.Visible and { weapon = gearSlots.weapon.key, charm = gearSlots.charm.key } or nil,
 			sort = SORTS[st.sort],
 			filter = st.filter,
 			grid = grid_,

@@ -14,6 +14,8 @@ local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Omens = require(ReplicatedStorage.Shared.Omens)
+local Forge = require(ReplicatedStorage.Shared.Forge)
+local Items = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("kit"):WaitForChild("Items"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -448,6 +450,10 @@ local unitList = Ui.new("ScrollingFrame", {
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = unitList })
 
+-- M6 materials (m6-spec 9.2): small tiles under Spoils, counting up. At most 6 in one match
+-- (iron, the map's material, four horns).
+local matRow = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1, Visible = false, Parent = content })
+
 -- Buttons, bottom right: leaving is neutral steel, playing again is go (ui-system 4.4).
 local B = Ui.T.button
 local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
@@ -467,6 +473,7 @@ local function layoutResults()
 		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(372, 256), 22
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(534, 256), 24
 		closeX.Position = UDim2.new(1, -28, 0, 28)
+		matRow.Position, matRow.Size = UDim2.fromOffset(12, 254), UDim2.fromOffset(348, 52)
 		rowH = 50
 	else
 		holder.Size, holder.Position = UDim2.fromOffset(W, H), UDim2.fromScale(0.5, 0.47)
@@ -478,6 +485,7 @@ local function layoutResults()
 		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(160, 48), UDim2.fromOffset(364, 344), 24
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(200, 56), UDim2.fromOffset(536, 340), 28
 		closeX.Position = UDim2.new(1, -8, 0, 8)
+		matRow.Position, matRow.Size = UDim2.fromOffset(24, 338), UDim2.fromOffset(330, 56)
 		rowH = 58
 	end
 	-- Compact boxes are 186 tall: the bonus line moves up under the counts.
@@ -687,7 +695,22 @@ local function fillSpoils(r: any?, token: number)
 	if #shown == 0 then
 		Ui.text(unitList, { Name = "Empty", Size = UDim2.new(1, 0, 0, 40), Text = "No XP this match", TextSize = 15, TextColor3 = T.GREY })
 	end
+	fillMaterials(r and r.mats, token)
 	filledFor = r and r.matchId
+end
+
+local function fillMaterials(mats: any?, token: number)
+	matRow:ClearAllChildren()
+	local i = 0
+	for _, m in Forge.MATERIALS do
+		local n = mats and mats[m.id]
+		if n and n > 0 then
+			local t = Items.material(Ui, matRow, m.id, 52, "+0", { Position = UDim2.fromOffset(i * (52 + (if Ui.compact() then 6 else 3)), 0) })
+			countUp(t:FindFirstChild("Count") :: TextLabel, n, 0.8, token)
+			i += 1
+		end
+	end
+	matRow.Visible = i > 0
 end
 
 local function currentResult(): any?
