@@ -1866,11 +1866,41 @@ end
 
 ---------------------------------------------------------------------------
 
+-- M4 slices keep their commands and checks in their own modules (Dev/M4*.luau, m4-spec 13):
+-- each returns { api = {...}, checks = {...}, order = { names } }. Their checks run before won/lost.
+Checks.line = line
+Checks.player = player
+function Checks.extend(mod)
+	for k, fn in mod.api or {} do
+		api[k] = fn
+	end
+	for k, fn in mod.checks or {} do
+		checks[k] = fn
+	end
+	local at = table.find(ORDER, "won") or (#ORDER + 1)
+	for _, name in mod.order or {} do
+		if not table.find(ORDER, name) then
+			table.insert(ORDER, at, name)
+			at += 1
+		end
+	end
+end
+
 function Checks.attach(context)
 	if not ENABLED then
 		return
 	end
 	ctx = context
+	for _, m in script.Parent:GetChildren() do
+		if m:IsA("ModuleScript") and string.sub(m.Name, 1, 2) == "M4" then
+			local ok, mod = pcall(require, m)
+			if ok then
+				Checks.extend(mod)
+			else
+				warn(`[checks] {m.Name}: {mod}`)
+			end
+		end
+	end
 	local old = ServerStorage:FindFirstChild("DevChecks")
 	if old then
 		old:Destroy()
