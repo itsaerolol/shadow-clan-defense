@@ -274,11 +274,37 @@ local function earlyCall(): number
 	return EarlyCall.each(left, attr("TeamSize", 1))
 end
 
+-- The vote pill rises in, and drops 8 du as it fades when the vote is over.
+local voteShown = false
+local voteDrop: Tween? = nil
+local function showVote(on: boolean)
+	if on == voteShown then
+		return
+	end
+	voteShown = on
+	if voteDrop then
+		voteDrop:Cancel()
+		voteDrop = nil
+	end
+	local seconds = Config.UI_MOTION.exit * 0.75 -- 120 ms (ui-v2 section 5)
+	if on then
+		layoutVote()
+		Ui.motion.open(voteCard, "rise")
+		return
+	end
+	Ui.motion.close(voteCard, layoutVote, seconds)
+	if not Ui.reducedMotion() then
+		local drop = TweenService:Create(voteCard, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = voteCard.Position + UDim2.fromOffset(0, 8) })
+		voteDrop = drop
+		drop:Play()
+	end
+end
+
 local function refreshVote()
 	local k = attr("VoteKind", "")
 	local text = VOTE_TEXT[k]
 	local show = text ~= nil and not (k == "Replay" and holder and holder.Visible)
-	voteCard.Visible = show and not (Ui.compact() and Ui.state.placing)
+	showVote(show and not (Ui.compact() and Ui.state.placing))
 	Ui.setToastOffset(if show or attr("BossName", "") ~= "" then 134 else 74)
 	if not text then
 		return

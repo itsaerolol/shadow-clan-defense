@@ -236,6 +236,7 @@ local function buildCard(i: number, unit: any?)
 		})
 		cards[i] = { unit = unit, cost = cost, tag = tag, rarity = rarityText, name = nameText, coin = coinIcon, discScale = discScale }
 		local held = false
+		Ui.motion.press(card)
 		card.Activated:Connect(function()
 			if held then
 				held = false

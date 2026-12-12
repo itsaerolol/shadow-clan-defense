@@ -147,18 +147,19 @@ function Motion.open(root: GuiObject, preset: string?, from: number?)
 	Motion.to(scale, preset or "morph", { Scale = 1 })
 end
 
--- A surface leaves in 180 ms (`dismiss`), then hides. A later open cancels the hiding.
-function Motion.close(root: GuiObject, done: (() -> ())?)
+-- A surface leaves in 180 ms (`dismiss`, or `seconds`), then hides. A later open cancels the hiding.
+function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?)
+	local leave = seconds or M.dismiss
 	ticket[root] = (ticket[root] or 0) + 1
 	local mine = ticket[root]
 	local reduced = Motion.reduced()
 	if not reduced then
 		local scale = Motion.scaleOf(root)
 		Spring.stop(scale)
-		tween(scale, M.dismiss, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
+		tween(scale, leave, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
 	end
-	Motion.fade(root, false, M.dismiss)
-	task.delay(M.dismiss, function()
+	Motion.fade(root, false, leave)
+	task.delay(leave, function()
 		if ticket[root] ~= mine then
 			return
 		end
