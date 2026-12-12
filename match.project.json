@@ -35,7 +35,7 @@
             "$path": "src/client/core"
           },
           "Dev": {
-            "$path": "src/client/Dev"
+            "$path": "src/client/dev"
           },
           "Match": {
             "$path": "src/client/match"
