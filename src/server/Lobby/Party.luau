@@ -176,7 +176,7 @@ function Party.view(party: any): any
 		if data then
 			for i, slot in data.loadout.slots do
 				local u = slot ~= "" and data.units.owned[slot]
-				squad[i] = if u then { unitId = u.id, level = u.level } else { unitId = "", level = 0 }
+				squad[i] = if u then { unitId = u.id, level = u.level, stars = u.stars or 0 } else { unitId = "", level = 0, stars = 0 }
 			end
 		end
 		table.insert(members, {

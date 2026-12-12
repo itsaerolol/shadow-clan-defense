@@ -155,8 +155,13 @@ local function showTip(unit, card: GuiObject)
 	tip.Visible = true
 end
 
-for i = 1, Config.HOTBAR_SLOTS do
-	local unit = Units.get(Config.HOTBAR[i])
+-- One hotbar card for slot i: the squad's ninja, or the empty card (m5-spec 7.4). Rebuilt when
+-- the Loadout payload arrives; an empty card takes no input.
+local function buildCard(i: number, unit: any?)
+	if slots[i] then
+		slots[i].card:Destroy()
+	end
+	cards[i] = nil
 	local card = Ui.new("TextButton", {
 		Name = `Slot{i}`,
 		Size = UDim2.fromOffset(CARD, CARD),
@@ -267,6 +272,9 @@ for i = 1, Config.HOTBAR_SLOTS do
 	else
 		Ui.gradient(card, Color3.fromRGB(70, 70, 78), Color3.fromRGB(40, 40, 46))
 		card.BackgroundTransparency = 0.25
+		card.Active = false
+		card.Selectable = false
+		card:FindFirstChildOfClass("UIStroke").Transparency = 0.5
 	end
 	local key = Ui.text(card, {
 		Name = "Key",
@@ -277,6 +285,18 @@ for i = 1, Config.HOTBAR_SLOTS do
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	slots[i] = { card = card, key = key }
+end
+for i = 1, Config.HOTBAR_SLOTS do
+	buildCard(i, nil) -- empty until the saved squad arrives
+end
+-- The slot a unit id sits in, or nil.
+local function slotOf(unitId: string): number?
+	for i, c in cards do
+		if c.unit.id == unitId then
+			return i
+		end
+	end
+	return nil
 end
 
 -- Regular: cards 96 du, gap 10, cash 200 x 34 above. Compact: cards 64 du, gap 6, bottom gap 6,
@@ -540,7 +560,7 @@ function startPlacing(unit)
 		standY = ghost:GetAttribute("StandY") or 0,
 		ring = ring,
 		highlight = highlight,
-		slot = table.find(Config.HOTBAR, unit.id),
+		slot = slotOf(unit.id),
 		facing = 0,
 		valid = false,
 		busy = false,
@@ -940,8 +960,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	if input.UserInputType == Enum.UserInputType.Keyboard then
 		local slot = table.find(KEYS, input.KeyCode)
-		if slot and Units.get(Config.HOTBAR[slot]) then
-			startPlacing(Units.get(Config.HOTBAR[slot]))
+		if slot and cards[slot] then
+			startPlacing(cards[slot].unit)
 		elseif placing then
 			if input.KeyCode == Enum.KeyCode.R then
 				rotate()
@@ -1075,23 +1095,27 @@ end)
 
 refreshCards()
 
--- The saved squad (m4-spec 7.6). In M4 the squad is the four starters in Config.HOTBAR order
--- (no roster editing until M5, A88): the cards keep their units and take the saved Level.
-local loadoutLevels: { [string]: number } = {}
-remotes:WaitForChild("Loadout").OnClientEvent:Connect(function(slots)
-	table.clear(loadoutLevels)
-	for _, s in slots do
-		if type(s) == "table" and s.unitId ~= "" then
-			loadoutLevels[s.unitId] = s.level
-		end
+-- The saved squad (m5-spec 7.4): 5 slots, { uid, unitId, level, stars } or false. Each card is
+-- rebuilt for its ninja, or drawn empty. Placing stops if the squad changes under it.
+remotes:WaitForChild("Loadout").OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then
+		return
 	end
-	for _, c in cards do
-		local lv = loadoutLevels[c.unit.id]
-		local label = c.tag:FindFirstChild("Level") :: TextLabel?
+	if placing then
+		stopPlacing()
+	end
+	for i = 1, Config.HOTBAR_SLOTS do
+		local s = payload[i]
+		local unit = type(s) == "table" and Units.get(s.unitId) or nil
+		buildCard(i, unit)
+		local c = cards[i]
+		local label = c and c.tag:FindFirstChild("Level") :: TextLabel?
 		if label then
-			label.Text = `Level {lv or 1}`
+			label.Text = `Level {s.level or 1}`
 		end
 	end
+	layoutHotbar()
+	refreshCards()
 end)
 
 -- Studio only: lets Studio MCP checks open the manage panel and the range preview without a mouse.
@@ -1112,13 +1136,19 @@ if RunService:IsStudio() then
 			closePanel()
 			return true
 		elseif op == "preview" then
-			showPreview(Units.get(Config.HOTBAR[arg]))
+			local c = cards[arg]
+			if c then
+				showPreview(c.unit)
+			end
 			return preview ~= nil
 		elseif op == "hide" then
 			hidePreview()
 			return true
 		elseif op == "pick" then -- the hotbar card's path: start placing slot `arg`
-			startPlacing(Units.get(Config.HOTBAR[arg]))
+			local c = cards[arg]
+			if c then
+				startPlacing(c.unit)
+			end
 			return placing ~= nil
 		elseif op == "cancel" then
 			stopPlacing()

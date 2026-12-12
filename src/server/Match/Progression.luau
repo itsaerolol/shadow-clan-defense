@@ -5,6 +5,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Squad = require(ReplicatedStorage.Shared.Squad)
 local Core = script.Parent.Parent.Core
 local Save = require(Core.Save)
 local Rewards = require(Core.Rewards)
@@ -15,7 +16,7 @@ local Waves = require(script.Parent.Waves)
 
 local Progression = {}
 
-local Loadout = Remotes.event("Loadout") -- ({ { uid, unitId, level } } x 5)
+local Loadout = Remotes.event("Loadout") -- ({ uid, unitId, level, stars } or false, x 5)
 local MatchResult = Remotes.event("MatchResult") -- (payload, 7.5)
 local Toast = Remotes.event("Toast")
 
@@ -50,18 +51,38 @@ function Progression.loadoutOf(entry: Instance): any
 	return map
 end
 
+-- Arrival read (m5-spec 7.4): Q1 to Q4 again on the saved squad. Bad entries become "", and
+-- if that leaves no squad or no ninja for 500 coins, the four starters. Each fix warns. A valid
+-- squad is untouched. Returns the number of fixes.
+function Progression.readSquad(p: Player): number
+	local prof = Save.of(p)
+	if not prof then
+		return 0
+	end
+	local slots, fixes = Squad.repair(prof.data.loadout.slots, prof.data.units.owned)
+	if #fixes > 0 then
+		warn(`[squad] user {p.UserId} squad repaired: {table.concat(fixes, "; ")}`)
+		prof.data.loadout.slots = slots
+		Save.main:touch(prof)
+	end
+	return #fixes
+end
+
 function Progression.sendLoadout(p: Player)
 	local prof = Save.of(p)
 	if not prof then
 		return
 	end
 	local out = {}
-	for i, uid in prof.data.loadout.slots do
+	for i = 1, Squad.SIZE do
+		local uid = prof.data.loadout.slots[i] or ""
 		local u = uid ~= "" and prof.data.units.owned[uid]
-		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0 } else { uid = "", unitId = "", level = 0, stars = 0 }
+		out[i] = if u then { uid = uid, unitId = u.id, level = u.level, stars = u.stars or 0 } else false
 	end
+	Progression.lastLoadout[p.UserId] = out
 	Loadout:FireClient(p, out)
 end
+Progression.lastLoadout = {} :: { [number]: any } -- [userId] = last payload sent (checks read it)
 
 function Progression.newMatch()
 	cur.id = HttpService:GenerateGUID(false)
@@ -213,16 +234,21 @@ function Progression.start()
 	Scene.changed:Connect(function(e, scene)
 		if scene ~= "Match" then
 			cur.present[Save.userIdOf(e)] = nil
+		elseif e:IsA("Player") and Save.of(e) then
+			Progression.readSquad(e) -- Dev travel: the squad may have changed in the lobby
+			Progression.sendLoadout(e)
 		end
 	end)
 	-- The hotbar follows the saved squad once the profile is in.
 	local function watch(p: Player)
 		p:GetAttributeChangedSignal("ProfileReady"):Connect(function()
 			if p:GetAttribute("ProfileReady") then
+				Progression.readSquad(p)
 				Progression.sendLoadout(p)
 			end
 		end)
 		if p:GetAttribute("ProfileReady") then
+			Progression.readSquad(p)
 			Progression.sendLoadout(p)
 		end
 	end

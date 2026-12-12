@@ -94,11 +94,11 @@ local function totalCap(): number
 end
 
 local function inHotbar(id: string): boolean
-	return table.find(Config.HOTBAR, id) ~= nil
+	return table.find(Units.STARTERS, id) ~= nil -- bots (no profile) field the four starters
 end
 
 -- M4 (m4-spec 7.6): who may place what. Returns { [unitId] = { uid, level } } from the player's
--- saved squad, false when a player has no profile yet, or nil for a bot (bots use Config.HOTBAR).
+-- saved squad, false when a player has no profile yet, or nil for a bot (bots use the four starters).
 -- Set by Match/Progression.
 Towers.loadoutOf = function(_p: Instance): any
 	return nil

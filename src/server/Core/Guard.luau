@@ -37,6 +37,10 @@ Guard.FORGED = {
 	LOCKED = true,
 	BAD_KEY = true,
 	BAD_TICKET = true,
+	-- M5 (m5-spec 11.1): the panels cannot build these
+	NOT_OWNED = true,
+	DUPLICATE = true,
+	BAD_SCROLL = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -78,6 +82,16 @@ Guard.TEXT = {
 	BAD_DIFF = "Bad request",
 	BAD_TARGET = "Can't invite that player",
 	NO_INVITE = "That invite has expired",
+	-- M5 (m5-spec 9.6)
+	NO_KOBAN = "Not enough koban",
+	STALE_SCROLL = "The scroll has changed",
+	BUSY = "One call at a time",
+	EMPTY_SQUAD = "Your squad needs at least one ninja.",
+	NO_STARTER = "Your squad needs a ninja that costs 500 coins or less.",
+	NOT_OWNED = "You do not have that ninja",
+	DUPLICATE = "A ninja can only be in the squad once",
+	BAD_SCROLL = "That scroll is not open",
+	ERROR = "Something went wrong. Nothing was spent.",
 }
 
 Guard.roster = Roster

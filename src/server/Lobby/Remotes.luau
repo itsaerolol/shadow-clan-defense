@@ -139,6 +139,7 @@ h.PartyKick = W("PartyKick", { "number" }, function(e, uid)
 	end
 	return true
 end)
+h.LoadoutSet = require(script.Parent.Loadout).handler -- M5 (m5-spec 7.3)
 LobbyRemotes.handlers = h
 
 function LobbyRemotes.start()

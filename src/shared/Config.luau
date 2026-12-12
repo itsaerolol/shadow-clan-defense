@@ -7,7 +7,6 @@ return {
 	SELL_REFUND_PREWAVE = 1.0, -- during the start vote (before wave 1)
 	SHOT_TIME = 0.15, -- seconds from throw to hit
 	TARGET_MODES = { "First", "Last", "Strongest" },
-	HOTBAR = { "kaen", "soyo", "iwao", "shizuku" }, -- slot 5 stays empty until M5
 	HOTBAR_SLOTS = 5,
 
 	START_VOTE_SECONDS = 30,

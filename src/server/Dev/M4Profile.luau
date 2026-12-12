@@ -38,15 +38,18 @@ function checks.schema()
 	local d11, w11 = Schema.load(bad, 1)
 	table.insert(out, line(d11 == nil and w11 ~= nil, "schema/P11 broken data refused", w11 or "accepted"))
 
-	-- Loadout naming a unit not owned is refused; a released starter is not put back.
+	-- Loadout naming a unit not owned: validate refuses it, load empties the slot (M5 repair,
+	-- A127); a released starter is not put back.
 	local lo = Template.new()
 	lo.loadout.slots[1] = "u99"
-	local dl = Schema.load(lo, 1)
+	local refused = not Schema.validate(lo)
+	local dl0 = Schema.load(lo, 1)
+	local dl = if refused and dl0 and dl0.loadout.slots[1] == "" then nil else dl0
 	local rel = Template.new()
 	rel.units.owned.u4 = nil
 	rel.loadout.slots[4] = ""
 	local dr = Schema.load(rel, 1)
-	table.insert(out, line(dl == nil and dr ~= nil and dr.units.owned.u4 == nil, "schema/loadout and collections", `bad slot refused {dl == nil}, released unit stays gone {dr and dr.units.owned.u4 == nil}`))
+	table.insert(out, line(dl == nil and dr ~= nil and dr.units.owned.u4 == nil, "schema/loadout and collections", `bad slot refused by validate, emptied by load {dl == nil}, released unit stays gone {dr and dr.units.owned.u4 == nil}`))
 
 	-- Fractional or negative counts refused; newer migration missing refused.
 	local frac = Template.new()

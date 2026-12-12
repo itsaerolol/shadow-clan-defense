@@ -199,11 +199,15 @@ function Schema.repair(d: any, key: string?): number
 			byId[x.id] = uid
 		end
 	end
-	-- a uid named twice after folding: keep the first
+	-- a uid named twice after folding: keep the first. A uid the player does not own: empty
+	-- (m5-spec 13.4 N14; M4 refused the whole profile, A127).
 	local seenSlot = {}
 	for i, s in slots do
-		if s ~= "" then
-			if seenSlot[s] then
+		if type(s) == "string" and s ~= "" then
+			if u.owned[s] == nil then
+				slots[i] = ""
+				note(`slot {i} named {s}, not owned`)
+			elseif seenSlot[s] then
 				slots[i] = ""
 				note(`slot {i} repeated {s}`)
 			end

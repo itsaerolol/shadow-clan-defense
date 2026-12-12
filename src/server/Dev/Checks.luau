@@ -863,7 +863,7 @@ function checks.units()
 	api.coins(5000)
 	local spotsList = spots(Vector3.new(-25, 0, -70))
 	local placed = {}
-	for i, id in Config.HOTBAR do
+	for i, id in Units.STARTERS do
 		local r = api.place(spotsList[i * 3].X, spotsList[i * 3].Z, 0, id)
 		placed[id] = r
 	end
