@@ -1359,6 +1359,39 @@ ninjas are under the cap of 40, so none swap, and 30 Tier 4 ninjas with 60 oni s
 had all 30 far (0 full) but farOnAgain had 16 full, so the first reading came before the near ones were picked.
 Visual checks (flicker, sashes, tapping a far ninja, selling) not done yet.
 
+### Results after the on-screen cap (v1-far-perf 2d929e4, main 7e2c30a), 666 x 353
+
+`run farunits` 8 passed, 0 failed (cap by crowd 30 60 96 120 low120: 28 28 22 20 16). No warnings.
+
+| Run | Mode | far / full | loop.seen | Draw calls (max) | Triangles | Pass |
+|---|---|---|---|---|---|---|
+| 120 T2, Full | farOn | 95 / 25 | 115 | 863 (885) | 456,824 | PASS |
+| | farOff | 0 / 120 | 115 | 1,212 (1,233) | 1,004,424 | |
+| | farOnAgain | 95 / 25 | 115 | 861 (876) | 456,842 | |
+| 120 T2, Low | farOn | 104 / 16 | 115 | 768 (787) | 423,744 | PASS |
+| | farOff | 0 / 120 | 115 | 1,143 (1,156) | 999,614 | |
+| | farOnAgain | 103 / 17 | 115 | 773 (790) | 428,204 | |
+| 30 T4, Full | farOn | 2 / 28 | 30 | 721 (739) | 495,728 | PASS (4k margin) |
+| | farOff | 0 / 30 | 30 | 724 (743) | 507,302 | |
+| | farOnAgain | 2 / 28 | 30 | 718 (727) | 495,258 | |
+| 30 T4, Low | farOn | 30 / 0 | 30 | 544 (548) | 316,278 | PASS |
+| | farOff | 0 / 30 | 30 | 637 (646) | 492,824 | |
+| | farOnAgain | 14 / 16 | 30 | 593 (610) | 410,370 | |
+
+Oni on screen were 55 to 60 (farfill asks 45). Low solo farOn still reads before the near ones are picked (0 full).
+
+Camera sweeps over the 120 field, Full detail, counting swaps while the ninja is on screen (edge = outer 15%):
+
+| Camera | to full | at edge | under 40 studs | to block |
+|---|---|---|---|---|
+| still, 4 s | 0 | 0 | 0 | 0 |
+| orbit 45 deg/s at 45 studs, 8 s | 78 | 0 | 7 | 78 |
+| zoom out 30 to 60 studs, 6 s | 3 | 0 | 3 | 3 |
+| stress: up to 180 deg/s and zoom 15 to 70 every 2 s, 12 s | 144 | 30 | 34 | 264 |
+
+No blocks pop at the screen edge at normal speed. Orbiting trades ninjas between full and block in mid-screen, about
+10 a second, as the nearest 20 change. Frame rate in the sweeps was about 15 fps (minimized window).
+
 ### After those results (A265, branch `v1-far-perf`), not run in Studio
 
 The cap is now 28 on screen (16 in Low detail), one fewer for each 6 past 60, never under 20. Off-screen ninjas take
