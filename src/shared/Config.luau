@@ -107,7 +107,8 @@ return {
 		oniRim = "highlight", -- "highlight": one per oni, see oniRimNear. "part": the Neon Block fallback
 		-- Highlight rims go to the nearest oni on screen: total - on screen, kept from min to max
 		-- (A328). Each rim is about 4.5k triangles, and WO2's 60 oni leave room for about 5.
-		oniRimNear = { max = 24, min = 3, total = 62 },
+		-- low: the flat cap in Low detail, where every phone starts and ninjas are cheap (A380).
+		oniRimNear = { max = 24, min = 3, total = 62, low = 8 },
 		oniRimPart = { grow = 1.15, transparency = 0.55 },
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
