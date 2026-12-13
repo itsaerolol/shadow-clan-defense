@@ -55,6 +55,8 @@ type Unit = {
 	dist: number,
 	slot: number, -- far units move on their slot's tick only
 	last: number, -- when it last moved; 0 at rest
+	home: Instance?, -- for a Unit name: whose `named` row holds the key
+	unitName: string?,
 }
 
 local SLOTS = math.max(1, CFG.slots or 1)
@@ -228,8 +230,10 @@ local function add(inst: Instance)
 		total = CFrame.identity,
 	}
 	local key: any = root
+	local home: Instance? = nil
 	local unitName = root:GetAttribute("Unit")
 	if type(unitName) == "string" and root.Parent then
+		home = root.Parent
 		local names = named[root.Parent]
 		if not names then
 			names = {}
@@ -240,7 +244,7 @@ local function add(inst: Instance)
 	end
 	local u = units[key]
 	if not u then
-		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
+		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0, home = home, unitName = if home then unitName :: string else nil }
 		units[key] = u
 	end
 	inst:GetAttributeChangedSignal("Boost"):Connect(function()
@@ -274,6 +278,14 @@ local function remove(inst: Instance)
 	table.remove(u.groups, table.find(u.groups, g) :: number)
 	if #u.groups == 0 then
 		units[u.key] = nil
+		-- Without this every map change keeps the old folders alive.
+		local names = u.home and named[u.home]
+		if names and names[u.unitName :: string] == u.key then
+			names[u.unitName :: string] = nil
+			if next(names) == nil then
+				named[u.home :: Instance] = nil
+			end
+		end
 	else
 		refit(u)
 	end
@@ -638,10 +650,15 @@ local function bindChevrons(art: Instance)
 	if not chev or my ~= chevronToken then
 		return
 	end
-	-- The folder reaches the client before its parts do, so the groups are rebuilt as they arrive.
-	-- `rest` keeps each part's built CFrame: one already sliding must not be read again.
-	local rest: { [BasePart]: CFrame } = {}
-	local function group()
+	-- Parts can stream in after their folder, so group again when they do. `rest` keeps each
+	-- part's pose as built: one already sliding must not be read again as its own rest.
+	local rest: { [Instance]: CFrame } = {}
+	local pending = false
+	local function regroup()
+		pending = false
+		if my ~= chevronToken then
+			return
+		end
 		local groups: { [string]: { BasePart } } = {}
 		for _, c in chev:GetChildren() do
 			if c:IsA("BasePart") then
@@ -667,22 +684,15 @@ local function bindChevrons(art: Instance)
 		end
 		chevrons = found
 	end
-	group()
-	local due = false
-	local added: RBXScriptConnection
-	added = chev.ChildAdded:Connect(function()
-		if my ~= chevronToken then
-			added:Disconnect()
-		elseif not due then
-			due = true
-			task.defer(function()
-				due = false
-				if my == chevronToken then
-					group()
-				end
-			end)
+	local function soon()
+		if not pending then
+			pending = true
+			task.defer(regroup)
 		end
-	end)
+	end
+	chev.ChildAdded:Connect(soon)
+	chev.ChildRemoved:Connect(soon)
+	regroup()
 end
 
 local function watchMatch(match: Instance)

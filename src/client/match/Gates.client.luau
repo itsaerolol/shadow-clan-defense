@@ -34,6 +34,7 @@ end)
 local views = {} -- [gateId] = { model, wall, bar, fill, grad, text, pips, hammer, hurt, rest }
 local coachFor: (Instance) -> () -- the one time hint, set up below
 local hurtFor: (any) -> () -- the hurt pose (world-pass 3.5), set up below
+local settle: (any) -> () -- sets that pose again over a shake that put older poses back
 
 -- Each door with its bands, the hinge it turns on and the way that opens it toward the shrine,
 -- plus the main roof's lowest eave, all as the server built them.
@@ -135,6 +136,11 @@ local function build(model: Model)
 		hurt = 0,
 		rest = restPose(model, wall),
 	}
+	-- The waits above can outlast the map: a stale gate must not take the new one's id.
+	if not model:IsDescendantOf(workspace) then
+		bar:Destroy()
+		return
+	end
 	views[id] = v
 
 	local function refresh()
@@ -331,6 +337,7 @@ local function gateHit(id: string)
 			p.CFrame = cf
 		end
 		shaking[id] = nil
+		settle(v)
 	end)
 end
 
@@ -380,6 +387,10 @@ local function hurtPose(v, level: number, k: number)
 			eave:SetAttribute("HurtNow", drop)
 		end
 	end
+end
+
+settle = function(v)
+	hurtPose(v, v.hurt, 1)
 end
 
 hurtFor = function(v)
@@ -738,6 +749,9 @@ local function fortify(id: string)
 		end
 		FxPool.tint(pieces, WHITE, 0.2)
 		signature(v, level, pieces)
+		after(0.6, function()
+			settle(v) -- a band that wiped on mid repair went back to the hung door's old pose
+		end)
 		emit("gold", CFrame.new(v.wall.Position + Vector3.new(0, 2, 0)), 8, { Speed = NumberRange.new(10), Lifetime = NumberRange.new(0.4) })
 	end)
 end
@@ -879,6 +893,7 @@ local function tapped(model: Model)
 			p.CFrame = cf
 		end
 		shaking[id] = nil
+		settle(v) -- a repair can land inside the shake
 	end)
 end
 
@@ -971,6 +986,8 @@ local function watchGates(folder: Instance)
 	end
 	gates = folder
 	table.clear(views) -- the old map's gates are gone, often under the same ids
+	table.clear(lastHit)
+	table.clear(shaking)
 	folder.ChildAdded:Connect(function(m)
 		task.spawn(build, m)
 	end)
