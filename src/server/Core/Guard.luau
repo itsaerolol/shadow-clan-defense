@@ -108,6 +108,10 @@ Guard.TEXT = {
 }
 
 Guard.roster = Roster
+-- Core/Telemetry listens here (m7-spec 15). watch(entry, remote, args) runs before a handler
+-- that passed every check and may return done(ok, data). onForged runs after a forged refusal.
+Guard.watch = nil :: any
+Guard.onForged = nil :: any
 -- C3 for remotes outside the match (m4-spec 5.5): the caller has a loaded profile. Boot points it at Save.
 Guard.ready = function(_entry: Instance): boolean
 	return true
@@ -163,6 +167,9 @@ local function record(entry: Instance, remote: string, code: string, detail: str
 	local line = `[refuse] {item.level} t={t} user={uid} remote={remote} code={code} detail={item.detail}`
 	if forged then
 		warn(line)
+		if Guard.onForged then
+			pcall(Guard.onForged, entry, remote, code)
+		end
 	else
 		print(line)
 	end
@@ -292,7 +299,18 @@ function Guard.wrap(remote: string, opts, fn)
 			record(entry, remote, "BAD_STATE", `state {st}`)
 			return false, "BAD_STATE", textFor("BAD_STATE")
 		end
+		local done = nil
+		if Guard.watch then
+			local watching, result = pcall(Guard.watch, entry, remote, args)
+			done = if watching then result else nil
+		end
 		local ok, code, detail, text, data = fn(entry, table.unpack(args, 1, #opts.args))
+		if done then
+			local fine, err = pcall(done, ok, data)
+			if not fine then
+				warn(`[telemetry] {remote}: {err}`)
+			end
+		end
 		if ok then
 			return true, nil, nil, data -- M5: a handler may return data as its fifth value
 		end

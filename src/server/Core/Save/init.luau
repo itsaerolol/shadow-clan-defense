@@ -80,6 +80,7 @@ local function jitter(s: number): number
 end
 
 local function stamp(data: any, now: number)
+	data.meta.prevSeen = data.meta.lastSeen or 0 -- the visit before this one (welcome back)
 	data.meta.lastSeen = now
 	data.meta.sessions = (data.meta.sessions or 0) + 1
 	data.meta.lastPlace = Place.role()

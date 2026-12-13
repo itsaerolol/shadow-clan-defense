@@ -1086,3 +1086,21 @@ Hooks on `DevChecks`: `day`, `policy set|fail`, `analytics dump|clear`, `market 
 Gaps: no real `MarketplaceService`, ordered store, `AnalyticsService`, `BadgeService`, friend list or
 policy call has been made (Studio uses mocks; publishing is the owner's). Their names were read from the
 Roblox reference on 2026-12-13.
+
+## M7 S21 and S20 (branch `v1-m7-analytics`), not run in Studio
+
+| Check | Covers |
+|---|---|
+| `m7telemetry` | AN4 limits, onboarding once, a remote's wallet change logged as source and sink, forged events |
+| `m7referral` | SO1 to SO5 and SO8 on plain profiles |
+
+By hand, with `analytics dump`: AN1 (steps 1 to 6 in order from a fresh profile), AN2 (two matches, two session ids),
+AN3 (win, then claim and train once S5 and S9 are in). Live social path: `joinData {"ReferredByPlayerId": 777}` then
+`rejoin` on a fresh profile; after a win `mail dump 777` holds one `referral`. Welcome back cannot be reached with
+`clock` then `rejoin` (the leave writes `lastSeen` at the new time): advance the clock between a leave and a join, or
+seed an old `lastSeen`. Merge note: with S14, `Core.Telemetry.start()` must run before the receipt handler is set.
+Capture the results card at 1920 x 1080 and 667 x 375: the INVITE button at top left must clear the stamp and boxes.
+
+Gaps: `InboxClaim` is slice S9, so inbox items can only be claimed with `inbox claim`. `CanSendGameInviteAsync` and the
+real referral id need a published place.
+

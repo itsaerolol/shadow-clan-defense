@@ -494,6 +494,18 @@ local B = Ui.T.button
 local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 Ui.shine(againBtn)
+-- INVITE (m7-spec 9.5): top left, clear of the stamp; only when this player may send invites.
+local inviteBtn = Ui.button(content, "INVITE", B.info[1], B.info[2], { Name = "Invite", Size = UDim2.fromOffset(130, 48), TextSize = 20, Visible = false })
+task.spawn(function()
+	local SocialService = game:GetService("SocialService")
+	local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+	if ok and can then
+		inviteBtn.Visible = true
+		inviteBtn.Activated:Connect(function()
+			pcall(SocialService.PromptGameInvite, SocialService, player)
+		end)
+	end
+end)
 
 local rowH = 58
 local closeX: TextButton -- built below
@@ -509,6 +521,7 @@ local function layoutResults()
 		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(372, 256), 22
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(534, 256), 24
 		closeX.Position = UDim2.new(1, -28, 0, 28)
+		inviteBtn.Size, inviteBtn.Position = UDim2.fromOffset(120, 44), UDim2.fromOffset(12, 8)
 		matRow.Position, matRow.Size = UDim2.fromOffset(12, 254), UDim2.fromOffset(348, 52)
 		rowH = 50
 	else
@@ -521,6 +534,7 @@ local function layoutResults()
 		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(160, 48), UDim2.fromOffset(364, 344), 24
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(200, 56), UDim2.fromOffset(536, 340), 28
 		closeX.Position = UDim2.new(1, -8, 0, 8)
+		inviteBtn.Size, inviteBtn.Position = UDim2.fromOffset(130, 48), UDim2.fromOffset(24, 16)
 		matRow.Position, matRow.Size = UDim2.fromOffset(24, 338), UDim2.fromOffset(330, 56)
 		rowH = 58
 	end
