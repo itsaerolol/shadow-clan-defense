@@ -32,3 +32,4 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-13 | Before publishing with packs: answer the maturity and compliance questionnaire again, saying the game has paid random items | publishing | yes, when you publish |
 | 2026-12-13 | Fortune Bell: koban packs are on but the Bell is still not sold (A289), because a teammate's bought Bell would hand bought koban to a restricted player | one more product | "keep unsold" or "sell it" |
 | 2026-12-13 | Restricted players still call ninjas with earned koban (refused only once they hold bought koban). Roblox's page does not say earned koban counts as paid; the stricter choice refuses every koban call for them | compliance risk | "keep" or "refuse all" |
+| 2026-12-13 | Turn on Asset Privacy, so others cannot use the uploaded character art. The proof upload waits for this | character proof | create.roblox.com, Settings, Advanced |
