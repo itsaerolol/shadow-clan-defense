@@ -376,6 +376,8 @@ function checks.m7fair()
 	local kobanSold = { { key = "koban_s", effects = { { kind = "reward_bonus", field = "koban", value = 1000 } } } }
 	local okK = Shop.validate(kobanSold, false)
 	add(not okK, "FP4 rule: koban never sold with the switch off", "")
+	local okL = Shop.validate(kobanSold, true)
+	add(not okL, "FP4 rule: koban sold only behind the policy flag", "")
 
 	-- FP3: every boost a product sells is also earned by play.
 	local earned = {}
@@ -390,13 +392,14 @@ function checks.m7fair()
 	end
 	add(#missing == 0, "FP3 sold boosts are earned too", table.concat(missing, ","))
 
-	-- FP4 with shipped data: nothing koban is offered, and with all ids 0 nothing is live.
-	local kobanOffered, live = {}, {}
+	-- FP4 with shipped data: every offered row that gives koban carries the policy flag, the Bell
+	-- is not offered, and with all ids 0 nothing is live.
+	local unflagged, live = {}, {}
 	for _, row in Shop.rows do
 		if Shop.sold(row) then
 			for _, e in row.effects do
-				if e.field == "koban" or (e.kind == "boost_charges" and e.boost == "bell") then
-					table.insert(kobanOffered, row.key)
+				if (e.field == "koban" and not row.paidKoban) or (e.kind == "boost_charges" and e.boost == "bell") then
+					table.insert(unflagged, row.key)
 				end
 			end
 		end
@@ -411,8 +414,9 @@ function checks.m7fair()
 			table.insert(nonzero, r.key)
 		end
 	end
-	add(#kobanOffered == 0 and #live == 0 and #nonzero == 0 and not Shop.PAID_KOBAN, "FP4 shipped catalog",
-		`koban offered {#kobanOffered}, live {#live}, ids set {table.concat(nonzero, ",")}`)
+	local packs = Shop.sold(Shop.byKey.koban_s) and Shop.sold(Shop.byKey.koban_m) and Shop.sold(Shop.byKey.koban_l)
+	add(#unflagged == 0 and #live == 0 and #nonzero == 0 and Shop.PAID_KOBAN and packs and not Shop.sold(Shop.byKey.bell_1), "FP4 shipped catalog",
+		`unflagged or bell {#unflagged}, packs sold {packs}, live {#live}, ids set {table.concat(nonzero, ",")}`)
 
 	-- Every look a pass covers names a pass in the catalog; no paid look has a stat (FP6: data has none).
 	local stat = {}
@@ -469,13 +473,13 @@ function checks.m7catalog()
 	for _, r in data.rows do
 		keys[r.key] = r.kind
 	end
-	add(ok and keys.patron == "pass" and keys.drum_1 == "product" and keys.koban_s == nil and keys.bell_1 == nil and keys.looks_storm == nil and keys.reroll_5 == nil,
+	add(ok and keys.patron == "pass" and keys.drum_1 == "product" and keys.koban_s == "product" and keys.bell_1 == nil and keys.looks_storm == nil and keys.reroll_5 == nil,
 		"MarketGet mock rows", `{#data.rows} rows`)
 
 	local okI, _, dI = call(Catalog.intentHandler, "drum_1")
 	add(okI and dI.kind == "product" and dI.id == M.idOf("drum_1"), "ShopIntent product", `id {dI and dI.id}`)
 	local _, cBad = call(Catalog.intentHandler, "nope")
-	local _, cLive = call(Catalog.intentHandler, "koban_s")
+	local _, cLive = call(Catalog.intentHandler, "bell_1")
 	add(cBad == "BAD_KEY" and cLive == "NOT_LIVE", "ShopIntent bad and not sold", `{cBad}, {cLive}`)
 
 	M.setOwns(p.UserId, "patron", true)
@@ -489,21 +493,46 @@ function checks.m7catalog()
 	add(cFull == "BANK_FULL", "bank full", tostring(cFull))
 	table.clear(prof.data.shop.boosts)
 
-	-- PK1 with the switch forced on: a restricted player sees no koban rows and gets POLICY.
+	-- PK1: a restricted player sees no koban pack and gets POLICY.
+	local was = Shop.PAID_KOBAN
 	Shop.PAID_KOBAN = true
+	local function packs(data: any): number
+		local n = 0
+		for _, r in data.rows do
+			if string.sub(r.key, 1, 6) == "koban_" then
+				n += 1
+			end
+		end
+		return n
+	end
 	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", true)
 	local _, _, dR = call(getH)
-	local kobanShown = false
-	for _, r in dR.rows do
-		if r.key == "koban_s" or r.key == "bell_1" then
-			kobanShown = true
-		end
-	end
 	local _, cPol = call(Catalog.intentHandler, "koban_s")
 	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", false)
 	local _, _, dU = call(getH)
-	Shop.PAID_KOBAN = false
-	add(not kobanShown and cPol == "POLICY" and #dU.rows > #dR.rows, "PK1 restricted", `{cPol}, rows {#dR.rows} then {#dU.rows}`)
+	add(packs(dR) == 0 and cPol == "POLICY" and packs(dU) == 3, "PK1 restricted", `{cPol}, packs {packs(dR)} then {packs(dU)}`)
+
+	-- PK3: a failed lookup counts as restricted.
+	Services.Policy.fail(true)
+	local _, _, dF = call(getH)
+	local _, cFail = call(Catalog.intentHandler, "koban_s")
+	Services.Policy.fail(false)
+	add(packs(dF) == 0 and cFail == "POLICY", "PK3 failed lookup", `{cFail}, packs {packs(dF)}`)
+
+	-- PK2: restricted and holding bought koban, a call is refused and nothing is charged.
+	local RecruitServer = require(ServerScriptService.Server.Lobby.Recruit)
+	local paidWas = prof.data.lifetime.paidKoban
+	prof.data.lifetime.paidKoban = 1000
+	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", true)
+	local kobanWas = prof.data.wallet.koban
+	local sceneWas = p:GetAttribute("Scene") -- DevChecks runs as Match; a call is a lobby request
+	p:SetAttribute("Scene", "Lobby")
+	local _, cCall = call(RecruitServer.callHandler, "scroll_fire", 1)
+	p:SetAttribute("Scene", sceneWas)
+	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", false)
+	prof.data.lifetime.paidKoban = paidWas
+	add(cCall == "POLICY" and prof.data.wallet.koban == kobanWas, "PK2 call refused", `{cCall}, koban {kobanWas} to {prof.data.wallet.koban}`)
+	Shop.PAID_KOBAN = was
 
 	-- DevPurchase: a product through the real handler, a pass through the real finish path.
 	local devH = Catalog.devHandler

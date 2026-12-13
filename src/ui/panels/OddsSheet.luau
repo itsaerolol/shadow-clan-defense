@@ -1,6 +1,6 @@
 -- The ODDS sheet (m5-spec 6.8, 9.2): every ninja with its chance on the table the player's next
--- call uses, from the same Recruit.luau tables the server rolls. Rounded to 2 places with largest
--- remainder, so the rows total exactly 100.00%. Always free to open.
+-- call uses, then on each table a later call can use, from the same Recruit.luau tables the server
+-- rolls. Koban can be bought, so this is the paid random item disclosure. Always free to open.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Units = require(ReplicatedStorage.Shared.Units)
@@ -40,28 +40,46 @@ function OddsSheet.build(Ui: any, scene: string)
 			return
 		end
 		nextLine.Text = Strings[`recruit.next.{state.next}`] or ""
-		local pct = Recruit.percentList(state.odds)
-		local byRarity: { [string]: { any } } = {}
-		for _, row in pct do
-			local u = Units.get(row.unitId)
-			if u then
-				byRarity[u.rarity] = byRarity[u.rarity] or {}
-				table.insert(byRarity[u.rarity], { u = u, row = row })
+		local order = 0
+		-- One table: a head per rarity, a row per ninja. `main` is the next call's table: all its rows,
+		-- kept for the checks. The others follow it, without their zero rows.
+		local function draw(odds: { { unitId: string, bp: number } }, prefix: string, main: boolean)
+			local pct = Recruit.percentList(odds)
+			local byRarity: { [string]: { any } } = {}
+			for i, row in pct do
+				local u = Units.get(row.unitId)
+				if u and (main or odds[i].bp > 0) then
+					byRarity[u.rarity] = byRarity[u.rarity] or {}
+					table.insert(byRarity[u.rarity], { u = u, row = row })
+				end
+			end
+			for ri = #Rarity.ORDER, 1, -1 do
+				local rarity = Rarity.ORDER[ri]
+				if not byRarity[rarity] then
+					continue
+				end
+				order += 1
+				Ui.text(list, { Name = `{prefix}Head{rarity}`, LayoutOrder = order, Size = UDim2.new(1, -12, 0, 24), Text = Strings[`rarity.{rarity}`] or rarity, Font = Ui.DISPLAY, TextSize = 15, TextColor3 = Ui.RARITY[rarity], TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 33 })
+				for _, x in byRarity[rarity] do
+					order += 1
+					local r = Ui.new("Frame", { Name = prefix .. x.u.id, LayoutOrder = order, Size = UDim2.new(1, -12, 0, 28), BackgroundColor3 = T.PANEL_LO, ZIndex = 33, Parent = list })
+					Ui.corner(r, 6)
+					Ui.mark(r, x.u.element, 20, Ui.T.element[x.u.element].bright, { Position = UDim2.fromOffset(6, 4), ZIndex = 34 })
+					Ui.text(r, { Name = "Name", Text = x.u.name, TextSize = 15, Size = UDim2.new(1, -140, 1, 0), Position = UDim2.fromOffset(34, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 34 })
+					Ui.text(r, { Name = "Pct", Text = x.row.text, Font = Ui.DISPLAY, TextSize = 16, Size = UDim2.fromOffset(96, 28), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 34 })
+					if main then
+						table.insert(rows, { unitId = x.u.id, text = x.row.text })
+					end
+				end
 			end
 		end
-		local order = 0
-		for ri = #Rarity.ORDER, 1, -1 do
-			local rarity = Rarity.ORDER[ri]
-			order += 1
-			Ui.text(list, { Name = `Head{rarity}`, LayoutOrder = order, Size = UDim2.new(1, -12, 0, 24), Text = Strings[`rarity.{rarity}`] or rarity, Font = Ui.DISPLAY, TextSize = 15, TextColor3 = Ui.RARITY[rarity], TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 33 })
-			for _, x in byRarity[rarity] or {} do
+		draw(state.odds, "", true)
+		-- Every other table a later call can use (the first call's never comes back).
+		for _, id in { "standard", "oath", "legend" } do
+			if id ~= state.next then
 				order += 1
-				local r = Ui.new("Frame", { Name = x.u.id, LayoutOrder = order, Size = UDim2.new(1, -12, 0, 28), BackgroundColor3 = T.PANEL_LO, ZIndex = 33, Parent = list })
-				Ui.corner(r, 6)
-				Ui.mark(r, x.u.element, 20, Ui.T.element[x.u.element].bright, { Position = UDim2.fromOffset(6, 4), ZIndex = 34 })
-				Ui.text(r, { Name = "Name", Text = x.u.name, TextSize = 15, Size = UDim2.new(1, -140, 1, 0), Position = UDim2.fromOffset(34, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 34 })
-				Ui.text(r, { Name = "Pct", Text = x.row.text, Font = Ui.DISPLAY, TextSize = 16, Size = UDim2.fromOffset(96, 28), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 34 })
-				table.insert(rows, { unitId = x.u.id, text = x.row.text })
+				Ui.text(list, { Name = `Table{id}`, LayoutOrder = order, Size = UDim2.new(1, -12, 0, 30), Text = Strings[`recruit.table.{id}`], Font = Ui.DISPLAY, TextSize = 16, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 33 })
+				draw(Recruit.oddsList(id, state.scrollId), `{id}_`, false)
 			end
 		end
 	end
@@ -85,8 +103,8 @@ function OddsSheet.build(Ui: any, scene: string)
 		if not was then
 			local shown: { GuiObject } = {}
 			for _, c in list:GetChildren() do
-				if c:IsA("GuiObject") then
-					table.insert(shown, c)
+				if c:IsA("GuiObject") and c.LayoutOrder <= 12 then
+					table.insert(shown, c) -- the first screenful
 				end
 			end
 			Ui.arrive(shown, true)
@@ -102,10 +120,9 @@ function OddsSheet.build(Ui: any, scene: string)
 	function sheet.snapshot()
 		local total = 0
 		for _, r in rows do
-			local a, b = string.match(r.text, "^(%d+)%.(%d%d)%%$")
-			total += (tonumber(a) or 0) * 100 + (tonumber(b) or 0)
+			total += tonumber(string.match(r.text, "^[%d%.]+")) or 0
 		end
-		return { next = nextLine.Text, rows = table.clone(rows), total = total, footer = footer.Text, rules = rules.Text }
+		return { next = nextLine.Text, rows = table.clone(rows), total = math.floor(total * 100 + 0.5), footer = footer.Text, rules = rules.Text }
 	end
 	close.Activated:Connect(sheet.close)
 	backdrop.Activated:Connect(sheet.close)

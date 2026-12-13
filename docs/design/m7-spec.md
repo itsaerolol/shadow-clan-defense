@@ -642,7 +642,7 @@ These are rules for data, checked by a test (FP1 to FP4).
 | FP1 | Nothing bought with Robux changes a value inside a match: damage, range, cooldown, traits, coins, prices, HP, speed, wave timing, squad size, field limits, placement, votes |
 | FP2 | A Robux boost changes rewards only, for the **whole team**, for a **limited time** [R3] |
 | FP3 | Every boost that is sold can also be earned by playing (Gift, Orders, Clan Path) |
-| FP4 | No Robux product gives or multiplies koban while `Shop.PAID_KOBAN` is false (10.9). Koban buys random recruits [R5], and the policy counts "paid in-game currency" [R20] |
+| FP4 | A Robux product gives koban only as a koban pack behind `Shop.PAID_KOBAN` and its `paidKoban` flag (10.9, MON-1). Koban buys random recruits [R5], and the policy counts "paid in-game currency" [R20] |
 | FP5 | No Robux product changes odds, guarantees or the scroll [R20] |
 | FP6 | Looks are looks. A paid look has no stat |
 | FP7 | Ranks read nothing a boost can inflate, except Renown, which is labelled (8.4) |
@@ -671,8 +671,8 @@ Price is blank on purpose [R2 A2]. "Build" says what M7 builds. The owner picks 
 |---|---|---|---|---|---|
 | `drum_1`, `drum_3` | War Drum x1, x3 | banks charges. Lit: whole team +50% clan XP and unit XP for 30 minutes | ok | yes | |
 | `wind_1`, `wind_3` | Forge Wind x1, x3 | banks charges. Lit: whole team +50% Iron Sand and map material for 30 minutes. Horns are not boosted | ok | yes | |
-| `bell_1`, `bell_3` | Fortune Bell x1, x3 | banks charges. Lit: whole team +25% koban for 30 minutes | only with `PAID_KOBAN` (10.9). The Bell itself exists and is earned free | data only, hidden | |
-| `koban_s`, `koban_m`, `koban_l` | Koban pouches | adds koban | only with `PAID_KOBAN`. Makes recruiting a paid random item [R20] | data only, hidden | |
+| `bell_1`, `bell_3` | Fortune Bell x1, x3 | banks charges. Lit: whole team +25% koban for 30 minutes | not sold (A289). The Bell itself exists and is earned free | data only, hidden | |
+| `koban_s`, `koban_m`, `koban_l` | Koban pouches | adds koban | sold (MON-1). Makes recruiting a paid random item [R20] | yes, ids 0 | |
 | `reroll_5` | Fresh Orders x5 | 5 Order rerolls | ok. Comfort | data only | |
 
 **Looks for koban** (LOOKS tab, earned currency, the koban sink beside Training)
@@ -806,20 +806,18 @@ Section 11.
 
 ### 10.9 The paid koban switch
 
-`Shop.PAID_KOBAN = false`. It is the one decision here with policy weight, so it is a switch the owner turns, not a default.
+`Shop.PAID_KOBAN = true` (MON-1, the owner's decision; it was off through M7). Koban packs are on the BOOSTS tab, so recruiting is a paid random item [R20]. Product ids stay 0 until the owner creates them, so nothing is for sale yet.
 
-While false: `bell_*` and `koban_*` are never shown, `Shop.validate()` fails if any sold row touches koban, and recruiting stays a free random reward, which needs no odds by policy [R20] and shows them anyway [R5 6.8].
-
-If the owner turns it on, recruiting becomes a paid random item [R20]. The build already carries what that needs, off:
+The Fortune Bell stays unsold (A289): a teammate's bought Bell would add bought koban to a player who may not be sold it.
 
 | Need [R20] | What is in place |
 |---|---|
-| Odds before the spend, totalling 100% | M5's ODDS sheet [R5 6.8] |
-| Restricted players | `Policy.paidRandomRestricted(player)` [R5]. A failed lookup counts as restricted. For a restricted player: koban products and the Fortune Bell are hidden, `ShopIntent` answers `POLICY`, and `RecruitCall` answers `POLICY` if `lifetime.paidKoban > 0` (new counter, written by the receipt handler). The message offers the free path: every ninja can still be earned by play |
+| Odds before the spend | the ODDS sheet [R5 6.8]: the next call's table and every later table, 4 places where a share does not end, with a rounding note. ODDS is on the Recruit panel, on CALL AGAIN's row and on each koban pack |
+| Restricted players | `Policy.paidRandomRestricted(player)` [R5]. A failed lookup counts as restricted. For a restricted player: koban products are hidden, `ShopIntent` answers `POLICY`, and `RecruitCall` answers `POLICY` if `lifetime.paidKoban > 0` (new counter, written by the receipt handler). The message offers the free path: every ninja can still be earned by play |
 | No trading of results | there is no trading [R2 M5-10] |
 | The questionnaire | the digital purchases answers change. Resubmit [R22] |
 
-Tests PK1 to PK3 run with the switch forced on in Studio, so the path is proven before anyone needs it.
+Checks PK1 to PK3 cover a restricted player, a refused call and a failed lookup.
 
 ---
 
@@ -1255,7 +1253,7 @@ Added to `ServerStorage.DevChecks`. Studio only.
 | FP1 | run a match with nothing owned and take `snapshot` of unit stats, gate HP, banks, oni HP at wave 3. Then own every pass, light every boost, equip looks, and repeat | the two snapshots are identical |
 | FP2 | grep | no file under `src/server/Match/` except `Rewards` requires `Shop`, `Passes`, `Boosts` or `Products` |
 | FP3 | data | every sold boost id appears as a reward in Gift, Orders or Clan Path |
-| FP4 | `MarketGet` with shipped data | no koban product, no Fortune Bell product, and with all ids 0 no PASSES or BOOSTS rows at all |
+| FP4 | shipped catalog | every offered row that gives koban has `paidKoban`, no Fortune Bell is offered, and with all ids 0 no PASSES or BOOSTS rows at all |
 | FP5 | RANKS after FP1's second run | Honor and Night Watch equal the first run's |
 | PK1 | `paidKoban true`, `policy set ArePaidRandomItemsRestricted true` | `MarketGet` hides koban rows. `ShopIntent("koban_s")` answers `POLICY` |
 | PK2 | same, deliver a `koban_s` receipt anyway | granted (FP8), `lifetime.paidKoban` above 0, then `RecruitCall` answers `POLICY` with the free-path text |
@@ -1362,7 +1360,7 @@ For the owner to check against the live form [R22]. Answer for the most extreme 
 | Fear | mild at most: stylised demons | |
 | Crude humor, alcohol, strong language, romance | none | |
 | Gambling, playable or shown | none | |
-| Paid random items | none while `PAID_KOBAN` is false. Recruiting uses earned koban only | 10.9. Changes if the switch is turned on |
+| Paid random items | yes: koban packs make a ninja call one (10.9, MON-1). Answer the questionnaire that way before publishing | 10.9 |
 | Digital purchases | yes if any pass or product goes live | |
 | Social hangout | no | a lobby that exists to start missions |
 | Free-form user creation | no | clan names come from lists (9.4) |
@@ -1395,7 +1393,7 @@ For `docs/waiting-on-you.md`. Work does not wait on any of them.
 | # | Item | Needed for |
 |---|---|---|
 | 1 | Which candidates in 10.3 go live, and the Robux price of each | Market PASSES and BOOSTS |
-| 2 | `PAID_KOBAN`: stay off, or turn on koban pouches and the Fortune Bell with the policy treatment in 10.9 | any paid koban |
+| 2 | `PAID_KOBAN`: answered. Koban packs are on (MON-1); the Fortune Bell stays unsold (A289) | owner |
 | 3 | Yes or no to building `presets` and `swift` later | two candidate passes |
 | 4 | Create the passes, products and badges. Paste the ids | real purchases |
 | 5 | A real test purchase of each product (17.1 item 5) | proof outside the mock |
@@ -1465,7 +1463,7 @@ For `docs/decisions.md`, as **Auto**.
 | M7-16 | Clan names come from two word lists. No typed text anywhere in the game | free-form creation is 16+ [R22] |
 | M7-17 | Referral rewards are small and capped at 5 | join data can be forged [R29] |
 | M7-18 | Fair-play rules FP1 to FP9, enforced by `Shop.validate()` and a grep | [R3, R2 A2] |
-| M7-19 | `PAID_KOBAN` is false. No Robux product gives or multiplies koban. The Fortune Bell is earned only | koban buys random recruits. Policy counts paid currency [R20] |
+| M7-19 | Replaced by MON-1 and A289: `PAID_KOBAN` is true and koban packs are sold. The Fortune Bell is earned only | owner decision |
 | M7-20 | Boosts are banked as charges, lit by the player, 30 minutes, one per kind per team, counted if active at wave 1 or at match end | team-wide and time-limited [R3]. A timer never runs unasked |
 | M7-21 | Every sold boost can also be earned | FP3 |
 | M7-22 | `ProcessReceipt`, one handler, grant and purchase id in the same profile write, acknowledge only after that save | [R17, R18, R41] |

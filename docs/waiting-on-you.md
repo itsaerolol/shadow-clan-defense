@@ -29,3 +29,8 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-13 | DONE: Ember Pass Uzu set to 2,000 (you said fix everything, A373). V-B7 was 3 of 5 at 2,400 with the fixed bot, re-run owed | map 3 balance | nothing, unless you want 2,400 back |
 | 2026-12-13 | DONE: you capped ninjas at 80 (PF-1) | frame rate | nothing |
 | 2026-12-13 | Optional: turn on Asset Privacy, so others cannot use your uploaded art. Uploads no longer wait for it | art | create.roblox.com, Settings, Advanced |
+| 2026-12-13 | Create the three koban pack products (Pouch 1,000, Sack 3,500, Chest 8,000) and set their prices and ids in `src/shared/Products.luau` (ids are 0, so nothing is for sale) | koban packs | your prices |
+| 2026-12-13 | Before publishing with packs: answer the maturity and compliance questionnaire again, saying the game has paid random items | publishing | yes, when you publish |
+| 2026-12-13 | Fortune Bell: koban packs are on but the Bell is still not sold (A289), because a teammate's bought Bell would hand bought koban to a restricted player | one more product | "keep unsold" or "sell it" |
+| 2026-12-13 | Restricted players still call ninjas with earned koban (refused only once they hold bought koban). Roblox's page does not say earned koban counts as paid; the stricter choice refuses every koban call for them | compliance risk | "keep" or "refuse all" |
+| 2026-12-13 | Turn on Asset Privacy, so others cannot use the uploaded character art. The proof upload waits for this | character proof | create.roblox.com, Settings, Advanced |

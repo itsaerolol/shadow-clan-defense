@@ -35,11 +35,13 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 	local endGroup = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 41, Parent = endCard })
 	local totals = Ui.text(endGroup, { Name = "Totals", Size = UDim2.new(1, 0, 0, 24), Text = "", Font = Ui.DISPLAY, TextSize = 18, ZIndex = 42 })
 	local btnRow = Ui.new("Frame", { Name = "Buttons", Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 34), BackgroundTransparency = 1, ZIndex = 42, Parent = endGroup })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = btnRow })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = btnRow })
 	local bReturn = Ui.button(btnRow, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(170, 56), LayoutOrder = 1, TextSize = 20, ZIndex = 43 })
 	local bAdd = Ui.button(btnRow, "ADD TO SQUAD", B.go[1], B.go[2], { Name = "AddToSquad", Size = UDim2.fromOffset(200, 56), LayoutOrder = 2, TextSize = 19, ZIndex = 43 })
 	local bNinjas = Ui.button(btnRow, "NINJAS", B.info[1], B.info[2], { Name = "Ninjas", Size = UDim2.fromOffset(170, 56), LayoutOrder = 3, TextSize = 20, ZIndex = 43 })
-	local bAgain = Ui.button(btnRow, "CALL AGAIN", B.gold[1], B.gold[2], { Name = "CallAgain", Size = UDim2.fromOffset(210, 56), LayoutOrder = 4, TextSize = 19, ZIndex = 43 })
+	-- A call is a paid random item (koban can be bought): the odds are one tap away from CALL AGAIN too.
+	local bOdds = Ui.button(btnRow, "ODDS", B.steel[1], B.steel[2], { Name = "Odds", Size = UDim2.fromOffset(80, 56), LayoutOrder = 4, TextSize = 18, ZIndex = 43 })
+	local bAgain = Ui.button(btnRow, "CALL AGAIN", B.gold[1], B.gold[2], { Name = "CallAgain", Size = UDim2.fromOffset(210, 56), LayoutOrder = 5, TextSize = 19, ZIndex = 43 })
 
 	-- One run of the reveal. Every timed step checks run.id so a skip or a new run stops it.
 	local run = { id = 0, strips = {}, tweens = {}, data = nil :: any, count = 1, ended = true, started = 0, newIds = {} :: { string } }
@@ -241,6 +243,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		local koban = (run.data.state and run.data.state.koban) or 0
 		bAgain.Visible = koban >= price
 		bAgain.Text = `CALL AGAIN  {price}`
+		bOdds.Visible = bAgain.Visible
 		endCard.Visible = true
 		endGroup.GroupTransparency = if Ui.reducedMotion() then 0 else 1
 		if not Ui.reducedMotion() then
@@ -417,6 +420,10 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		end
 	end)
 	bReturn.Activated:Connect(reveal.close)
+	bOdds.Activated:Connect(function()
+		reveal.close()
+		panel.openOdds()
+	end)
 	bNinjas.Activated:Connect(function()
 		local id = run.newIds[1]
 		reveal.close()
@@ -494,7 +501,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 			})
 		end
 		local buttons = {}
-		for _, b in { bReturn, bAdd, bNinjas, bAgain } do
+		for _, b in { bReturn, bAdd, bNinjas, bOdds, bAgain } do
 			if b.Visible then
 				table.insert(buttons, b.Name)
 			end

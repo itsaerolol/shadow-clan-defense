@@ -488,6 +488,7 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | ART-1 | Every current character model is a placeholder and gets replaced; agents may research and use what works, asking the owner for anything needed | Owner | grill, owner's words |
 | 2026-12-13 | MON-1 | Sell rolls too, because Aether does (Robux coin packs, coins pay summons). Odds shown, hidden where restricted. Replaces FP4 / M7-19 | Owner | grill |
 | 2026-12-13 | GH-1 | Back up to the private repo itsaerolol/shadow-clan-defense; only the orchestrator pushes | Owner | grill |
+| 2026-12-13 | A289 | Koban packs on (MON-1): `PAID_KOBAN` true, ids still 0. The Fortune Bell stays unsold. A restricted player is not offered a pack, and is refused a call only once they hold bought koban; earned koban still calls. A lookup that fails or answers oddly is restricted and asked again. ODDS lists every later table too, at 4 places where a share does not end (replaces the 2 place largest remainder of m5-spec 6.8) | Auto | m7-spec 10.9, Roblox paid random items |
 | 2026-12-13 | MON-2 | Add Luck, 2x coins (2x koban) and 2x speed passes; no VIP. Overrides FP1, FP4, FP5 where they clash | Owner | grill |
 | 2026-12-13 | CM-5 | The lobby DEPLOY button also opens the Clan Map | Owner | grill |
 | 2026-12-13 | CM-6 | One-word names: Crow Pine, Bamboo, Ember; Mossback, Old Pine, Reedbreak, Stillwater, Cinder, Ashfall; region Homeland | Owner | grill |

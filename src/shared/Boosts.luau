@@ -11,7 +11,7 @@ B.BANK_CAP = 99 -- the Market stops offering past this; a receipt is still grant
 B.CHARGE_CAP = 9999
 
 -- bonus: added to the match reward factors of the same names (Core/Rewards). sold: can a Robux
--- product give it (the Bell only with Shop.PAID_KOBAN).
+-- product give it (the Bell is not sold: Shop, A289).
 B.list = {
 	{ id = "drum", bonus = { drum = 0.50 } },
 	{ id = "wind", bonus = { wind = 0.50 } },

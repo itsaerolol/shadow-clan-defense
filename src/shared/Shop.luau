@@ -6,15 +6,16 @@ local Cosmetics = require(script.Parent.Cosmetics)
 
 local S = {}
 
--- The one switch with policy weight (10.9). While false no Robux product gives or multiplies
--- koban, and Bell and koban rows are never shown.
-S.PAID_KOBAN = false
+-- The one switch with policy weight (10.9). On (MON-1): koban packs are sold, so a ninja call is a
+-- paid random item. Odds are shown in full, restricted players are not offered a pack (Core/Policy,
+-- a failed lookup counts as restricted), and RecruitCall refuses them once they hold bought koban.
+S.PAID_KOBAN = true
 
 local KINDS = { reward_bonus = true, boost_charges = true, look_bundle = true, reroll = true, seal = true }
 local FIELDS = { clanXp = true, unitXp = true, iron = true, mapMat = true } -- plus koban with the switch on
 
 -- tab: "passes" | "boosts". dataOnly: in the data, not offered. paidKoban: offered only with the
--- switch on.
+-- switch on, and never to a player whose paid random items are restricted.
 S.rows = {
 	{ key = "patron", name = "Clan Patron", tab = "passes",
 		text = "A Patron seal. Your whole team gets +10% clan XP and unit XP. One more Order reroll a day. Patron looks",
@@ -35,8 +36,10 @@ S.rows = {
 	{ key = "drum_3", tab = "boosts", effects = { { kind = "boost_charges", boost = "drum", n = 3 } } },
 	{ key = "wind_1", tab = "boosts", effects = { { kind = "boost_charges", boost = "wind", n = 1 } } },
 	{ key = "wind_3", tab = "boosts", effects = { { kind = "boost_charges", boost = "wind", n = 3 } } },
-	{ key = "bell_1", tab = "boosts", paidKoban = true, effects = { { kind = "boost_charges", boost = "bell", n = 1 } } },
-	{ key = "bell_3", tab = "boosts", paidKoban = true, effects = { { kind = "boost_charges", boost = "bell", n = 3 } } },
+	-- The Bell stays unsold (A289): a teammate's bought Bell would hand bought koban to a player
+	-- who may not be sold it.
+	{ key = "bell_1", tab = "boosts", paidKoban = true, dataOnly = true, effects = { { kind = "boost_charges", boost = "bell", n = 1 } } },
+	{ key = "bell_3", tab = "boosts", paidKoban = true, dataOnly = true, effects = { { kind = "boost_charges", boost = "bell", n = 3 } } },
 	{ key = "koban_s", name = "Koban Pouch", tab = "boosts", paidKoban = true, effects = { { kind = "reward_bonus", field = "koban", value = 1000 } } },
 	{ key = "koban_m", name = "Koban Sack", tab = "boosts", paidKoban = true, effects = { { kind = "reward_bonus", field = "koban", value = 3500 } } },
 	{ key = "koban_l", name = "Koban Chest", tab = "boosts", paidKoban = true, effects = { { kind = "reward_bonus", field = "koban", value = 8000 } } },
@@ -89,8 +92,9 @@ function S.validate(rows: { any }?, paid: boolean?): (boolean, { string })
 				table.insert(bad, `{row.key}: unknown boost {tostring(e.boost)}`)
 			end
 		end
-		if not on and S.sold(row, on) and givesKoban(row) then
-			table.insert(bad, `{row.key}: sold while it touches koban`)
+		-- FP4: a sold row may give koban only behind the switch and its policy flag.
+		if S.sold(row, on) and givesKoban(row) and not (on and row.paidKoban) then
+			table.insert(bad, `{row.key}: sold while it touches koban, outside the paid koban switch`)
 		end
 		if not Products.byKey[row.key] then
 			table.insert(bad, `{row.key}: no product row`)
