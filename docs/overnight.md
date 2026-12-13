@@ -9,7 +9,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 |---|---|---|---|---|
 | 1 | Run every check owed on main, screenshots | m2-build (tester) | | done: all owed checks run, captures in art/v1/captures; WM1 and WO2 now pass |
 | 2 | Map 1 to 3 balance test games, turn dials if a rule fails | tester | 1 | done: fixed bot runs, dials applied (testing.md "Balance results"), one re-run batch owed; V-B3 waits on owner |
-| 3 | M6 acceptance (S14, S15) and world performance (WS10) | tester | 2, 4 | perf done at 666x353: WM1 0.33/0.74 ms, 60 oni 488k tris, 45 oni 487k, far ninjas 222k, all pass. S14 (m6b runs) deferred, S15 next |
+| 3 | M6 acceptance (S14, S15) and world performance (WS10) | tester | 2, 4 | perf done at 666x353: WM1 0.33/0.74 ms, 60 oni 488k tris, 45 oni 487k, far ninjas pass on Low detail, FAIL on Full (584k, 956 calls at 120; solo 503k), sent to v1-map-art. S14 (m6b runs) deferred, S15 next |
 | 4 | Test commands for maps 2 and 3 and the render scene | v1-balance | | merged, suite passes; m6b and refrun not run yet |
 | 5 | M7 base: data, services, rewards (S1 to S3) | v1-forge-sounds | | merged, booted, suite 550/0 |
 | 6 | Clan level, training, war banner, renew the oath (S4 to S7) | v1-balance | 4, 5 | merged, booted, suite 550/0, Clan panel checked |
