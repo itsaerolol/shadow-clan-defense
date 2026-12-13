@@ -1092,7 +1092,7 @@ Roblox reference on 2026-12-13.
 | Check | Covers |
 |---|---|
 | `m7telemetry` | AN4 limits, onboarding once, a remote's wallet change logged as source and sink, forged events |
-| `m7social` | SO1 to SO5 and SO8 on plain profiles |
+| `m7referral` | SO1 to SO5 and SO8 on plain profiles |
 
 By hand, with `analytics dump`: AN1 (steps 1 to 6 in order from a fresh profile), AN2 (two matches, two session ids),
 AN3 (win, then claim and train once S5 and S9 are in). Live social path: `joinData {"ReferredByPlayerId": 777}` then

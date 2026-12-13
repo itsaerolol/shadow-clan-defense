@@ -12,10 +12,10 @@ local Template = require(Core.Profile.Template)
 local line = Checks.line
 local checks = {}
 
-function checks.m7social()
+function checks.m7referral()
 	local out = {}
 	local function add(ok: boolean, name: string, detail: string)
-		table.insert(out, line(ok, `m7social/{name}`, detail))
+		table.insert(out, line(ok, `m7referral/{name}`, detail))
 	end
 	local now = 2000000000
 
@@ -61,4 +61,4 @@ function checks.m7social()
 	return out
 end
 
-return { checks = checks, order = { "m7social" } }
+return { checks = checks, order = { "m7referral" } }
