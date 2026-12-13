@@ -22,7 +22,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
-Now (1:10 pm): UI art ids are in (b795b32). 8 of the 49 paint nowhere (5 title bars, panel_paper, trait_splash, jade); v1-gates-limit is wiring them. The tester is auditing layouts and re-checking far ninjas.
+Now (1:20 pm): wiring audit done. Gaps are with: readability (leave match, shrine bar, phone outline), forge-sounds (sounds), world (curtain, glints, leaves, braziers), gates-limit (panel and HUD gaps), map-art (finish 3 maps), a design agent (clan-map-spec.md). Tester merges and tests.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
