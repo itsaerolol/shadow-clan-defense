@@ -49,12 +49,14 @@ M.kinds = {
 	tuft = { mode = "swing", axis = "x", amp = 10, period = 0.7, tier = 2 },
 	stalk = { mode = "swing", axis = "wind", amp = 5, period = 2.6, gust = true, tier = 2 },
 	snag = { mode = "swing", axis = "wind", amp = 0.8, period = 5, tier = 2 },
-	-- Tier 3: flags, ropes, cloth. `tail` is the weld swing of characters' cloth tails (tag "Sway").
+	-- Characters' cloth tails (tag "Sway", a weld swing). With the trees, so the near ones keep
+	-- moving and far trees rest first.
+	tail = { mode = "tail", period = 1.6, tier = 2 },
+	-- Tier 3: flags, ropes, cloth.
 	strip = { mode = "swing", axis = "x", amp = 8, period = 1.9, gust = true, tier = 3 },
 	cloth = { mode = "swing", axis = "x", amp = 4, period = 2.8, gust = true, tier = 3 },
 	hallBanner = { mode = "swing", axis = "x", amp = 3, period = 2.6, gust = true, tier = 3 },
 	partyStrip = { mode = "swing", axis = "x", amp = 4, period = 2.4, gust = true, tier = 3 },
-	tail = { mode = "tail", period = 1.6, tier = 3 },
 	-- Tier 4: grass, reeds, lilies, shards.
 	grass = { mode = "swing", axis = "wind", amp = 6, period = 1.8, gust = true, tier = 4 },
 	reed = { mode = "swing", axis = "wind", amp = 5, period = 2.2, gust = true, tier = 4 },
