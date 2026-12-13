@@ -474,3 +474,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | CM-2 | No frontier or fatigue in the main game (a later challenge mode at most) | Owner | grill |
 | 2026-12-13 | CM-3 | Fill the map with side islands now; more maps later, including retheming existing ones (volcano, ice). Finish the three current maps first | Owner | grill, owner's words |
 | 2026-12-13 | CM-4 | Base expansion is dropped | Owner | grill |
+| 2026-12-13 | A287 | A Forge list name too long for its row shrinks (16 down to 12) instead of being cut off; the gear names stay as specced | Auto | m6-spec 9.6 |
