@@ -45,6 +45,7 @@ function api.scene(name: string, map: string?, difficulty: string?)
 		if map then
 			workspace:SetAttribute("MapId", map)
 		end
+		workspace:SetAttribute("IslandId", map or Maps.first) -- never a side island left by an earlier match
 		Checks.api.newMatch()
 		return "Match"
 	end

@@ -108,6 +108,18 @@ function Progress.mapOpen(maps: any, id: string): boolean
 	return type(w) == "table" and (w.wins or 0) > 0
 end
 
+-- The highest main island that is open for this progress.maps table (the fallback pick).
+function Progress.furthest(maps: any): string
+	local Islands = require(script.Parent.Islands)
+	local best = Islands.first
+	for _, x in Islands.list do -- by order
+		if x.kind == "main" and Progress.mapOpen(maps, x.id) then
+			best = x.id
+		end
+	end
+	return best
+end
+
 -- Is `diffId` open on `mapId` for this progress.maps table? A difficulty opens once the one it
 -- names in `unlock` was won on the same map (5.3).
 function Progress.unlocked(maps: any, mapId: string, diff: { unlock: string? }): boolean

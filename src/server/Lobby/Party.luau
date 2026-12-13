@@ -144,16 +144,7 @@ local function unlockedFor(party: any): { [string]: boolean }
 	return out
 end
 
--- The highest main island that is open for this progress.maps table.
-function Party.furthest(maps: any): string
-	local best = Islands.first
-	for _, x in Islands.list do -- by order
-		if x.kind == "main" and Progress.mapOpen(maps, x.id) then
-			best = x.id
-		end
-	end
-	return best
-end
+Party.furthest = Progress.furthest
 
 -- A new party's pick (clan-map-spec 2 F2): the leader's last played island if it is open.
 local function defaultPick(data: any): string

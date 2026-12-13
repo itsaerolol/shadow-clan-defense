@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -27,6 +28,10 @@ Arrival.ticket = nil :: any -- this server's ticket (A3)
 Arrival.studioDefault = RunService:IsStudio() -- A7: Studio with no ticket plays a solo default
 Arrival.gathering = false
 Arrival.refused = {} :: { any } -- last 20: { userId, why }
+
+-- Match/Muster listens: who landed, and when the team is gathered.
+Arrival.onArrived = function(_entry: Instance) end
+Arrival.onGathered = function() end
 
 local Toast = Remotes.event("Toast")
 
@@ -75,6 +80,9 @@ function Arrival.valid(t: any): (boolean, string?)
 	end
 	if t.party ~= nil and not (type(t.party) == "string" and #t.party < 64) then
 		return false, "field party"
+	end
+	if t.island ~= nil and not shortString(t.island) then
+		return false, "field island"
 	end
 	if t.from ~= nil and not (type(t.from) == "string" and #t.from < 64) then
 		return false, "field from"
@@ -149,31 +157,31 @@ local function settleDifficulty(t: any)
 	if not prof then
 		return
 	end
-	if not Progress.mapOpen(prof.data.progress.maps, t.map) then
-		local best = Maps.first
-		for _, row in Maps.list do
-			if Progress.mapOpen(prof.data.progress.maps, row.id) and row.order > (Maps.row(best) :: any).order then
-				best = row.id
-			end
+	if not Progress.mapOpen(prof.data.progress.maps, t.island) then
+		local best = Progress.furthest(prof.data.progress.maps)
+		local island = Islands.get(best) :: any
+		Guard.note(leader :: Instance, "Arrival", "BAD_TICKET", `island {t.island} locked, now {best}`)
+		t.island = best
+		if island.map ~= t.map then
+			t.map = island.map
+			Arrival.loadMap(t.map)
+			workspace:SetAttribute("MapId", t.map)
 		end
-		Guard.note(leader :: Instance, "Arrival", "BAD_TICKET", `map {t.map} locked, now {best}`)
-		t.map = best
-		Arrival.loadMap(best)
-		workspace:SetAttribute("MapId", best)
+		workspace:SetAttribute("IslandId", best)
 		Waves.reset()
 		for _, e in Roster.list do
 			if e:IsA("Player") then
-				Toast:FireClient(e, "team", string.format(Strings["map.fallback"], (Maps.row(best) :: any).name))
+				Toast:FireClient(e, "team", string.format(Strings["map.fallback"], island.name))
 			end
 		end
 	end
 	local d = Difficulties.get(workspace:GetAttribute("Difficulty"))
-	if d and Progress.unlocked(prof.data.progress.maps, t.map, d) then
+	if d and Progress.unlocked(prof.data.progress.maps, t.island, d) then
 		return
 	end
 	local best = Difficulties.byId.normal
 	for _, row in Difficulties.list do
-		if Progress.unlocked(prof.data.progress.maps, t.map, row) then
+		if Progress.unlocked(prof.data.progress.maps, t.island, row) then
 			best = row
 		end
 	end
@@ -231,6 +239,7 @@ local function gather(t: any)
 		Waves.gathering = false
 		workspace:SetAttribute("Gathering", false)
 		Arrival.gathering = false
+		Arrival.onGathered() -- clan-map-spec 7.4: the pre-battle hold
 	end)
 end
 
@@ -243,6 +252,7 @@ local function open(t: any)
 	Arrival.loadMap(t.map)
 	workspace:SetAttribute("MapId", t.map)
 	workspace:SetAttribute("Difficulty", t.diff)
+	workspace:SetAttribute("IslandId", t.island)
 	Waves.reset() -- Progression gives it a new MatchId
 	gather(t)
 end
@@ -297,6 +307,13 @@ function Arrival.check(entry: Instance, data: any): boolean
 		t.map = if Maps.get(t.map) then t.map else Maps.first
 		t.diff = if Difficulties.get(t.diff) then t.diff else "normal"
 	end
+	-- A5 (clan-map-spec 7.3): the island exists and sits on the ticket's map.
+	local island = t.island ~= nil and Islands.get(t.island)
+	if t.island ~= nil and not (island and island.map == t.map) then
+		Guard.note(entry, "Arrival", "BAD_TICKET", `island {t.island} on {t.map}`)
+		t.island = nil
+	end
+	t.island = t.island or (Islands.of(t.map) :: any).id
 	if not Arrival.ticket then
 		open(t)
 	end
@@ -312,6 +329,7 @@ function Arrival.check(entry: Instance, data: any): boolean
 		entry:SetAttribute("Position", matchSpawn().Position)
 		Roster.add(entry)
 	end
+	Arrival.onArrived(entry)
 	return true
 end
 
@@ -323,6 +341,8 @@ function Arrival.hint(): any
 		kind = "return",
 		party = t and t.party or "",
 		members = t and t.members or {},
+		leader = if t and table.find(t.members, t.leader) then t.leader else nil,
+		island = workspace:GetAttribute("IslandId"),
 		map = t and t.map or Maps.first,
 		diff = workspace:GetAttribute("Difficulty") or "normal",
 	}
