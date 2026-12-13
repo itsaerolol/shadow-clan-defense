@@ -64,7 +64,8 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 			name.Text = ""
 			return
 		end
-		name.Text = string.upper(island.name)
+		local endless = workspace:GetAttribute("Mode") == "endless"
+		name.Text = if endless then string.format(Strings["endless.muster"], string.upper(island.name)) else string.upper(island.name)
 		local size = if compact then 24 else 36
 		for i, foe in Maps.roster(island.map) do
 			MapNode.head(Ui, foes, foe.id, foe.boss, size).LayoutOrder = i
@@ -183,7 +184,8 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 		status.Text = text
 	end
 	function m.setArmed(armed: boolean)
-		exit.Text = Strings[if armed then "muster.exitArm" else "muster.exit"]
+		local back = if workspace:GetAttribute("Mode") == "endless" then "muster.exitLobby" else "muster.exit"
+		exit.Text = Strings[if armed then "muster.exitArm" else back]
 		exit.TextSize = if armed then 15 else 20
 	end
 

@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Ui = require(script.Parent.Parent.Core.Ui)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Endless = require(ReplicatedStorage.Shared.Endless)
 -- The wave rows of the map in play (MapId; map 1 before the server sets it).
 local function waveRows(): any
 	local id = workspace:GetAttribute("MapId")
@@ -58,13 +59,14 @@ Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Horizont
 local token = 0
 local function show(wave: number)
 	local WaveData = waveRows()
-	local row = WaveData[wave]
+	local endless = workspace:GetAttribute("Mode") == "endless"
+	local row = if endless then Endless.row(WaveData, wave) else WaveData[wave]
 	if not row then
 		return
 	end
 	token += 1
 	local my = token
-	local last = wave == #WaveData
+	local last = not endless and wave == #WaveData
 	local fillColor = if last then T.color.SEAL else T.color.INK
 	body.BackgroundColor3 = fillColor
 	for _, b in tails do

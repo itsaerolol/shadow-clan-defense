@@ -308,32 +308,83 @@ def eye(cv, b, cx, side, tint, k=1.5):
     cv.d.line([Q(u, v) for u, v in bx], fill=(24, 20, 20, 255), width=int(6.5 * S * k), joint="curve")
 
 
+def keen_eye(cv, b, cx, cy, side, tint, w=0.125, h=0.050):
+    """A narrow, slanted eye for a masked face: the outer corner sits higher, the upper lid is a
+    hard dark line, and the brow comes down hard toward the nose. side: -1 left of the image."""
+    def Q(du, dv):  # du > 0 runs toward the nose
+        return P(b, cx - side * du, cy + dv)
+    slant = 0.022
+    lid = [(-w, -slant), (-w * 0.45, -h - slant * 0.6), (w * 0.25, -h * 0.85), (w, slant * 0.6)]
+    low = [(w * 0.4, h * 0.62 + slant * 0.3), (-w * 0.5, h * 0.55 - slant * 0.4)]
+    cv.d.polygon([Q(*p) for p in lid + low], fill=(246, 242, 234, 255))
+    r = h * 0.98
+    cv.d.ellipse([P(b, cx - side * 0.012 - r, cy - h * 0.25 - r), P(b, cx - side * 0.012 + r, cy - h * 0.25 + r)], fill=rgba(tint))
+    r2 = r * 0.5
+    cv.d.ellipse([P(b, cx - side * 0.012 - r2, cy - h * 0.25 - r2), P(b, cx - side * 0.012 + r2, cy - h * 0.25 + r2)], fill=rgba(INK))
+    cv.d.ellipse([P(b, cx - side * 0.012 - r * 0.75, cy - h * 0.25 - r * 0.8), P(b, cx - side * 0.012 - r * 0.25, cy - h * 0.25 - r * 0.3)], fill=(255, 255, 255, 240))
+    # Skin back over what the lids hide, then the hard lid line.
+    cv.d.polygon([Q(*p) for p in [(-w - 0.01, -slant - 0.004), (-w * 0.45, -h - slant * 0.6 - 0.004), (w * 0.25, -h * 0.85 - 0.004), (w + 0.01, slant * 0.6 - 0.004), (w + 0.01, -h * 2.2), (-w - 0.01, -h * 2.2)]], fill=rgba(SKIN))
+    cv.d.polygon([Q(*p) for p in [(w * 0.4, h * 0.62 + slant * 0.3), (-w * 0.5, h * 0.55 - slant * 0.4), (-w, -slant), (-w - 0.02, h * 1.6), (w + 0.02, h * 1.6), (w, slant * 0.6)]], fill=rgba(SKIN))
+    cv.sd.line([Q(du, dv - h * 0.55) for du, dv in lid], fill=(70, 24, 10, 120), width=int(5 * S), joint="curve")
+    cv.d.line([Q(*p) for p in lid], fill=rgba(INK), width=int(4.6 * S), joint="curve")
+    cv.d.line([Q(*p) for p in [lid[-1]] + low], fill=rgba((120, 70, 50)), width=int(1.4 * S), joint="curve")
+    # Brow: thick at the nose and low, thinning as it rises to the temple.
+    brow = [(-w * 1.05, -h * 2.05 - slant), (-w * 0.2, -h * 1.75), (w * 0.95, -h * 1.02)]
+    cv.d.line([Q(*p) for p in brow], fill=(22, 18, 18, 255), width=int(6.4 * S), joint="curve")
+    cv.d.line([Q(*p) for p in brow[1:]], fill=(22, 18, 18, 255), width=int(8.0 * S), joint="curve")
+
+
 def kaen_face():
+    """The head is hood cloth all over (Looks sets the head colour). The face image is only the
+    eye opening: skin, eyes and brows, with the hood's hem above and the mask's hem below. So the
+    hood and mask cannot float or gap: they are the head."""
     cv, b = face_base()
-    eye(cv, b, 0.37, "L", (150, 60, 24))
-    eye(cv, b, 0.63, "R", (150, 60, 24))
-    # The mask: dark cloth from the bridge of the nose down, pulled taut with folds.
-    pts = [(0.0, 0.56), (0.28, 0.545), (0.5, 0.53), (0.72, 0.545), (1.0, 0.56), (1.0, 1.0), (0.0, 1.0)]
-    poly(cv, b, pts, CLOTH)
-    x0, y0, x1, y1 = cv.box((0, 0.53 * 256, 256, 0.47 * 256))
-    shadeimg = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadeimg)
-    for i in range(y1 - y0):
-        sd.line([(0, i), (x1 - x0, i)], fill=(0, 0, 0, int(80 * i / (y1 - y0))))
-    mask_alpha = cv.img.crop((x0, y0, x1, y1)).split()[3]
-    cv.img.paste(Image.alpha_composite(cv.img.crop((x0, y0, x1, y1)), Image.composite(shadeimg, Image.new("RGBA", shadeimg.size), mask_alpha)), (x0, y0))
-    line(cv, b, [(0.0, 0.56), (0.28, 0.545), (0.5, 0.53), (0.72, 0.545), (1.0, 0.56)], shade(CLOTH, 0.35), 1.6, 200)
-    for u0, u1 in ((0.30, 0.38), (0.70, 0.62), (0.44, 0.47), (0.56, 0.53)):
-        fold(cv, b, [(u0, 0.60), (u1, 0.80)], CLOTH, 1.6)
-    line(cv, b, [(0.5, 0.535), (0.5, 0.62)], shade(CLOTH, 0.3), 1.2, 120)  # the nose under the cloth
+
+    def top(u):
+        return 0.285 + 0.085 * abs(2 * u - 1) ** 2.4
+
+    def bot(u):
+        return 0.575 - 0.065 * abs(2 * u - 1) ** 2.4
+
+    us = [0.05 + 0.9 * i / 40 for i in range(41)]
+    opening = [(u, top(u)) for u in us] + [(u, bot(u)) for u in reversed(us)]
+    poly(cv, b, opening, SKIN)
+    keen_eye(cv, b, 0.335, 0.465, -1, (196, 84, 26))
+    keen_eye(cv, b, 0.665, 0.465, 1, (196, 84, 26))
+    # The nose bridge, just a soft shade between the eyes.
+    line(cv, b, [(0.5, 0.44), (0.5, 0.56)], (120, 60, 40), 1.6, 60, True)
+    # Nothing outside the opening (the eyes and brows were drawn past its edge): the head's own
+    # cloth colour shows there.
+    keep = Image.new("L", cv.img.size, 0)
+    ImageDraw.Draw(keep).polygon([P(b, u, v) for u, v in opening], fill=255)
+    cv.img.putalpha(Image.fromarray(np.minimum(np.array(cv.img.split()[3]), np.array(keep))))
+    # The hood's shadow across the brow, and a little at the mask's hem.
+    for i in range(6):
+        line(cv, b, [(u, top(u) + 0.010 + i * 0.010) for u in us], (50, 16, 8), 3.0, 70 - i * 10, True)
+    line(cv, b, [(u, bot(u) - 0.010) for u in us], (50, 16, 8), 2.4, 46, True)
+    # Hems: a rolled edge of cloth above and below the opening.
+    hem_hi, hem_lo = shade(CLOTH, 0.30), shade(CLOTH, -0.55)
+    line(cv, b, [(u, top(u) - 0.016) for u in us], hem_hi, 3.6, 255)
+    line(cv, b, [(u, top(u) - 0.002) for u in us], hem_lo, 1.4, 255)
+    line(cv, b, [(u, bot(u) + 0.018) for u in us], hem_hi, 4.2, 255)
+    line(cv, b, [(u, bot(u) + 0.002) for u in us], hem_lo, 1.4, 255)
+    # The mask pulled over the nose: a ridge down the middle and folds running to the jaw.
+    line(cv, b, [(0.5, 0.61), (0.5, 0.72)], shade(CLOTH, 0.30), 2.2, 110, True)
+    for u0, u1 in ((0.20, 0.33), (0.80, 0.67), (0.36, 0.43), (0.64, 0.57)):
+        fold(cv, b, [(u0, 0.66), (u1, 0.90)], CLOTH, 1.5)
+    # Folds of the hood over the brow.
+    for u0, u1 in ((0.24, 0.30), (0.76, 0.70)):
+        fold(cv, b, [(u0, 0.08), (u1, 0.22)], CLOTH, 1.3)
     return cv.done(256, 256)
 
 
 # ── Gaki ───────────────────────────────────────────────────────────────────────────────────
 def muscle(cv, b, pts, width=2.2, alpha=95):
-    """Shading over bare skin: a soft dark crease and a soft light beside it. Any skin colour."""
-    line(cv, b, pts, (30, 0, 0), width * 3.4, min(255, int(alpha * 1.5)), True)
-    line(cv, b, [(u + 0.06, v + 0.02) for u, v in pts], (255, 240, 220), width * 2.0, 70, True)
+    """A clean crease over bare skin: one crisp dark line, a faint soft shade under it and a thin
+    light edge above. Any skin colour. (Blurred scribbles read as dirt at any distance.)"""
+    line(cv, b, [(u, v + 0.018) for u, v in pts], (30, 0, 0), width * 2.0, int(alpha * 0.55), True)
+    line(cv, b, pts, (40, 4, 4), width * 0.8, min(255, int(alpha * 2.0)))
+    line(cv, b, [(u, v - 0.022) for u, v in pts], (255, 236, 214), width * 0.6, int(alpha * 0.5))
 
 
 def rope(cv, b, a, c, thick=0.07):
@@ -372,16 +423,16 @@ def tiger(cv, b, v0, v1, ragged=True):
 def gaki_shirt():
     cv = Canvas(W, H)
     f, bk = TORSO["front"], TORSO["back"]
-    # Bare torso, drawn as shading only: pecs, ribs, abs.
+    # Bare torso in a few clean lines: collarbones, the under edge of each pec, the midline and
+    # two rows of abs. The back: the spine and the under edge of each shoulder blade.
     for side in (-1, 1):
-        muscle(cv, f, [(0.5, 0.18), (0.5 + side * 0.18, 0.40), (0.5 + side * 0.40, 0.36)], 2.6)
-        muscle(cv, f, [(0.5 + side * 0.36, 0.48), (0.5 + side * 0.28, 0.58)], 1.6, 70)
-    muscle(cv, f, [(0.5, 0.42), (0.5, 0.95)], 1.8, 85)
-    for v in (0.55, 0.68, 0.81):
-        muscle(cv, f, [(0.36, v), (0.64, v - 0.01)], 1.6, 75)
-    muscle(cv, bk, [(0.5, 0.05), (0.5, 0.95)], 1.8, 80)
-    for side in (-1, 1):
-        muscle(cv, bk, [(0.5 + side * 0.1, 0.18), (0.5 + side * 0.36, 0.40), (0.5 + side * 0.30, 0.62)], 2.2, 80)
+        muscle(cv, f, [(0.5 + side * 0.07, 0.115), (0.5 + side * 0.24, 0.085), (0.5 + side * 0.42, 0.10)], 1.8, 70)
+        muscle(cv, f, [(0.5 + side * 0.03, 0.395), (0.5 + side * 0.14, 0.44), (0.5 + side * 0.30, 0.435), (0.5 + side * 0.43, 0.36)], 2.4, 105)
+        for v in (0.56, 0.68):
+            muscle(cv, f, [(0.5 + side * 0.04, v), (0.5 + side * 0.20, v + 0.012)], 1.6, 70)
+        muscle(cv, bk, [(0.5 + side * 0.08, 0.36), (0.5 + side * 0.26, 0.42), (0.5 + side * 0.40, 0.33)], 2.2, 90)
+    muscle(cv, f, [(0.5, 0.20), (0.5, 0.70)], 1.6, 80)
+    muscle(cv, bk, [(0.5, 0.06), (0.5, 0.70)], 1.8, 85)
     for name, b in TORSO.items():
         edges(cv, b, 5, 0.3)
     # A straw rope over the left shoulder to the right hip, round the back.
@@ -393,7 +444,8 @@ def gaki_shirt():
         for side in SIDES:
             b = limb[side]
             x, y, w, h = b
-            muscle(cv, b, [(0.3, 0.12), (0.5, 0.30), (0.4, 0.42)], 1.8, 70)
+            if side in ("front", "outer"):
+                muscle(cv, b, [(0.18, 0.40), (0.5, 0.46), (0.82, 0.40)], 1.8, 80)
             fabric(cv, (x, y + h * 0.56, w, h * 0.24), IRON, 0.25, -0.35, 6)
             line(cv, b, [(0, 0.56), (1, 0.56)], shade(IRON, -0.6), 1.2, 230)
             line(cv, b, [(0, 0.80), (1, 0.80)], shade(IRON, -0.7), 1.4, 230)
@@ -423,7 +475,8 @@ def gaki_pants():
         for side in SIDES:
             b = limb[side]
             tiger(cv, b, 0.0, 0.30)
-            muscle(cv, b, [(0.35, 0.45), (0.45, 0.62), (0.4, 0.80)], 1.8, 70)
+            if side == "front":
+                muscle(cv, b, [(0.22, 0.52), (0.5, 0.56), (0.78, 0.52)], 1.8, 80)
             rope(cv, b, (0.0, 0.86), (1.0, 0.86), 0.035)
             if side == "front":
                 for k in range(3):
@@ -524,7 +577,7 @@ def main():
         im.save(os.path.join(HERE, name + ".png"))
     preview(out).save(os.path.join(HERE, "preview.png"))
     t = dict(out)
-    kaen_body = (SKIN, CLOTH, SKIN, CLOTH)
+    kaen_body = (CLOTH, CLOTH, SKIN, CLOTH)
     oni = (196, 58, 48)  # Fire gaki skin (Looks.OniSkin)
     gaki_body = (oni, oni, oni, shade(oni, -0.35))
     dolls = [

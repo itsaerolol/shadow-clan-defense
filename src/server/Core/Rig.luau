@@ -47,6 +47,11 @@ local function addPiece(model: Model, spec: Looks.Piece, made: { [string]: BaseP
 	part.CanTouch = false
 	part.CastShadow = false -- 30 oni on screen must stay cheap (m3-spec 5.1)
 	part.Massless = true
+	if spec.mesh then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = (Enum.MeshType :: any)[spec.mesh]
+		mesh.Parent = part
+	end
 
 	if spec.sway then
 		-- A Weld (not a WeldConstraint) so the client can rock it by C0 (Ambient.client).
@@ -143,6 +148,9 @@ local function addMesh(model: Model, spec: CharacterArt.Mesh, template: MeshPart
 	end
 	if spec.color then
 		part.Color = spec.color
+	end
+	if spec.mat then
+		part.Material = (Enum.Material :: any)[spec.mat]
 	end
 	local skins = ReplicatedStorage.Shared:FindFirstChild("CharacterSkins")
 	local skin = spec.tint and skins and skins:FindFirstChild(spec.name)
@@ -386,7 +394,7 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 	for _, spec in Looks.built(look) do
 		addPiece(model, spec, built)
 	end
-	model:SetAttribute("Pieces", #Looks.built(look))
+	local pieces = #Looks.built(look)
 	if art then
 		dress(model, art)
 		local meshes = 0
@@ -398,6 +406,10 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 			if template then
 				addMesh(model, m, template, built)
 				meshes += 1
+				for _, spec in m.pieces or {} do
+					addPiece(model, spec, built)
+					pieces += 1
+				end
 			else
 				-- The asset failed: build the Part pieces it stands in for.
 				local want: { [string]: boolean } = {}
@@ -413,6 +425,7 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 		end
 		model:SetAttribute("Meshes", meshes)
 	end
+	model:SetAttribute("Pieces", pieces)
 
 	if look.scale ~= 1 then
 		model:ScaleTo(look.scale)

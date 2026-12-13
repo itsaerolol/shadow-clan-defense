@@ -125,6 +125,23 @@ return {
 		welcomeWait = 20, -- the lobby waits this long for an arrival's profile before the welcome
 	},
 	DEV = { timeScale = 1, startScene = "Lobby", realStore = false, realTravel = false },
+	-- Endless (EN-1, EN-2; shared/Endless). Its own gate. Waves past the map's table come round
+	-- again, oni HP x growth each, a boss every bossEvery-th wave. It ends with the shrine.
+	ENDLESS = {
+		growth = 1.15,
+		bossEvery = 6,
+		cycle = 4, -- the last this many authored waves come round again
+		timer = 60, -- seconds to the next wave
+		bossDelay = 12,
+		bossReward = 325, -- match coins for an endless boss
+		earlyWaves = 10, -- these pay earlyWeight, so quitting early is never the fast farm
+		earlyWeight = 0.6,
+		-- Pay per cleared wave (one unit). At a 25 wave run of about 21 minutes this is koban about
+		-- 8% and materials about 12% over the best mission farm, and about 50% more XP (A474).
+		per = { koban = 168, iron = 10, mapMat = 1.85, unitXp = 80, clanXp = 43 },
+		horns = 4, -- per boss killed, times the wave's weight
+		map = { crow_pine_pass = 0.9, bamboo_marsh = 0.95, ember_pass = 1.0 },
+	},
 	-- Clan Map (clan-map-spec 1.6). sideFactor: a side island's reward factor over its arena's.
 	-- arrival: the return payoff's beats, seconds after the curtain is off (9.1).
 	CLAN_MAP = { sideFactor = 0.10, peekSeconds = 3, arrival = { glow = 0.6, stamp = 0.6, paths = 1.0, pathEach = 0.5, pathStagger = 0.12, koban = 1.0 } },

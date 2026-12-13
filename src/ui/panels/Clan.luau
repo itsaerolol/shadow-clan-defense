@@ -454,6 +454,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end)
 		return b
 	end
+	-- The boards scroll in their own row, so another board needs no new place.
 	for i, r in Ranks.BOARDS do
 		boardButtons[r.id] = pickButton(boardRow, r.id, string.upper(r.name), function()
 			board = r.id
