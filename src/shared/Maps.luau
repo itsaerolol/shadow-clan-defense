@@ -24,7 +24,7 @@ export type Map = {
 local rows: { Map } = {
 	{
 		id = "crow_pine_pass",
-		name = "Crow Pine Pass",
+		name = "Crow Pine",
 		waves = 12,
 		order = 1,
 		built = true,
@@ -38,7 +38,7 @@ local rows: { Map } = {
 	},
 	{
 		id = "bamboo_marsh",
-		name = "Bamboo Marsh",
+		name = "Bamboo",
 		waves = 14,
 		order = 2,
 		built = true,
@@ -52,7 +52,7 @@ local rows: { Map } = {
 	},
 	{
 		id = "ember_pass",
-		name = "Ember Pass",
+		name = "Ember",
 		waves = 15,
 		order = 3,
 		built = true,

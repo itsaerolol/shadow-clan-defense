@@ -33,12 +33,12 @@ I.provinces = { { id = 1, name = Strings["clanmap.province.1"] } }
 -- Rows that are not derived (1.3). `factor` nil: the arena's factor plus CLAN_MAP.sideFactor.
 -- `material` nil: the arena's.
 I.rows = {
-	{ id = "crow_mossback", name = "Mossback Trail", kind = "side", map = "crow_pine_pass", twist = { "ironhide" }, unlock = "crow_pine_pass", at = { 0.30, 0.16 }, order = 11, reward = { mats = { horn_earth = 2 } } },
-	{ id = "crow_hollow", name = "Old Pine Hollow", kind = "side", map = "crow_pine_pass", twist = { "mending" }, unlock = "crow_pine_pass", at = { 0.34, 0.84 }, order = 12, reward = { rerolls = 2 } },
-	{ id = "marsh_ford", name = "Reedbreak Ford", kind = "side", map = "bamboo_marsh", twist = { "siege" }, unlock = "bamboo_marsh", at = { 0.60, 0.12 }, order = 21, reward = { boosts = { drum = 1 } } },
-	{ id = "marsh_still", name = "Stillwater Bend", kind = "side", map = "bamboo_marsh", twist = { "ironhide" }, unlock = "bamboo_marsh", at = { 0.62, 0.80 }, order = 22, reward = { mats = { horn_water = 2, reed = 8 } } },
-	{ id = "ember_run", name = "Cinder Run", kind = "side", map = "ember_pass", twist = { "swift" }, unlock = "ember_pass", at = { 0.90, 0.16 }, order = 31, reward = { koban = 1000 } },
-	{ id = "ember_ash", name = "Ashfall Rest", kind = "side", map = "ember_pass", twist = { "mending" }, unlock = "ember_pass", at = { 0.88, 0.86 }, order = 32, reward = { mats = { horn_fire = 2, coal = 8 } } },
+	{ id = "crow_mossback", name = "Mossback", kind = "side", map = "crow_pine_pass", twist = { "ironhide" }, unlock = "crow_pine_pass", at = { 0.30, 0.16 }, order = 11, reward = { mats = { horn_earth = 2 } } },
+	{ id = "crow_hollow", name = "Old Pine", kind = "side", map = "crow_pine_pass", twist = { "mending" }, unlock = "crow_pine_pass", at = { 0.34, 0.84 }, order = 12, reward = { rerolls = 2 } },
+	{ id = "marsh_ford", name = "Reedbreak", kind = "side", map = "bamboo_marsh", twist = { "siege" }, unlock = "bamboo_marsh", at = { 0.60, 0.12 }, order = 21, reward = { boosts = { drum = 1 } } },
+	{ id = "marsh_still", name = "Stillwater", kind = "side", map = "bamboo_marsh", twist = { "ironhide" }, unlock = "bamboo_marsh", at = { 0.62, 0.80 }, order = 22, reward = { mats = { horn_water = 2, reed = 8 } } },
+	{ id = "ember_run", name = "Cinder", kind = "side", map = "ember_pass", twist = { "swift" }, unlock = "ember_pass", at = { 0.90, 0.16 }, order = 31, reward = { koban = 1000 } },
+	{ id = "ember_ash", name = "Ashfall", kind = "side", map = "ember_pass", twist = { "mending" }, unlock = "ember_pass", at = { 0.88, 0.86 }, order = 32, reward = { mats = { horn_fire = 2, coal = 8 } } },
 } :: { any }
 
 I.list = {} :: { Island }

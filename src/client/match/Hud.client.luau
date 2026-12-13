@@ -780,7 +780,7 @@ end
 
 local function fillMission(state: string)
 	local won = state == "Won"
-	mapText.Text = attr("MapName", "Crow Pine Pass")
+	mapText.Text = attr("MapName", "Crow Pine")
 	local diff = Difficulties.get(attr("Difficulty", "normal")) or Difficulties.byId.normal
 	diffText.Text = diff.name
 	stampText.Text = if won then "VICTORY" else "DEFEAT"

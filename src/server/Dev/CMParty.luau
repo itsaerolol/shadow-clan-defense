@@ -151,7 +151,7 @@ function checks.cmparty()
 	end
 	add(count == 9 and table.concat(open, ",") == "bamboo_marsh,crow_hollow,crow_mossback,crow_pine_pass"
 		and table.concat(near, ",") == "ember_pass,marsh_ford,marsh_still" and table.concat(fog, ",") == "ember_ash,ember_run"
-		and table.concat(wonNormal, ",") == C and view.island == "crow_mossback" and view.islandName == "Mossback Trail",
+		and table.concat(wonNormal, ",") == C and view.island == "crow_mossback" and view.islandName == "Mossback",
 		"T16 state fields", `{count} nodes; open {table.concat(open, " ")}; near {table.concat(near, " ")}; fog {table.concat(fog, " ")}; won {table.concat(wonNormal, " ")}`)
 
 	-- T17 the leader leaves: the map is the next leader's.

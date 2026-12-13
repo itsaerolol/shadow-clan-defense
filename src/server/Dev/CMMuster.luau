@@ -114,7 +114,7 @@ function checks.cmmuster()
 	local a = function(name: string): any
 		return workspace:GetAttribute(name)
 	end
-	add(in22 and a("IslandId") == "marsh_ford" and a("MapId") == B and a("MapName") == "Reedbreak Ford" and a("Omens") == "siege",
+	add(in22 and a("IslandId") == "marsh_ford" and a("MapId") == B and a("MapName") == "Reedbreak" and a("Omens") == "siege",
 		"T22 attributes", `{a("IslandId")} on {a("MapId")}, "{a("MapName")}", omens "{a("Omens")}"`)
 	local oni = Debug.hooks.spawn("gaki", "Earth")
 	add(oni.gateHitMult == 1.5, "T23 twist", `gate hit x{oni.gateHitMult}`)
@@ -139,7 +139,7 @@ function checks.cmmuster()
 	setProgress(p)
 	local n25 = Guard.logged
 	go({ island = "crow_mossback", map = C })
-	add(a("IslandId") == C and a("MapName") == "Crow Pine Pass" and Guard.logged > n25, "T25 locked island", `now {a("IslandId")} "{a("MapName")}"`)
+	add(a("IslandId") == C and a("MapName") == "Crow Pine" and Guard.logged > n25, "T25 locked island", `now {a("IslandId")} "{a("MapName")}"`)
 
 	-- T26 the hold, T28 deploy refusals.
 	setProgress(p, C)

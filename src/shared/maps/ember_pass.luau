@@ -22,7 +22,7 @@ end
 
 return {
 	id = "ember_pass",
-	name = "Ember Pass",
+	name = "Ember",
 	roads = {
 		west = branch(-22.08, 1),
 		east = branch(7.20, -1),

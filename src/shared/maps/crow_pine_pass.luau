@@ -6,7 +6,7 @@ local V = Vector3.new
 
 return {
 	id = "crow_pine_pass",
-	name = "Crow Pine Pass",
+	name = "Crow Pine",
 	road = {
 		start = V(-59.40, 0, -60.69),
 		heading = 90, -- degrees: 0 is +X, 90 is +Z. A positive turn is to the walker's right
