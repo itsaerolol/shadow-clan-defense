@@ -82,11 +82,13 @@ ProfileView.changed:Connect(refreshClan) -- Oaths
 Ui.onLayout(refreshClan)
 refreshClan()
 
--- M7: the equipped title sits beside the name, the crest colours the plate's seal edge.
+-- M7: the equipped title sits beside the name. A worn crest draws its shape on the plate's seal,
+-- in its colour on ink as on the overhead plate, with the level under it.
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local crestEdge = crest:FindFirstChildOfClass("UIStroke")
 nameText.RichText = true
 nameText.TextTruncate = Enum.TextTruncate.AtEnd
+local crestGlyph: Frame? = nil
 local function refreshLook()
 	local title = Cosmetics.byId[player:GetAttribute("LookTitle") or ""]
 	local worn = Cosmetics.byId[player:GetAttribute("LookCrest") or ""]
@@ -94,6 +96,18 @@ local function refreshLook()
 	nameText.Text = if title then `{name} <font size="12" color="#FFC430">{title.name}</font>` else name
 	if crestEdge then
 		crestEdge.Color = if worn and worn.color then worn.color else T.PAPER
+	end
+	if crestGlyph then
+		crestGlyph:Destroy()
+		crestGlyph = nil
+	end
+	local shape = worn and worn.shape
+	crest.BackgroundColor3 = if shape then T.INK else T.SEAL
+	crestText.Size = if shape then UDim2.new(1, 0, 0, 16) else UDim2.fromScale(1, 1)
+	crestText.Position = if shape then UDim2.new(0, 0, 1, -17) else UDim2.new()
+	crestText.TextSize = if shape then 15 else 20
+	if shape then
+		crestGlyph = Ui.mark(crest, "Crest_" .. shape, 28, worn.color, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3) }, T.INK)
 	end
 end
 player:GetAttributeChangedSignal("LookTitle"):Connect(refreshLook)
@@ -285,7 +299,8 @@ for i, t in Belt.enabled() do
 	Ui.corner(seal, 10)
 	local mark = Ui.mark(seal, t.mark, 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, t.color)
 	Ui.sealArt(seal, `belt_{t.id}`)
-	local label = Ui.text(tile, { Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 16), Font = Ui.DISPLAY, TextSize = 15, Text = t.label })
+	local label = Ui.text(tile, { Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 16), Font = Ui.DISPLAY, TextSize = 15, TextScaled = true, Text = t.label })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 9, Parent = label })
 	tile.Activated:Connect(function()
 		local fn = actions[t.id]
 		if fn then
@@ -455,8 +470,9 @@ local function layout()
 		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -6)
 		for i, t in tiles do
 			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(beltX(i, w, gap, groupGap), 0)
-			t.seal.Size, t.seal.Position = UDim2.fromOffset(32, 32), UDim2.new(0.5, 0, 0, 10)
-			t.label.Visible = false -- no label under 56 wide (ui-system 4.5)
+			-- Phones keep the names (ui-system 4.5: under 56 wide they would go): a smaller seal makes room.
+			t.seal.Size, t.seal.Position = UDim2.fromOffset(28, 28), UDim2.new(0.5, 0, 0, 5)
+			t.label.Position, t.label.Size = UDim2.new(0.5, 0, 1, -2), UDim2.new(1, 0, 0, 16)
 		end
 	else
 		plate.Size, plate.Position = UDim2.fromOffset(220, 56), UDim2.fromOffset(12, 8)
@@ -477,7 +493,7 @@ local function layout()
 		for i, t in tiles do
 			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(beltX(i, w, gap, groupGap), 0)
 			t.seal.Size, t.seal.Position = UDim2.fromOffset(44, 44), UDim2.new(0.5, 0, 0, 8)
-			t.label.Visible = true
+			t.label.Position, t.label.Size = UDim2.new(0.5, 0, 1, -4), UDim2.new(1, -4, 0, 16)
 		end
 	end
 	layoutTracker(c)

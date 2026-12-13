@@ -1474,3 +1474,7 @@ boxes below). 0 Oaths looks as before. 6 Oaths draws 5 rings. Another player's r
 ## Header plaques (A374)
 
 At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market, Orders, Clan and Settings. Each has one plaque at the top left with its title whole, clear of the tabs, timer, omens and pills. UiAudit on each: no new `clipped`, `overlap`, `small` or `tinyText`. With `UiTestImage` set before Play, the plaques and the two paper surfaces take the painted path with nothing covered.
+
+## UI gaps (A375)
+
+At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new `tinyText`, `clipped` or `inReserve`. In a match, the manage panel's close seal presses in. `LookCrest` set to `crest_star` (and `crest_crow`): the plate shows the shape with the level under it, and clears back to the level alone. In a party with Mission open, light a boost: the line and THANKS sit in the WHO column, not under the backdrop, and fade after 6 s. Flags and the privacy button still take taps.
