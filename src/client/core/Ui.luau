@@ -10,6 +10,8 @@ local Marks = require(UIFolder:WaitForChild("Marks"))
 local Layout = require(UIFolder:WaitForChild("Layout"))
 local Audio = require(script.Parent.Audio)
 local Motion = require(script.Parent.Motion)
+local UiAssets = require(game:GetService("ReplicatedStorage").Shared.UiAssets)
+Ui.assets = UiAssets
 Ui.T = Tokens
 Ui.motion = Motion
 Ui.audio = Audio
@@ -26,8 +28,9 @@ Ui.scale = Layout.scale
 Ui.reserve = Layout.reserve
 Ui.inReserve = Layout.inReserve
 
--- HUD state shared between scripts: placing (a ghost is out), panel (manage panel open).
-Ui.state = { placing = false, panel = false }
+-- HUD state shared between scripts: placing (a ghost is out), panel (manage panel open), modal (a
+-- panel covers the scene).
+Ui.state = { placing = false, panel = false, modal = false }
 local stateListeners = {}
 function Ui.setState(key: string, value: any)
 	if Ui.state[key] == value then
@@ -225,6 +228,134 @@ function Ui.gradient(parent: Instance, a: Color3, b: Color3, rotation: number?)
 	return Ui.new("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rotation or 90, Parent = parent })
 end
 
+-- ── Painted art (UI5). Every call leaves the code drawn look in place until there is an image. ──
+-- An ImageLabel filling `parent`, or nil while the name has no id. Frames are 9-sliced.
+function Ui.art(parent: Instance, name: string, props: { [string]: any }?): ImageLabel?
+	local image = UiAssets.image(name)
+	if not image then
+		return nil
+	end
+	local label = Ui.new("ImageLabel", { Name = "Art", BackgroundTransparency = 1, Image = image, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit })
+	local slice = UiAssets.slice(name)
+	if slice then
+		label.ScaleType = Enum.ScaleType.Slice
+		label.SliceCenter = slice
+		label.SliceScale = 0.3
+	end
+	for k, v in props or {} do
+		(label :: any)[k] = v
+	end
+	label.Parent = parent
+	return label
+end
+
+-- Calls hide(true) once the image is on screen, so a slow or refused upload never leaves a hole.
+function Ui.swap(label: ImageLabel, hide: (boolean) -> ())
+	local function apply()
+		hide(label.IsLoaded)
+	end
+	apply()
+	label:GetPropertyChangedSignal("IsLoaded"):Connect(apply)
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync({ label })
+		end)
+		apply()
+	end)
+end
+
+-- A faint pattern behind a surface's content (UI6). "seigaiha": waves along the foot, for a parent
+-- that clips. "asanoha": the hemp leaf's lines. Drawn with a few frames until there is an image.
+function Ui.pattern(parent: Instance, kind: string, color: Color3, transparency: number, zindex: number?): Frame
+	local holder = Ui.new("Frame", { Name = "Pattern", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = zindex or 0, Parent = parent })
+	if kind == "seigaiha" then
+		for _, p in { { 0, 1.02 }, { 0.5, 1.02 }, { 1, 1.02 }, { 0.25, 0.8 }, { 0.75, 0.8 } } do
+			local ring = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(p[1], p[2]), Size = UDim2.fromScale(0.46, 0.46), BackgroundTransparency = 1, Parent = holder })
+			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = ring })
+			Ui.stroke(ring, color, 1.5, true).Transparency = transparency
+		end
+	else
+		for _, turn in { 0, 60, 120 } do
+			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.86, 0, 0, 1), Rotation = turn, BackgroundColor3 = color, BackgroundTransparency = transparency, Parent = holder })
+		end
+	end
+	local drawn = holder:GetChildren()
+	local label = Ui.art(holder, `pattern_{kind}`, { ImageColor3 = color, ImageTransparency = transparency, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(48, if kind == "seigaiha" then 48 else 42) })
+	if label then
+		Ui.swap(label, function(loaded)
+			for _, c in drawn do
+				if c:IsA("GuiObject") then
+					c.Visible = not loaded
+				end
+			end
+		end)
+	end
+	return holder
+end
+
+-- A painted icon in place of a coloured seal and its mark.
+function Ui.sealArt(seal: GuiObject, name: string)
+	local shapes = {}
+	for _, c in seal:GetChildren() do
+		if c:IsA("Frame") then
+			table.insert(shapes, c)
+		end
+	end
+	local label = Ui.art(seal, name, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.3, 1.3), ZIndex = 3 })
+	if label then
+		Ui.swap(label, function(loaded)
+			seal.BackgroundTransparency = if loaded then 1 else 0
+			for _, f in shapes do
+				f.Visible = not loaded
+			end
+		end)
+	end
+end
+
+-- A painted panel body in place of a flat fill and its border lines.
+function Ui.panelArt(frame: GuiObject, name: string)
+	local label = Ui.art(frame, name, { ZIndex = 0 })
+	if not label then
+		return
+	end
+	local fill = frame.BackgroundTransparency
+	Ui.swap(label, function(loaded)
+		frame.BackgroundTransparency = if loaded then 1 else fill
+		for _, c in frame:GetChildren() do
+			if c:IsA("UIStroke") then
+				c.Enabled = not loaded
+			end
+		end
+	end)
+end
+
+-- A painted icon keeps its own colours. A muted mark (not owned, uncovered) darkens it.
+local function artTint(color: Color3): Color3
+	local _, s, v = color:ToHSV()
+	if s < 0.25 and v < 0.75 then
+		return color:Lerp(Color3.new(1, 1, 1), 0.35)
+	end
+	return Color3.new(1, 1, 1)
+end
+
+-- Paints a mark made of frames with its image, hiding the frames once it loads.
+function Ui.markArt(holder: Instance, name: string, color: Color3)
+	local shapes = {}
+	for _, c in holder:GetChildren() do
+		if c:IsA("Frame") then
+			table.insert(shapes, c)
+		end
+	end
+	local label = Ui.art(holder, name, { ImageColor3 = artTint(color), ZIndex = 3 })
+	if label then
+		Ui.swap(label, function(loaded)
+			for _, f in shapes do
+				f.Visible = not loaded
+			end
+		end)
+	end
+end
+
 -- Text with the chunky dark outline used everywhere in the HUD.
 function Ui.text(parent: Instance, props: { [string]: any })
 	local t = Ui.new("TextLabel", {
@@ -315,6 +446,7 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 	g.Name = "Fill"
 	rim(b, 0, Ui.INK, 2.5)
 	rim(b, 3, Tokens.color.BRASS, 1, 0.35)
+	Ui.art(b, "gloss_band", { Name = "Gloss", Size = UDim2.new(1, -8, 0.45, 0), Position = UDim2.fromOffset(4, 3), ZIndex = 2 })
 	face(b)
 	Motion.press(b)
 	-- Sound on press: the Sfx attribute names a Sounds row, default "click".
@@ -326,6 +458,39 @@ end
 
 function Ui.setButtonColors(b: TextButton, top: Color3, bottom: Color3)
 	(b:FindFirstChild("Fill") :: UIGradient).Color = gloss(top, bottom)
+end
+
+-- Fades a small icon built by Ui.coin, painted or drawn.
+function Ui.dim(icon: GuiObject, dim: boolean)
+	local all = icon:GetDescendants()
+	table.insert(all, icon)
+	for _, o in all do
+		local prop = if o:IsA("ImageLabel") then "ImageTransparency" elseif o:IsA("UIStroke") then "Transparency" elseif o:IsA("GuiObject") then "BackgroundTransparency" else nil
+		-- A part at 1 is one the painted image has replaced: leave it.
+		if prop and (o :: any)[prop] ~= 1 then
+			local rest = o:GetAttribute("Rest") or (o :: any)[prop]
+			o:SetAttribute("Rest", rest)
+			;(o :: any)[prop] = if dim then 1 - (1 - rest) * 0.5 else rest
+		end
+	end
+end
+
+-- A button that cannot be used now: fill, rims and gloss fade together, so it reads as dimmed.
+-- The words on it are the caller's to fade.
+function Ui.dimButton(b: TextButton, dim: boolean)
+	b.BackgroundTransparency = if dim then 0.5 else 0
+	for _, c in b:GetChildren() do
+		if c.Name == "Rim" then
+			local s = c:FindFirstChildOfClass("UIStroke")
+			if s then
+				local rest = s:GetAttribute("Rest") or s.Transparency
+				s:SetAttribute("Rest", rest)
+				s.Transparency = if dim then 1 - (1 - rest) * 0.3 else rest
+			end
+		elseif c.Name == "Gloss" then
+			(c :: ImageLabel).ImageTransparency = if dim then 0.7 else 0
+		end
+	end
 end
 
 -- A slow light sweep for the one main action on a screen.
@@ -364,6 +529,18 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 	Ui.new("UIGradient", { Color = gloss(c[1], c[2]), Rotation = 90, Parent = plate })
 	rim(plate, 0, Ui.INK, 2.5)
 	rim(plate, 3, Tokens.color.BRASS, 1, 0.3)
+	local kind = "slate"
+	for key, pair in Tokens.header do
+		if pair == c and key ~= "default" then
+			kind = key
+		end
+	end
+	local art = Ui.art(plate, `header_{kind}`, { ZIndex = 1 })
+	if art then
+		Ui.swap(art, function(loaded)
+			plate.BackgroundTransparency = if loaded then 1 else 0
+		end)
+	end
 	local seal = Ui.hanko(plate, 40, mark)
 	seal.Position = UDim2.fromOffset(8, 6)
 	local label = Ui.text(plate, { Name = "Title", Text = title, Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -62, 1, 0), Position = UDim2.fromOffset(56, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
@@ -380,6 +557,12 @@ function Ui.seal(parent: Instance, props: { [string]: any }?): TextButton
 	seal.AnchorPoint = Vector2.new(0.5, 0.5)
 	seal.Position = UDim2.fromScale(0.5, 0.5)
 	Ui.mark(seal, "Close", 30, Ui.INK, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }, Tokens.color.SEAL)
+	local art = Ui.art(b, "close_seal", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(50, 50), ZIndex = 4 })
+	if art then
+		Ui.swap(art, function(loaded)
+			seal.Visible = not loaded
+		end)
+	end
 	Motion.press(b)
 	b.Activated:Connect(function()
 		Audio.play(b:GetAttribute("Sfx") or "click")
@@ -387,8 +570,8 @@ function Ui.seal(parent: Instance, props: { [string]: any }?): TextButton
 	return b
 end
 
--- Small gold coin glyph.
-function Ui.coin(parent: Instance, size: number, pos: UDim2?)
+-- Small gold coin glyph. `art` picks the painted image (the match coin by default).
+function Ui.coin(parent: Instance, size: number, pos: UDim2?, art: string?)
 	local c = Ui.new("Frame", {
 		Size = UDim2.fromOffset(size, size),
 		Position = pos or UDim2.new(),
@@ -396,15 +579,26 @@ function Ui.coin(parent: Instance, size: number, pos: UDim2?)
 		Parent = parent,
 	})
 	Ui.corner(c, size)
-	Ui.stroke(c, Color3.fromRGB(150, 96, 10), math.max(1, size / 10))
-	Ui.new("Frame", {
+	local edge = Ui.stroke(c, Color3.fromRGB(150, 96, 10), math.max(1, size / 10))
+	local shine = Ui.new("Frame", {
 		Size = UDim2.fromScale(0.5, 0.5),
 		Position = UDim2.fromScale(0.25, 0.25),
 		BackgroundColor3 = Color3.fromRGB(255, 226, 120),
 		Parent = c,
 	})
-	Ui.corner(c:FindFirstChildOfClass("Frame"), size)
+	Ui.corner(shine, size)
+	local label = Ui.art(c, art or "coin", { ZIndex = 2 })
+	if label then
+		Ui.swap(label, function(loaded)
+			c.BackgroundTransparency = if loaded then 1 else 0
+			edge.Enabled, shine.Visible = not loaded, not loaded
+		end)
+	end
 	return c
+end
+
+function Ui.koban(parent: Instance, size: number, pos: UDim2?)
+	return Ui.coin(parent, size, pos, "koban")
 end
 
 -- Shows a still copy of a unit's template, framed on its head and chest.
@@ -546,6 +740,9 @@ function Ui.mark(parent: Instance, name: string, size: number, color: Color3, pr
 			Ui.new("UICorner", { CornerRadius = UDim.new(sh.r / math.min(sh.w, sh.h), 0), Parent = f })
 		end
 	end
+	if UiAssets.marks[name] then
+		Ui.markArt(holder, UiAssets.marks[name], color)
+	end
 	return holder
 end
 
@@ -554,6 +751,8 @@ function Ui.tintMark(holder: Instance, color: Color3)
 	for _, f in holder:GetChildren() do
 		if f:IsA("Frame") and not f:GetAttribute("Cut") then
 			f.BackgroundColor3 = color
+		elseif f:IsA("ImageLabel") then
+			f.ImageColor3 = artTint(color)
 		end
 	end
 end
@@ -605,22 +804,142 @@ function Ui.tintRing(m: Model, color: Color3)
 	end
 end
 
--- A match sheet: the dark rounded panel with a thin line, used by the ninja and gate panels.
-function Ui.sheet(parent: Instance, props: { [string]: any }): CanvasGroup
-	local s = Ui.new("CanvasGroup", { BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08, Parent = parent })
+-- ── Panels that open over the game (ui-v2 sections 2.9 and 5) ─────────────
+local Lighting = game:GetService("Lighting")
+local motionConfig = require(game:GetService("ReplicatedStorage").Shared.Config).UI_MOTION
+local modals: { [string]: string } = {} -- [key] = the scene it covers
+local blur: BlurEffect? = nil
+local blurTween: Tween? = nil
+local function applyModal()
+	local scene = Players.LocalPlayer:GetAttribute("Scene")
+	local on = false
+	for _, s in modals do
+		on = on or s == scene
+	end
+	if on and not blur then
+		local b = Instance.new("BlurEffect")
+		b.Name = "PanelBlur"
+		b.Size = 0
+		b.Parent = Lighting
+		blur = b
+	end
+	if blur then
+		if blurTween then
+			blurTween:Cancel()
+		end
+		local t = TweenService:Create(blur, TweenInfo.new(motionConfig.blurTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = if on then motionConfig.blur else 0 })
+		blurTween = t
+		t:Play()
+	end
+	Ui.setState("modal", on)
+end
+Players.LocalPlayer:GetAttributeChangedSignal("Scene"):Connect(applyModal)
+
+-- A panel that covers its scene: the world blurs and the bottom HUD steps aside (state "modal").
+function Ui.modal(key: string, scene: string, on: boolean)
+	modals[key] = if on then scene else nil
+	applyModal()
+end
+
+export type PanelOptions = {
+	backdrop: GuiObject?, -- the shade behind the panel
+	scene: string?, -- set for a panel that covers the scene (blur, HUD hidden)
+	home: UDim2?, -- the panel's resting position; it rises to it
+	render: (() -> ())?, -- redraws the panel before it shows
+}
+local panelOptions = setmetatable({}, { __mode = "k" }) :: any
+
+function Ui.panelOpen(sheet: GuiObject): boolean
+	return sheet:GetAttribute("Open") == true
+end
+
+-- The panel fades in, grows from 0.92 and rises on `morph`. Reduce motion: the fade alone.
+function Ui.showPanel(sheet: GuiObject, options: PanelOptions?)
+	local o: PanelOptions = options or {}
+	panelOptions[sheet] = o
+	local shown = Ui.panelOpen(sheet) and sheet.Visible
+	sheet:SetAttribute("Open", true)
+	if not shown then
+		Motion.restore(sheet)
+		if o.backdrop then
+			Motion.restore(o.backdrop)
+		end
+	end
+	if o.render then
+		o.render()
+	end
+	if shown then
+		return
+	end
+	if o.scene then
+		Ui.modal(sheet.Name, o.scene, true)
+	end
+	if o.backdrop then
+		Motion.open(o.backdrop, nil, 1) -- size stays 1; `open` also calls off a pending close
+	end
+	sheet.Visible = false -- so it starts from the small size even half way through a close
+	if o.home then
+		sheet.Position = if Ui.reducedMotion() then o.home else o.home + UDim2.fromOffset(0, motionConfig.panelRise)
+		if not Ui.reducedMotion() then
+			Motion.to(sheet, "morph", { Position = o.home })
+		end
+	end
+	Motion.open(sheet, "morph")
+end
+
+-- 180 ms out. `panelOpen` is false at once; the frames hide when the fade ends.
+function Ui.hidePanel(sheet: GuiObject)
+	local o: PanelOptions = panelOptions[sheet] or {}
+	local shown = Ui.panelOpen(sheet) and sheet.Visible
+	sheet:SetAttribute("Open", false)
+	if o.scene then
+		Ui.modal(sheet.Name, o.scene, false)
+	end
+	if not shown then
+		sheet.Visible = false
+		if o.backdrop then
+			o.backdrop.Visible = false
+		end
+		return
+	end
+	if o.backdrop then
+		Motion.close(o.backdrop, nil, nil, true)
+	end
+	Motion.close(sheet)
+end
+
+-- Tiles (or rows) of a panel that has just opened arrive one after another.
+function Ui.arrive(items: { GuiObject }, rows: boolean?)
+	if Ui.reducedMotion() then
+		return -- the panel's own fade is all
+	end
+	table.sort(items, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	Motion.stagger(items, if rows then motionConfig.rowFrom else nil, motionConfig.tileDelay)
+end
+
+-- AbsoluteSize as it will be once no motion scale is still growing it (Studio checks).
+function Ui.restingSize(obj: GuiObject): Vector2
+	local k = 1
+	local o: Instance? = obj
+	while o and o:IsA("GuiObject") do
+		local m = o:FindFirstChild("Motion")
+		k *= if m and m:IsA("UIScale") then m.Scale else 1
+		o = o.Parent
+	end
+	return obj.AbsoluteSize / k
+end
+
+-- A match sheet: the dark rounded panel with a thin line, used by the manage panel.
+function Ui.sheet(parent: Instance, props: { [string]: any }): Frame
+	local s = Ui.new("Frame", { BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08, Parent = parent })
 	for k, v in props do
 		(s :: any)[k] = v
 	end
 	Ui.corner(s, 12)
 	Ui.stroke(s, Ui.LINE, 2, true)
 	return s
-end
-
--- A sheet opens with a fade only (ui-system 3, manage panel). Closing is a one frame cut.
-function Ui.fadeIn(sheet: CanvasGroup)
-	sheet.GroupTransparency = 1
-	local info = if Ui.reducedMotion() then TweenInfo.new(0.15, Enum.EasingStyle.Linear) else TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(sheet, info, { GroupTransparency = 0 }):Play()
 end
 
 -- Close seal: a 56 du clear hit box (44 px at s 0.8) with a 34 du round mark. It sits outside the
@@ -640,6 +959,12 @@ function Ui.closeSeal(parent: Instance): TextButton
 	Ui.gradient(mark, Ui.RED, Color3.fromRGB(170, 20, 40))
 	Ui.stroke(mark, Ui.INK, 2.5)
 	Ui.text(mark, { Size = UDim2.fromScale(1, 1), Text = "X", Font = Ui.DISPLAY, TextSize = 20, ZIndex = 6 })
+	local art = Ui.art(b, "close_seal", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), ZIndex = 7 })
+	if art then
+		Ui.swap(art, function(loaded)
+			mark.Visible = not loaded
+		end)
+	end
 	b.Activated:Connect(function()
 		Audio.play("click")
 	end)

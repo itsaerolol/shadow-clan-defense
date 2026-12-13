@@ -403,6 +403,7 @@ local popScale = Ui.new("UIScale", { Parent = holder })
 local resultsDim = Ui.new("TextButton", { Name = "ResultsDim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Text = "", AutoButtonColor = false, Visible = false, Parent = Ui.screen("Backdrop", "Match") })
 holder:GetPropertyChangedSignal("Visible"):Connect(function()
 	resultsDim.Visible = holder.Visible
+	Ui.modal("Results", "Match", holder.Visible)
 end)
 
 local card = Ui.new("CanvasGroup", {
@@ -416,6 +417,7 @@ local holderCorner = Ui.corner(holder, 14)
 holderCorner.Parent = holder
 
 local content = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = card })
+Ui.panelArt(content, "panel_reward")
 
 local function box(title: string)
 	local b = Ui.new("Frame", { Name = title, BackgroundColor3 = T.PANEL_LO, Parent = content })
@@ -452,9 +454,15 @@ local function tile(x: number, label: string, top: Color3, bottom: Color3)
 	return t, count
 end
 local kobanTile, kobanCount = tile(24, "Koban", Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
-Ui.coin(kobanTile, 34, UDim2.fromOffset(19, 8))
+Ui.koban(kobanTile, 34, UDim2.fromOffset(19, 8))
 local xpTile, xpCount = tile(124, "Clan XP", Color3.fromRGB(120, 200, 255), Color3.fromRGB(30, 80, 190))
-Ui.text(xpTile, { Size = UDim2.new(1, 0, 0, 44), Text = "XP", Font = Ui.DISPLAY, TextSize = 30 })
+local xpWord = Ui.text(xpTile, { Size = UDim2.new(1, 0, 0, 44), Text = "XP", Font = Ui.DISPLAY, TextSize = 30 })
+local scrollArt = Ui.art(xpTile, "xp_scroll", { Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(14, 6) })
+if scrollArt then
+	Ui.swap(scrollArt, function(loaded)
+		xpWord.Visible = not loaded
+	end)
+end
 xpCount.TextColor3 = Color3.fromRGB(140, 210, 255)
 local bonusText = Ui.text(spoils, { Name = "Bonus", Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 138), Text = "", TextSize = 14, TextColor3 = T.GOLD, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left })
 local clanLine = Ui.text(spoils, { Name = "ClanLine", Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 1, -40), Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })
@@ -531,18 +539,26 @@ closeX = Ui.seal(holder, {
 Ui.onLayout(layoutResults)
 layoutResults()
 
--- Two diagonal stripes for the wipe.
+-- Four brush strokes for the wipe (ui-v2 section 9): a solid leading end and a dry tail, each
+-- a little behind the one above.
 local stripes = {}
-for i = 1, 2 do
-	stripes[i] = Ui.new("Frame", {
-		Size = UDim2.new(0, 190, 1.6, 0),
+for i = 1, 4 do
+	local s = Ui.new("Frame", {
+		Name = "Stroke",
+		Size = UDim2.new(0.75, 0, 0.27, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Rotation = 18,
+		Rotation = -3,
 		BackgroundColor3 = Ui.RED,
 		Visible = false,
 		ZIndex = 4,
 		Parent = card,
 	})
+	Ui.corner(s, 40)
+	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.35), NumberSequenceKeypoint.new(0.55, 0), NumberSequenceKeypoint.new(1, 0) }), Parent = s })
+	stripes[i] = s
+end
+local function strokeRow(i: number): number
+	return (i - 0.5) / 4
 end
 
 local showing = false
@@ -749,10 +765,31 @@ local function reveal(token: number)
 	fillSpoils(currentResult(), token)
 	if Ui.reducedMotion() then
 		stampScale.Scale = 1
-	else
-		stampScale.Scale = 1.4
-		TweenService:Create(stampScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		return
 	end
+	stampScale.Scale = 1.4
+	Ui.motion.to(stampScale, if workspace:GetAttribute("MatchState") == "Won" then "cheer" else "stamp", { Scale = 1 })
+	-- The reward tiles stamp in one after another, then the material tiles.
+	local tiles: { GuiObject } = { kobanTile, xpTile }
+	for _, c in matRow:GetChildren() do
+		if c:IsA("GuiObject") then
+			table.insert(tiles, c)
+		end
+	end
+	for i, t in tiles do
+		local scale = Ui.motion.scaleOf(t)
+		scale.Scale = 0.3
+		task.delay((i - 1) * 0.06, function()
+			Ui.motion.to(scale, "stamp", { Scale = 1 })
+		end)
+	end
+	local rows: { GuiObject } = {}
+	for _, c in unitList:GetChildren() do
+		if c:IsA("Frame") then
+			table.insert(rows, c)
+		end
+	end
+	Ui.arrive(rows, true)
 end
 
 remotes:WaitForChild("MatchResult").OnClientEvent:Connect(function(r)
@@ -791,8 +828,8 @@ local function hide(instant: boolean?)
 	for i, s in stripes do
 		s.BackgroundColor3 = color
 		s.Visible = true
-		s.Position = UDim2.new(-0.3 - (i - 1) * 0.28, 0, 0.5, 0)
-		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5 + (i - 1) * 0.2, 0, 0.5, 0) }):Play()
+		s.Position = UDim2.fromScale(-0.4 - (i % 2) * 0.12, strokeRow(i))
+		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5 + (i % 2) * 0.1, strokeRow(i)) }):Play()
 	end
 	TweenService:Create(holder, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Rotation = -4, Position = UDim2.fromScale(0.5, 0.62) }):Play()
 	TweenService:Create(popScale, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
@@ -849,7 +886,7 @@ local function show(state: string)
 	for _, s in stripes do
 		s.Visible = false
 	end
-	TweenService:Create(popScale, TweenInfo.new(0.17, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	Ui.motion.to(popScale, "morph", { Scale = 1 })
 	TweenService:Create(holder, TweenInfo.new(0.17, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 
 	task.delay(0.17, function()
@@ -864,12 +901,12 @@ local function show(state: string)
 		if token ~= runToken then
 			return
 		end
-		-- 3. Two diagonal stripes wipe across and reveal the content.
+		-- 3. Brush strokes wipe left to right and reveal the content (0.3 s).
 		for i, s in stripes do
 			s.BackgroundColor3 = accent
 			s.Visible = true
-			s.Position = UDim2.new(-0.3 - (i - 1) * 0.28, 0, 0.5, 0)
-			TweenService:Create(s, TweenInfo.new(0.29, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Position = UDim2.new(1.3 + (1 - (i - 1)) * 0.28, 0, 0.5, 0) }):Play()
+			s.Position = UDim2.fromScale(-0.45, strokeRow(i))
+			TweenService:Create(s, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, 0, false, (i - 1) * 0.02), { Position = UDim2.fromScale(1.45, strokeRow(i)) }):Play()
 		end
 		task.wait(0.13)
 		if token ~= runToken then

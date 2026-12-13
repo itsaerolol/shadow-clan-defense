@@ -53,18 +53,22 @@ function Motion.scaleOf(obj: Instance): UIScale
 	return s :: UIScale
 end
 
--- Press feedback: down to 0.96 on press, `pop` back on release.
-function Motion.press(button: GuiButton)
+-- Press feedback: down to 0.96 on press, `pop` back on release. `resting` is for a control whose
+-- size at rest is not 1 (a selected seal).
+function Motion.press(button: GuiButton, resting: (() -> number)?)
 	local scale = Motion.scaleOf(button)
+	local function rest(): number
+		return if resting then resting() else 1
+	end
 	button.MouseButton1Down:Connect(function()
 		if not Motion.reduced() then
 			Spring.stop(scale)
-			tween(scale, M.press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = M.pressScale })
+			tween(scale, M.press, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { Scale = rest() * M.pressScale })
 		end
 	end)
 	local function up()
-		if scale.Scale ~= 1 then
-			Motion.to(scale, "pop", { Scale = 1 })
+		if scale.Scale ~= rest() then
+			Motion.to(scale, "pop", { Scale = rest() })
 		end
 	end
 	button.MouseButton1Up:Connect(up)
@@ -112,14 +116,26 @@ function Motion.fade(root: Instance, visible: boolean, seconds: number?)
 			end
 			rest[o] = own
 		end
+		-- Only what has somewhere to go gets a tween: a panel holds hundreds of clear frames.
 		local goals = {}
 		for _, p in props do
+			local now = (o :: any)[p]
 			if visible then
-				(o :: any)[p] = if (o :: any)[p] == own[p] then 1 else (o :: any)[p]
-				goals[p] = own[p]
-			else
+				if now == own[p] and now ~= 1 then
+					(o :: any)[p], now = 1, 1
+				end
+				if now ~= own[p] then
+					goals[p] = own[p]
+				end
+			elseif now ~= 1 then
 				goals[p] = 1
 			end
+		end
+		if not next(goals) then
+			if visible then
+				rest[o] = nil
+			end
+			continue
 		end
 		local t = tween(o, seconds or M.fade, Enum.EasingStyle.Quad, if visible then Enum.EasingDirection.Out else Enum.EasingDirection.In, goals)
 		if visible then
@@ -134,10 +150,28 @@ function Motion.fade(root: Instance, visible: boolean, seconds: number?)
 end
 
 local ticket = setmetatable({}, { __mode = "k" }) :: any -- the latest open or close of each root
+local leaving = setmetatable({}, { __mode = "k" }) :: any -- [root] = the close's scale tween
+
+-- Puts every part under root back to its resting transparency at once. Call before redrawing a
+-- surface that may still be closing, so the redraw is not undone by an old resting value.
+function Motion.restore(root: Instance)
+	local all = root:GetDescendants()
+	table.insert(all, root)
+	for _, o in all do
+		for p, v in rest[o] or {} do
+			(o :: any)[p] = v
+		end
+		rest[o] = nil
+	end
+end
 
 -- A surface arrives: fade in, and spring up from `from` of its size (`morph` by default).
 function Motion.open(root: GuiObject, preset: string?, from: number?)
 	ticket[root] = (ticket[root] or 0) + 1
+	if leaving[root] then
+		leaving[root]:Cancel()
+		leaving[root] = nil
+	end
 	local scale = Motion.scaleOf(root)
 	if not root.Visible and not Motion.reduced() then
 		scale.Scale = from or M.openFrom
@@ -148,15 +182,15 @@ function Motion.open(root: GuiObject, preset: string?, from: number?)
 end
 
 -- A surface leaves in 180 ms (`dismiss`, or `seconds`), then hides. A later open cancels the hiding.
-function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?)
+-- `still`: fade only, for a full screen shade that must not shrink.
+function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?, still: boolean?)
 	local leave = seconds or M.dismiss
 	ticket[root] = (ticket[root] or 0) + 1
 	local mine = ticket[root]
-	local reduced = Motion.reduced()
-	if not reduced then
+	if not (still or Motion.reduced()) then
 		local scale = Motion.scaleOf(root)
 		Spring.stop(scale)
-		tween(scale, leave, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
+		leaving[root] = tween(scale, leave, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
 	end
 	Motion.fade(root, false, leave)
 	task.delay(leave, function()
@@ -164,14 +198,7 @@ function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?)
 			return
 		end
 		root.Visible = false
-		local all = root:GetDescendants()
-		table.insert(all, root)
-		for _, o in all do
-			for p, v in rest[o] or {} do
-				(o :: any)[p] = v
-			end
-			rest[o] = nil
-		end
+		Motion.restore(root)
 		if done then
 			done()
 		end
@@ -208,6 +235,7 @@ function Motion.count(label: TextLabel, value: number, format: ((number) -> stri
 	local show = format or function(n: number): string
 		return tostring(n)
 	end
+	label:SetAttribute("CountTo", show(value))
 	local c = counts[label]
 	if not c then
 		c = { shown = value, ticket = 0 }
@@ -239,6 +267,11 @@ function Motion.count(label: TextLabel, value: number, format: ((number) -> stri
 			task.wait()
 		end
 	end)
+end
+
+-- What a counting label will read when it is done (Studio checks).
+function Motion.target(label: TextLabel): string
+	return label:GetAttribute("CountTo") or label.Text
 end
 
 -- A light sweep across a primary button every M.shineEvery seconds (UIGradient on a white band).

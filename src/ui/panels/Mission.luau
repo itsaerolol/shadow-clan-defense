@@ -31,9 +31,12 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local m = { state = nil :: any, open = false, reason = "" }
 
 	local backdrop = Ui.new("Frame", { Name = "MissionBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Visible = false, Parent = Ui.screen("Backdrop", scene) })
-	local sheet = Ui.new("CanvasGroup", { Name = "Mission", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.PANEL, Visible = false, Parent = Ui.layer("Panels", scene) })
+	local sheet = Ui.new("Frame", { Name = "Mission", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.PANEL, Visible = false, Parent = Ui.layer("Panels", scene) })
 	Ui.corner(sheet, 14)
+	Ui.panelArt(sheet, "panel_lacquer")
 	local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = Color3.fromRGB(70, 40, 120), Parent = sheet })
+	Ui.corner(banner, 14)
+	Ui.new("Frame", { Name = "BannerFoot", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 30), BackgroundColor3 = banner.BackgroundColor3, ZIndex = 0, Parent = sheet })
 	Ui.text(banner, { Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(18, 0), Text = "MISSION", Font = Ui.DISPLAY, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left })
 	local leaveBtn = Ui.button(sheet, "LEAVE", B.steel[1], B.steel[2], { Name = "Leave", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(130, 56), Position = UDim2.new(1, -8, 0, 2), TextSize = 22, ZIndex = 3 })
 
@@ -60,6 +63,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local card = Ui.new("TextButton", { Name = map.id, BackgroundColor3 = T.PANEL_HI, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = mapList })
 		Ui.corner(card, 8)
 		local border = Ui.stroke(card, T.PAPER, 3, true)
+		Ui.motion.press(card)
 		local block = Ui.new("Frame", { Name = "Block", BackgroundColor3 = Color3.fromRGB(46, 92, 64), Parent = card })
 		Ui.corner(block, 6)
 		local name = Ui.text(card, { Name = "MapName", Text = map.name, Font = Ui.DISPLAY, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
@@ -78,7 +82,10 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local b = Ui.new("TextButton", { Name = d.id, BackgroundColor3 = SEALS[d.seal] or T.STEEL, Text = "", AutoButtonColor = true, Parent = sealRow })
 		Ui.corner(b, 12)
 		local inner = Ui.stroke(b, T.PAPER, 3, true)
-		local sc = Ui.new("UIScale", { Parent = b })
+		local sc = Ui.motion.scaleOf(b)
+		Ui.motion.press(b, function()
+			return if m.state and m.state.difficulty == d.id then 1.08 else 1
+		end)
 		local label = Ui.text(b, { Name = "Name", Size = UDim2.new(1, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Text = string.upper(d.name), Font = Ui.DISPLAY, TextSize = 15 })
 		local lockT = Ui.text(b, { Name = "Lock", Size = UDim2.new(1, -6, 0, 28), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Text = "", TextSize = 13, TextWrapped = true, TextColor3 = T.PAPER })
 		seals[d.id] = { button = b, inner = inner, scale = sc, label = label, lock = lockT, order = i }
@@ -95,10 +102,16 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	local spoilKoban = spoilTile(Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
 	spoilKoban.Name = "Koban"
-	Ui.coin(spoilKoban.Parent, 20, UDim2.fromOffset(5, 8))
+	Ui.koban(spoilKoban.Parent, 20, UDim2.fromOffset(5, 8))
 	local spoilXp = spoilTile(Color3.fromRGB(120, 200, 255), Color3.fromRGB(30, 80, 190))
 	spoilXp.Name = "ClanXp"
-	Ui.text(spoilXp.Parent, { Size = UDim2.fromOffset(28, 36), Position = UDim2.fromOffset(2, 0), Text = "XP", Font = Ui.DISPLAY, TextSize = 13 })
+	local xpWord = Ui.text(spoilXp.Parent, { Size = UDim2.fromOffset(28, 36), Position = UDim2.fromOffset(2, 0), Text = "XP", Font = Ui.DISPLAY, TextSize = 13 })
+	local scroll = Ui.art(spoilXp.Parent, "xp_scroll", { Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(3, 5) })
+	if scroll then
+		Ui.swap(scroll, function(loaded)
+			xpWord.Visible = not loaded
+		end)
+	end
 	-- M6 (m6-spec 9.6): the Iron Sand a full win pays.
 	local ironTile = Ui.new("Frame", { Name = "Iron", BackgroundColor3 = Ui.WHITE, Parent = spoilsRow })
 	Ui.corner(ironTile, 8)
@@ -117,6 +130,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	for i = 1, 4 do
 		local f = Ui.new("TextButton", { Name = `Flag{i}`, BackgroundColor3 = T.PANEL_HI, Text = "", AutoButtonColor = false, Parent = flagRow })
 		Ui.corner(f, 8)
+		Ui.motion.press(f)
 		local bar = Ui.new("Frame", { Name = "Bar", Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = T.STEEL, Parent = f })
 		Ui.corner(bar, 4)
 		local head = Ui.new("ImageLabel", { Name = "Head", BackgroundColor3 = T.INK, Image = "", Parent = f })
@@ -159,8 +173,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	Ui.corner(inviteSheet, 12)
 	Ui.stroke(inviteSheet, T.LINE, 2, true)
 	Ui.text(inviteSheet, { Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(16, 6), Text = "INVITE", Font = Ui.DISPLAY, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 11 })
-	local inviteClose = Ui.button(inviteSheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(56, 56), Position = UDim2.new(1, -6, 0, 4), TextSize = 20, ZIndex = 11 })
-	inviteClose:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local inviteClose = Ui.seal(inviteSheet, { Position = UDim2.new(1, -6, 0, 4), ZIndex = 11 })
 	local inviteList = Ui.new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 60), Size = UDim2.new(1, -24, 1, -130), BackgroundTransparency = 1, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 11, Parent = inviteSheet })
 	Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = inviteList })
 	local friendsBtn = Ui.button(inviteSheet, "INVITE FRIENDS", B.info[1], B.info[2], { Name = "InviteFriends", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(260, 56), Position = UDim2.new(0.5, 0, 1, -10), TextSize = 20, ZIndex = 11 })
@@ -170,8 +183,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	Ui.stroke(card, T.GOLD, 2, true)
 	local cardText = Ui.text(card, { Name = "Text", Size = UDim2.new(1, -80, 0, 56), Position = UDim2.fromOffset(16, 8), TextSize = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21 })
 	local joinBtn = Ui.button(card, "JOIN", B.go[1], B.go[2], { Name = "Join", AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(150, 56), Position = UDim2.new(0, 16, 1, -8), TextSize = 22, ZIndex = 21 })
-	local cardClose = Ui.button(card, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(56, 56), Position = UDim2.new(1, -6, 0, 6), TextSize = 20, ZIndex = 21 })
-	cardClose:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local cardClose = Ui.seal(card, { Position = UDim2.new(1, -6, 0, 6), ZIndex = 21 })
 
 	-- ── Calls ───────────────────────────────────────────────────────────────
 	local function invoke(name: string, ...): boolean
@@ -438,9 +450,9 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local mrow = Maps.get(s.map) or Maps.list[1]
 		local r = Progress.reward(mrow.waves, true, diff.reward, 0, mrow.factor)
 		local first = if wonBefore then 0 else Progress.firstClear(diff.reward, mrow.factor)
-		spoilKoban.Text = tostring(r.koban + first)
-		spoilXp.Text = tostring(r.clanXp)
-		spoilIron.Text = tostring(Forge.drops(mrow.waves, true, diff.reward, mrow.factor, mrow.material, diff.horns, {}).iron or 0)
+		Ui.motion.count(spoilKoban, r.koban + first)
+		Ui.motion.count(spoilXp, r.clanXp)
+		Ui.motion.count(spoilIron, Forge.drops(mrow.waves, true, diff.reward, mrow.factor, mrow.material, diff.horns, {}).iron or 0)
 		bestText.Text = if row and (row.bestWave or 0) > 0 then `Best: wave {row.bestWave}` else "Best: not played yet"
 		-- WHO
 		local friends = 0
@@ -611,41 +623,35 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			return
 		end
 		m.open = true
-		backdrop.Visible = true
-		sheet.Visible = true
-		-- The lobby belt sits under the sheet's bottom row: hide it while the screen is open.
-		local belt = Ui.layer("Hud", scene):FindFirstChild("Belt", true)
-		if belt then
-			belt.Visible = false
+		showFoes(false)
+		-- The blur and the lobby HUD stepping aside come with `scene` (Ui.modal).
+		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = render })
+		local tiles: { GuiObject } = {}
+		for _, mc in mapCards do
+			table.insert(tiles, mc.card)
 		end
+		Ui.arrive(tiles, true)
+		local joined: { GuiObject } = {}
+		for i, f in flags do
+			f.frame.LayoutOrder = i
+			table.insert(joined, f.frame)
+		end
+		Ui.arrive(joined)
 		if Ui.reducedMotion() then
-			sheet.GroupTransparency = 1
-			TweenService:Create(sheet, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
 			return
 		end
-		-- Ink slash across the lobby (0.3 s), then the frame fades in.
-		sheet.GroupTransparency = 1
+		-- Ink slash across the lobby (0.3 s).
 		slash.Visible = true
 		slash.Position = UDim2.fromScale(-0.2, 0.5)
 		TweenService:Create(slash, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { Position = UDim2.fromScale(1.2, 0.5) }):Play()
-		task.delay(0.15, function()
-			TweenService:Create(sheet, TweenInfo.new(0.2), { GroupTransparency = 0 }):Play()
-		end)
 		task.delay(0.3, function()
 			slash.Visible = false
-			sheet.GroupTransparency = 0 -- tweens may pause while the window is minimized
 		end)
 	end
 	local function closeScreen()
 		m.open = false
-		local belt = Ui.layer("Hud", scene):FindFirstChild("Belt", true)
-		if belt then
-			belt.Visible = true
-		end
-		backdrop.Visible = false
-		sheet.Visible = false
-		inviteSheet.Visible = false
-		showFoes(false)
+		Ui.hidePanel(sheet)
+		Ui.hidePanel(inviteSheet)
 	end
 	m.openScreen, m.closeScreen = openScreen, closeScreen
 
@@ -703,12 +709,11 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		end
 	end
 	function actions.openInvites()
-		fillInvites()
-		inviteSheet.Visible = true
+		Ui.showPanel(inviteSheet, { home = UDim2.fromScale(0.5, 0.5), render = fillInvites })
 		return true
 	end
 	inviteClose.Activated:Connect(function()
-		inviteSheet.Visible = false
+		Ui.hidePanel(inviteSheet)
 	end)
 	friendsBtn.Activated:Connect(actions.inviteFriends)
 
@@ -717,17 +722,17 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	remotes:WaitForChild("PartyInvited").OnClientEvent:Connect(function(partyId, fromName, mapName, diffName, _expires)
 		cardParty = partyId
 		cardText.Text = `{fromName} invites you. {mapName}, {diffName}`
-		card.Visible = true
+		Ui.showPanel(card, { home = UDim2.new(0.5, 0, 0, 80) })
 		cardToken += 1
 		local token = cardToken
 		task.delay(15, function()
 			if token == cardToken then
-				card.Visible = false
+				Ui.hidePanel(card)
 			end
 		end)
 	end)
 	function actions.answer(accept: boolean)
-		card.Visible = false
+		Ui.hidePanel(card)
 		cardToken += 1
 		if cardParty then
 			local id = cardParty

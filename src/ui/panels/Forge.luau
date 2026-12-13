@@ -50,18 +50,20 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = EMBER, Parent = sheet })
 	Ui.corner(seal, 10)
 	Ui.mark(seal, "Hammer", 28, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, EMBER)
+	Ui.sealArt(seal, "belt_forge")
+	Ui.panelArt(sheet, "panel_lacquer")
 	local title = Ui.text(sheet, { Name = "Title", Text = "FORGE", Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(110, 40), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left })
-	local close = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), TextSize = 22 })
-	close:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local close = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 4) })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(120, 32), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 16)
-	Ui.coin(pill, 18, UDim2.fromOffset(8, 7))
+	local pillCoin = Ui.koban(pill, 18, UDim2.fromOffset(8, 7))
 	local kobanText = Ui.text(pill, { Name = "Amount", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
 
 	local tabs: { [string]: TextButton } = {}
 	for _, id in { "CRAFT", "TEMPER" } do
 		local b = Ui.new("TextButton", { Name = id, Text = id, Font = Ui.DISPLAY, TextSize = 18, AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, TextColor3 = T.STEEL, Parent = sheet })
 		Ui.corner(b, 8)
+		Ui.motion.press(b)
 		tabs[id] = b
 	end
 
@@ -112,6 +114,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local aFits = Ui.text(anvil, { Name = "Fits", TextSize = 15, TextColor3 = T.MUTE, Text = "" })
 	local wornBtn = Ui.new("TextButton", { Name = "WornBy", AnchorPoint = Vector2.new(0.5, 0), Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, Parent = anvil })
 	Ui.corner(wornBtn, 10)
+	Ui.motion.press(wornBtn)
 	local wornHead = Ui.new("Frame", { Name = "Head", BackgroundTransparency = 1, Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(6, 4), Parent = wornBtn })
 	Ui.text(wornBtn, { Name = "Label", Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -70, 0, 18), Text = "WORN BY", Font = Ui.DISPLAY, TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 	local wornName = Ui.text(wornBtn, { Name = "Who", Position = UDim2.fromOffset(62, 28), Size = UDim2.new(1, -70, 0, 22), Text = "Nobody", Font = Ui.DISPLAY, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left })
@@ -279,6 +282,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		local name = Ui.text(b, { Name = "Name", Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
 		local sub = Ui.text(b, { Name = "Sub", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 		local right = Ui.new("Frame", { Name = "Right", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(40, 40), Parent = b })
+		Ui.motion.press(b)
 		local row = { button = b, stroke = stroke, tile = tile, name = name, sub = sub, right = right, tileKey = "", rightKey = "" }
 		rows[key] = row
 		b.Activated:Connect(function()
@@ -447,7 +451,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 					r.id = n.id
 					r.holder:ClearAllChildren()
 					if n.id == "koban" then
-						Ui.coin(r.holder, 28, UDim2.fromOffset(2, 2))
+						Ui.koban(r.holder, 28, UDim2.fromOffset(2, 2))
 					else
 						Items.material(Ui, r.holder, n.id, 32)
 					end
@@ -494,11 +498,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			b.BackgroundColor3 = if on then T.PAPER else T.PANEL_HI
 			b.TextColor3 = if on then T.INK else T.STEEL
 		end
-		kobanText.Text = commas(koban())
+		Ui.motion.count(kobanText, koban(), commas, pillCoin)
 		for _, m in Forge.MATERIALS do
 			local n = items().stacks[m.id] or 0
-			stripCounts[m.id].Text = commas(n)
-			sheetCounts[m.id].Text = commas(n)
+			Ui.motion.count(stripCounts[m.id], n, commas)
+			Ui.motion.count(sheetCounts[m.id], n, commas)
 		end
 		pickDefaults()
 		renderList()
@@ -671,7 +675,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end
 	end
 	function panel.tapMaterials()
-		matShade.Visible = not matShade.Visible
+		if Ui.panelOpen(matSheet) then
+			Ui.hidePanel(matSheet)
+		else
+			Ui.showPanel(matSheet, { backdrop = matShade, home = UDim2.fromScale(0.5, 0.5) })
+		end
 	end
 
 	for id, b in tabs do
@@ -710,8 +718,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		strip.Position, strip.Size = UDim2.fromOffset(18, 68), UDim2.fromOffset(904, 44)
 		matBtn.Visible = c
 		matBtn.Position, matBtn.Size = UDim2.fromOffset(388, 4), UDim2.fromOffset(140, 56)
-		if not c then
-			matShade.Visible = false
+		if not c and Ui.panelOpen(matSheet) then
+			Ui.hidePanel(matSheet)
 		end
 		local top = if c then 66 else 120
 		local h = if c then 322 else 400
@@ -752,9 +760,17 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		if o.slot or o.unit then
 			st.temper = nil
 		end
-		render()
-		backdrop.Visible = true
-		sheet.Visible = true
+		local was = panel.isOpen()
+		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = render })
+		if not was then
+			local shown: { GuiObject } = {}
+			for _, row in rows do
+				if row.button.Visible then
+					table.insert(shown, row.button)
+				end
+			end
+			Ui.arrive(shown, true)
+		end
 		-- Clears the belt badge on the server; the view arrives by ProfileSync.
 		task.spawn(function()
 			remotes:WaitForChild("ForgeGet"):InvokeServer()
@@ -763,9 +779,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	panel.onClose = nil :: (() -> ())?
 	function panel.close()
 		picker.close()
-		matShade.Visible = false
-		backdrop.Visible = false
-		sheet.Visible = false
+		Ui.hidePanel(matSheet)
+		Ui.hidePanel(sheet)
 		local fn = panel.onClose
 		panel.onClose = nil
 		if fn then
@@ -773,7 +788,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end
 	end
 	function panel.isOpen(): boolean
-		return sheet.Visible
+		return sheet.Visible and Ui.panelOpen(sheet)
 	end
 	close.Activated:Connect(panel.close)
 	backdrop.Activated:Connect(panel.close)
@@ -810,7 +825,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 					a = a.Parent
 				end
 				if vis then
-					worst = math.min(worst, math.min(d.AbsoluteSize.X, d.AbsoluteSize.Y))
+					local size = Ui.restingSize(d)
+					worst = math.min(worst, math.min(size.X, size.Y))
 				end
 			end
 		end
@@ -818,7 +834,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			tab = st.tab, slot = st.slot, rows = shown,
 			name = aName.Text, level = aLevel.Text, stat = aStat.Text, fits = aFits.Text, wornBy = wornBtn.Visible and wornName.Text or nil,
 			needs = need, summary = summary.Text, action = action.Visible and action.Text or nil, disabled = action:GetAttribute("Disabled"),
-			koban = kobanText.Text, materials = matShade.Visible, picker = picker.snapshot(),
+			koban = Ui.motion.target(kobanText), materials = Ui.panelOpen(matSheet), picker = picker.snapshot(),
 			busy = st.busy, replies = st.replies, lastToast = st.lastToast,
 			worstPx = math.floor((if worst == math.huge then 0 else worst) * 10) / 10, scale = s, compact = Ui.compact(),
 		}

@@ -18,8 +18,8 @@ function OddsSheet.build(Ui: any, scene: string)
 	Ui.corner(frame, 14)
 	Ui.stroke(frame, T.LINE, 2, true)
 	Ui.text(frame, { Name = "Title", Text = "ODDS", Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(200, 36), Position = UDim2.fromOffset(18, 10), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32 })
-	local close = Ui.button(frame, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), TextSize = 22, ZIndex = 33 })
-	close:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local close = Ui.seal(frame, { Position = UDim2.new(1, -8, 0, 4), ZIndex = 33 })
+	Ui.panelArt(frame, "panel_lacquer")
 	local nextLine = Ui.text(frame, { Name = "Next", Text = "", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.GOLD, Size = UDim2.new(1, -36, 0, 22), Position = UDim2.fromOffset(18, 62), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32 })
 	local rules = Ui.text(frame, { Name = "Rules", Text = Strings["recruit.rules"], TextSize = 13, TextWrapped = true, TextColor3 = T.MUTE, Size = UDim2.new(1, -36, 0, 34), Position = UDim2.fromOffset(18, 86), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 32 })
 	local list = Ui.new("ScrollingFrame", { Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 32, Parent = frame })
@@ -77,16 +77,25 @@ function OddsSheet.build(Ui: any, scene: string)
 	layout()
 
 	function sheet.open(state: any)
-		sheet.render(state)
-		backdrop.Visible = true
-		frame.Visible = true
+		local was = sheet.isOpen()
+		Ui.showPanel(frame, { backdrop = backdrop, home = UDim2.fromScale(0.5, 0.5), render = function()
+			sheet.render(state)
+		end })
+		if not was then
+			local shown: { GuiObject } = {}
+			for _, c in list:GetChildren() do
+				if c:IsA("GuiObject") then
+					table.insert(shown, c)
+				end
+			end
+			Ui.arrive(shown, true)
+		end
 	end
 	function sheet.close()
-		backdrop.Visible = false
-		frame.Visible = false
+		Ui.hidePanel(frame)
 	end
 	function sheet.isOpen(): boolean
-		return frame.Visible
+		return Ui.panelOpen(frame)
 	end
 	-- Studio checks: the rows as shown, and their total in hundredths.
 	function sheet.snapshot()

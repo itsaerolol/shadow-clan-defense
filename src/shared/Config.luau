@@ -151,6 +151,8 @@ return {
 		stagger = 0.03, staggerCap = 12, staggerFrom = 0.2,
 		count = 0.2,
 		shine = 0.55, shineEvery = 4,
+		-- Modal panels: du they rise from, the blur behind them, and when their tiles start.
+		panelRise = 32, blur = 12, blurTime = 0.2, tileDelay = 0.07, rowFrom = 0.85,
 	},
 		-- Touch and layout numbers (m3-spec 2; review M6).
 	UI = {

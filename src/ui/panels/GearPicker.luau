@@ -23,7 +23,7 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 	Ui.corner(box, 12)
 	Ui.stroke(box, T.LINE, 2, true)
 	local title = Ui.text(box, { Name = "Title", Text = "WHO WEARS IT?", Font = Ui.DISPLAY, TextSize = 20, Size = UDim2.new(1, -90, 0, 40), Position = UDim2.fromOffset(14, 8), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 })
-	local close = Ui.button(box, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), TextSize = 22, ZIndex = 12 })
+	local close = Ui.seal(box, { Position = UDim2.new(1, -6, 0, 4), ZIndex = 12 })
 	local grid = Ui.new("ScrollingFrame", { Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Position = UDim2.fromOffset(12, 64), ZIndex = 12, Parent = box })
 	local layout = Ui.new("UIGridLayout", { CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
 	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), Parent = grid })
@@ -43,6 +43,7 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 	local function card(key: string, order: number): GuiButton
 		local c = Ui.new("TextButton", { Name = key, Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = order, ClipsDescendants = true, ZIndex = 12, Parent = grid })
 		Ui.corner(c, 10)
+		Ui.motion.press(c)
 		c.Activated:Connect(function()
 			Ui.audio.play("click")
 			local uid = if key == "none" then "" else key
@@ -102,21 +103,26 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 			local line = if row.uid == current.wearer then "WEARING" elseif od then `{od.name} +{other.level}` else "empty"
 			Ui.text(c, { Name = "Has", Position = UDim2.new(0, 4, 1, -20), Size = UDim2.new(1, -8, 0, 16), Text = line, TextSize = 14, TextColor3 = if row.uid == current.wearer then T.GOLD else T.MUTE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 })
 		end
-		shade.Visible = true
+		Ui.showPanel(box, { backdrop = shade, home = UDim2.fromScale(0.5, 0.5) })
+		local tiles: { GuiObject } = {}
+		for _, c in cards do
+			table.insert(tiles, c)
+		end
+		Ui.arrive(tiles)
 	end
 
 	function picker.close()
-		shade.Visible = false
+		Ui.hidePanel(box)
 	end
 	function picker.isOpen(): boolean
-		return shade.Visible
+		return Ui.panelOpen(box)
 	end
 	function picker.wearer(): string?
 		return current.wearer
 	end
 	-- Studio checks.
 	function picker.snapshot()
-		return { open = shade.Visible, title = title.Text, wearer = current.wearer, ninjas = table.clone(current.list) }
+		return { open = picker.isOpen(), title = title.Text, wearer = current.wearer, ninjas = table.clone(current.list) }
 	end
 
 	close.Activated:Connect(picker.close)
