@@ -408,6 +408,11 @@ local function layoutHotbar()
 	local compact = Ui.compact()
 	local c, gap = if compact then 64 else CARD, if compact then 6 else GAP
 	local w = Config.HOTBAR_SLOTS * c + (Config.HOTBAR_SLOTS - 1) * gap
+	-- Placed gates: regular screens put the three gate cards right of the ninja cards (GatePlace);
+	-- on a phone they take the ninja cards' place while "gateCards" is on.
+	if not compact and workspace:GetAttribute("GateMode") == "placed" then
+		w += Config.UI.gateButton.gap.regular + Config.GATES.rackSlots * c + (Config.GATES.rackSlots - 1) * gap
+	end
 	local cashW, cashH = if compact then 130 else 200, if compact then 28 else 34
 	local top = cashH + (if compact then 4 else 12)
 	bottom.Size = UDim2.fromOffset(w, c + top)
@@ -421,6 +426,7 @@ local function layoutHotbar()
 	fieldTag.Position = UDim2.new(1, 0, 0, if compact then -1 else 0)
 	teamText.TextSize = if compact then 14 else 16
 	for i, s in slots do
+		s.card.Visible = not (compact and Ui.state.gateCards)
 		s.card.Size = UDim2.fromOffset(c, c)
 		s.card.Position = UDim2.fromOffset((i - 1) * (c + gap), top)
 		s.key.Visible = not compact and Ui.input() == "Mouse" and Prefs.get("keyHints")
@@ -440,6 +446,12 @@ local function layoutHotbar()
 end
 Ui.onLayout(layoutHotbar)
 Ui.onInput(layoutHotbar)
+Ui.onState(function(key: string)
+	if key == "gateCards" then
+		layoutHotbar()
+	end
+end)
+workspace:GetAttributeChangedSignal("GateMode"):Connect(layoutHotbar)
 layoutHotbar()
 
 local function refreshCards()

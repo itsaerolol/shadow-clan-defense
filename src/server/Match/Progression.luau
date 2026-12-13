@@ -131,6 +131,9 @@ function Gates.stat(e: Instance, id: string)
 	local prof = Save.of(e)
 	if prof then
 		prof.data.progress.stats[id] = (prof.data.progress.stats[id] or 0) + 1
+		if id == "gatesPlaced" then
+			prof.data.flags.gateCoach = true -- the placing coach line is for players who never did
+		end
 		Save.main:touch(prof)
 	end
 end
