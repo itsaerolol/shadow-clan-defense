@@ -7,6 +7,8 @@ local Migrations = require(script.Parent.Migrations)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Gear = require(ReplicatedStorage.Shared.Gear)
+local Oath = require(ReplicatedStorage.Shared.Oath)
+local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local FORGE = require(ReplicatedStorage.Shared.Config).FORGE
 
 local Schema = {}
@@ -172,6 +174,37 @@ function Schema.validate(d: any): (boolean, string?)
 				end
 			end
 		end
+		-- M7 (m7-spec 14.1). Unknown upgrade, look, boost and Order ids pass and are ignored.
+		local CAPS = Template.CAPS
+		need(type(c.name) == "string", "clan.name")
+		need(isMapOf(d.upgrades, function(id, v)
+			local art = Oath.byId[id]
+			return isInt(v, 0) and (art == nil or v <= art.max)
+		end), "upgrades")
+		local q = d.quests
+		need(type(q) == "table" and type(q.daily) == "table" and type(q.weekly) == "table" and type(q.story) == "table", "quests")
+		for _, key in { "daily", "weekly" } do
+			local l = q[key]
+			need(type(l.list) == "table" and #l.list <= CAPS.dailyList, `quests.{key}.list`)
+			need(isInt(l.rerolls, 0) and type(l.bonus) == "boolean", `quests.{key}`)
+		end
+		need(isInt(q.daily.day, 0) and isInt(q.weekly.week, 0), "quests day and week")
+		local gift = q.gift
+		need(type(gift) == "table" and isInt(gift.day, 0) and gift.day <= 6 and isInt(gift.streak, 0) and isInt(gift.claimedDay, 0), "quests.gift")
+		local shop = d.shop
+		need(type(shop) == "table" and type(shop.passes) == "table" and isInt(shop.spent, 0), "shop")
+		need(type(shop.receipts) == "table" and #shop.receipts <= CAPS.receipts, "shop.receipts")
+		need(isMapOf(shop.boosts, function(_, b)
+			return type(b) == "table" and isInt(b.charges, 0) and b.charges <= Boosts.CHARGE_CAP and type(b["until"]) == "number" and b["until"] >= 0
+		end), "shop.boosts")
+		local look = shop.cosmetics
+		need(type(look) == "table" and type(look.owned) == "table" and type(look.equipped) == "table", "shop.cosmetics")
+		need(isInt(d.social.referrals, 0), "social.referrals")
+		local week = d.progress.weekly
+		need(type(week) == "table" and isInt(week.week, 0) and isInt(week.honor, 0), "progress.weekly")
+		need(type(d.progress.lb) == "table", "progress.lb")
+		need(type(d.ledger.mail) == "table" and #d.ledger.mail <= CAPS.mail, "ledger.mail")
+		need(type(d.inbox) == "table", "inbox")
 	end)
 	if not ok then
 		return false, why
@@ -179,18 +212,116 @@ function Schema.validate(d: any): (boolean, string?)
 	return true, nil
 end
 
+-- M7: the smallest fix for each bad meta field, each with a note. Nothing a player owns is
+-- deleted: a wrong number is clamped, a missing shape is put back.
+function Schema.repairMeta(d: any, note: (string) -> ()): number
+	local n = 0
+	local function fix(what: string)
+		n += 1
+		note(what)
+	end
+	local CAPS = Template.CAPS
+	local function int(t: any, k: string, max: number?, path: string)
+		local v = t[k]
+		if isInt(v, 0) and (max == nil or v <= max) then
+			return
+		end
+		local c = if type(v) == "number" and v == v then math.clamp(math.floor(v), 0, max or 2 ^ 52) else 0
+		t[k] = c
+		fix(`{path} {tostring(v)} -> {c}`)
+	end
+	local function tbl(t: any, k: string, path: string): any
+		if type(t[k]) ~= "table" then
+			fix(`{path} was not a table`)
+			t[k] = {}
+		end
+		return t[k]
+	end
+	local function trim(list: any, cap: number, path: string)
+		if #list > cap then
+			fix(`{path} over {cap}`)
+			while #list > cap do
+				table.remove(list, 1)
+			end
+		end
+	end
+	local fresh = Template.new()
+	for _, k in { "clan", "upgrades", "quests", "shop", "social", "progress", "ledger", "inbox" } do
+		if type(d[k]) ~= "table" then
+			fix(`{k} was not a table`)
+			d[k] = deepCopy(fresh[k])
+		end
+	end
+	int(d.clan, "prestige", nil, "clan.prestige")
+	int(d.clan, "marks", nil, "clan.marks")
+	tbl(d.clan, "unlocks", "clan.unlocks")
+	if type(d.clan.name) ~= "string" then
+		d.clan.name = ""
+		fix("clan.name was not text")
+	end
+	for id in table.clone(d.upgrades) do
+		local art = Oath.byId[id]
+		int(d.upgrades, id, art and art.max, `upgrades.{id}`)
+	end
+	for _, key in { "daily", "weekly" } do
+		local l = tbl(d.quests, key, `quests.{key}`)
+		int(l, if key == "daily" then "day" else "week", nil, `quests.{key}`)
+		int(l, "rerolls", nil, `quests.{key}.rerolls`)
+		if type(l.bonus) ~= "boolean" then
+			l.bonus = false
+			fix(`quests.{key}.bonus`)
+		end
+		trim(tbl(l, "list", `quests.{key}.list`), CAPS.dailyList, `quests.{key}.list`)
+	end
+	tbl(d.quests, "story", "quests.story")
+	local gift = tbl(d.quests, "gift", "quests.gift")
+	int(gift, "day", 6, "quests.gift.day")
+	int(gift, "streak", nil, "quests.gift.streak")
+	int(gift, "claimedDay", nil, "quests.gift.claimedDay")
+	tbl(d.shop, "passes", "shop.passes")
+	int(d.shop, "spent", nil, "shop.spent")
+	trim(tbl(d.shop, "receipts", "shop.receipts"), CAPS.receipts, "shop.receipts")
+	for id, b in table.clone(tbl(d.shop, "boosts", "shop.boosts")) do
+		if type(b) ~= "table" then
+			d.shop.boosts[id] = { ["until"] = 0, charges = 0 }
+			fix(`boost {id} was not a table`)
+			continue
+		end
+		int(b, "charges", Boosts.CHARGE_CAP, `boost {id} charges`)
+		local u = b["until"]
+		if type(u) ~= "number" or u ~= u or u < 0 or u == math.huge then
+			b["until"] = 0
+			fix(`boost {id} until`)
+		end
+	end
+	local look = tbl(d.shop, "cosmetics", "shop.cosmetics")
+	tbl(look, "owned", "shop.cosmetics.owned")
+	tbl(look, "equipped", "shop.cosmetics.equipped")
+	int(d.social, "referrals", nil, "social.referrals")
+	local week = tbl(d.progress, "weekly", "progress.weekly")
+	int(week, "week", nil, "progress.weekly.week")
+	int(week, "honor", nil, "progress.weekly.honor")
+	tbl(d.progress, "lb", "progress.lb")
+	trim(tbl(d.ledger, "mail", "ledger.mail"), CAPS.mail, "ledger.mail")
+	return n
+end
+
 -- Smallest fixes for M5's collection rules (m5-spec 5), each with a warn: an unknown unit id is
 -- dropped (and its slots emptied), two instances of one id fold into one (higher Level, copies
 -- summed, then merged into stars), stars and copies are clamped. Returns the number of fixes.
 function Schema.repair(d: any, key: string?): number
 	local fixes = 0
-	local u = type(d) == "table" and d.units
-	if type(u) ~= "table" or type(u.owned) ~= "table" then
+	if type(d) ~= "table" then
 		return 0
 	end
 	local function note(what: string)
 		fixes += 1
 		warn(`[profile] {key or "?"} repaired: {what}`)
+	end
+	Schema.repairMeta(d, note) -- `fixes` is counted in note
+	local u = d.units
+	if type(u) ~= "table" or type(u.owned) ~= "table" then
+		return fixes
 	end
 	local slots = type(d.loadout) == "table" and type(d.loadout.slots) == "table" and d.loadout.slots or {}
 	local function unslot(uid: string, to: string)
@@ -342,7 +473,16 @@ end
 
 -- What the client sees (6.7): never ledger, shop.receipts, meta or the lock.
 function Schema.view(d: any): any
+	local inbox = {}
+	for _, item in d.inbox or {} do
+		table.insert(inbox, { id = item.id, kind = item.kind, bundle = deepCopy(item.payload) })
+	end
+	local shop = d.shop
 	return {
+		quests = deepCopy(d.quests), -- M7 (13.3)
+		upgrades = deepCopy(d.upgrades),
+		shop = shop and { passes = deepCopy(shop.passes), boosts = deepCopy(shop.boosts), cosmetics = deepCopy(shop.cosmetics) } or nil,
+		inbox = inbox,
 		wallet = deepCopy(d.wallet),
 		clan = deepCopy(d.clan),
 		units = deepCopy(d.units),
@@ -350,7 +490,7 @@ function Schema.view(d: any): any
 		progress = deepCopy(d.progress),
 		settings = deepCopy(d.settings),
 		flags = deepCopy(d.flags),
-		social = { partyInvites = d.social and d.social.partyInvites },
+		social = { partyInvites = d.social and d.social.partyInvites, referredBy = d.social and d.social.referredBy, referrals = d.social and d.social.referrals },
 		items = d.items and deepCopy(d.items) or nil, -- M6 forge (10.1 step 6)
 		recruit = d.recruit and { pulls = d.recruit.pulls, pity = deepCopy(d.recruit.pity), log = deepCopy(d.recruit.log) } or nil, -- M5 (11.2)
 	}
