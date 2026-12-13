@@ -22,7 +22,7 @@ local T = Ui.T
 local P = Config.UI.gatePanel
 local MUTED = Color3.fromRGB(190, 190, 200)
 local GREEN = { Ui.LIME, Color3.fromRGB(60, 160, 20) }
-local GREY = { Color3.fromRGB(150, 150, 156), Color3.fromRGB(96, 96, 104) }
+local GREY = Ui.T.button.inkOff
 local GOLD = { T.button.gold[1], T.button.gold[2] } -- the paid flash
 
 local GatePanel = {}

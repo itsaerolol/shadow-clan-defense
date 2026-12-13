@@ -118,7 +118,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		Ui.motion.press(b)
 		tabs[id] = { button = b, label = label, mark = mark }
 	end
-	local sortBtn = Ui.button(sheet, "RANK", B.steel[1], B.steel[2], { Name = "Sort", TextSize = 17 })
+	local sortBtn = Ui.button(sheet, "RANK", B.indigo[1], B.indigo[2], { Name = "Sort", TextSize = 17 })
 
 	-- ── Grid ──────────────────────────────────────────────────────────────────
 	local grid = Ui.new("ScrollingFrame", { Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = sheet })
@@ -528,7 +528,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		if not x then
 			setAction("RECRUIT", "info")
 		elseif slotOf(uid) then
-			setAction("BENCH", "steel")
+			setAction("BENCH", "paper")
 		elseif emptySlot() then
 			setAction("ADD TO SQUAD", "go")
 		else

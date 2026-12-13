@@ -400,7 +400,24 @@ function Ui.text(parent: Instance, props: { [string]: any })
 end
 
 -- The lacquer gloss: a light band over the top half, then the two fill colours.
+-- The quiet styles (ink, indigo, paper) only shine softly: no hard band, a faint gloss image.
+local function soft(top: Color3): string?
+	for _, name in { "ink", "inkOff", "indigo", "indigoOff", "paper", "paperOff" } do
+		if Tokens.button[name][1] == top then
+			return name
+		end
+	end
+	return nil
+end
+
 local function gloss(top: Color3, bottom: Color3): ColorSequence
+	if soft(top) then
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.16)),
+			ColorSequenceKeypoint.new(0.55, top),
+			ColorSequenceKeypoint.new(1, bottom),
+		})
+	end
 	return ColorSequence.new({
 		ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.34)),
 		ColorSequenceKeypoint.new(0.47, top:Lerp(Color3.new(1, 1, 1), 0.08)),
@@ -449,6 +466,29 @@ local function face(b: TextButton)
 	b.TextTransparency = 1
 end
 
+-- What a style changes besides the fill: the gloss image and, on paper, the words.
+local function finish(b: TextButton, top: Color3)
+	local style = soft(top)
+	local shine = b:FindFirstChild("Gloss")
+	if shine and shine:IsA("ImageLabel") then
+		shine.ImageTransparency = if style then 0.75 else 0
+		shine:SetAttribute("Rest", shine.ImageTransparency)
+	end
+	local paper = style == "paper" or style == "paperOff"
+	if paper then
+		b.TextColor3 = if style == "paper" then Tokens.paperText.on else Tokens.paperText.off
+		b:SetAttribute("Paper", true)
+	elseif b:GetAttribute("Paper") then
+		b.TextColor3 = Ui.WHITE
+		b:SetAttribute("Paper", nil)
+	end
+	local words = b:FindFirstChild("Face")
+	local outline = words and words:FindFirstChildOfClass("UIStroke")
+	if outline then
+		outline.Enabled = not paper
+	end
+end
+
 -- Big rounded button: lacquer gloss fill, ink edge, gold inner line, springs back on release.
 function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, props: { [string]: any }?)
 	local b = Ui.new("TextButton", {
@@ -471,6 +511,7 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 	rim(b, 3, Tokens.color.BRASS, 1, 0.35)
 	Ui.art(b, "gloss_band", { Name = "Gloss", Size = UDim2.new(1, -8, 0.45, 0), Position = UDim2.fromOffset(4, 3), ZIndex = 2 })
 	face(b)
+	finish(b, top)
 	Motion.press(b)
 	-- Sound on press: the Sfx attribute names a Sounds row, default "click".
 	b.Activated:Connect(function()
@@ -481,6 +522,7 @@ end
 
 function Ui.setButtonColors(b: TextButton, top: Color3, bottom: Color3)
 	(b:FindFirstChild("Fill") :: UIGradient).Color = gloss(top, bottom)
+	finish(b, top)
 end
 
 -- Fades a small icon built by Ui.coin, painted or drawn.
@@ -511,7 +553,7 @@ function Ui.dimButton(b: TextButton, dim: boolean)
 				s.Transparency = if dim then 1 - (1 - rest) * 0.3 else rest
 			end
 		elseif c.Name == "Gloss" then
-			(c :: ImageLabel).ImageTransparency = if dim then 0.7 else 0
+			(c :: ImageLabel).ImageTransparency = if dim then 0.8 else (c:GetAttribute("Rest") or 0)
 		end
 	end
 end

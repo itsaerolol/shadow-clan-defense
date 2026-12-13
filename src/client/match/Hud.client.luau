@@ -418,7 +418,7 @@ local function refreshVote()
 	local voted = player:GetAttribute("Voted") == true
 	local gathering = k == "Start" and attr("Gathering", false) == true
 	voteBtn.Text = if voted or gathering then "WAITING" else text.button
-	local fillKind = if voted or gathering then T.button.steel else T.button.go
+	local fillKind = if voted or gathering then T.button.ink else T.button.go
 	Ui.setButtonColors(voteBtn, fillKind[1], fillKind[2])
 	local players, yes = attr("VotePlayers", 1), attr("VoteYes", 0)
 	for _, c in pipRow:GetChildren() do
@@ -642,7 +642,7 @@ local matRow = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1,
 
 -- Buttons, bottom right: leaving is neutral steel, playing again is go (ui-system 4.4).
 local B = Ui.T.button
-local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
+local returnBtn = Ui.button(content, "RETURN", B.paper[1], B.paper[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
 returnBtn.Text = Strings["results.toMap"]
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 Ui.shine(againBtn)
@@ -668,7 +668,7 @@ local function refreshAgain()
 	local word = if voted then "WAITING" else "AGAIN"
 	againBtn.Text = if co then `{word} {attr("VoteYes", 0)}/{attr("VoteNeed", 0)}` else word
 	againBtn.TextSize = (if Ui.compact() then 24 else 28) - (if co then 6 else 0)
-	local fill = if voted then B.steel else B.go
+	local fill = if voted then B.ink else B.go
 	Ui.setButtonColors(againBtn, fill[1], fill[2])
 end
 for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers" } do

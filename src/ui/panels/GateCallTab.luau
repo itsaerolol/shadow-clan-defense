@@ -96,7 +96,7 @@ function GateCallTab.build(Ui: any, ProfileView: any, scene: string, OddsSheet: 
 	local legend = Ui.text(oath, { Name = "Legend", TextSize = 13, TextColor3 = Ui.RARITY.Legendary, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 
 	-- ── Buttons ───────────────────────────────────────────────────────────────
-	local oddsBtn = Ui.button(s.body, "ODDS", B.steel[1], B.steel[2], { Name = "OddsButton", TextSize = 18 })
+	local oddsBtn = Ui.button(s.body, "ODDS", B.indigo[1], B.indigo[2], { Name = "OddsButton", TextSize = 18 })
 	local call1 = Ui.button(s.body, "CALL 1", B.gold[1], B.gold[2], { Name = "Call1", TextSize = 19 })
 	local call5 = Ui.button(s.body, "CALL 5", B.gold[1], B.gold[2], { Name = "Call5", TextSize = 19 })
 	local choose = Ui.button(s.body, Strings["gates.choose"], B.gold[1], B.gold[2], { Name = "Choose", TextSize = 19 })
@@ -360,12 +360,12 @@ function GateCallTab.build(Ui: any, ProfileView: any, scene: string, OddsSheet: 
 				choose.Text = `{Strings["gates.choose"]}   {Shell.commas(price)}`
 				s.enable(choose, s.koban() >= price and not s.busy, "gold")
 			end
-			s.enable(oddsBtn, false, "steel")
+			s.enable(oddsBtn, false, "indigo")
 			why.Text = if row then Strings["gates.restricted"] else `{Strings["gates.restricted"]}. {Strings["gates.pick"]}.`
 			return
 		end
 
-		s.enable(oddsBtn, true, "steel")
+		s.enable(oddsBtn, true, "indigo")
 		setCall(call1, 1)
 		setCall(call5, 5)
 		local p = state.pity

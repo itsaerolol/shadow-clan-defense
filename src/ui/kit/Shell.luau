@@ -214,7 +214,7 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 
 	-- A button that reads as off when `on` is false. `kind` is a Tokens.button name.
 	function s.enable(b: TextButton, on: boolean, kind: string)
-		local c = if on then B[kind] else B.steel
+		local c = if on then B[kind] else B[kind .. "Off"] or B.inkOff
 		Ui.setButtonColors(b, c[1], c[2])
 		b:SetAttribute("Disabled", not on)
 		b:SetAttribute("Sfx", if on then "click" else "invalid")

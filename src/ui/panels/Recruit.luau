@@ -110,7 +110,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local legendText = Ui.text(oath, { Name = "Legend", Text = "", TextSize = 13, TextColor3 = Ui.RARITY.Legendary, TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- ── Buttons ───────────────────────────────────────────────────────────────
-	local oddsBtn = Ui.button(sheet, "ODDS", B.steel[1], B.steel[2], { Name = "OddsButton", TextSize = 18 })
+	local oddsBtn = Ui.button(sheet, "ODDS", B.indigo[1], B.indigo[2], { Name = "OddsButton", TextSize = 18 })
 	local call1 = Ui.button(sheet, "CALL 1   100", B.gold[1], B.gold[2], { Name = "Call1", TextSize = 20 })
 	local call5 = Ui.button(sheet, "CALL 5   450", B.gold[1], B.gold[2], { Name = "Call5", TextSize = 20 })
 	local firstTag = Ui.new("Frame", { Name = "FirstTag", Size = UDim2.fromOffset(150, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 4), Rotation = -3, BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 5, Parent = call1 })
@@ -240,7 +240,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		local price = Recruit.PRICE[count]
 		b.Text = `CALL {count}   {price}`
 		local can = koban() >= price and not st.busy
-		local c = if st.busy then B.steel elseif can then B.gold else B.disabled
+		local c = if st.busy then B.inkOff elseif can then B.gold else B.disabled
 		Ui.setButtonColors(b, c[1], c[2])
 		b:SetAttribute("Kind", if st.busy then "busy" elseif can then "gold" else "disabled")
 		b.AutoButtonColor = can
