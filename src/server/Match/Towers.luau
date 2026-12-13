@@ -13,6 +13,7 @@ local Progress = require(ReplicatedStorage.Shared.Progress)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local UnitTemplates = require(script.Parent.Parent.Core.UnitTemplates)
 local GearLook = require(script.Parent.Parent.Core.GearLook)
+local Wardrobe = require(script.Parent.Parent.Core.Wardrobe)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -89,6 +90,7 @@ end
 Towers.loadoutOf = function(_p: Instance): any
 	return nil
 end
+Towers.steel = 0 -- the War Banner's damage share for every ninja (m7-spec 5.4, Match/Banner)
 Towers.onSold = function(_t) end -- M4: the sold unit's damage still counts for its XP
 
 -- The record of a placed unit. The default target mode comes from the unit row (Oroshi and
@@ -201,6 +203,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	model:SetAttribute("OwnerStars", if slot then slot.stars or 0 else 0)
 	model.Parent = folder
 	GearLook.apply(model, unitId, slot and slot.gear) -- M6: attributes and look parts
+	Wardrobe.place(model, p) -- M7: scarf dye and deploy mark
 	Rig.animate(model)
 
 	local t = Towers.record(model, unit, Roster.userId(p), pos, slot)
@@ -329,9 +332,10 @@ end
 local pending = {} -- hits in flight: { at, t, target, stats, aim }
 local clock = 0
 
--- The unit's power factor (m5-spec 3.3, 5): saved Level and stars, fixed at placement.
+-- The unit's power factor (m5-spec 3.3, 5): saved Level and stars, fixed at placement, plus the
+-- War Banner's Sharper Steel (additive, m7-spec 4.1).
 function Towers.power(t): number
-	return Progress.power(t.ownerLevel, t.ownerStars, t.gearDamage)
+	return Progress.power(t.ownerLevel, t.ownerStars, t.gearDamage) + Towers.steel
 end
 
 -- One hit on one oni, then the unit's traits on it (m5-spec 3.3):

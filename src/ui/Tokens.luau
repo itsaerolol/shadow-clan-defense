@@ -50,6 +50,7 @@ Tokens.health = {
 	critical = { C(255, 92, 92), C(196, 16, 30) },
 	oni = { C(255, 92, 92), C(196, 16, 30) },
 	oniTrack = C(43, 16, 21),
+	shell = C(90, 220, 240), -- Uzu's Tide Shell and the Ironhide omen
 }
 
 -- Element colours for UI: bright for marks and borders, dark for backings.

@@ -1,0 +1,84 @@
+-- The cheap build for far ninjas (G9, gap 2): which parts stay, what replaces the body, and who
+-- gets the full build. Pure data and rules; client/match/FarUnits does the swapping.
+-- Kept: the element colour (sash, shoulder pads), every Tier piece, and the big pieces that make
+-- the silhouette (weapon and kit). The R15 body becomes six blocks. Cloth and trim go.
+local Config = require(script.Parent.Config)
+
+local FarBuild = {}
+
+local function set(list: { string }): { [string]: boolean }
+	local out = {}
+	for _, v in list do
+		out[v] = true
+	end
+	return out
+end
+
+-- The element signal on every ninja (Looks.ninja).
+FarBuild.KEEP = set({ "Sash", "ShoulderL", "ShoulderR" })
+-- Big enough to pass the size rule, but cloth the blocks stand in for.
+FarBuild.DROP = set({ "Hood", "Mask", "Headband", "BandTailL", "BandTailR", "SashTail", "WrapL", "WrapR", "BracerL", "BracerR" })
+FarBuild.BODY = set({
+	"HumanoidRootPart", "Head", "UpperTorso", "LowerTorso",
+	"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+})
+-- The six blocks: each stands in for these body parts. The head takes the hood's shape and colour.
+FarBuild.BLOCKS = {
+	{ name = "Head", from = { "Head" }, cover = "Hood" },
+	{ name = "Torso", from = { "UpperTorso", "LowerTorso" } },
+	{ name = "ArmL", from = { "LeftUpperArm", "LeftLowerArm", "LeftHand" } },
+	{ name = "ArmR", from = { "RightUpperArm", "RightLowerArm", "RightHand" } },
+	{ name = "LegL", from = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" } },
+	{ name = "LegR", from = { "RightUpperLeg", "RightLowerLeg", "RightFoot" } },
+}
+
+-- Whether a part stays on a far ninja. size: its longest side in studs.
+function FarBuild.keeps(name: string, size: number, tierPiece: boolean?): boolean
+	if tierPiece or FarBuild.KEEP[name] then
+		return true
+	end
+	if FarBuild.BODY[name] or FarBuild.DROP[name] then
+		return false
+	end
+	return size >= Config.FAR_UNITS.minPiece
+end
+
+export type Item = { dist: number, far: boolean, picked: boolean? }
+
+-- Which ninjas are far. The nearest `maxFull` within the distance keep the full build; a ninja
+-- already full gets `hysteresis` studs of slack, so a moving camera does not make them flicker.
+-- A picked ninja (its panel is open) is always full.
+function FarBuild.choose(items: { Item }, low: boolean): { boolean }
+	local cfg = Config.FAR_UNITS
+	local limit = if low then cfg.distance.low else cfg.distance.full
+	local maxFull = if low then cfg.maxFull.low else cfg.maxFull.full
+	local order = {}
+	for i in items do
+		order[i] = i
+	end
+	local function score(i: number): number
+		local it = items[i]
+		if it.picked then
+			return -math.huge
+		end
+		return it.dist - (if it.far then 0 else cfg.hysteresis)
+	end
+	table.sort(order, function(a, b)
+		local x, y = score(a), score(b)
+		return if x == y then a < b else x < y
+	end)
+	local out = {}
+	local full = 0
+	for _, i in order do
+		local it = items[i]
+		local near = it.picked or (full < maxFull and it.dist <= limit + (if it.far then -cfg.hysteresis else cfg.hysteresis))
+		if near then
+			full += 1
+		end
+		out[i] = not near
+	end
+	return out
+end
+
+return FarBuild

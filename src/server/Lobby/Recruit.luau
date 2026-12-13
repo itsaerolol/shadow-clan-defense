@@ -8,6 +8,7 @@ local Guard = require(Core.Guard)
 local Save = require(Core.Save)
 local Services = require(Core.Services)
 local Collection = require(Core.Collection)
+local Quests = require(Core.Quests)
 local Schema = require(Core.Profile.Schema)
 local Template = require(Core.Profile.Template)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
@@ -213,6 +214,9 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	if not okCall then
 		warn(`[recruit] user {Guard.roster.userId(e)} call threw: {ok}`)
 		return false, "ERROR", tostring(ok)
+	end
+	if ok then
+		Quests.bump(e, "call", count)
 	end
 	if RecruitServer.replyDelay then -- Studio checks only: a slow link (R4); the call is done
 		task.wait(RecruitServer.replyDelay)

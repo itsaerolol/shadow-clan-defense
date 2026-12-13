@@ -535,6 +535,30 @@ Ui.onLayout(function()
 	layoutPlacing()
 end)
 
+-- Too close (Aether teardown 7, feel only): a red disc under each ninja in the way. Its radius is
+-- the spacing rule, so the ghost is too close while its middle is on a disc.
+local nearDiscs: { BasePart } = {}
+local function markTooClose(pos: Vector3?)
+	local n = 0
+	for _, o in if pos then otherPositions() else {} do
+		local at = pos :: Vector3
+		if Vector2.new(at.X - o.X, at.Z - o.Z).Magnitude < Config.PLACE.unitSpacing then
+			n += 1
+			local d = nearDiscs[n]
+			if not d then
+				local wide = 2 * Config.PLACE.unitSpacing
+				d = Ui.new("Part", { Name = "TooClose", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, wide, wide), Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Color = GHOST_BAD, Material = Enum.Material.Neon, Transparency = Config.PLACE.tooCloseClear })
+				nearDiscs[n] = d
+			end
+			d.CFrame = CFrame.new(o.X, at.Y + 0.15, o.Z) * CFrame.Angles(0, 0, math.pi / 2)
+			d.Parent = workspace
+		end
+	end
+	for i = n + 1, #nearDiscs do
+		nearDiscs[i].Parent = nil
+	end
+end
+
 local function setGhost(pos: Vector3)
 	if not placing then
 		return
@@ -548,6 +572,7 @@ local function setGhost(pos: Vector3)
 	Ui.tintRing(placing.ring, if placing.valid then Ui.WHITE else GHOST_BAD)
 	placing.ghost:PivotTo(CFrame.new(pos + Vector3.new(0, placing.standY, 0)) * CFrame.Angles(0, placing.facing, 0))
 	placing.ring:PivotTo(CFrame.new(pos))
+	markTooClose(pos)
 	refreshPlaceBtn()
 end
 
@@ -556,6 +581,7 @@ local function stopPlacing()
 		placing.ghost:Destroy()
 		placing.ring:Destroy()
 		placing = nil
+		markTooClose(nil)
 		Ui.setState("placing", false)
 		layoutPlacing()
 		layoutHotbar()
@@ -863,7 +889,9 @@ local function refreshPanel()
 
 	-- In-match upgrade is a Tier; the saved Level scales damage (m4-spec 7.4, 7.6).
 	vLevel.Text = if nxt then `{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{level + 1}</font>` else `{level} (max)`
+	-- The War Banner's Sharper Steel adds to every ninja (m7-spec 4.1).
 	local lf = Progress.power(selected:GetAttribute("OwnerLevel"), selected:GetAttribute("OwnerStars"), selected:GetAttribute("OwnerGearDamage"))
+		+ 0.01 * (workspace:GetAttribute("BannerSteel") or 0)
 	local charm = selected:GetAttribute("OwnerGearRange") or 0
 	local range = cur.range + charm
 	vDamage.Text = stat(Progress.round(cur.damage * lf), nxt and Progress.round(nxt.damage * lf))
@@ -935,10 +963,14 @@ function closePanel()
 	if selected then
 		Ui.audio.play("panelClose")
 	end
+	if selected then
+		selected:SetAttribute("Picked", nil)
+	end
 	selected = nil
 	Ui.hidePanel(panel)
 	closeBtn.Visible = false
 	Ui.setState("panel", false)
+	Ui.setState("manage", false)
 end
 
 local function openPanel(model: Model)
@@ -947,7 +979,9 @@ local function openPanel(model: Model)
 	end
 	closePanel()
 	selected = model
+	model:SetAttribute("Picked", true) -- full build while its panel is open (FarUnits)
 	Ui.setState("panel", true)
+	Ui.setState("manage", true)
 	Ui.audio.play("panelOpen")
 	for _, c in portraitHolder:GetChildren() do
 		c:Destroy() -- kept until now, so the closing panel does not lose it first
@@ -1250,6 +1284,28 @@ task.spawn(function()
 			hook(c)
 		end
 	end)
+end)
+
+-- Twice a second only the marks nearest the camera stay on (A320): each one is its own draw calls.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local cam = workspace.CurrentCamera.CFrame.Position
+		local found = {}
+		for _, gui in marked do
+			local at = typeof(gui) == "Instance" and gui.Adornee
+			if at then
+				table.insert(found, { gui = gui, d = (at.Position - cam).Magnitude })
+			end
+		end
+		table.sort(found, function(a, b)
+			return a.d < b.d
+		end)
+		local cap = if Prefs.get("lowDetail") then Config.PERF.unitMarks.low else Config.PERF.unitMarks.full
+		for i, f in found do
+			f.gui.Enabled = i <= cap
+		end
+	end
 end)
 
 refreshCards()

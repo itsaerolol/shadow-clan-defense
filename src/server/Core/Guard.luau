@@ -37,6 +37,10 @@ Guard.FORGED = {
 	BAD_TARGET = true,
 	NO_INVITE = true,
 	LOCKED = true,
+	-- M7 (m7-spec 13.2): the Orders and Ranks panels cannot build these
+	NO_ORDER = true,
+	BAD_BOARD = true,
+	BAD_SCOPE = true,
 	BAD_KEY = true,
 	BAD_TICKET = true,
 	-- M5 (m5-spec 11.1): the panels cannot build these
@@ -47,6 +51,16 @@ Guard.FORGED = {
 	BAD_GEAR = true,
 	BAD_SLOT = true,
 	WRONG_ELEMENT = true,
+	-- M7 (m7-spec 13.2): no panel button can build these
+	BAD_TRACK = true,
+	BAD_ART = true,
+	BAD_NAME = true,
+	-- M7 (m7-spec 13.1): the panels and the feed cannot build these
+	BAD_LOOK = true,
+	NOT_FOR_SALE = true,
+	SELF = true,
+	-- M7 market (m7-spec 13.2): no button can send these
+	BAD_BOOST = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -104,10 +118,41 @@ Guard.TEXT = {
 	GEAR_CAP = "Your forge is full",
 	NO_MATS = "Short on materials",
 	MAX_TEMPER = "Already at +5",
+	-- M7 (m7-spec 13.1)
+	BAD_TRACK = "Bad request",
+	BAD_ART = "Bad request",
+	BAD_NAME = "Bad request",
+	NO_MARKS = "Not enough Oath Marks",
+	MAXED = "Already at the top",
+	LOW_LEVEL = "Clan Level 20 needed",
+	STALE = "That has changed. Look again",
+	-- M7 boosts (m7-spec 13.1)
+	BAD_BOOST = "Bad request",
+	NO_CHARGE = "No charges left",
+	ALREADY_LIT = "A teammate already lit that one",
+	MAX_TIME = "Lit for two hours already",
+	NOT_LIVE = "Not in the market yet",
+	OWNED = "You already have that",
+	BANK_FULL = "Your stores are full",
+	POLICY = "Not available for your account",
 	ERROR = "Something went wrong. Nothing was spent.",
+	-- M7 Gift, Orders, inbox and Ranks (m7-spec 13.2)
+	NOT_YET = "Come back tomorrow",
+	CLAIMED = "Already claimed",
+	NOT_DONE = "Not done yet",
+	DONE = "That Order is already done",
+	NO_ORDER = "Bad request",
+	NO_REROLL = "No rerolls left today",
+	NO_ITEM = "Nothing to claim",
+	BAD_BOARD = "Bad request",
+	BAD_SCOPE = "Bad request",
 }
 
 Guard.roster = Roster
+-- Core/Telemetry listens here (m7-spec 15). watch(entry, remote, args) runs before a handler
+-- that passed every check and may return done(ok, data). onForged runs after a forged refusal.
+Guard.watch = nil :: any
+Guard.onForged = nil :: any
 -- C3 for remotes outside the match (m4-spec 5.5): the caller has a loaded profile. Boot points it at Save.
 Guard.ready = function(_entry: Instance): boolean
 	return true
@@ -163,6 +208,9 @@ local function record(entry: Instance, remote: string, code: string, detail: str
 	local line = `[refuse] {item.level} t={t} user={uid} remote={remote} code={code} detail={item.detail}`
 	if forged then
 		warn(line)
+		if Guard.onForged then
+			pcall(Guard.onForged, entry, remote, code)
+		end
 	else
 		print(line)
 	end
@@ -258,7 +306,7 @@ end
 -- opts: { args = { typeName }, states = { [state] = true }?, member = false?, profile = true? }.
 -- member false skips C3's roster check (lobby and core remotes); profile true checks a loaded
 -- profile instead (NO_PROFILE). A type may be a union: "boolean|number".
--- Returns handler(entry, ...) -> ok, code, text, data (data only on success).
+-- Returns handler(entry, ...) -> ok, code, text, data (on a refusal data is the handler's fifth value).
 function Guard.wrap(remote: string, opts, fn)
 	return function(entry: Instance, ...)
 		local n = select("#", ...)
@@ -292,13 +340,24 @@ function Guard.wrap(remote: string, opts, fn)
 			record(entry, remote, "BAD_STATE", `state {st}`)
 			return false, "BAD_STATE", textFor("BAD_STATE")
 		end
+		local done = nil
+		if Guard.watch then
+			local watching, result = pcall(Guard.watch, entry, remote, args)
+			done = if watching then result else nil
+		end
 		local ok, code, detail, text, data = fn(entry, table.unpack(args, 1, #opts.args))
+		if done then
+			local fine, err = pcall(done, ok, data)
+			if not fine then
+				warn(`[telemetry] {remote}: {err}`)
+			end
+		end
 		if ok then
 			return true, nil, nil, data -- M5: a handler may return data as its fifth value
 		end
 		code = code or "BAD_ARGS"
 		record(entry, remote, code, detail)
-		return false, code, textFor(code, text)
+		return false, code, textFor(code, text), data
 	end
 end
 

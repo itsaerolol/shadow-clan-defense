@@ -33,6 +33,9 @@ local function clock(seconds: number): string
 	return string.format("%02d:%02d", seconds // 60, seconds % 60)
 end
 
+-- What the gate panel must not cover: the top row, the vote card and the bank list.
+local avoidGate = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel")).avoid
+
 -- ── Top: gate HP bar, wave line, timer ─────────────────────────────────────
 -- Regular: 480 x 26 du bar at y 6 with the wave line and timer under it (Hud layer).
 -- Compact: wave pill, 280 x 22 bar, timer pill in one row (418 du) in the top bar strip
@@ -45,6 +48,7 @@ local top = Ui.new("Frame", {
 	BackgroundTransparency = 1,
 	Parent = Ui.layer("Hud", "Match"),
 })
+avoidGate(top)
 local bar = Ui.new("Frame", { Name = "ShrineBar", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
 Ui.corner(bar, 13)
 Ui.stroke(bar, Ui.INK, 2.5, true)
@@ -58,6 +62,28 @@ local timerText = Ui.text(top, { Name = "Timer", Size = UDim2.fromOffset(120, 24
 -- the smallest compact scale); a tap shows the rule as a toast. Read from the `Omens` attribute.
 local omenRow = Ui.new("Frame", { Name = "Omens", Size = UDim2.fromOffset(112, 56), BackgroundTransparency = 1, Parent = top })
 Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = omenRow })
+-- Boost chips after the omens (m7-spec 10.6): "drum:29,wind:3" is id and minutes left.
+local Boosts = require(ReplicatedStorage.Shared.Boosts)
+local CHIP = { drum = Color3.fromRGB(150, 40, 40), wind = Color3.fromRGB(30, 110, 110), bell = Color3.fromRGB(150, 110, 20) }
+local function boostChips(): number
+	local n = 0
+	for _, part in string.split(attr("Boosts", ""), ",") do
+		local id, minutes = string.match(part, "^(%a+):(%d+)$")
+		local boost = id and Boosts.byId[id]
+		if boost then
+			n += 1
+			local hit = Ui.new("TextButton", { Name = boost.id, Text = "", Size = UDim2.fromOffset(56, 56), BackgroundTransparency = 1, AutoButtonColor = false, LayoutOrder = 10 + n, Parent = omenRow })
+			local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = CHIP[boost.id], Parent = hit })
+			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = seal })
+			Ui.stroke(seal, Ui.GOLD, 2, true)
+			Ui.text(seal, { Text = `{minutes}m`, TextSize = 14, Size = UDim2.fromScale(1, 1) })
+			hit.Activated:Connect(function()
+				Ui.toast(`{boost.name}: {minutes} min left`, "info")
+			end)
+		end
+	end
+	return n
+end
 local function refreshOmens()
 	for _, c in omenRow:GetChildren() do
 		if c:IsA("GuiButton") then
@@ -65,9 +91,11 @@ local function refreshOmens()
 		end
 	end
 	local list = string.split(attr("Omens", ""), ",")
+	local omens = 0
 	for i, id in list do
 		local o = Omens.get(id)
 		if o then
+			omens += 1
 			local hit = Ui.new("TextButton", { Name = o.name, Text = "", Size = UDim2.fromOffset(56, 56), BackgroundTransparency = 1, AutoButtonColor = false, LayoutOrder = i, Parent = omenRow })
 			local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(120, 24, 36), Parent = hit })
 			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = seal })
@@ -78,7 +106,9 @@ local function refreshOmens()
 			end)
 		end
 	end
+	omenRow.Size = UDim2.fromOffset(56 * math.max(2, omens + boostChips()), 56)
 end
+workspace:GetAttributeChangedSignal("Boosts"):Connect(refreshOmens)
 workspace:GetAttributeChangedSignal("Omens"):Connect(refreshOmens)
 refreshOmens()
 local refreshTop -- forward: rewrites the wave text for the current set
@@ -152,6 +182,7 @@ local bankList = Ui.new("Frame", {
 	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bankList })
+avoidGate(bankList)
 -- Rows are built when the player list changes; a coin change only sets that row's text.
 local bankConns = {}
 local function watchBanks()
@@ -207,6 +238,7 @@ local voteCard = Ui.new("Frame", {
 	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.corner(voteCard, 14)
+avoidGate(voteCard)
 Ui.stroke(voteCard, T.color.LINE, 2, true)
 local voteTitle = Ui.text(voteCard, { Font = T.font.display, TextSize = 20, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(170, 24), Position = UDim2.fromOffset(16, 6), TextXAlignment = Enum.TextXAlignment.Left })
 local voteBonus = Ui.text(voteCard, { TextSize = 16, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(60, 20), Position = UDim2.fromOffset(16, 32), TextXAlignment = Enum.TextXAlignment.Left, Visible = false })
@@ -428,6 +460,33 @@ local function box(title: string)
 end
 
 -- Verdict stamp: a seal tilted -6, revealed after the wipe.
+-- M7: your crest and title, top left (m7-spec 10.3).
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local mine = Ui.new("Frame", { Name = "MyLook", Size = UDim2.fromOffset(250, 40), Position = UDim2.fromOffset(14, 12), BackgroundTransparency = 1, Visible = false, Parent = content })
+local mineSeal = Ui.new("Frame", { Name = "Crest", Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Ui.INK, Parent = mine })
+Ui.corner(mineSeal, 18)
+local mineRing = Ui.stroke(mineSeal, Ui.LINE, 2, true)
+local mineTitle = Ui.text(mine, { Name = "Title", Text = "", TextSize = 16, TextColor3 = T.GOLD, Position = UDim2.fromOffset(44, 8), Size = UDim2.fromOffset(200, 20), TextXAlignment = Enum.TextXAlignment.Left })
+local function refreshMine()
+	for _, c in mineSeal:GetChildren() do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	local crest = Cosmetics.byId[player:GetAttribute("LookCrest") or ""]
+	local title = Cosmetics.byId[player:GetAttribute("LookTitle") or ""]
+	mine.Visible = crest ~= nil or title ~= nil
+	mineSeal.Visible = crest ~= nil
+	mineTitle.Text = if title then title.name else ""
+	if crest and crest.shape then
+		mineRing.Color = crest.color
+		Ui.mark(mineSeal, "Crest_" .. crest.shape, 26, crest.color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+	end
+end
+player:GetAttributeChangedSignal("LookCrest"):Connect(refreshMine)
+player:GetAttributeChangedSignal("LookTitle"):Connect(refreshMine)
+refreshMine()
+
 local stamp = Ui.new("Frame", { Name = "Stamp", Size = UDim2.fromOffset(220, 64), Position = UDim2.new(0.5, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -6, BackgroundColor3 = T.SEAL, Parent = content })
 Ui.corner(stamp, 10)
 Ui.stroke(stamp, T.PAPER, 3, true)
@@ -441,6 +500,7 @@ local diffText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 20), Position = 
 local playText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 92), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
 local gateText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 114), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 local waveText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 136), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+local gatePaidText = Ui.text(mission, { Name = "GatePaid", Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 158), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 
 -- Spoils: koban and clan XP tiles that count up, bonus lines, a thin clan bar.
 local spoils = box("Spoils")
@@ -494,6 +554,35 @@ local B = Ui.T.button
 local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 Ui.shine(againBtn)
+-- INVITE (m7-spec 9.5): top right, between the stamp and the close seal (your crest has the top
+-- left); only when this player may send invites.
+local inviteBtn = Ui.button(content, "INVITE", B.info[1], B.info[2], { Name = "Invite", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(130, 48), TextSize = 20, Visible = false })
+task.spawn(function()
+	local SocialService = game:GetService("SocialService")
+	local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+	if ok and can then
+		inviteBtn.Visible = true
+		inviteBtn.Activated:Connect(function()
+			pcall(SocialService.PromptGameInvite, SocialService, player)
+		end)
+	end
+end)
+
+-- Co-op replay (m2-spec 12, m3-spec 2.7): the vote card hides under this one, so the button
+-- carries the count, and reads WAITING once this player has voted.
+local function refreshAgain()
+	local co = attr("VoteKind", "") == "Replay" and attr("VotePlayers", 1) > 1
+	local voted = co and player:GetAttribute("Voted") == true
+	local word = if voted then "WAITING" else "AGAIN"
+	againBtn.Text = if co then `{word} {attr("VoteYes", 0)}/{attr("VoteNeed", 0)}` else word
+	againBtn.TextSize = (if Ui.compact() then 24 else 28) - (if co then 6 else 0)
+	local fill = if voted then B.steel else B.go
+	Ui.setButtonColors(againBtn, fill[1], fill[2])
+end
+for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers" } do
+	workspace:GetAttributeChangedSignal(a):Connect(refreshAgain)
+end
+player:GetAttributeChangedSignal("Voted"):Connect(refreshAgain)
 
 local rowH = 58
 local closeX: TextButton -- built below
@@ -509,6 +598,7 @@ local function layoutResults()
 		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(372, 256), 22
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(534, 256), 24
 		closeX.Position = UDim2.new(1, -28, 0, 28)
+		inviteBtn.Size, inviteBtn.Position = UDim2.fromOffset(120, 44), UDim2.new(1, -64, 0, 8)
 		matRow.Position, matRow.Size = UDim2.fromOffset(12, 254), UDim2.fromOffset(348, 52)
 		rowH = 50
 	else
@@ -521,6 +611,7 @@ local function layoutResults()
 		returnBtn.Size, returnBtn.Position, returnBtn.TextSize = UDim2.fromOffset(160, 48), UDim2.fromOffset(364, 344), 24
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(200, 56), UDim2.fromOffset(536, 340), 28
 		closeX.Position = UDim2.new(1, -8, 0, 8)
+		inviteBtn.Size, inviteBtn.Position = UDim2.fromOffset(130, 48), UDim2.new(1, -64, 0, 16)
 		matRow.Position, matRow.Size = UDim2.fromOffset(24, 338), UDim2.fromOffset(330, 56)
 		rowH = 58
 	end
@@ -530,6 +621,7 @@ local function layoutResults()
 	xpCount.Position = UDim2.fromOffset(112, if c then 104 else 108)
 	bonusText.Position = UDim2.fromOffset(12, if c then 128 else 138)
 	bonusText.Size = UDim2.new(1, -24, 0, if c then 16 else 34)
+	refreshAgain() -- the text size follows the layout
 end
 closeX = Ui.seal(holder, {
 	Position = UDim2.new(1, -8, 0, 8),
@@ -675,6 +767,7 @@ local function fillMission(state: string)
 	playText.Text = `Time {clock(attr("Playtime", 0))}`
 	gateText.Text = `Shrine {attr("BaseHP", 0)} / {attr("BaseMax", 0)}`
 	waveText.Text = `Waves {attr("Wave", 0)} / {attr("WaveMax", 12)}`
+	gatePaidText.Text = `Gate coins paid {player:GetAttribute("GatePaid") or 0}`
 end
 
 local function fillMaterials(mats: any?, token: number)

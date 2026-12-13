@@ -124,7 +124,7 @@ local function room(r: Rig): boolean
 end
 
 local function play(model: Model, rows: { Poses.Row }?)
-	if not rows or not model.Parent then
+	if not rows or not model.Parent or model:GetAttribute("Far") then -- the far build is still
 		return
 	end
 	local r = rigFor(model)

@@ -1,6 +1,11 @@
--- Match rewards (m4-spec 7.1, 7.5). The only inputs are the server's own match state; no remote
--- asks for a reward. grant() changes one profile table in one frame with no yield, is harmless to
--- repeat (ledger), and returns the MatchResult payload.
+-- Rewards. The only inputs are the server's own state; no remote asks for a reward.
+--   grant(data, info)          the match reward (m4-spec 7.1, 7.5): one profile table, one frame
+--                              with no yield, harmless to repeat (ledger). Returns MatchResult.
+--   give(data, bundle, source) a bundle (m7-spec 7.7) for the Gift, Orders, the Clan Path,
+--                              receipts and the inbox. deliver(profile, ...) also saves and syncs.
+--   keep(data, ...), claim     the inbox (m7-spec 7.8).
+-- A bundle: { koban, clanXp, mats = { [id] = n }, boosts = { [id] = n }, looks = { id, ... },
+-- rerolls }. Every part is optional.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Progress = require(ReplicatedStorage.Shared.Progress)
@@ -8,7 +13,14 @@ local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Boosts = require(ReplicatedStorage.Shared.Boosts)
+local Clan = require(ReplicatedStorage.Shared.Clan)
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Oath = require(ReplicatedStorage.Shared.Oath)
+local Training = require(ReplicatedStorage.Shared.Training)
 local Services = require(script.Parent.Services)
+local Save = require(script.Parent.Save)
+local Template = require(script.Parent.Profile.Template)
 
 local Rewards = {}
 
@@ -27,8 +39,172 @@ function Rewards.countFriends(userId: number, team: { number }): number
 	return n
 end
 
+local function addKoban(data: any, n: number)
+	data.wallet.koban = (data.wallet.koban or 0) + n
+	data.lifetime.koban = (data.lifetime.koban or 0) + n
+end
+
+-- Called in the same frame when the level rises from `from` to `to` (m7-spec 3.2, 3.3): writes
+-- the unlocks, pays every level's stipend and returns the koban paid. A renewed clan is paid
+-- again on the way back up.
+function Rewards.onClanLevel(data: any, from: number, to: number): number
+	Clan.sync(data)
+	local paid = 0
+	for level = from + 1, to do
+		paid += Clan.stipend(level)
+	end
+	addKoban(data, paid)
+	return paid
+end
+
+-- Adds clan XP. Returns level before, XP before and the stipend koban paid.
+function Rewards.clanXp(data: any, xp: number): (number, number, number)
+	local c = data.clan
+	local level0, xp0 = c.level, c.xp
+	c.level, c.xp = Progress.roll(c.level, c.xp, xp, Progress.clanNeed)
+	c.totalXp = (c.totalXp or 0) + xp
+	local stipend = 0
+	if c.level > level0 then
+		stipend = Rewards.onClanLevel(data, level0, c.level)
+	end
+	return level0, xp0, stipend
+end
+
+local function amount(v: any): number
+	return if type(v) == "number" and v == v and v > 0 and v < 2 ^ 50 then math.floor(v) else 0
+end
+
+-- Writes a bundle into the profile table in one frame. Returns what was really added.
+function Rewards.give(data: any, bundle: any, _source: string?): any
+	local got = {} :: any
+	local b = bundle or {}
+	local koban = amount(b.koban)
+	if koban > 0 then
+		addKoban(data, koban)
+		got.koban = koban
+	end
+	local xp = amount(b.clanXp)
+	if xp > 0 then
+		local _, _, stipend = Rewards.clanXp(data, xp)
+		got.clanXp = xp
+		if stipend > 0 then
+			got.stipend = stipend
+		end
+	end
+	for id, n in b.mats or {} do
+		local added = Forge.add(data.items.stacks, id, amount(n), Config.FORGE.stackCap)
+		if added > 0 then
+			got.mats = got.mats or {}
+			got.mats[id] = added
+		end
+	end
+	for id, n in b.boosts or {} do
+		if Boosts.byId[id] and amount(n) > 0 then
+			local row = data.shop.boosts[id] or { ["until"] = 0, charges = 0 }
+			data.shop.boosts[id] = row
+			row.charges = math.min(Boosts.CHARGE_CAP, row.charges + amount(n))
+			got.boosts = got.boosts or {}
+			got.boosts[id] = amount(n)
+		end
+	end
+	for _, id in b.looks or {} do
+		if Cosmetics.byId[id] and not data.shop.cosmetics.owned[id] then
+			data.shop.cosmetics.owned[id] = true
+			got.looks = got.looks or {}
+			table.insert(got.looks, id)
+		end
+	end
+	local rerolls = amount(b.rerolls)
+	if rerolls > 0 then
+		data.flags.rerollBank = (data.flags.rerollBank or 0) + rerolls
+		got.rerolls = rerolls
+	end
+	return got
+end
+
+-- give() on a loaded profile, then a checkpoint save and a ProfileSync.
+function Rewards.deliver(profile: any, bundle: any, source: string?): any
+	local got = Rewards.give(profile.data, bundle, source)
+	Save.main:touch(profile)
+	Save.main:enqueue(profile, "checkpoint")
+	return got
+end
+
+-- Keeps a bundle in the inbox until it is claimed. An id already there is not added again. Past
+-- the cap the oldest is granted at once, then dropped. Returns whether it was added.
+function Rewards.keep(data: any, id: string, kind: string, bundle: any, now: number): boolean
+	for _, item in data.inbox do
+		if item.id == id then
+			return false
+		end
+	end
+	table.insert(data.inbox, { id = id, kind = kind, payload = bundle, t = math.floor(now) })
+	while #data.inbox > Template.CAPS.inbox do
+		local old = table.remove(data.inbox, 1) :: any
+		Rewards.give(data, old.payload, old.kind)
+	end
+	return true
+end
+
+-- Takes one inbox item. Returns what was added, or nil when there is no such item.
+function Rewards.claim(data: any, id: string): any
+	for i, item in data.inbox do
+		if item.id == id then
+			table.remove(data.inbox, i)
+			return Rewards.give(data, item.payload, item.kind)
+		end
+	end
+	return nil
+end
+
+-- The reward bonuses of one player (m7-spec 10.6). Training, Oaths and Arts are personal and come
+-- from the profile. team: the team-wide ones the match found, { bell, drum, wind, patron }.
+function Rewards.bonusOf(data: any, team: any?): any
+	local up = data.upgrades or {}
+	local t = team or {}
+	return {
+		purse = Training.PER_RANK * (up.purse or 0),
+		study = Training.PER_RANK * (up.study or 0),
+		tithe = Training.PER_RANK * (up.tithe or 0),
+		oath = Oath.kobanBonus(data.clan.prestige or 0),
+		lore = Oath.lore(up),
+		bell = t.bell or 0,
+		drum = t.drum or 0,
+		wind = t.wind or 0,
+		patron = t.patron or 0,
+	}
+end
+
+-- The shares each reward gets. All bonuses add; none multiply.
+function Rewards.shares(b: any): any
+	return {
+		koban = b.purse + b.oath + b.bell,
+		clanXp = b.drum + b.patron + b.lore,
+		unitXp = b.drum + b.patron + b.study,
+		iron = b.wind + b.tithe,
+		mapMat = b.wind,
+	}
+end
+
+-- Runs inside the match grant, behind its ledger, in the same frame (no yield). Orders, Ranks
+-- and referrals add their line here.
+function Rewards.afterMatch(data: any, info: any, result: any)
+	-- Required here, not at the top: both require this module.
+	for _, name in { "Quests", "Ranks" } do
+		local ok, err = pcall(function()
+			local mod: any = require(script.Parent[name])
+			mod.afterMatch(data, info, result)
+		end)
+		if not ok then
+			warn(`[rewards] {name}: {err}`)
+		end
+	end
+end
+
 -- info: { matchId, mapId, difficultyId, wavesCleared, waveMax, won, friends, placed = { [uid] = damage },
---         playtime, kills?, bossKills?, bosses? = { element of each boss killed } }
+--         playtime, kills?, bossKills?, bosses? = { element of each boss killed },
+--         team? = { bell, drum, wind, patron }, userId?, teamSize?, placedElements?, lordsKilled?,
+--         slainTeam?, fortifies?, tainted? }
 -- Returns the MatchResult payload, or nil and "duplicate" / "nothing".
 function Rewards.grant(data: any, info: any): (any, string?)
 	local ledger = data.ledger
@@ -47,7 +223,10 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	local m = if mapRow then mapRow.factor else 1 -- m6-spec 7.4
 	local waves = math.min(info.wavesCleared, if mapRow then mapRow.waves else info.wavesCleared)
 	info.wavesCleared = waves
-	local r = Progress.reward(waves, info.won == true, f, info.friends or 0, m)
+	local bonus = Rewards.bonusOf(data, info.team)
+	local shares = Rewards.shares(bonus)
+	local r = Progress.reward(waves, info.won == true, f, info.friends or 0, m, shares)
+	bonus.friend = r.friendBonus
 
 	-- From here to the end: one frame, no yield (7.5 step 4).
 	local maps = data.progress.maps
@@ -71,13 +250,10 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	row.bestWave = math.max(row.bestWave or 0, info.wavesCleared)
 
 	local koban = r.koban + firstClear
-	data.wallet.koban = (data.wallet.koban or 0) + koban
-	data.lifetime.koban = (data.lifetime.koban or 0) + koban
+	addKoban(data, koban)
 
 	local c = data.clan
-	local cl0, cx0 = c.level, c.xp
-	c.level, c.xp = Progress.roll(c.level, c.xp, r.clanXp, Progress.clanNeed)
-	c.totalXp = (c.totalXp or 0) + r.clanXp
+	local cl0, cx0, stipend = Rewards.clanXp(data, r.clanXp)
 
 	local units = {}
 	local seen = {} -- L8: a unit in two slots earns once
@@ -116,7 +292,7 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	-- M6 materials (m6-spec 9.2): fixed amounts, paid in the same step behind the same ledger.
 	-- What does not fit under the stack cap is not added; `mats` shows what was.
 	local mats = {}
-	local drops = Forge.drops(info.wavesCleared, info.won == true, f, m, if mapRow then mapRow.material else "cord", diff.horns, info.bosses or {})
+	local drops = Forge.drops(info.wavesCleared, info.won == true, f, m, if mapRow then mapRow.material else "cord", diff.horns, info.bosses or {}, shares)
 	for id, n in drops do
 		local added = Forge.add(data.items.stacks, id, n, Config.FORGE.stackCap)
 		if added > 0 then
@@ -131,11 +307,16 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		matchId = info.matchId, won = info.won == true, mapId = mapId, difficultyId = diff.id,
 		wavesCleared = info.wavesCleared, waveMax = info.waveMax or 0, playtime = math.floor(info.playtime or 0),
 		koban = koban, kobanBase = r.kobanBase, friendBonus = r.friendBonus, firstClear = firstClear,
-		clan = { xp = r.clanXp, levelBefore = cl0, xpBefore = cx0, levelAfter = c.level, xpAfter = c.xp, need = Progress.clanNeed(c.level) },
+		clan = { xp = r.clanXp, levelBefore = cl0, xpBefore = cx0, levelAfter = c.level, xpAfter = c.xp, need = Progress.clanNeed(c.level), stipend = stipend },
+		bonus = bonus,
 		units = units,
 		mats = mats,
 	}
 	ledger.last = { matchId = info.matchId, won = result.won, mapId = mapId, difficultyId = diff.id, koban = koban, t = math.floor(info.now or os.time()), shown = false }
+	local ok, err = pcall(Rewards.afterMatch, data, info, result)
+	if not ok then
+		warn(`[rewards] afterMatch: {err}`)
+	end
 	return result, nil
 end
 

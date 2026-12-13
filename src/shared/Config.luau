@@ -27,7 +27,7 @@ return {
 
 	GATE_CLEAR = 5, -- placement keeps this far from a gate
 
-	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
+	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, tooCloseClear = 0.55, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
 	GATE_STOP = { distance = 2.5, rowDepth = 2.5, perRow = 3, rows = 4 },
 	SIDE_OFFSET = 2, -- oni walk -2..+2 studs across the lane (visual only)
 	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together
@@ -98,9 +98,16 @@ return {
 			regular = { small = { icon = 12, w = 40, h = 5 }, large = { icon = 14, w = 60, h = 7 }, boss = { icon = 14, w = 88, h = 10 } },
 			compact = { small = { icon = 10, w = 32, h = 4 }, large = { icon = 12, w = 48, h = 6 }, boss = { icon = 12, w = 88, h = 10 } },
 			lowHp = 0.3, -- under this share the fill turns red
+			shell = 2, -- px: the shell strip above the track
 		},
 		oniMarks = { full = 20, low = 10 }, -- status marks only on the nearest this many
-		oniRim = "highlight", -- "highlight": one per element (WO1). "part": the Neon Block fallback
+		-- Element marks over placed ninjas, nearest the camera first (A320). A team can field 120
+		-- now; 28 is the largest team A148 measured.
+		unitMarks = { full = 28, low = 12 },
+		oniRim = "highlight", -- "highlight": one per oni, see oniRimNear. "part": the Neon Block fallback
+		-- Highlight rims go to the nearest oni on screen: total - on screen, kept from min to max
+		-- (A328). Each rim is about 4.5k triangles, and WO2's 60 oni leave room for about 5.
+		oniRimNear = { max = 24, min = 3, total = 62 },
 		oniRimPart = { grow = 1.15, transparency = 0.55 },
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
@@ -164,7 +171,9 @@ return {
 		pickRadius = 44, -- px: a tap this close to a unit selects it
 		gatePick = 30, -- px: a tap this close to a gate's base to ridge line selects it (3.5.1)
 		-- du. The button is 56 tall so it is 44.8 px at the compact floor scale 0.8.
-		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14 },
+		-- beside: du between the gate and a panel moved to its side; hidesGate: what covering the
+		-- gate costs, in du of extra travel, when the panel must move off the HUD.
+		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14, beside = 24, hidesGate = 1000 },
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},
@@ -191,12 +200,25 @@ return {
 		crossGateClear = 14, -- studs of road between a crossing and a gate line
 		crossLift = 0.01, -- height step between overlapping strips
 	},
+	-- Far ninjas (G9, gap 2): beyond `distance` studs from the camera, or past the nearest
+	-- `maxFull`, a ninja wears the cheap build (shared/FarBuild). low: the Low detail setting.
+	FAR_UNITS = {
+		enabled = true,
+		distance = { full = 90, low = 55 }, -- the camera zooms 12 to 70 studs from the hero
+		maxFull = { full = 40, low = 16 }, -- so a crowd next to the camera is bounded too
+		hysteresis = 6, -- studs of slack before a ninja switches back
+		minPiece = 0.9, -- longest side of a weapon or kit piece that still shows far off
+		ring = false, -- the unit ring on far ninjas (one SurfaceGui each)
+		checkEvery = 0.25, -- s
+		maxSwaps = 12, -- per check, so a fast camera never hitches
+	},
 	-- World motion (world-pass 3.1): the Ambient runner and the small life pools.
 	MOTION = {
 		hz = { mouse = 30, touch = 20 }, -- moves a second
 		fadeHz = 10, -- colour, light and transparency only
 		maxParts = { mouse = 320, touch = 160 }, -- parts moved a tick, at most
 		cullDistance = 110, -- studs from the camera: beyond this things rest
+		viewMargin = 6, -- studs past the edge of the view: nearer than this still moves (A264)
 		nearDistance = 30, -- studs: nearer units move every tick
 		slots = 3, -- farther units take turns, one slot a tick (30 Hz becomes 10 Hz far off)
 		chevronHz = 30, -- the road chevrons' pulse and slide

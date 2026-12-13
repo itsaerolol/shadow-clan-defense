@@ -50,6 +50,9 @@ Marks.shapes = {
 	Mending = { bar(9, 3, 6, 18, 0, 2), bar(3, 9, 18, 6, 0, 2) },
 	Ironhide = { circle(3, 4, 18), { kind = "bar", x = 3, y = 14, w = 18, h = 10, rot = 0, r = 0, cut = true }, bar(2, 13, 20, 3, 0, 1) },
 	Shell = { circle(3, 5, 18), { kind = "bar", x = 6, y = 8, w = 12, h = 12, rot = 0, r = 6, cut = true }, bar(1, 18, 22, 3, 0, 1) },
+	-- M7 belt (m7-spec 1.7): the Orders tag and the Market lantern.
+	Tag = { bar(4, 2, 16, 20, 0, 3), { kind = "circle", x = 10.5, y = 3.5, w = 3, h = 3, cut = true }, { kind = "bar", x = 7, y = 11, w = 10, h = 2, rot = 0, r = 1, cut = true }, { kind = "bar", x = 7, y = 16, w = 10, h = 2, rot = 0, r = 1, cut = true } },
+	Lantern = { bar(6, 5, 12, 14, 0, 5), bar(8, 2, 8, 3, 0, 1), bar(8, 19, 8, 3, 0, 1) },
 	-- Locked card (ui-system 2.4) and the empty slot's plus.
 	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },
 	Plus = { bar(10, 3, 4, 18, 0, 2), bar(3, 10, 18, 4, 0, 2) },
@@ -70,5 +73,23 @@ Marks.shapes = {
 		{ kind = "circle", x = 9.5, y = 9.5, w = 5, h = 5, cut = true },
 	},
 }
+
+-- M7 crests (m7-spec 10.3): one glyph per Cosmetics shape.
+local S = Marks.shapes
+S.Crest_wave = { bar(2, 9, 9, 3, -30, "full"), bar(8, 11, 9, 3, 30, "full"), bar(14, 9, 9, 3, -30, "full"), bar(3, 17, 18, 3, 0, "full") }
+S.Crest_flame = { bar(9, 3, 6, 16, 0, 3), bar(5, 10, 5, 10, -22, 3), bar(14, 10, 5, 10, 22, 3), circle(7, 12, 10) }
+S.Crest_peak = { diamond(9, 14, 10), diamond(16, 16, 8), bar(2, 19, 20, 3, 0, 1) }
+S.Crest_fan = { bar(10, 3, 4, 17, 0, 2), bar(6, 4, 4, 16, -30, 2), bar(14, 4, 4, 16, 30, 2), circle(9, 17, 6) }
+S.Crest_leaf = { diamond(12, 10, 11), bar(11, 12, 2, 10, 25, 1) }
+S.Crest_star = { diamond(12, 12, 9), bar(11, 2, 2, 20, 0, 1), bar(2, 11, 20, 2, 0, 1) }
+S.Crest_pines = { diamond(8, 8, 8), diamond(8, 14, 9), diamond(17, 11, 7), diamond(17, 16, 8), bar(2, 21, 20, 2, 0, 1) }
+S.Crest_crow = { bar(1, 8, 12, 4, 25, "full"), bar(11, 8, 12, 4, -25, "full"), circle(9, 11, 6), bar(11, 15, 2, 6, 0, 1) }
+S.Crest_oath = { bar(10, 2, 4, 17, 0, 1), bar(6, 6, 12, 3, 0, 1), circle(8, 16, 8) }
+S.Crest_sun = { circle(7, 7, 10), bar(11, 1, 2, 4, 0, 1), bar(11, 19, 2, 4, 0, 1), bar(1, 11, 4, 2, 0, 1), bar(19, 11, 4, 2, 0, 1) }
+S.Crest_moon = { circle(4, 4, 16), { kind = "circle", x = 9, y = 2, w = 14, h = 14, cut = true } }
+S.Crest_seal = { bar(4, 4, 16, 16, 0, 3), { kind = "bar", x = 8, y = 8, w = 8, h = 8, rot = 45, r = 1, cut = true } }
+S.Crest_thorn = { diamond(12, 4, 6), diamond(20, 12, 6), diamond(12, 20, 6), diamond(4, 12, 6), circle(8, 8, 8) }
+S.Crest_ink = { circle(6, 8, 13), circle(3, 4, 5), circle(17, 17, 4), diamond(12, 8, 8) }
+S.Crest_brush = { bar(3, 9, 18, 5, -30, 2), bar(5, 14, 14, 3, -30, 1) }
 
 return Marks

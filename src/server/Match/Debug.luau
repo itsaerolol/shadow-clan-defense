@@ -18,6 +18,7 @@ Debug.hooks = {} -- match hooks set by Main and the director (startMatch, gotoWa
 Debug.god = false -- every unit hit deals 100x
 
 function Debug.setCoins(e: Instance, n: number)
+	Debug.tainted = true
 	if ENABLED then
 		e:SetAttribute("Coins", n)
 	end
@@ -71,9 +72,12 @@ end
 
 function Debug.godUnits(on: boolean)
 	if ENABLED then
+		Debug.tainted = Debug.tainted or on == true
 		Debug.god = on and true or false
 	end
 end
+
+Debug.tainted = false -- a cheat hook was used since the match was set up
 
 -- Hooks the match code provides (nil until that slice exists).
 local function hook(name: string)
@@ -83,6 +87,9 @@ local function hook(name: string)
 		end
 		local fn = Debug.hooks[name]
 		assert(fn, `Debug.{name} is not wired yet`)
+		if name ~= "startMatch" and name ~= "state" then
+			Debug.tainted = true -- this match writes no board (m7-spec 8.4)
+		end
 		return fn(...)
 	end
 end

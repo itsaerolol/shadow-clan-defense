@@ -18,6 +18,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapData = require(ReplicatedStorage.Shared.MapData)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Match = script.Parent.Parent.Match
@@ -360,38 +361,57 @@ local REF = {
 }
 local PARK = Vector3.new(-30, 0, 5) -- where the real player waits during a reference run
 
--- Lane samples every 2 studs with a weight: the Outer Gate approach and stop rows count 3,
--- the Inner Gate approach 2, the rest 1.
-local laneSamples: { { any } }? = nil
-local function lanePoints()
-	if laneSamples then
-		return laneSamples
+-- The map in play (Map.build sets the attribute).
+local function mapData(): any
+	return Maps.data(workspace:GetAttribute("MapId") or Maps.first)
+end
+
+-- One lane's samples every 2 studs with a weight: the approach and stop rows of the lane's first
+-- gate count 3, of any later gate 2, the rest 1. On map 1 that is d 60 to 86 and 180 to 206.
+local laneSamples: { [any]: { { any } } } = {}
+local function lanePoints(data: any, lane: any)
+	if laneSamples[lane] then
+		return laneSamples[lane]
 	end
+	local gates = {}
+	for _, g in data.gates do
+		if g.lane == nil or g.lane == lane.id then
+			table.insert(gates, g)
+		end
+	end
+	table.sort(gates, function(a, b)
+		return a.d < b.d
+	end)
 	local out = {}
-	local lane = MapData.lanes[1]
 	for d = 0, lane.total - 0.01, 2 do
-		local w = if d >= 60 and d <= 86 then 3 elseif d >= 180 and d <= 206 then 2 else 1
-		local at = Road.pose(lane, d)
-		table.insert(out, { at, w })
+		local w = 1
+		for i, g in gates do
+			if d >= g.d - 25 and d <= g.d + 1 then
+				w = math.max(w, if i == 1 then 3 else 2)
+			end
+		end
+		table.insert(out, { Road.pose(lane, d), w })
 	end
-	laneSamples = out
+	laneSamples[lane] = out
 	return out
 end
 
--- Every legal spot on a 2 stud grid, best lane coverage for `range` first ("best legal spots near the gates").
+-- Every legal spot on a 2 stud grid, best coverage of one lane for `range` first ("best legal
+-- spots near the gates"). A map with several lanes is ranked per lane and placed in turn.
 local spotCache = {}
-local function rankedSpots(range: number)
-	if spotCache[range] then
-		return spotCache[range]
+local function rankedSpots(data: any, range: number, lane: any)
+	local key = `{data.id} {lane.id} {range}`
+	if spotCache[key] then
+		return spotCache[key]
 	end
 	local out = {}
-	local b = Config.PLACE.bounds
+	local b = data.bounds or Config.PLACE.bounds
 	for x = b.minX + 1, b.maxX - 1, 2 do
 		for z = b.minZ + 1, b.maxZ - 1, 2 do
 			local v = Vector3.new(x, 0, z)
-			if Placement.check(v, {}) then
+			if Placement.check(data, v, {}) then
 				local score = 0
-				for _, sm in lanePoints() do
+				for _, sm in lanePoints(data, lane) do
 					if (sm[1] - v).Magnitude <= range then
 						score += sm[2]
 					end
@@ -404,7 +424,7 @@ local function rankedSpots(range: number)
 	table.sort(out, function(a, c)
 		return a[2] > c[2]
 	end)
-	spotCache[range] = out
+	spotCache[key] = out
 	return out
 end
 
@@ -416,33 +436,69 @@ local function unitSpots(): { Vector3 }
 	return o
 end
 
+-- Places one ninja on the best free spot, taking the map's lanes in turn.
+local function refPlace(r, unitId: string): boolean
+	local def = Units.get(unitId)
+	if coins(r.e) < def.cost then
+		return false
+	end
+	local data = mapData()
+	local lanes = Maps.lanes(data)
+	local others = unitSpots()
+	for _, c in rankedSpots(data, def.levels[1].range, lanes[r.placed % #lanes + 1]) do
+		if Placement.check(data, c[1], others) then
+			local ok, code = Debug.call(r.e, "PlaceUnit", unitId, c[1], 0)
+			if ok then
+				r.units[unitId] = r.units[unitId] or {}
+				table.insert(r.units[unitId], newest().id)
+				table.insert(r.order, newest().id)
+				r.placed += 1
+				return true
+			end
+			r.refused[code] = (r.refused[code] or 0) + 1
+			return false
+		end
+	end
+	r.refused.NO_SPOT = (r.refused.NO_SPOT or 0) + 1
+	return false
+end
+
+-- Past the end of the build (opts.squad): upgrade the oldest ninja still below the top tier,
+-- else place the next of the squad in turn, up to the team limit.
+local function refMore(r): boolean
+	for _, id in r.order do
+		local t = towerFor(id)
+		local nxt = t and t.unit.levels[t.level + 1]
+		if nxt then
+			if coins(r.e) < nxt.cost then
+				return false
+			end
+			local ok = Debug.call(r.e, "UpgradeUnit", id)
+			r.extra += if ok then 1 else 0
+			return ok
+		end
+	end
+	if r.placed >= Config.TEAM_LIMIT or not refPlace(r, r.squad[r.placed % #r.squad + 1]) then
+		return false
+	end
+	r.extra += 1
+	return true
+end
+
 -- Buys the runner's next step if it can. Returns true when a step was taken.
 local function refStep(r): boolean
 	local s = r.build[r.step]
 	if not s then
-		return false
+		return r.squad ~= nil and refMore(r)
 	end
 	r.units[s[2]] = r.units[s[2]] or {}
 	local def = Units.get(s[2])
 	if s[1] == "place" then
-		if coins(r.e) < def.cost then
+		if not refPlace(r, s[2]) then
 			return false
 		end
-		local others = unitSpots()
-		for _, c in rankedSpots(def.levels[1].range) do
-			if Placement.check(c[1], others) then
-				local ok, code = Debug.call(r.e, "PlaceUnit", s[2], c[1], 0)
-				if ok then
-					table.insert(r.units[s[2]], newest().id)
-					r.step += 1
-					return true
-				end
-				r.refused[code] = (r.refused[code] or 0) + 1
-				return false
-			end
-		end
-		r.refused.NO_SPOT = (r.refused.NO_SPOT or 0) + 1
-		return false
+		r.step += 1
+		return true
 	end
 	local id = r.units[s[2]][s[3]]
 	if s[1] == "sell" then -- { "sell", unitId, n }: an opener that the end state does not keep
@@ -496,13 +552,16 @@ local function parkRunner(r)
 	else
 		local char = r.e.Character
 		if char then
-			char:PivotTo(CFrame.new(PARK.X, (workspace:GetAttribute("GroundY") or 0) + 3, PARK.Z))
+			local data = mapData()
+			local at = if data.id == Maps.first then PARK else data.spawn
+			char:PivotTo(CFrame.new(at.X, (workspace:GetAttribute("GroundY") or 0) + 3, at.Z))
 		end
 	end
 end
 
 -- opts (M5 balance, m5-spec 13.6): build (steps like REF), stopWave (stop once this wave is
--- over), stopOnLeak (stop at the first gate or shrine damage), noGates (never buy at a gate).
+-- over), stopOnLeak (stop at the first gate or shrine damage), noGates (never buy at a gate),
+-- squad (ids: keep buying once the build is done, see refMore).
 -- Also reports the waves a gate took damage in, the first break, and the final boss.
 local function referenceRun(size: number, opts: any?)
 	opts = opts or {}
@@ -519,16 +578,19 @@ local function referenceRun(size: number, opts: any?)
 	end
 	local runners = {}
 	for _, e in entries do
-		local r = { e = e, step = 1, build = build, units = {}, refused = {} }
+		local r = { e = e, step = 1, build = build, units = {}, refused = {}, order = {}, placed = 0, extra = 0, squad = opts.squad }
 		table.insert(runners, r)
 		parkRunner(r)
 	end
 	ctx.waves.hold = false
 	local W = ctx.waves
 	local startClock, endClock
-	local breaks, wasBroken = { outer = 0, inner = 0 }, {}
-	local gatePaid = 0
-	local deadline = os.clock() + 20 * 60 / Checks.timeScale()
+	local breaks, wasBroken = {}, {}
+	for _, g in Gates.list do
+		breaks[g.id] = 0
+	end
+	local gatePaid, maxAlive = 0, 0
+	local deadline = os.clock() + 30 * 60 / Checks.timeScale()
 	local gateHp, damagedWaves, firstBreak, leakWave = {}, {}, nil, nil
 	local boss = { seen = nil, died = nil, reachedGate = false }
 	for _, g in Gates.list do
@@ -544,6 +606,7 @@ local function referenceRun(size: number, opts: any?)
 			startClock = W.clock()
 		end
 		local ds = Debug.state()
+		maxAlive = math.max(maxAlive, Enemies.count())
 		for _, g in Gates.list do
 			if g.hp < (gateHp[g.id] or g.hp) and st == "Wave" then
 				damagedWaves[ds.wave] = true
@@ -613,7 +676,7 @@ local function referenceRun(size: number, opts: any?)
 	local minutes = if startClock then (endClock - startClock) / 60 else 0
 	local steps, refused = {}, {}
 	for i, r in runners do
-		table.insert(steps, `{Roster.name(r.e)} {r.step - 1}/{#r.build}`)
+		table.insert(steps, `{Roster.name(r.e)} {r.step - 1}/{#r.build}{if r.extra > 0 then ` +{r.extra}` else ""}`)
 		for code, n in r.refused do
 			table.insert(refused, `{code} x{n}`)
 		end
@@ -631,7 +694,7 @@ local function referenceRun(size: number, opts: any?)
 	table.sort(dw)
 	return st, minutes, breaks, gatePaid, steps, refused, {
 		damagedWaves = dw, firstBreak = firstBreak, leakWave = leakWave, boss = boss,
-		bossSecs = if boss.seen and boss.died then boss.died - boss.seen else nil,
+		bossSecs = if boss.seen and boss.died then boss.died - boss.seen else nil, maxAlive = maxAlive,
 	}
 end
 Checks.REF = REF
@@ -1523,6 +1586,7 @@ end
 -- that deal 0 damage. Runs in the background; poll `report`.
 local stressJob = { running = false, text = "" }
 local stressCap: number? = nil -- set by stressWO2 for the run it starts
+local stressScene: any = nil -- set by vp1 for the run it starts: { team, each, tier }
 -- R1 to R5: the tests the M2 review asked for (docs/reviews/m2-review.md).
 function checks.review()
 	local p = assert(player(), "no player")
@@ -1634,13 +1698,15 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 	stressJob.text = ""
 	ctx.waves.capOverride = stressCap
 	stressCap = nil
+	local scene = stressScene
+	stressScene = nil
 	task.spawn(function()
 		local ok, err = pcall(function()
 			clearBots()
 			api.newMatch()
 			local p = assert(player(), "no player")
 			local owners = { p }
-			for i = 1, 3 do
+			for i = 1, (if scene then scene.team else 4) - 1 do
 				table.insert(owners, Debug.addBot(`Stress{i}`))
 			end
 			for _, e in owners do
@@ -1650,7 +1716,22 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 			local ids = if kit then string.split(kit, ",") else { "kaen", "soyo", "iwao", "shizuku" }
 			local placed = 0
 			local near = Gates.list[1].data.pos
-			if kit then
+			if scene then
+				-- VP1: every owner fields `each` of the four starters at one tier, packed round
+				-- the Outer Gate (devPlace skips prices and the team limit).
+				local free = spots(near)
+				for oi, owner in owners do
+					local id = if owner:IsA("Player") then (owner :: Player).UserId else -oi
+					for n = 1, scene.each do
+						local spot = free[placed + 1]
+						if not spot then
+							break
+						end
+						Towers.devPlace(id, ids[(n - 1) % #ids + 1], spot, scene.tier)
+						placed += 1
+					end
+				end
+			elseif kit then
 				-- Stress bots field only the default hotbar, so a kit goes in through devPlace at
 				-- tier 4. Each owner fields up to units / owners, round robin over the kit, within
 				-- devPlace skips the team limit.
@@ -1761,6 +1842,23 @@ function api.stressWO2()
 	end
 	stressCap = 60
 	return api.stress(60, 28, 60, "off", 3)
+end
+
+-- VP1 (v1-balance-spec 7): "solo" is 30 ninjas at Tier 4 with 60 oni, "team" is four players with
+-- 30 each at Tier 2 and 45 oni. 90 s; from 20 s in, run `DevClient vp1`.
+function api.vp1(which: string?)
+	if stressJob.running then
+		return "already running"
+	end
+	if which ~= "solo" and which ~= "team" then
+		return "vp1 solo | vp1 team"
+	end
+	if Checks.beforeRun then
+		Checks.beforeRun() -- map 1, in the match
+	end
+	local team = which == "team"
+	stressScene = { team = if team then 4 else 1, each = 30, tier = if team then 2 else 4 }
+	return api.stress(if team then 45 else 60, if team then 120 else 30, 90, "off", if team then 3 else 0)
 end
 
 function api.stressReport()
@@ -1969,6 +2067,7 @@ function api.help()
 		.. table.concat(ORDER, ",")
 		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1), oniCap"
 		.. " | stress oni units seconds, stressWO2 (60 oni alive, for DevClient oniPerf), stressReport"
+		.. " | vp1 solo|team (render scene, then DevClient vp1 60|45) | bench S0..S5|restore, refrun map difficulty [timeScale], start m6b1..m6b12 [timeScale]"
 end
 
 ---------------------------------------------------------------------------
@@ -2012,7 +2111,7 @@ function Checks.attach(context)
 	end
 	ctx = context
 	for _, m in script.Parent:GetChildren() do
-		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 5) == "World") then
+		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "M7" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 5) == "World") then
 			local ok, mod = pcall(require, m)
 			if ok then
 				Checks.extend(mod)

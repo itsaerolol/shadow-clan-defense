@@ -51,7 +51,24 @@ Lobby.Party = Party
 Lobby.Zones = Zones
 Lobby.Remotes = LobbyRemotes
 LobbyRemotes.start()
+require(script.Parent.Orders).start() -- M7: today's Orders on load
+require(script.Parent.RanksBoard).start() -- M7: the WORLD reads and the board write on load
 require(Core.Policy).start() -- M5 (m5-spec 6.8): cached, not acted on
+require(Core.Market.Catalog).start() -- M7 Market: MarketGet, ShopIntent, DevPurchase (Studio mock)
+-- M7 boosts (m7-spec 10.6): in the lobby the team is the party.
+table.insert(require(Core.Boosts).teamOf, function(e: Instance): { Instance }
+	local party = Party.of(e)
+	local out = {}
+	if party then
+		for _, uid in party.members do
+			local m = Party.entryOf(uid)
+			if m then
+				table.insert(out, m)
+			end
+		end
+	end
+	return out
+end)
 Zones.start()
 
 -- Travel (S12, m4-spec 9): START takes the party to the match; arrivals back are welcomed.
@@ -108,6 +125,7 @@ Travel.hooks.escape = function(p: Player)
 	end
 end
 Lobby.Welcome = Welcome
+require(script.Parent.Analytics).start() -- m7-spec 15
 local Place = require(Core.Place)
 if Place.role() == "Lobby" then
 	task.spawn(require(Core.UnitTemplates).build) -- portraits for NINJAS and RECRUIT (M5)

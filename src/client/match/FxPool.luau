@@ -383,8 +383,10 @@ end
 -- half time, ease back. Original colours are remembered once, so a flash that starts
 -- during another one still returns to the true colour.
 
-local baseColor: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
-local tinting: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- Ordinary tables, never weak (see core/Motion): a dropped entry mid tint leaves the part tinted.
+-- Both entries go when a part's last tint ends.
+local baseColor: { [BasePart]: Color3 } = {}
+local tinting: { [BasePart]: number } = {}
 
 function FxPool.tint(parts: { BasePart }, color: Color3, duration: number, peak: number?)
 	local amount = peak or 1
@@ -407,7 +409,7 @@ function FxPool.tint(parts: { BasePart }, color: Color3, duration: number, peak:
 			tinting[p] = (tinting[p] or 1) - 1
 			if tinting[p] <= 0 and baseColor[p] then
 				p.Color = baseColor[p]
-				tinting[p] = nil
+				tinting[p], baseColor[p] = nil, nil
 			end
 		end
 	end)

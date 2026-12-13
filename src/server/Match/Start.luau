@@ -22,19 +22,10 @@ local GateRequests = require(Match.GateRequests)
 local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
-local remotes = require(script.Parent.Parent.Core.Remotes).folder() -- shared with Core and Lobby (M4)
-local function event(name: string): RemoteEvent
-	local r = Instance.new("RemoteEvent")
-	r.Name = name
-	r.Parent = remotes
-	return r
-end
-local function func(name: string): RemoteFunction
-	local r = Instance.new("RemoteFunction")
-	r.Name = name
-	r.Parent = remotes
-	return r
-end
+local Remotes = require(script.Parent.Parent.Core.Remotes) -- shared with Core and Lobby (M4)
+local remotes = Remotes.folder()
+-- Reused by name: in a place with both halves the lobby already made Toast.
+local event, func = Remotes.event, Remotes.func
 local Hits = event("Hits") -- ({ { pos, amount, matchup, attackerElement, oniId } }), at most 10 per second
 local Shot = event("Shot") -- ({ { from, targetModel, element } }), at most FX_BATCH.shotsPerSecond per second
 local BaseHit = event("BaseHit") -- (pos, amount)
@@ -454,6 +445,8 @@ end
 
 local Progression = require(Match.Progression) -- M4: saved squad, levels, rewards (m4-spec 7.5, 7.6)
 Progression.start()
+require(Match.Banner).start() -- M7: wraps the roster and wave hooks above
+require(Match.Feed).start() -- M7 (m7-spec 11): wraps Waves hooks after Progression
 Debug.hooks.progression = Progression
 -- world-pass 3.5.1: remember who has been shown the gate coach line.
 local hit = Gates.onHit
@@ -466,6 +459,8 @@ end
 local Arrival = require(Match.Arrival) -- M4: tickets, RETURN, auto return (m4-spec 9.3, 9.5)
 Arrival.start()
 Debug.hooks.arrival = Arrival
+require(Match.Analytics).start() -- m7-spec 15: after Progression and Arrival have their hooks
+require(Match.Social).start() -- m7-spec 9.3, 9.5
 
 Arrival.loadMap = loadMap
 Dev.attach({ map = map, handlers = handlers, waves = Waves, loadMap = function(id: string)

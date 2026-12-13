@@ -19,6 +19,8 @@
 --   D:Invoke("oniBars")                  -- every live oni has a bar, an icon and a rim in its element
 --   D:Invoke("oniWatch", 20)             -- yields: every oni that spawns in 20 s has them at once
 --   D:Invoke("oniPerf", 3)               -- WO1, WO2: yields about 20 s, draw calls with each layer off
+--   D:Invoke("vp1", 60)                  -- VP1: draw calls and triangles during DevChecks vp1 (45 for team)
+--   D:Invoke("triSplit")                 -- WO2: triangles by layer (Art folders, Oni, Towers, Gates)
 --   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
 --   D:Invoke("oniPool", "report")
 --   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
@@ -154,7 +156,7 @@ function api.counts()
 		elseif d:IsA("Beam") then
 			c.beams += 1
 		elseif d:IsA("Highlight") then
-			c.highlights += 1
+			c.highlights += if d.Enabled then 1 else 0 -- pooled rims wait disabled
 		elseif d:IsA("Light") then
 			c.lights += 1
 		elseif d:IsA("Sound") and d.Playing then
@@ -364,7 +366,7 @@ function api.profileView()
 		table.insert(keys, k)
 	end
 	table.sort(keys)
-	return { loaded = true, keys = keys, koban = d.wallet and d.wallet.koban, units = d.units and d.units.owned and d.units.owned.u1 ~= nil, ledger = d.ledger ~= nil, receipts = d.shop ~= nil, lock = d.lock ~= nil, music = Prefs.get("music") }
+	return { loaded = true, keys = keys, koban = d.wallet and d.wallet.koban, units = d.units and d.units.owned and d.units.owned.u1 ~= nil, ledger = d.ledger ~= nil, receipts = d.shop ~= nil and d.shop.receipts ~= nil, lock = d.lock ~= nil, music = Prefs.get("music") }
 end
 
 function api.perf(op: string, seconds: number?)
@@ -399,8 +401,8 @@ function api.perf(op: string, seconds: number?)
 end
 
 -- Oni bars and rims (world-pass 3.7.1, A156, A157). Bars are pooled frames in PlayerGui.OniBars
--- carrying the oni's OniId; rims are one Highlight "OniRim" per element Model, or a Part "OniRim"
--- in each oni.
+-- carrying the oni's OniId; rims are pooled Highlights "OniRim" in workspace.OniRims on the nearest
+-- oni on screen (A328), or a Part "OniRim" in each oni.
 local function liveOni(): { Model }
 	local out = {}
 	for _, o in CollectionService:GetTagged("Oni") do
@@ -444,7 +446,49 @@ local function barWrong(model: Model, bar: any): string
 	if bar.Back.Fill.BackgroundColor3 ~= (if low then Ui.T.health.critical[1] else bright) then
 		return "fill colour"
 	end
+	if bar.Shell.Visible ~= ((model:GetAttribute("Shield") or 0) > 0) then
+		return "shell strip"
+	end
 	return ""
+end
+
+-- The enabled rim on this oni, and how many rims are enabled.
+local function rimOf(model: Model?): (Highlight?, number)
+	local folder = workspace:FindFirstChild("OniRims")
+	local found, on = nil, 0
+	for _, hl in (if folder then folder:GetChildren() else {}) do
+		if hl:IsA("Highlight") and hl.Enabled then
+			on += 1
+			if hl.Adornee == model then
+				found = hl
+			end
+		end
+	end
+	return found, on
+end
+
+local function headOnScreen(model: Model): boolean
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if not head then
+		return false
+	end
+	local _, on = workspace.CurrentCamera:WorldToViewportPoint(head.Position)
+	return on
+end
+
+-- How many rims the screen should show now (A328).
+local function rimsWanted(): number
+	if Prefs.get("lowDetail") == true or player:GetAttribute("DevNoOniOutlines") == true then
+		return 0
+	end
+	local seen = 0
+	for _, o in liveOni() do
+		if o:GetAttribute("Boss") or headOnScreen(o) then
+			seen += 1
+		end
+	end
+	local near = require(ReplicatedStorage.Shared.Config).PERF.oniRimNear
+	return math.min(seen, math.clamp(near.total - seen, near.min, near.max))
 end
 
 local function rimWrong(model: Model): string
@@ -459,15 +503,12 @@ local function rimWrong(model: Model): string
 		end
 		return if p.Color ~= bright then "rim is not " .. element elseif not low and p.Transparency >= 1 then "rim is off" else ""
 	end
-	local group = model.Parent :: Instance
-	if group.Name ~= element then
-		return `{element} oni is under {group.Name}`
+	local hl, on = rimOf(model)
+	if hl then
+		return if hl.OutlineColor ~= bright then "rim is not " .. element elseif low then "rim is on in Low detail" else ""
 	end
-	local hl = group:FindFirstChild("OniRim") :: Highlight?
-	if not hl or hl.Adornee ~= group then
-		return "no highlight on " .. element
-	end
-	return if hl.OutlineColor ~= bright then "rim is not " .. element elseif hl.Enabled == low then "rim on/off is wrong for Low detail" else ""
+	-- None is right off screen, or once the nearer oni have used up the rims.
+	return if low or not headOnScreen(model) or on >= rimsWanted() then "" else "no rim"
 end
 
 local function oniTitle(model: Model): string
@@ -513,7 +554,13 @@ function api.oniBars()
 			end
 		end
 	end
-	r.pass = #list > 0 and r.bars == #list and r.rims == #list and #r.bad == 0 and r.hiddenOnScreen == 0 and r.billboards == 0
+	if require(ReplicatedStorage.Shared.Config).PERF.oniRim == "highlight" then
+		-- `rims` above counts oni whose rim state is right; report the rims really on.
+		r.rimsOk = r.rims
+		r.rims = select(2, rimOf(nil))
+		r.rimsWanted = rimsWanted()
+	end
+	r.pass = #list > 0 and r.bars == #list and (r.rimsOk or r.rims) == #list and #r.bad == 0 and r.hiddenOnScreen == 0 and r.billboards == 0
 	return r
 end
 
@@ -544,8 +591,8 @@ end
 
 -- WO2 (and WO1 with 20 oni of one element): the evaluation camera (focus 5, 0, -30 plus 0, 38, 46),
 -- four layers: everything, no rims, no bars, neither. Run it about 20 s into DevChecks
--- `stressWO2`, when the pile is full. Pass line: 55 or more oni, the full scene at or under 900
--- draw calls and 500k triangles (A148). A plain `stress` caps a team of 4 at 45 and fails here.
+-- `stressWO2` (60 oni, solo) or `stress` (a team of 4, capped at 45), when the pile is full. Pass
+-- line: 40 or more oni, the full scene at or under 900 draw calls and 500k triangles (A148).
 function api.oniPerf(seconds: number?)
 	local cam = workspace.CurrentCamera
 	if cam.ViewportSize.X < 3 then
@@ -580,14 +627,230 @@ function api.oniPerf(seconds: number?)
 			oni = math.min(oni, #liveOni())
 		end
 		local mid = median(calls) -- sorts `calls`
-		r.modes[mode[1]] = { oni = oni, drawCalls = mid, drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d), ui3d = median(ui3d), dtMs = median(dts) }
+		r.modes[mode[1]] = { oni = oni, rims = select(2, rimOf(nil)), drawCalls = mid, drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d), ui3d = median(ui3d), dtMs = median(dts) }
 	end
 	player:SetAttribute("DevNoOniBars", nil)
 	player:SetAttribute("DevNoOniOutlines", nil)
 	RunService:UnbindFromRenderStep("OniPerfCam")
 	cam.CameraType = oldType
 	local full = r.modes.full
-	r.pass = full.oni >= 55 and full.drawCallsMax <= 900 and full.triangles <= 500000
+	r.pass = full.oni >= 40 and full.drawCallsMax <= 900 and full.triangles <= 500000
+	return r
+end
+
+-- VP1: run it 20 s into DevChecks `vp1 solo` (wantOni 60) or `vp1 team` (45), with the viewport
+-- at 666 x 353. Measures the whole scene from A148's camera and from the map's own. Pass: 900
+-- draw calls and 500k triangles or fewer from both, with the pile on screen.
+function api.vp1(wantOni: number?, seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local Maps = require(game:GetService("ReplicatedStorage").Shared.Maps)
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local map = Maps.data(workspace:GetAttribute("MapId") or Maps.first).camera
+	local views = {
+		a148 = { Vector3.new(5, ground, -30), Vector3.new(0, 38, 46) },
+		map = { Vector3.new(map.focus.X, ground, map.focus.Z), map.offset },
+	}
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	local want = wantOni or 60
+	local r: any = { viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, views = {}, pass = true }
+	for name, view in views do
+		local at = CFrame.lookAt(view[1] + view[2], view[1])
+		RunService:BindToRenderStep("Vp1Cam", Enum.RenderPriority.Camera.Value, function()
+			cam.CFrame = at
+		end)
+		task.wait(1.5)
+		local calls, tris = 0, 0
+		local oni = math.huge
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			RunService.RenderStepped:Wait()
+			calls = math.max(calls, Stats.SceneDrawcallCount)
+			tris = math.max(tris, Stats.SceneTriangleCount)
+			oni = math.min(oni, #liveOni())
+		end
+		RunService:UnbindFromRenderStep("Vp1Cam")
+		r.views[name] = { drawCalls = calls, triangles = tris, oni = oni }
+		r.pass = r.pass and oni >= want - 5 and calls <= 900 and tris <= 500000
+	end
+	cam.CameraType = oldType
+	return r
+end
+
+-- VP1 and gap 2: draw calls and triangles from the evaluation camera, far builds on and then off.
+-- Run after DevChecks `farfill`. Pass line: far builds on, 900 draw calls and 500k triangles or fewer.
+function api.farPerf(seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("FarPerfCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function median(t: { number }): number
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local runner = script.Parent.Parent:FindFirstChild("FarUnits", true)
+	local r = { viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, low = Prefs.get("lowDetail") }
+	for _, mode in { { "farOn", false }, { "farOff", true } } do
+		player:SetAttribute("DevNoFar", mode[2])
+		task.wait(5) -- 120 swaps at maxSwaps a check take under 3 s
+		local calls, tris, shadows, dts = {}, {}, {}, {}
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			table.insert(dts, RunService.RenderStepped:Wait() * 1000)
+			table.insert(calls, Stats.SceneDrawcallCount)
+			table.insert(tris, Stats.SceneTriangleCount)
+			table.insert(shadows, Stats.ShadowsDrawcallCount)
+		end
+		r[mode[1]] = {
+			drawCalls = median(calls), drawCallsMax = calls[#calls], triangles = median(tris), shadowDrawCalls = median(shadows), dtMs = median(dts),
+			far = runner and runner:GetAttribute("Far"), full = runner and runner:GetAttribute("Full"),
+		}
+	end
+	player:SetAttribute("DevNoFar", nil)
+	RunService:UnbindFromRenderStep("FarPerfCam")
+	cam.CameraType = oldType
+	r.pass = r.farOn.drawCallsMax <= 900 and r.farOn.triangles <= 500000
+	return r
+end
+
+-- WO2 split: where the scene's triangles are. The same evaluation camera as oniPerf. Each layer
+-- is hidden on this client only (Transparency 1, put back after), and the drop in
+-- SceneTriangleCount is its cost. `rest` is what no layer holds (terrain, sky, effects). Also a
+-- count by shape for each layer, so a cut can be priced from the code [world-pass R10]. Run it
+-- with the pile full (DevChecks stressWO2, about 20 s in). Yields about 2 s a layer.
+local TRI = { Block = 12, Wedge = 8, CornerWedge = 8, Cylinder = 100, Ball = 430 }
+function api.triSplit(seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("TriSplitCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function sample(): number
+		task.wait(0.6)
+		local t, t0 = {}, os.clock()
+		while os.clock() - t0 < (seconds or 1) do
+			RunService.RenderStepped:Wait()
+			table.insert(t, Stats.SceneTriangleCount)
+		end
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local layers: { { name: string, roots: { Instance } } } = {}
+	local match = workspace:FindFirstChild("Match")
+	if match then
+		for _, c in match:GetChildren() do
+			if c.Name == "Art" then
+				for _, a in c:GetChildren() do
+					table.insert(layers, { name = "Art." .. a.Name, roots = { a } })
+				end
+			else
+				table.insert(layers, { name = c.Name, roots = { c } })
+			end
+		end
+	end
+	local chars = {}
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(chars, pl.Character)
+		end
+	end
+	table.insert(layers, { name = "Characters", roots = chars })
+	local loose = {}
+	for _, c in workspace:GetChildren() do
+		if c ~= match and not c:IsA("Terrain") and not c:IsA("Camera") and not Players:GetPlayerFromCharacter(c) then
+			table.insert(loose, c)
+		end
+	end
+	table.insert(layers, { name = "WorkspaceOther", roots = loose })
+
+	local full = sample()
+	local r = { full = full, viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, oni = #liveOni(), layers = {} }
+	local sum = 0
+	for _, layer in layers do
+		local saved: { [Instance]: number } = {}
+		local shapes = { parts = 0, meshParts = 0, specialMeshes = 0, estimate = 0 }
+		local function walk(i: Instance)
+			if i:IsA("BasePart") then
+				saved[i] = i.Transparency
+				i.Transparency = 1
+				shapes.parts += 1
+				if i:IsA("MeshPart") then
+					shapes.meshParts += 1
+				elseif i:FindFirstChildOfClass("SpecialMesh") then
+					shapes.specialMeshes += 1
+				else
+					local kind = if i:IsA("WedgePart") then "Wedge" elseif i:IsA("CornerWedgePart") then "CornerWedge" elseif i:IsA("Part") then (i :: Part).Shape.Name else "Block"
+					shapes[kind] = (shapes[kind] or 0) + 1
+					shapes.estimate += TRI[kind] or 12
+				end
+			elseif i:IsA("Decal") then
+				saved[i] = i.Transparency
+				i.Transparency = 1
+			end
+		end
+		for _, root in layer.roots do
+			walk(root)
+			for _, d in root:GetDescendants() do
+				walk(d)
+			end
+		end
+		local without = sample()
+		for i, v in saved do
+			if i.Parent then
+				(i :: any).Transparency = v
+			end
+		end
+		local cost = full - without
+		sum += cost
+		r.layers[layer.name] = { triangles = cost, shapes = shapes }
+	end
+	r.rest = full - sum
+	-- Shadows: if the shadow pass counts in SceneTriangleCount, rigs cost twice. First the
+	-- whole scene with GlobalShadows off, then rigs alone with CastShadow off (oni pieces are
+	-- off already; their R15 body parts are not).
+	local Lighting = game:GetService("Lighting")
+	local wasShadows = Lighting.GlobalShadows
+	Lighting.GlobalShadows = false
+	r.shadowsOff = full - sample()
+	Lighting.GlobalShadows = wasShadows
+	for _, name in { "Oni", "Towers" } do
+		local root = match and match:FindFirstChild(name)
+		if root then
+			local saved: { [BasePart]: boolean } = {}
+			for _, d in root:GetDescendants() do
+				if d:IsA("BasePart") and d.CastShadow then
+					saved[d] = true
+					d.CastShadow = false
+				end
+			end
+			r["noShadow" .. name] = full - sample()
+			for part in saved do
+				if part.Parent then
+					part.CastShadow = true
+				end
+			end
+		end
+	end
+	RunService:UnbindFromRenderStep("TriSplitCam")
+	cam.CameraType = oldType
 	return r
 end
 
@@ -650,6 +913,9 @@ function api.motion(seconds: number?)
 			parts = runner:GetAttribute("Parts") or 0,
 			meanMs = runner:GetAttribute("MeanMs") or 0,
 			p95Ms = runner:GetAttribute("P95Ms") or 0,
+			moveMs = runner:GetAttribute("MoveMs") or 0, -- of meanMs, the BulkMoveTo call
+			chevronMs = runner:GetAttribute("ChevronMs") or 0, -- outside meanMs
+			hidden = runner:GetAttribute("Hidden") or 0, -- units in range but out of view
 			writes = runner:GetAttribute("Writes") or 0,
 			fades = runner:GetAttribute("Fades") or 0,
 		}

@@ -139,7 +139,8 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local name = Ui.text(f, { Name = "PlayerName", TextSize = 13, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
 		local status = Ui.text(f, { Name = "Status", Font = Ui.DISPLAY, TextSize = 13, Text = "" })
 		local plus = Ui.text(f, { Name = "Plus", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 40, Text = "+", TextColor3 = T.GREY, Visible = false })
-		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, plus = plus, uid = nil }
+		local cross = Ui.mark(f, "Close", 14, T.PAPER, { Name = "Remove", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 11), Visible = false })
+		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, plus = plus, cross = cross, uid = nil }
 	end
 	local bonusText = Ui.text(who, { Name = "FriendBonus", TextSize = 13, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local privacyBtn = Ui.button(who, "OPEN", B.steel[1], B.steel[2], { Name = "Privacy", TextSize = 15 })
@@ -150,6 +151,22 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local changeBtn = Ui.button(sheet, "CHANGE", B.steel[1], B.steel[2], { Name = "Change", TextSize = 18 })
 	local startBtn = Ui.button(sheet, "START", B.go[1], B.go[2], { Name = "Start", AnchorPoint = Vector2.new(1, 1), TextSize = 30 })
 	local reasonText = Ui.text(sheet, { Name = "Reason", AnchorPoint = Vector2.new(1, 1), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
+
+	-- War Banner (m7-spec 5.4, FB8): the team's best Field ranks as three seals and the ceiling
+	-- line, between CHANGE and START. PartyState carries it; hidden when all three are 0.
+	local warBanner = Ui.new("Frame", { Name = "WarBanner", BackgroundTransparency = 1, Visible = false, Parent = sheet })
+	local warTitle = Ui.text(warBanner, { Name = "Title", Size = UDim2.fromOffset(100, 34), Font = Ui.DISPLAY, TextSize = 15, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "WAR BANNER" })
+	local warLine = Ui.text(warBanner, { Name = "Ceiling", TextSize = 13, TextColor3 = T.PAPER, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local warCells = {}
+	for i, track in { { "steel", "Steel" }, { "gates", "Gates" }, { "chest", "Chest" } } do
+		local cell = Ui.new("Frame", { Name = track[1], BackgroundColor3 = T.INK, Parent = warBanner })
+		Ui.corner(cell, 6)
+		Ui.stroke(cell, T.BRASS, 1, true)
+		Ui.text(cell, { Name = "Name", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 1), TextSize = 12, TextColor3 = T.MUTE, Text = track[2] })
+		local value = Ui.text(cell, { Name = "Value", Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 15), Font = Ui.DISPLAY, TextSize = 17, Text = "0" })
+		warCells[i] = { id = track[1], frame = cell, value = value }
+	end
+	local warShown = false
 
 	-- Enemy list (playtest G6): who the chosen map sends and what beats each of them. The banner
 	-- button swaps the columns and the bottom row for it, so it has the whole sheet.
@@ -231,6 +248,27 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			return invoke("PartySetPrivacy", if m.state.privacy == "Open" then "Friends" else "Open")
 		end
 		return false
+	end
+	-- The leader removes a member (m4-spec 5.1): the first tap on their flag asks, the second does it.
+	function actions.kick(uid: number)
+		if not isLeader() then
+			return false
+		end
+		if m.armed ~= uid then
+			m.armed = uid
+			m.render()
+			task.delay(3, function()
+				if m.armed == uid then
+					m.armed = nil
+					if m.state then
+						m.render()
+					end
+				end
+			end)
+			return true
+		end
+		m.armed = nil
+		return invoke("PartyKick", uid)
 	end
 	function actions.start()
 		local s = m.state
@@ -322,6 +360,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		for _, o in { where, how, who, squadRow, changeBtn, startBtn, reasonText } do
 			o.Visible = not on
 		end
+		warBanner.Visible = warShown and not on
 		foesBtn.Text = if on then "BACK" else "ENEMIES"
 	end
 	function actions.enemies()
@@ -463,12 +502,17 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			f.head.Visible = mem ~= nil
 			f.name.Visible = mem ~= nil
 			f.status.Visible = mem ~= nil
-			f.frame.AutoButtonColor = mem == nil
+			f.removable = leader and s.state == "Forming" and mem ~= nil and mem.userId ~= player.UserId
+			f.cross.Visible = f.removable
+			f.frame.AutoButtonColor = mem == nil or f.removable
 			if mem then
 				f.name.Text = mem.name
 				f.bar.BackgroundColor3 = if mem.leader then T.GOLD else T.STEEL
 				f.status.Text = if mem.leader then "LEADER" elseif mem.ready then "READY" else "..."
 				f.status.TextColor3 = if mem.ready or mem.leader then T.NEXT else T.MUTE
+				if f.removable and m.armed == mem.userId then
+					f.bar.BackgroundColor3, f.status.Text, f.status.TextColor3 = T.RED, "KICK?", T.RED
+				end
 				headshot(f, mem.userId, mem.name)
 				if mem.userId ~= player.UserId and isFriend(mem.userId) then
 					friends += 1
@@ -517,6 +561,17 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			m.reason = if ready then "Waiting for the leader" else ""
 		end
 		reasonText.Text = m.reason
+		local wb = s.banner
+		warShown = false
+		if wb then
+			for _, cell in warCells do
+				local n = wb[cell.id] or 0
+				cell.value.Text = tostring(n)
+				warShown = warShown or n > 0
+			end
+			warLine.Text = if wb.ceiling then `Ceiling {wb.ceiling} on {diff.name}` else `No ceiling on {diff.name}`
+		end
+		warBanner.Visible = warShown and not foesOpen
 		squadCards()
 	end
 	m.render = render
@@ -608,6 +663,15 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		squadRow.Position, squadRow.Size = UDim2.fromOffset(left, by), UDim2.fromOffset(5 * (card + 6), card)
 		local ch = 56 -- 44 px at the smallest compact scale, 0.8 (review M8)
 		changeBtn.Size, changeBtn.Position = UDim2.fromOffset(if c then 100 else 120, ch), UDim2.fromOffset(left + 5 * (card + 6) + 8, by + (card - ch) / 2)
+		-- The War Banner sits between CHANGE and START.
+		local wx = left + 5 * (card + 6) + 8 + (if c then 100 else 120) + (if c then 8 else 16)
+		warBanner.Position, warBanner.Size = UDim2.fromOffset(wx, by + (card - 56) / 2), UDim2.fromOffset(if c then 158 else 330, 56)
+		warTitle.Visible = not c
+		local x1, cellW = if c then 0 else 108, if c then 50 else 64
+		for i, cell in warCells do
+			cell.frame.Position, cell.frame.Size = UDim2.fromOffset(x1 + (i - 1) * (cellW + 4), 0), UDim2.fromOffset(cellW, 34)
+		end
+		warLine.Position, warLine.Size = UDim2.fromOffset(0, 38), UDim2.fromOffset(if c then 158 else 330, 18)
 		startBtn.Size, startBtn.Position = UDim2.fromOffset(if c then 150 else 240, if c then 56 else 72), UDim2.new(1, if c then -10 else -16, 1, if c then -10 else -16)
 		reasonText.Size, reasonText.Position = UDim2.fromOffset(300, 18), UDim2.new(1, if c then -10 else -16, 1, if c then -70 else -94)
 		if m.state then
@@ -766,6 +830,8 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		f.frame.Activated:Connect(function()
 			if f.uid == nil then
 				actions.openInvites()
+			elseif f.removable then
+				actions.kick(f.uid)
 			end
 		end)
 	end

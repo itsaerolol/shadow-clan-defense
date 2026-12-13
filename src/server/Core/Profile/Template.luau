@@ -3,6 +3,8 @@
 -- milestones exist with their default and nothing writes them until then.
 -- Rules (6.6): only add; never rename or reuse; maps keyed by string ids; arrays dense, empty
 -- slots are ""; nothing derived is stored; level + xp into it; unknown keys survive.
+local Clan = require(game:GetService("ReplicatedStorage").Shared.Clan)
+
 local Template = {}
 
 Template.VERSION = 1
@@ -11,7 +13,7 @@ Template.START_KOBAN = 200 -- Aether starts a new player at 200 (R1)
 local function fresh()
 	return {
 		meta = {
-			created = 0, lastSeen = 0, playSeconds = 0, sessions = 0,
+			created = 0, lastSeen = 0, prevSeen = 0, playSeconds = 0, sessions = 0,
 			lastPlace = "", lastBuild = "",
 		},
 		wallet = { koban = Template.START_KOBAN }, -- [currencyId] = whole number
@@ -42,12 +44,14 @@ local function fresh()
 		progress = {
 			maps = {}, -- [mapId][difficultyId] = { wins, losses, bestWave, bestTime, firstWin }
 			stats = {}, -- [statId] = number
+			weekly = { week = 0, honor = 0 }, -- M7
+			lb = {}, -- M7: [boardId] = last value sent
 		},
 		items = { stacks = {}, gear = {}, nextUid = 1 }, -- M6
 		upgrades = {}, -- M7
 		quests = { -- M7
-			daily = { day = 0, list = {} }, -- cap 10
-			weekly = { week = 0, list = {} },
+			daily = { day = 0, list = {}, rerolls = 0, bonus = false }, -- cap 10, rows { id, n, done, claimed }
+			weekly = { week = 0, list = {}, rerolls = 0, bonus = false },
 			story = {},
 			gift = { day = 0, streak = 0, claimedDay = 0 },
 		},
@@ -55,29 +59,35 @@ local function fresh()
 		-- cap 20, entries { t, id, r, k } (time, unit id, rarity, kind new | copy | star | koban).
 		recruit = { pulls = 0, pity = { oath = 0, legend = 0 }, log = {} },
 		shop = { -- M7, placeholder ids only (A2)
-			passes = {}, boosts = {},
+			passes = {}, boosts = {}, -- boosts[id] = { ["until"] = server seconds, charges = n }
+			spent = 0, -- receipts granted
 			receipts = {}, -- cap 100
 			cosmetics = { owned = {}, equipped = {} },
 		},
 		social = {
 			referredBy = 0, -- M7
+			referrals = 0, -- M7: paid referrals, at most 5
 			partyInvites = "Friends", -- Everyone | Friends | Nobody
 		},
 		settings = {}, -- [key] = value
 		flags = {}, -- [flagId] = true or number
 		ledger = {
 			matches = {}, -- match ids already rewarded, newest last, cap 20
+			mail = {}, -- M7: mail ids already taken, newest last, cap 50
+			-- oath = { t, level, marks, ranks } the last renewal, absent until the first
 			-- last = { ... } the last reward summary, absent until the first match
 		},
-		inbox = {}, -- cap 50, M7
+		inbox = {}, -- cap 50, M7: rows { id, kind, payload = bundle, t }
 	}
 end
 
 function Template.new(): any
-	return fresh()
+	local d = fresh()
+	Clan.sync(d) -- the level 1 unlocks
+	return d
 end
 
 -- Caps written next to lists that could grow forever (rule 11).
-Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10, recruitLog = 20 }
+Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10, recruitLog = 20, mail = 50 }
 
 return Template

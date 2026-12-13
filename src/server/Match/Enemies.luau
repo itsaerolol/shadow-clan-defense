@@ -225,6 +225,15 @@ function Enemies.spawn(spec)
 	-- StreamingEnabled sends a model in pieces otherwise: the Head, and so the bar, came 1 to 4
 	-- frames after the oni (world-pass 3.7.1: a bar from the first frame).
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- Nightfall oni have red eyes (m6-spec 7.2).
+	if diff.eyes then
+		for _, name in { "EyeL", "EyeR" } do
+			local eye = model:FindFirstChild(name, true)
+			if eye and eye:IsA("BasePart") then
+				eye.Color = diff.eyes
+			end
+		end
+	end
 	e.standY = model:GetAttribute("StandY")
 	model.Name = e.name
 	model:SetAttribute("OniId", e.id)

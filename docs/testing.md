@@ -640,7 +640,7 @@ Both stay under the 500k cap, so the Epic and Legendary rigs need no cut. The Ra
 
 **Suite: 292 of 292 pass** (`start nil 4`, 236 s real; wait about 200 s in one call, then poll `report` in another). Output clean: only expected refusals, forced-failure lines, mock store retries and repair warnings. M5 adds the groups `m5data`, `m5traits`, `m5traits2`, `m5odds`, `m5collection`, `m5power`, `m5squad`, `m5hotbar`, `m5roundtrip`, `m5recruit` (with `m5recruitsave` lines). Long, outside the suite: `m5solo` (B2, 112 s) and `m5balance` (B3 to B6, 525 s).
 
-**Hooks** (13.1, `ServerStorage.DevChecks`): `koban`, `recruit state|call|seed|force|sim|pity`, `own`, `grant`, `squad [set a,b,c,d,e]`, `partyState`, `dummy`, `unitStats`, `balancePrint`, `buildSpend`, `balanceMode`. Client bridge `DevLobby`: `ninjasDev open|card|slot|action|tab|sort|tier|view WxH|none` and `recruitDev open|call|odds|closeOdds|mini|close|badge|reveal|skip|revealButton|reduce|rawResult`. They call the same functions as the panels' buttons.
+**Hooks** (13.1, `ServerStorage.DevChecks`): `koban`, `recruit state|call|seed|force|sim|pity`, `own`, `grantUnit <unitId>`, `squad [set a,b,c,d,e]`, `partyState`, `dummy`, `unitStats`, `balancePrint`, `buildSpend`, `balanceMode`. Client bridge `DevLobby`: `ninjasDev open|card|slot|action|tab|sort|tier|view WxH|none` and `recruitDev open|call|odds|closeOdds|mini|close|badge|reveal|skip|revealButton|reduce|rawResult`. They call the same functions as the panels' buttons.
 
 | Section | Ids | Result |
 |---|---|---|
@@ -978,6 +978,30 @@ then 1.6 (Nightfall 2.0 with it; `m6data/D5` holds the old factors). V-B5 under 
 before wave 8, map 3 Gan 1,400 to 1,200, then its waves 1 and 2 scale to 0.90 and 0.95. V-B10, that starter's Tier 1
 damage by 10% steps. Never: the 200 price, the +30%, the limit of 30.
 
+### Balance and render hooks (branch `v1-hooks`), runs owed
+
+Nothing has been run in Studio. Same two checks first as above (no `[checks]` warning, `start m6gates 4` passes).
+
+| Command | Row | Pass when |
+|---|---|---|
+| `start m6b1 4` | B1 map 1 Normal, S0 | won |
+| `start m6b2 4` | B2 Bamboo Marsh Normal, S0, 5 runs | 5 of 5 won. Note the minutes (spec: 10 to 11.5 at 1x) |
+| `start m6b3 4` | B3 Ember Pass Normal, S1 | won. Note gate coins (a gate fortified) and minutes (11 to 12.5) |
+| `start m6b4 4` | B4 map 1 Hard, S2 | won |
+| `start m6b5 4` | B5 Bamboo Marsh Hard, S2 then S3 | both won, S3 with the shrine at half or more |
+| `start m6b6 4` | B6 Ember Pass Hard, S3 | won |
+| `start m6b7 4`, `m6b8`, `m6b9` | B7 to B9 Nightfall, S4, S4, S5 | won (B9's S4 run is only recorded) |
+| `start m6b10 4` | B10 too early | lost, or won with a broken gate and the shrine under half |
+| `start m6b11 4` | B11 four players, Ember Pass | won, never more than 60 oni alive |
+| `start m6b12 4` | B12 careless, Bamboo Marsh | lost on wave 9 or later |
+
+One cell by hand: `bench S2` (or `bench restore`), then `refrun <mapId> <difficulty> 4`, poll `report`. The `m6b`
+checks bench for themselves and give the profile back.
+
+**VP1** (viewport 666 x 353): `vp1 solo`, then from 20 s in `DevClient vp1 60`. When it ends, `vp1 team`, then
+`DevClient vp1 45`. Each scene runs 90 s. Pass: `pass = true` (900 draw calls and 500k triangles or fewer from both
+cameras, the pile on screen). If the team scene fails, apply v1-balance-spec 4.1's savings in order.
+
 ## v1 merges: what passed and what needs a visible window
 
 All four v1 branches are merged (head `435d33b`). Full suite 379 of 379 after the last merge. Studio's window was
@@ -1038,6 +1062,19 @@ Re-check, 667 x 375 first:
 4. Bug 4: Ninjas, Recruit and Forge are inside the safe area, with CALL, CRAFT and the squad row whole. Also the odds sheet, the gear picker and the materials sheet. In each panel nothing overlaps: the featured ninja card (no flavour line when short), the oath box and the "need more koban" line in Recruit; four need rows with the short summary in Forge; the scrolling detail column in Ninjas.
 5. 1920 x 1080: the three panels look as before.
 
+### Gate panel and HUD overlaps (branch v1-ui-overlap)
+
+Not run in Studio. Build check and a Python model of the placement only (no free spot missed at 667 x 375 or 1920 x 1080).
+
+1. 1920 x 1080, map 1, vote card up: tap each gate from several camera angles. The panel never covers the vote card,
+   the shrine bar, the menu button or the bank list. It may move beside or under the gate.
+2. 667 x 375 under touch: the same, plus the panel stays off the thumbstick and jump areas and BUY takes the tap.
+   The vote card sits on the left while the panel is open.
+3. `GatePanel.debug` (WG7): `panel` does not overlap any `avoid` rect. The list now holds the thumb areas too.
+4. Gate panel open during a boss: it stays off the boss banner and boss bar.
+5. 667 x 375, a ninja's panel open during a boss: the bar and the shrunk banner sit left of the panel.
+6. 667 x 375: force `SaveState = "failing"`. The pill is 420 wide and clear of the vote card and clan plate.
+
 ## v1 merges, 2026-12-12: tested in Studio before the pause
 
 | Merge | Result |
@@ -1067,3 +1104,191 @@ Play is the compile check: look for errors and `[checks]` warnings before anythi
 
 Still owed from before these merges: WO2 triangles again now that the trees are in (510,654 against 500,000 before),
 and the balance run list under "Step 2 and 3", which needed the roads first. The dials stay untouched until it has run.
+
+## M7 base: slices S1 to S3 (branch `v1-m7-base`), not run in Studio
+
+Watch Output for `[checks] M7...` load warnings first: nothing here has been parsed by Luau.
+
+| Check | Covers |
+|---|---|
+| `m7data` | D1 to D10, FP3, RG4, the M7 repair rules, the client view |
+| `m7services` | the mocks behind `Services`: market, ordered stores, analytics, badges, mail, policy, friends |
+| `m7rewards` | RG2, bonuses adding, `Rewards.give`, the inbox |
+| `run all` | RG1: every M2 to M6 check still passes with nothing owned |
+
+Hooks on `DevChecks`: `day`, `policy set|fail`, `analytics dump|clear`, `market owns|failOwns|finishPass|buy|deliver|state`,
+`ordered dump|failNext|budget`, `mail seed|dump`, `badges`, `give <json>`, `inbox [claim|keep]`, `shop`.
+`market buy` answers "no handler" until slice S14 sets one.
+
+Gaps: no real `MarketplaceService`, ordered store, `AnalyticsService`, `BadgeService`, friend list or
+policy call has been made (Studio uses mocks; publishing is the owner's). Their names were read from the
+Roblox reference on 2026-12-13.
+
+## M7 S21 and S20 (branch `v1-m7-analytics`), not run in Studio
+
+| Check | Covers |
+|---|---|
+| `m7telemetry` | AN4 limits, onboarding once, a remote's wallet change logged as source and sink, forged events |
+| `m7referral` | SO1 to SO5 and SO8 on plain profiles |
+
+By hand, with `analytics dump`: AN1 (steps 1 to 6 in order from a fresh profile), AN2 (two matches, two session ids),
+AN3 (win, then claim and train once S5 and S9 are in). Live social path: `joinData {"ReferredByPlayerId": 777}` then
+`rejoin` on a fresh profile; after a win `mail dump 777` holds one `referral`. Welcome back cannot be reached with
+`clock` then `rejoin` (the leave writes `lastSeen` at the new time): advance the clock between a leave and a join, or
+seed an old `lastSeen`. Merge note: with S14, `Core.Telemetry.start()` must run before the receipt handler is set.
+Capture the results card at 1920 x 1080 and 667 x 375: the INVITE button at top right must clear the stamp, the close seal and the boxes, with your crest and title shown.
+
+Gaps: `InboxClaim` is slice S9, so inbox items can only be claimed with `inbox claim`. `CanSendGameInviteAsync` and the
+real referral id need a published place.
+
+## M7 slices S4 to S7: Clan Level, Training, War Banner, Oath (branch `v1-m7-clan`), not run in Studio
+
+Watch Output for `[checks] M7Clan` first: nothing here has been parsed by Luau.
+
+| Check | Where | Covers |
+|---|---|---|
+| `m7clan` | any scene, lobby build or Dev | CL1, CL2, CL3, CL5, SO6, TR1 to TR3, OA1 to OA7, thrift, rollback, the party banner row |
+| `m7banner` | the match scene | RG1, FB1 to FB6 |
+| `run all` | | R11 in `rewards` now counts the level 2 stipend (+140) |
+
+Hooks on `DevChecks`: `clan state|xp <n>|level <L>|name <a> <b>`, `train buy <track> [n]`,
+`train set <track> <rank> [player or bot]`, `oath renew`, `art buy <id>`, `marks <n>`, `banner [retake]`.
+
+`train set` leaves ranks on the mock profile. Set them back to 0 (or restart Play) before `run all`.
+
+By hand:
+- FB1 also asks for a real hit: a tier 1 Kaen deals 22 to a dummy. `m7banner` checks the power formula only.
+- FB1: the manage panel shows 22 (`Deploy.client`).
+- FB7: set a `Banner*` attribute on the client and check the server value does not move.
+
+CL4 runs only where `OrderClaim` exists (after `v1-m7-orders` merges). OA8 reads the Renown board value
+there, and `totalXp` before. FB8 checks the row's data in `PartyState`, not the screen.
+
+By hand, FB7 from the real client:
+
+1. `workspace:SetAttribute("BannerSteel", 99)` on the Client, then `DevChecks banner` on the Server still reads the old value.
+2. `D:Invoke("remote", "TrainBuy", "steel", 99)` answers `BAD_ARGS`.
+
+FB8 by hand: with `v1-m7-panels` merged, the Mission screen shows the WAR BANNER row between CHANGE and START.
+OA6's "next day has 4 Orders" is slice S8's check.
+
+## M7 slices S8, S9 and S12: Orders, Gift and Ranks (branch `v1-m7-orders`), not run in Studio
+
+Watch Output for `[checks] M7Orders` first: nothing here has been parsed by Luau.
+
+| Check | Covers |
+|---|---|
+| `m7orders` | OR1 to OR13 (OR8 as same list on two profiles), GF1 to GF5, GF7, the Orders half of OA6, on plain tables with their own clock |
+| `m7ranks` | RK1 to RK9, RK11, RK12 on a plain table and the mock ordered store |
+| `run all` | the older checks still pass with the new match end hooks |
+
+Hooks on `DevChecks`:
+
+- `orders state | set <id,id,id> | bump <event> <json> | claim <kind> <id> | claimAll | reroll <id> | inbox <id> | pick <userId> <day>`
+- `gift claim | state`
+- `ranks state <board> <scope> | dump <store> | refresh | block <userId> | seed <store> <n> | honor <n> | sync | calls | reset`
+
+By hand, in Play:
+
+1. Level 2 or higher: `orders state` shows three daily rows. Win with no bot and no Debug hook: rows move once.
+2. RK1: clan level 5, win Bamboo Marsh on Hard with `endMatch won`. Honor +3 and `ranks dump LBS_honor_w<week>_v1` shows it. No Debug hook, bot or speed in that match, or nothing is written.
+3. Fortify a gate by walking to the pad: `d_gate` moves. Recruit one call and craft once: `d_call` and `d_forge` move.
+4. GF6 and RK10 from the client: fire `GiftClaim` 20 times, and `RanksGet("honor", "world")` 10 times, in one second.
+5. With the panels branch merged: ORDERS claims, SWAP, and the RANKS tab's own row.
+
+Not done here: the Telemetry calls (S21), a `ranks block` rejoin run (RK7 is checked on the read side only).
+
+## M7 market: slices S14, S15, S16, S22 (branch `v1-m7-market`), not run in Studio
+
+Built on `v1-m7-base`. Not parsed by Luau yet: watch for `[checks] M7Market` load warnings first. All product ids
+stay 0; Studio uses the mock market (fake ids `9100000 + n`).
+
+| Check | Covers |
+|---|---|
+| `m7receipts` | RC1 to RC5, RC9, RC11 to RC13, PK2's receipt half, a pass id refused as a product. Puts the shop back after |
+| `m7passes` | PS1 (seal, reroll bonus, pass look), PS2, PS3, PS4, PS7's rule |
+| `m7boosts` | BO1, BO2, BO3, BO6 (a fake teammate), lighting refused at results, FG1 and FG3 for `BoostLight` |
+| `m7fair` | `Shop.validate` both ways, the FP1 and FP4 rules on forged rows, FP3, FP4 on shipped data, FP6, FG5, FG6 |
+| `m7catalog` | lobby only: `MarketGet` rows on the mock, `ShopIntent` (BAD_KEY, NOT_LIVE, OWNED as PS6, BANK_FULL), PK1 with the switch forced on, `DevPurchase` for a product and a pass |
+
+By hand (need a match, a bot, a second load or a foreign lock):
+
+| Id | How |
+|---|---|
+| RC6 | `store latency 5`, `rejoin`, `market buy drum_1 P3` before `ProfileReady`: waits, then granted |
+| RC7 | `market buy drum_1 P4`, then `store seed` the old envelope back and `rejoin`, `market buy drum_1 P4` again: one charge from P4 |
+| RC8 | in a match mid-wave: `market buy drum_1`: granted, `ShopGranted` fires |
+| RC10 | `storeLock` on the player's key during the save of `market buy drum_1 P6`: `NotProcessedYet`; the session is lost |
+| PS1 rerolls, PS5, PS6, PS7 | need S9 Orders, a Patron bot and S18 and S19's remotes |
+| BO4, BO5, BO7 to BO10 | `boost give drum 1`, `boost light drum`, then `endMatch won`: `bonus.drum` 0.5 in the result. BO7 with `clock 1900` mid-match. BO10 with drum and wind lit. `boost team` shows the team bonus now |
+| BO12 | `boost light drum`, `rejoin`: `boost state` shows the same `until` |
+| FP1, FP5 | two matches, nothing owned then everything owned and lit: the `snapshot` hook at wave 3 matches |
+| FP2, Roblox services | `grep` in `src/server/Match/`: only `Rewards.luau` reads `Shop`, `Products`, `Boosts` or the market. `MarketplaceService`, `PolicyService`, `AnalyticsService`, `BadgeService` only under `Core/`. Both clean at the commit |
+| PK3 | `policy fail true`, then `ShopIntent("koban_s")` with `Shop.PAID_KOBAN` on: `POLICY` |
+| RC14 | a Studio Play with `Config.DEV.realStore` and real services is not possible; read `Catalog.devAllowed`: Studio and the mock market only |
+
+Hooks: `boost give <id> <n>`, `boost light <id>`, `boost state`, `boost clear`, `boost team`, `receipts` (the handler's last decisions).
+
+## M7 slices S17 and S18: team feed and looks (branch `v1-m7-social`), not run in Studio
+
+Watch Output for `[checks] M7Social` load warnings first: nothing here has been parsed by Luau.
+
+| Check | Covers |
+|---|---|
+| `m7social` | every feed sentence, buy and equip rules, PS3 (pass looks), crest shapes, the 4 lines in 10 s limit |
+| BO11 | `boost give` needs S15 first. Run BO11 after the market branch merges. `feed thanks <seq>` calls the real handler |
+| SO7 | two mock friends, start a match, wave 1: `feed` shows a `friends` line; the results bonus shows +10% |
+| `looks buy <id>`, `looks equip <slot> <id>` | real handlers (lobby only). Then place a ninja: scarf dye and ring colour with beads |
+
+Captures owed: match with a boost chip and three feed lines (1920 x 1080 and 667 x 375), THANKS button size on the
+phone, lobby plates over two heads, clan plate with a title, results with crest and title, a dyed ninja on each of
+the three maps, each deploy mark shape.
+
+Not built here: the LOOKS tab (S19), `BoostLight` and `bought` lines (S14, S15), the Patron check on join (S16).
+
+Market merged into `v1-m7-social`: BO1, BO11 and RC8 now have their feed lines (`boost give drum 1`, `boost light drum`,
+`feed`, `feed thanks <seq>`). PS3: `market owns patron false` mid session takes the Patron look off the plate at once.
+FG1: `FeedThanks` with two arguments answers `BAD_ARGS`.
+
+## M7 panels: S10, S11, S13, S19 (branch `v1-m7-panels`), not run in Studio
+
+Merge after the server slices (`v1-m7-clan`, the Orders and Ranks server, `v1-m7-market`, `v1-m7-social`).
+Alone, the panels open, but a request says "No answer. Try again." Nothing here has been parsed by Luau, so
+watch Output for errors on lobby join first.
+
+Bridge: `DevLobby:Invoke("m7Dev", { "orders"|"clan"|"market", "open"|"tab"|"close"|"state", tab })` returns
+`{ open, tab, toast, texts, tracker }`. Check at 667 x 375 (touch) and 1920 x 1080, with and without Reduce motion.
+
+1. Belt: NINJAS, RECRUIT, FORGE, a wider gap, ORDERS, CLAN, MARKET. Compact: all six clear the thumbstick and the jump button.
+2. ORDERS, GIFT: seven stamps, TODAY ringed, CLAIM DAY n pays (coins fly, toast), then NEXT IN counts down. The compact strip fits without clipping.
+3. DAILY and WEEKLY: rows show bar, count, reward tiles; CLAIM on a done row; SWAP on an open row (level 7); the bonus row after all are claimed; CLAIM ALL only when something waits. Locked tabs name the level.
+4. CLAN PATH: 18 rows scroll, claimed rows at the bottom, GO opens Recruit, Forge, Ninjas or Training.
+5. Lobby tracker (level 2): first unfinished daily Order, under the koban pill on a wide screen, a small pill at the top right on a phone. Tap opens DAILY. Gone in a party.
+6. CLAN from the tile and from the clan plate. HALL: level, XP, name (level 3: pick two words, SAVE), next three unlocks, Oath Arts after the first Oath. RENEW is off under level 20; at 20 the dialog lists give up, keep, gain.
+7. TRAINING: six tracks, locked ones name the level, a buy lowers koban once and raises the rank once. Short of koban: the price is red and the tap says how much is missing.
+8. RANKS (level 5): three boards, FRIENDS, SERVER, WORLD, your own row pinned. Switching fast never shows the wrong board.
+9. MARKET: with every id 0 and no mock, only LOOKS shows. In Studio with the mock: PASSES and BOOSTS show, TEST buys through `DevPurchase`, OWNED stamps, LIGHT uses one banked boost.
+10. LOOKS: Crest, Title, Dye, Mark; buy one with koban, EQUIP it, tap again to take it off. Text in the 134 du cards is not cut off.
+11. Mission screen (FB8, needs `v1-m7-clan`): the War Banner row between CHANGE and START reads the team's three ranks and the ceiling line. Hidden when all three are 0, and while ENEMIES is up.
+12. After the `day` hook, open ORDERS: the gift, rows and countdowns follow the server's day (the panel takes the clock from the reply). The lobby tracker catches up on the next sync.
+
+Gaps: no screen has been looked at. Rows, stamps and cards are sized by hand.
+
+## Far ninjas (branch `v1-far-units`, gap audit 2), not run in Studio
+
+Watch Output for `[checks] V1Far` and `FarUnits` errors first: nothing here has been parsed by Luau.
+
+1. `run farunits` (pure rules: what stays, the cap of 40 / 16, distance slack).
+2. Map 1, viewport 666 x 353. `DevChecks farfill` (120 ninjas at Tier 2, 45 oni). Then `D:Invoke("farPerf", 3)`.
+   Record `farOn` and `farOff`: draw calls, triangles, shadow draw calls, dtMs, far and full counts.
+   Pass (VP1): `farOn` at 900 draw calls and 500k triangles or fewer. Repeat after `D:Invoke("pref", "lowDetail", true)`.
+3. `farfill 30 4 60` is the solo field of VP1. `farclear` when done.
+
+Look at: zoom out and pan so ninjas cross the line (no flicker, no holes, colours return exactly); a far ninja of
+each element reads by sash and pads; Tier 2 to 4 pieces still show; kit silhouettes (banner, wheel, blades, umbrella,
+staff) still read; no hidden face decal floating; a far ninja taps open and turns full; selling a far ninja.
+
+Check in particular that `Transparency = 1` on the rig parts really lowers `farOn` against `farOff`. If it does not,
+the next step is to take the humanoid parts out of the client model instead.
+
+If it still fails: lower `maxFull`, then `distance`, then `minPiece` upward to drop more kit.

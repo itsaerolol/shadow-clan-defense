@@ -103,14 +103,16 @@ end
 
 -- One match's materials (9.2). f: difficulty reward factor; m: map factor; material: the map's
 -- material id; horns: horns per boss; bosses: elements of the bosses killed this match.
-function F.drops(wavesCleared: number, won: boolean, f: number, m: number, material: string, horns: number, bosses: { string }): { [string]: number }
+-- bonus (m7-spec 10.6): extra shares { iron, mapMat }. Horns are never boosted.
+function F.drops(wavesCleared: number, won: boolean, f: number, m: number, material: string, horns: number, bosses: { string }, bonus: any?): { [string]: number }
+	local extra = bonus or {}
 	local out = {}
 	if wavesCleared <= 0 then
 		return out
 	end
 	local w = if won then 1 else 0
-	out.iron = round((2 * wavesCleared + 6 * w) * f * m)
-	out[material] = round((0.5 * wavesCleared + 2 * w) * f)
+	out.iron = round((2 * wavesCleared + 6 * w) * f * m * (1 + (extra.iron or 0)))
+	out[material] = round((0.5 * wavesCleared + 2 * w) * f * (1 + (extra.mapMat or 0)))
 	for _, e in bosses do
 		local id = F.horn(e)
 		out[id] = (out[id] or 0) + horns
