@@ -11,7 +11,6 @@ local Enemies = require(script.Parent.Enemies)
 local Gates = require(script.Parent.Gates)
 local Towers = require(script.Parent.Towers)
 
-local G = Config.GATES
 local TICK = 0.25
 local SOAK_HOLD = 0.6 -- s, refreshed every tick while the oni stays at the gate
 
@@ -45,12 +44,7 @@ function Gates.hitAmount(g, e, amount: number): number
 	if not p then
 		return amount
 	end
-	local rule = Elements.multiplier(e.element, g.row.element) -- the oni is the attacker
-	if rule > 1 then
-		amount *= G.element.strong
-	elseif rule < 1 then
-		amount *= G.element.weak
-	end
+	amount *= Elements.multiplier(e.element, g.row.element) -- the oni is the attacker
 	return math.max(1, math.floor(amount + 0.5) - (p.guard or 0))
 end
 
@@ -61,10 +55,12 @@ function Gates.onStruck(g, e)
 		return
 	end
 	if p.burn and e.alive then
-		Enemies.applyBurn(e, p.burn * Config.BURN_TICK, p.burnTime, nil, "Fire", "normal")
+		local el = g.row.element
+		Enemies.applyBurn(e, p.burn * Config.BURN_TICK * Elements.multiplier(el, e.element), p.burnTime, nil, el, Elements.matchup(el, e.element))
 	end
 	if p.thorns and e.alive then
-		Enemies.damage(e, p.thorns, "normal", "Fire", nil)
+		local el = g.row.element
+		Enemies.damage(e, Elements.damage(p.thorns, el, e.element), Elements.matchup(el, e.element), el, nil)
 	end
 end
 
@@ -199,7 +195,8 @@ function GatePowers.update(dt: number)
 				local list = queued(g)
 				if #list > 0 then
 					for _, e in list do
-						Enemies.damage(e, p.flare, "normal", "Fire", nil)
+						local el = g.row.element
+						Enemies.damage(e, Elements.damage(p.flare, el, e.element), Elements.matchup(el, e.element), el, nil)
 					end
 					g.flareAt = Enemies.time + p.flareEvery
 					Gates.onPower(g, "flare")

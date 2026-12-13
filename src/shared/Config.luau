@@ -58,7 +58,6 @@ return {
 		queue = { width = 6, length = 10 }, -- the strip that shows where oni will stand
 		reachRings = 30,
 		-- Element gates, growth outside the match and the shop (later slices).
-		element = { strong = 1.25, weak = 0.8 },
 		grade = { max = 10, step = 0.04, koban = 40, iron = 10 }, -- Grade g to g+1 costs koban x g and iron x g
 		starStep = 0.04,
 		postPrice = { third = 1500, thirdLevel = 4, fourth = 4000, fourthLevel = 9 },

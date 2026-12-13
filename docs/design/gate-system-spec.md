@@ -112,15 +112,15 @@ Project files were opened for this spec. Other games are cited from memory and w
 
 ### 3.1 Elements
 
-| Element | Job | Takes x0.8 from | Takes x1.25 from |
+| Element | Job | Takes x0.75 from | Takes x1.5 from |
 |---|---|---|---|
-| Earth | holds longest | Water oni | Wind oni |
-| Fire | hurts what hits it | Wind oni | Water oni |
-| Water | slows and soaks | Fire oni | Earth oni |
-| Wind | pushes back | Earth oni | Fire oni |
+| Earth | holds longest | Earth oni | Wind oni |
+| Fire | hurts what hits it | Fire oni | Water oni |
+| Water | slows and soaks | Water oni | Fire oni |
+| Wind | pushes back | Wind oni | Earth oni |
 | none (Clan Gate) | plain | | |
 
-The wheel is the ninja wheel (`Elements.luau`). The factors are softer than a ninja's 1.5 and 0.75 because a gate cannot move out of a bad match-up. The Mission screen already shows each map's oni elements, so the rack is a real choice before departure [R16].
+Gates use the same element rule as ninjas (`Elements.luau`, EL-1): elements are opposed pairs, never a loop. An oni of the opposite element hits for 1.5x, an oni of the gate's own element for 0.75x, any other for 1x. A new element arrives with its pair. The Clan Map already shows each island's oni elements, so the rack is a real choice before departure [R16].
 
 ### 3.2 The rows
 
@@ -150,7 +150,7 @@ Grounding: the Clan Gate row is today's Outer Gate row, so nothing about the bas
 
 ### 3.3 Power rules
 
-All powers reuse effects the match already has. One new one: push back.
+All powers reuse effects the match already has. One new one: push back. Burn, Thorns and Flare are damage of the gate's element, so they follow the element rule (`Elements`, EL-1): 1.5x on the opposite element, 0.75x on the same, else 1x.
 
 | Power | Rule | Reuses |
 |---|---|---|
@@ -646,7 +646,7 @@ Regular content 908 x 440
 | LEVEL (0)(1)..(5)  |
 | [hp 530][cost 550][fort 350]
 | Burn 13/s. Thorns 5.
-| holds WIND . weak to WATER
+| holds FIRE . weak to WATER
 | [REINFORCE 120 + 30 iron]
 | [   ADD TO RACK    ] |
 +--------------------+
@@ -701,7 +701,7 @@ The pass rules do not change: V-B1 to V-B11 in `v1-balance-spec.md` 7 are the ta
 | 1 | Clan Gate `hp` | 300 | V-B3 fails (a gate breaks in waves 1 to 3): 360, then 420 |
 | 2 | second gate price | 150 | V-B2 fails: 100 |
 | 3 | `teamHp` | 1, 1.15, 1.3, 1.45 | the 4 player run loses gates in waves 1 to 3, or never loses one |
-| 4 | element factors | 0.8, 1.25 | a rack of the "right" element wins V-B8 clean: soften to 0.85, 1.2 |
+| 4 | element factors | 0.75, 1.5 (`Elements`, EL-1) | the factors are the game's one element rule. If a rack of the "right" element wins V-B8 clean, tune gate HP instead |
 | 5 | power steps | table 3.2 | guard rails below |
 | 6 | raise time | 3 s | bosses are stalled by gate chains: 5 s |
 
@@ -846,7 +846,7 @@ New `DevChecks` commands (S1, S4): `gate spot x z`, `gate place x z [slot player
 | GT-28 | Arrival | a rack of three owned gates arrives as three cards with the right Grade and stars. A rack edited in the store to hold an unowned uid arrives repaired |
 | GT-29 | HP formula | Forge Gate, Grade 5, 2 stars, Level 2, solo, no banner: `round((400 + 260) x 1.24)` = 818 |
 | GT-30 | Posts and shares | posts 4 solo: the 5th gate is `NO_POSTS`. Two players with 4 posts each: each may place 3. Four players: 2 each, 8 on the field, the 9th refused |
-| GT-41 | Element | a Fire gate takes 0.8 of a Wind Gaki's hit and 1.25 of a Water Gaki's. The Clan Gate takes 1.0 |
+| GT-41 | Element | a Fire gate takes 0.75 of a Fire Gaki's hit, 1.5 of a Water Gaki's and 1.0 of a Wind Gaki's. The Clan Gate takes 1.0 |
 | GT-42 | Earth | Guard 2 turns a Gaki's 4 into 2 and never under 1. Mend heals only after 3 s unhit. Last Stand stuns the queue once, bosses for a quarter |
 | GT-43 | Fire | Burn lands on the oni that hit. Thorns kills pay the normal shared reward. Flare fires every 6 s only with a queue |
 | GT-44 | Water | an oni at `gate.d - 8` is slowed, at `gate.d - 14` is not. Soak marks only queued oni. Pool slows for 8 s after the break, then stops |

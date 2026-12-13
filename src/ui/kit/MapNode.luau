@@ -6,6 +6,7 @@
 --            pips, fog, ring, outer, tag, tagCheck, newTag, chip, island, compact }
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Islands = require(ReplicatedStorage.Shared.Islands)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Omens = require(ReplicatedStorage.Shared.Omens)
@@ -22,7 +23,7 @@ local CRIMSON = C(120, 24, 36)
 local PIPS = { { "normal", C(150, 158, 178) }, { "hard", C(255, 112, 48) }, { "nightfall", C(196, 24, 44) } }
 local TINT = { volcano = C(236, 196, 170), ice = C(206, 226, 236) }
 
--- The elements an arena sends, in wheel order.
+-- The elements an arena sends, in Elements.LIST order.
 local elements: { [string]: { string } } = {}
 local function elementsOf(arena: string): { string }
 	if not elements[arena] then
@@ -32,7 +33,7 @@ local function elementsOf(arena: string): { string }
 				seen[e] = true
 			end
 		end
-		for _, e in { "Fire", "Wind", "Earth", "Water" } do
+		for _, e in Elements.LIST do
 			if seen[e] then
 				table.insert(out, e)
 			end

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local GateProgress = require(ReplicatedStorage.Shared.GateProgress)
 local GateRoster = require(ReplicatedStorage.Shared.GateRoster)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Shell = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Shell"))
@@ -13,9 +14,9 @@ local GatePortrait = require(script.Parent.Parent:WaitForChild("kit"):WaitForChi
 
 local GatesRoster = {}
 
-local FILTERS = { "ALL", "Earth", "Fire", "Water", "Wind" }
+local FILTERS = { "ALL" }
+table.move(Elements.LIST, 1, #Elements.LIST, 2, FILTERS)
 local SORTS = { "RANK", "COST", "ELEMENT", "NEW" }
-local OPPOSITE = { Fire = "Water", Water = "Fire", Wind = "Earth", Earth = "Wind" }
 
 -- go: { ninjas(back), calls() } opens the other panels. `back` runs when the screen is left for good
 -- (the Mission screen's CHANGE comes home that way).
@@ -373,7 +374,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		dPower.Text = if power ~= "" then power else Strings["gate.noPower"]
 		dMatch.Text = if row.element == "None"
 			then "No element: every oni hits it the same."
-			else `Holds well against {row.element} oni. Weak to {OPPOSITE[row.element]} oni.`
+			else `Holds well against {row.element} oni. Weak to {Elements.weakTo[row.element]} oni.`
 
 		why.Text = ""
 		local cost = x and GateProgress.gradeCost(x.grade)
