@@ -26,6 +26,30 @@ Recruit.TABLES = {
 Recruit.TABLE_IDS = { "standard", "first", "oath", "legend" }
 Recruit.TOTAL = 10000
 
+-- The Luck pass (A461): its holder's Epic and Legendary weights are multiplied by these. The extra
+-- comes off the commonest rarities first, so a table still totals TOTAL. Guarantees do not change.
+Recruit.LUCK = { Epic = 1.25, Legendary = 1.5 }
+
+function Recruit.weightsOf(tableId: string, lucky: boolean?): { [string]: number }
+	local base = Recruit.TABLES[tableId]
+	if not lucky then
+		return base
+	end
+	local out = table.clone(base) :: any
+	local extra = 0
+	for rarity, factor in Recruit.LUCK do
+		local more = math.floor((base :: any)[rarity] * (factor - 1) + 0.5)
+		out[rarity] += more
+		extra += more
+	end
+	for _, rarity in Rarity.ORDER do
+		local take = math.min(extra, out[rarity])
+		out[rarity] -= take
+		extra -= take
+	end
+	return out
+end
+
 -- Inside a rarity: the scroll's featured Epic and Legendary weigh 3, the rest 1 (6.4).
 Recruit.FEATURED_WEIGHT = 3
 Recruit.FEATURED = { Epic = true, Legendary = true }
@@ -84,8 +108,8 @@ local function pool(rarity: string, scrollId: string): ({ { id: string, w: numbe
 end
 
 -- Per-ninja odds for a table on a scroll, in basis points (may be fractional), collection order.
-function Recruit.oddsList(tableId: string, scrollId: string): { { unitId: string, bp: number } }
-	local weights = Recruit.TABLES[tableId]
+function Recruit.oddsList(tableId: string, scrollId: string, lucky: boolean?): { { unitId: string, bp: number } }
+	local weights = Recruit.weightsOf(tableId, lucky)
 	local out = {}
 	for _, rarity in Rarity.ORDER do
 		local list, sum = pool(rarity, scrollId)
@@ -121,8 +145,8 @@ function Recruit.pick(rng: Random, rarity: string, scrollId: string): string
 end
 
 -- One roll: rarity from the table, then the ninja inside the rarity. `rng` is a Random.
-function Recruit.roll(rng: Random, tableId: string, scrollId: string): (string, string)
-	local weights = Recruit.TABLES[tableId]
+function Recruit.roll(rng: Random, tableId: string, scrollId: string, lucky: boolean?): (string, string)
+	local weights = Recruit.weightsOf(tableId, lucky)
 	local r = rng:NextInteger(1, Recruit.TOTAL)
 	local rarity = "Common"
 	for _, name in Rarity.ORDER do

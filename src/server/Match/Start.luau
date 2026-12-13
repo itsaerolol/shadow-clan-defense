@@ -17,6 +17,7 @@ local Guard = require(Match.Guard)
 local Debug = require(Match.Debug)
 local Waves = require(Match.Waves)
 local Votes = require(Match.Votes)
+local Speed = require(Match.Speed)
 local Gates = require(Match.Gates)
 local GateRequests = require(Match.GateRequests)
 local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
@@ -37,11 +38,12 @@ local Fortified = event("Fortified") -- (gateId, player?)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt, lane?) lane nil: the first lane
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
-for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction" } do
+for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction", "SpeedSet" } do
 	func(name)
 end
 
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local map = Map.build()
 local oniFolder = Instance.new("Folder")
 oniFolder.Name = "Oni"
@@ -82,7 +84,10 @@ local function loadMap(id: string): boolean
 	return true
 end
 
-Waves.timeScale = Debug.timeScale
+-- How fast match time runs against the clock: Studio's dev speed times the 2x Speed pass.
+Waves.timeScale = function(): number
+	return Debug.timeScale() * Speed.steps(Waves.state())
+end
 
 -- Sends a toast to one player (bots have no screen).
 local function toastTo(e: Instance, kind: string, text: string)
@@ -229,6 +234,7 @@ Gates.onFortified = function(g, by)
 end
 
 Waves.onReset = function()
+	Speed.reset()
 	Gates.reset()
 	Towers.clear()
 	Economy.reset()
@@ -247,7 +253,15 @@ local handlers = {
 	TargetUnit = Guard.wrap("TargetUnit", { args = { "number" }, states = LIVE }, Towers.cycleTarget),
 	-- (gateId, "fortify" | "repair" | "rebuild"), world-pass 3.5.1
 	GateAction = Guard.wrap("GateAction", { args = { "string", "string" }, states = LIVE }, GateRequests.act),
+	-- (on): a 2x Speed pass holder switches the whole match (A460).
+	SpeedSet = Guard.wrap("SpeedSet", { args = { "boolean" }, states = LIVE }, Speed.request),
 }
+table.insert(Speed.onChanged, function(on: boolean, by: Instance?)
+	Waves.sync()
+	Enemies.retime()
+	local what = `{Shop.SPEED}x Speed {if on then "on" else "off"}`
+	toastAll("team", if by then `{Roster.name(by)} turned {what}` else what)
+end)
 Debug.handlers = handlers
 for name, h in handlers do
 	(remotes:FindFirstChild(name) :: RemoteFunction).OnServerInvoke = function(p, ...)
@@ -321,6 +335,7 @@ Roster.onRemoved = function(e)
 	Guard.forget(e)
 	Waves.applyTeam()
 	Votes.recount()
+	Speed.recheck(Roster.list)
 end
 Roster.start()
 
@@ -330,12 +345,15 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	dt *= Debug.timeScale()
-	local s = Waves.state()
-	if s == "Vote" or s == "Wave" or s == "Break" then
-		Enemies.update(dt)
-		Towers.update(dt)
+	-- 2x Speed runs the frame twice rather than doubling dt, so every step is a 1x step.
+	for _ = 1, Speed.steps(Waves.state()) do
+		local s = Waves.state()
+		if s == "Vote" or s == "Wave" or s == "Break" then
+			Enemies.update(dt)
+			Towers.update(dt)
+		end
+		Waves.update(dt)
 	end
-	Waves.update(dt)
 end)
 
 -- Studio test hooks.

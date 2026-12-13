@@ -372,7 +372,8 @@ local function earlyCall(): number
 		return 0
 	end
 	-- Same sum the server pays each player: capped, then this team size's bonus share.
-	local left = attr("TimerEnds", 0) - workspace:GetServerTimeNow()
+	-- TimerEnds is real time; at 2x Speed the server still pays by match seconds.
+	local left = (attr("TimerEnds", 0) - workspace:GetServerTimeNow()) * attr("MatchSpeed", 1)
 	return EarlyCall.each(left, attr("TeamSize", 1))
 end
 

@@ -39,7 +39,8 @@ function OddsSheet.build(Ui: any, scene: string)
 		if not state then
 			return
 		end
-		nextLine.Text = Strings[`recruit.next.{state.next}`] or ""
+		local line = Strings[`recruit.next.{state.next}`] or ""
+		nextLine.Text = if state.lucky then string.format(Strings[if state.preview then "recruit.luckyPreview" else "recruit.lucky"], line) else line
 		local order = 0
 		-- One table: a head per rarity, a row per ninja. `main` is the next call's table: all its rows,
 		-- kept for the checks. The others follow it, without their zero rows.
@@ -79,7 +80,7 @@ function OddsSheet.build(Ui: any, scene: string)
 			if id ~= state.next then
 				order += 1
 				Ui.text(list, { Name = `Table{id}`, LayoutOrder = order, Size = UDim2.new(1, -12, 0, 30), Text = Strings[`recruit.table.{id}`], Font = Ui.DISPLAY, TextSize = 16, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 33 })
-				draw(Recruit.oddsList(id, state.scrollId), `{id}_`, false)
+				draw(Recruit.oddsList(id, state.scrollId, state.lucky), `{id}_`, false)
 			end
 		end
 	end
