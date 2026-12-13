@@ -77,6 +77,15 @@ local function scaleOf(obj: Instance): UIScale
 	return s :: UIScale
 end
 
+local ENSO_Y, TIP_Y = 490, 590 -- du on the 720 stage; a compact screen moves them down for the row
+
+local function place(y: number, name: string)
+	local x = find(name)
+	if x then
+		(x :: GuiObject).Position = UDim2.new(0.5, 0, 0, y)
+	end
+end
+
 function Curtain.adopt(): ScreenGui?
 	if gui then
 		return gui
@@ -232,15 +241,6 @@ function Curtain.show(tip: string?)
 		end)
 	end)
 	Curtain._watch(tk)
-end
-
-local ENSO_Y, TIP_Y = 490, 590 -- du on the 720 stage; a compact screen moves them down for the row
-
-local function place(y: number, name: string)
-	local x = find(name)
-	if x then
-		(x :: GuiObject).Position = UDim2.new(0.5, 0, 0, y)
-	end
 end
 
 -- The words of the node row and their ink edge, faded together.
