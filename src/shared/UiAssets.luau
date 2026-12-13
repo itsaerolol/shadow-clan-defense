@@ -19,6 +19,9 @@ local ids: { [string]: number } = {
 	stat_speed = 103466932263690, tile_common = 92508827857092, tile_epic = 132762553540835, tile_legendary = 117307310588258, tile_rare = 73469549960705,
 	trait_burn = 91091744260553, trait_chain = 90005132371100, trait_slow = 110990346724513, trait_splash = 93862097243079, trait_stun = 103358110663154,
 	xp_scroll = 120264350514621,
+	-- Clan Map (clan-map-spec 6.2): not uploaded, the code drawn art stays
+	map_paper = 0, map_fog = 0, map_plate = 0, map_plate_dark = 0, map_stamp = 0, map_brush = 0, map_hold = 0,
+	head_gaki = 0, head_kakeri = 0, head_dozan = 0, head_tobi = 0, head_kanabo = 0, head_boss = 0,
 }
 UiAssets.ids = ids
 

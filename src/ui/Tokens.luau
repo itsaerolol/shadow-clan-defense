@@ -22,6 +22,12 @@ Tokens.color = {
 	GREY = C(120, 120, 128),
 	NEXT = C(157, 255, 90),
 	BRASS = C(214, 172, 96),
+	-- Clan Map (clan-map-spec 6.1)
+	MAP_PAPER = C(226, 216, 192),
+	MAP_WASH = C(168, 172, 160),
+	MAP_SLATE = C(74, 82, 96),
+	MAP_FOG = C(196, 190, 172),
+	MAP_INK = C(36, 34, 40),
 }
 
 -- Header plaque fills, top and bottom (ui-v2 section 9): one per panel family.

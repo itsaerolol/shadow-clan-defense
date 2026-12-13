@@ -1,4 +1,4 @@
--- UI art table (UI5): 49 names, every id a whole number, every painted mark and the image lookup
+-- UI art table (UI5): 62 names, every id a whole number, every painted mark and the image lookup
 -- work with ids at 0 and with a real id.
 --   D:Invoke("run", "v1assets")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +20,7 @@ function checks.v1assets()
 			set += 1
 		end
 	end
-	table.insert(out, line(n == 49 and #bad == 0, "v1assets/table", `{n} names, {set} uploaded, bad: {table.concat(bad, ", ")}`))
+	table.insert(out, line(n == 62 and #bad == 0, "v1assets/table", `{n} names, {set} uploaded, bad: {table.concat(bad, ", ")}`))
 
 	local missing = {}
 	for mark, name in UiAssets.marks do
