@@ -467,6 +467,8 @@ local mineSeal = Ui.new("Frame", { Name = "Crest", Size = UDim2.fromOffset(36, 3
 Ui.corner(mineSeal, 18)
 local mineRing = Ui.stroke(mineSeal, Ui.LINE, 2, true)
 local mineTitle = Ui.text(mine, { Name = "Title", Text = "", TextSize = 16, TextColor3 = T.GOLD, Position = UDim2.fromOffset(44, 8), Size = UDim2.fromOffset(200, 20), TextXAlignment = Enum.TextXAlignment.Left })
+local minePatron = Ui.hanko(mine, 18, "Star") -- Clan Patron (m7-spec 10.3)
+minePatron.Name, minePatron.Position = "Patron", UDim2.fromOffset(24, 22)
 local function refreshMine()
 	for _, c in mineSeal:GetChildren() do
 		if c:IsA("Frame") then
@@ -475,7 +477,9 @@ local function refreshMine()
 	end
 	local crest = Cosmetics.byId[player:GetAttribute("LookCrest") or ""]
 	local title = Cosmetics.byId[player:GetAttribute("LookTitle") or ""]
-	mine.Visible = crest ~= nil or title ~= nil
+	local patron = player:GetAttribute("Patron") == true
+	minePatron.Visible = patron
+	mine.Visible = crest ~= nil or title ~= nil or patron
 	mineSeal.Visible = crest ~= nil
 	mineTitle.Text = if title then title.name else ""
 	if crest and crest.shape then
@@ -485,6 +489,7 @@ local function refreshMine()
 end
 player:GetAttributeChangedSignal("LookCrest"):Connect(refreshMine)
 player:GetAttributeChangedSignal("LookTitle"):Connect(refreshMine)
+player:GetAttributeChangedSignal("Patron"):Connect(refreshMine)
 refreshMine()
 
 local stamp = Ui.new("Frame", { Name = "Stamp", Size = UDim2.fromOffset(220, 64), Position = UDim2.new(0.5, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -6, BackgroundColor3 = T.SEAL, Parent = content })
@@ -530,6 +535,19 @@ local clanTrack = Ui.new("Frame", { Name = "ClanBar", Size = UDim2.new(1, -24, 0
 Ui.corner(clanTrack, 4)
 local clanFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 190, 255), Parent = clanTrack })
 Ui.corner(clanFill, 4)
+
+-- M7 (m7-spec 10.6, 12): the share on top, on each boosted tile.
+local function bonusTag(t: Frame): (number) -> ()
+	local tag = Ui.new("Frame", { Name = "BonusTag", Size = UDim2.fromOffset(46, 18), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -7), BackgroundColor3 = Ui.INK, ZIndex = 4, Visible = false, Parent = t })
+	Ui.corner(tag, 6)
+	Ui.stroke(tag, T.GOLD, 1.5, true)
+	local word = Ui.text(tag, { Name = "Share", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.GOLD, ZIndex = 4, Text = "" })
+	return function(share: number)
+		tag.Visible = share > 0.001
+		word.Text = `+{math.floor(share * 100 + 0.5)}%`
+	end
+end
+local kobanTag, xpTag = bonusTag(kobanTile), bonusTag(xpTile)
 
 -- Best ninjas: one row per saved unit that earned XP.
 local ninjas = box("Best ninjas")
@@ -799,6 +817,9 @@ local function fillSpoils(r: any?, token: number)
 		table.insert(lines, `First clear +{r.firstClear}`)
 	end
 	bonusText.Text = table.concat(lines, "\n")
+	local b = (r and r.bonus) or {}
+	kobanTag((b.friend or 0) + (b.purse or 0) + (b.oath or 0) + (b.bell or 0))
+	xpTag((b.drum or 0) + (b.patron or 0) + (b.lore or 0))
 	countUp(kobanCount, if r then r.koban else 0, 0.8, token)
 	countUp(xpCount, if r then r.clan.xp else 0, 0.8, token)
 	if r then

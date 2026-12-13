@@ -31,12 +31,12 @@ S.rows = {
 	{ key = "looks_storm", name = "Storm Looks", tab = "passes", dataOnly = true,
 		text = "A second set of looks",
 		effects = { { kind = "look_bundle", pass = "looks_storm" } } },
-	{ key = "drum_1", name = "War Drum", tab = "boosts", effects = { { kind = "boost_charges", boost = "drum", n = 1 } } },
-	{ key = "drum_3", name = "War Drum x3", tab = "boosts", effects = { { kind = "boost_charges", boost = "drum", n = 3 } } },
-	{ key = "wind_1", name = "Forge Wind", tab = "boosts", effects = { { kind = "boost_charges", boost = "wind", n = 1 } } },
-	{ key = "wind_3", name = "Forge Wind x3", tab = "boosts", effects = { { kind = "boost_charges", boost = "wind", n = 3 } } },
-	{ key = "bell_1", name = "Fortune Bell", tab = "boosts", paidKoban = true, effects = { { kind = "boost_charges", boost = "bell", n = 1 } } },
-	{ key = "bell_3", name = "Fortune Bell x3", tab = "boosts", paidKoban = true, effects = { { kind = "boost_charges", boost = "bell", n = 3 } } },
+	{ key = "drum_1", tab = "boosts", effects = { { kind = "boost_charges", boost = "drum", n = 1 } } },
+	{ key = "drum_3", tab = "boosts", effects = { { kind = "boost_charges", boost = "drum", n = 3 } } },
+	{ key = "wind_1", tab = "boosts", effects = { { kind = "boost_charges", boost = "wind", n = 1 } } },
+	{ key = "wind_3", tab = "boosts", effects = { { kind = "boost_charges", boost = "wind", n = 3 } } },
+	{ key = "bell_1", tab = "boosts", paidKoban = true, effects = { { kind = "boost_charges", boost = "bell", n = 1 } } },
+	{ key = "bell_3", tab = "boosts", paidKoban = true, effects = { { kind = "boost_charges", boost = "bell", n = 3 } } },
 	{ key = "koban_s", name = "Koban Pouch", tab = "boosts", paidKoban = true, effects = { { kind = "reward_bonus", field = "koban", value = 1000 } } },
 	{ key = "koban_m", name = "Koban Sack", tab = "boosts", paidKoban = true, effects = { { kind = "reward_bonus", field = "koban", value = 3500 } } },
 	{ key = "koban_l", name = "Koban Chest", tab = "boosts", paidKoban = true, effects = { { kind = "reward_bonus", field = "koban", value = 8000 } } },
@@ -45,6 +45,12 @@ S.rows = {
 S.byKey = {} :: { [string]: any }
 for _, r in S.rows do
 	S.byKey[r.key] = r
+	-- A boost product is named after its boost (Strings, through Boosts).
+	local effect = r.effects[1]
+	local boost = effect.kind == "boost_charges" and Boosts.byId[effect.boost]
+	if boost then
+		r.name = if effect.n > 1 then `{boost.name} x{effect.n}` else boost.name
+	end
 end
 
 -- Is the row offered (before the live-id check)? paid overrides the switch (Studio checks).

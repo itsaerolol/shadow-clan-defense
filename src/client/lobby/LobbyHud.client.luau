@@ -70,12 +70,15 @@ local function refreshClan()
 	local need = player:GetAttribute("ClanXpNeed") or 150
 	crestText.Text = tostring(lvl)
 	Motion.to(xpFill, "settle", { Size = UDim2.fromScale(math.clamp(xp / math.max(1, need), 0, 1), 1) })
-	xpText.Text = `{fmt(xp)} / {fmt(need)}`
+	local oaths = (ProfileView.data and ProfileView.data.clan and ProfileView.data.clan.prestige) or 0
+	xpText.Text = `{fmt(xp)} / {fmt(need)}{if oaths > 0 and not Ui.compact() then `  Oaths {oaths}` else ""}` -- compact has no room
 	tip.Text = `Clan Level {lvl}. {fmt(xp)} / {fmt(need)} XP`
 end
 for _, a in { "ClanLevel", "ClanXp", "ClanXpNeed" } do
 	player:GetAttributeChangedSignal(a):Connect(refreshClan)
 end
+ProfileView.changed:Connect(refreshClan) -- Oaths
+Ui.onLayout(refreshClan)
 refreshClan()
 
 -- M7: the equipped title sits beside the name, the crest colours the plate's seal edge.
@@ -95,6 +98,15 @@ end
 player:GetAttributeChangedSignal("LookTitle"):Connect(refreshLook)
 player:GetAttributeChangedSignal("LookCrest"):Connect(refreshLook)
 refreshLook()
+do -- the Clan Patron seal on the plate (m7-spec 10.3)
+	local patron = Ui.hanko(crest, 18, "Star")
+	patron.Name, patron.AnchorPoint, patron.Position = "Patron", Vector2.new(0.5, 0.5), UDim2.fromScale(0.9, 0.9)
+	local function show()
+		patron.Visible = player:GetAttribute("Patron") == true
+	end
+	player:GetAttributeChangedSignal("Patron"):Connect(show)
+	show()
+end
 
 local tipToken = 0
 local function showTip()

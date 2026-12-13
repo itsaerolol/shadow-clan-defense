@@ -10,11 +10,13 @@ local L = require(ReplicatedStorage.Shared.LobbyData)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Training = require(ReplicatedStorage.Shared.Training)
+local BoostData = require(ReplicatedStorage.Shared.Boosts)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Core = script.Parent.Parent.Core
 local Services = require(Core.Services)
 local Save = require(Core.Save)
+local Boosts = require(Core.Boosts)
 local Remotes = require(Core.Remotes)
 local World = require(script.Parent.World)
 
@@ -200,8 +202,19 @@ function Party.view(party: any): any
 	for _, row in Maps.list do
 		mapsOpen[row.id] = leaderData ~= nil and Progress.mapOpen(leaderData.progress.maps, row.id)
 	end
+	-- Team boosts lit now (m7-spec 10.6): the longest on anyone, for the Mission screen's seals.
+	local boosts = {}
+	for _, b in BoostData.list do
+		local left = 0
+		for _, uid in party.members do
+			left = math.max(left, Boosts.left(profileOf(uid), b.id))
+		end
+		if left > 0 then
+			table.insert(boosts, { id = b.id, minutes = math.ceil(left / 60) })
+		end
+	end
 	return {
-		id = party.id, gate = party.gate, leader = party.leader, members = members,
+		id = party.id, gate = party.gate, leader = party.leader, members = members, boosts = boosts,
 		banner = Training.banner(team, diff.id), -- { steel, gates, chest, from, ceiling? }
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
 		difficulty = diff.id, difficultyName = diff.name, privacy = party.privacy, state = party.state,
@@ -640,5 +653,13 @@ function Party.forget(e: Instance)
 		end
 	end
 end
+
+-- A member lights a boost: the party's Mission screens show it at once.
+table.insert(Boosts.onLit, function(_profile: any, _id: string, entry: Instance)
+	local party = Party.of(entry)
+	if party then
+		Party.send(party)
+	end
+end)
 
 return Party
