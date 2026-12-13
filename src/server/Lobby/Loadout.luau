@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Core = script.Parent.Parent.Core
 local Guard = require(Core.Guard)
 local Save = require(Core.Save)
+local Quests = require(Core.Quests)
 local Squad = require(ReplicatedStorage.Shared.Squad)
 local Party = require(script.Parent.Party)
 
@@ -37,6 +38,13 @@ function Loadout.set(e: Instance, slots: any)
 	end
 	prof.data.loadout.slots = table.clone(slots)
 	Save.main:touch(prof)
+	for _, uid in slots do
+		local u = uid ~= "" and prof.data.units.owned[uid]
+		if u and not table.find(Squad.STARTERS, u.id) then
+			Quests.bump(e, "squad_new", 1)
+			break
+		end
+	end
 	if party then
 		Party.send(party)
 	end

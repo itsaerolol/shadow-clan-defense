@@ -148,10 +148,19 @@ h.ForgeGet = ForgeServer.getHandler
 h.ForgeCraft = ForgeServer.craftHandler
 h.ForgeTemper = ForgeServer.temperHandler
 h.GearEquip = ForgeServer.equipHandler
+local OrdersServer = require(script.Parent.Orders) -- M7 (m7-spec 13.1)
+for name, fn in OrdersServer.handlers do
+	h[name] = fn
+end
+local RanksBoard = require(script.Parent.RanksBoard)
+for name, fn in RanksBoard.handlers do
+	h[name] = fn
+end
 LobbyRemotes.handlers = h
 
--- M5 and M6 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
-local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true }
+-- M5 to M7 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
+local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true,
+	OrdersGet = true, GiftClaim = true, OrderClaim = true, OrderClaimAll = true, OrderReroll = true, InboxClaim = true, RanksGet = true }
 
 function LobbyRemotes.start()
 	for name, fn in h do

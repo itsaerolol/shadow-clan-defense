@@ -51,6 +51,8 @@ Lobby.Party = Party
 Lobby.Zones = Zones
 Lobby.Remotes = LobbyRemotes
 LobbyRemotes.start()
+require(script.Parent.Orders).start() -- M7: today's Orders on load
+require(script.Parent.RanksBoard).start() -- M7: the WORLD reads and the board write on load
 require(Core.Policy).start() -- M5 (m5-spec 6.8): cached, not acted on
 Zones.start()
 

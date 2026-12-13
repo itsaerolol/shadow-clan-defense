@@ -180,11 +180,23 @@ end
 
 -- Runs inside the match grant, behind its ledger, in the same frame (no yield). Orders, Ranks
 -- and referrals add their line here.
-function Rewards.afterMatch(_data: any, _info: any, _result: any) end
+function Rewards.afterMatch(data: any, info: any, result: any)
+	-- Required here, not at the top: both require this module.
+	for _, name in { "Quests", "Ranks" } do
+		local ok, err = pcall(function()
+			local mod: any = require(script.Parent[name])
+			mod.afterMatch(data, info, result)
+		end)
+		if not ok then
+			warn(`[rewards] {name}: {err}`)
+		end
+	end
+end
 
 -- info: { matchId, mapId, difficultyId, wavesCleared, waveMax, won, friends, placed = { [uid] = damage },
 --         playtime, kills?, bossKills?, bosses? = { element of each boss killed },
---         team? = { bell, drum, wind, patron } }
+--         team? = { bell, drum, wind, patron }, userId?, teamSize?, placedElements?, lordsKilled?,
+--         slainTeam?, fortifies?, tainted? }
 -- Returns the MatchResult payload, or nil and "duplicate" / "nothing".
 function Rewards.grant(data: any, info: any): (any, string?)
 	local ledger = data.ledger

@@ -1,12 +1,13 @@
 --!strict
 -- Mock ordered stores: in memory, the same integer rule, a settable budget and failures.
-local Ordered = {}
+local Ordered = { calls = 0 } -- store calls made, for checks (m7-spec RK10, RK12)
 
 local stores: { [string]: { [string]: number } } = {}
 local failing = 0
 local budgetLeft: number? = nil
 
 local function begin()
+	Ordered.calls += 1
 	if failing > 0 then
 		failing -= 1
 		error("mock ordered store failed", 0)

@@ -1086,3 +1086,29 @@ Hooks on `DevChecks`: `day`, `policy set|fail`, `analytics dump|clear`, `market 
 Gaps: no real `MarketplaceService`, ordered store, `AnalyticsService`, `BadgeService`, friend list or
 policy call has been made (Studio uses mocks; publishing is the owner's). Their names were read from the
 Roblox reference on 2026-12-13.
+
+## M7 slices S8, S9 and S12: Orders, Gift and Ranks (branch `v1-m7-orders`), not run in Studio
+
+Watch Output for `[checks] M7Orders` first: nothing here has been parsed by Luau.
+
+| Check | Covers |
+|---|---|
+| `m7orders` | OR1 to OR13 (OR8 as same list on two profiles), GF1 to GF5, GF7, on plain tables with their own clock |
+| `m7ranks` | RK1 to RK9, RK11, RK12 on a plain table and the mock ordered store |
+| `run all` | the older checks still pass with the new match end hooks |
+
+Hooks on `DevChecks`:
+
+- `orders state | set <id,id,id> | bump <event> <json> | claim <kind> <id> | claimAll | reroll <id> | inbox <id> | pick <userId> <day>`
+- `gift claim | state`
+- `ranks state <board> <scope> | dump <store> | refresh | block <userId> | seed <store> <n> | honor <n> | sync | calls | reset`
+
+By hand, in Play:
+
+1. Level 2 or higher: `orders state` shows three daily rows. Win with no bot and no Debug hook: rows move once.
+2. RK1: clan level 5, win Bamboo Marsh on Hard with `endMatch won`. Honor +3 and `ranks dump LBS_honor_w<week>_v1` shows it. No Debug hook, bot or speed in that match, or nothing is written.
+3. Fortify a gate by walking to the pad: `d_gate` moves. Recruit one call and craft once: `d_call` and `d_forge` move.
+4. GF6 and RK10 from the client: fire `GiftClaim` 20 times, and `RanksGet("honor", "world")` 10 times, in one second.
+5. With the panels branch merged: ORDERS claims, SWAP, and the RANKS tab's own row.
+
+Not done here: the Telemetry calls (S21), a `ranks block` rejoin run (RK7 is checked on the read side only).

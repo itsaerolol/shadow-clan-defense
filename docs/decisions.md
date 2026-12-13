@@ -392,3 +392,11 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A274 | Looks have our own names, colours and shape words in `Shared/Cosmetics`; badge ids sit in `Shared/Products.BADGES`, all 0 | Auto | m7-spec 9.5, 10.3 |
 | 2026-12-13 | A275 | Training, Oath and Lore bonuses are already read from the profile in the reward. Team bonuses (boosts, Patron) come from `Progression.teamBonus()`, empty until S15 and S16 | Auto | m7-spec 10.6 |
 | 2026-12-13 | A276 | An Order reroll first keeps one per group. When nothing fits, it takes any row not already listed | Auto | m7-spec 7.3 |
+| 2026-12-13 | A360 | An unlock counts when `clan.unlocks[id]` is set or the clan level reaches it, so Orders open with or without slice S4 in the build | Auto | m7-spec 3.3 |
+| 2026-12-13 | A361 | At the daily or weekly roll, the all-done bonus also goes to the inbox when every Order was done and it was not claimed | Auto | m7-spec 7.3 |
+| 2026-12-13 | A362 | A reroll uses the free ones of the day first, then bought ones (`flags.rerollBank`) | Auto | m7-spec 7.3, 10.3 |
+| 2026-12-13 | A363 | `d_gate` counts fortify and repair pad payments. An early leaver gets `match_end` with `won = false`, so team and play Orders still count what they did | Auto | m7-spec 7.6 |
+| 2026-12-13 | A364 | A WORLD or FRIENDS board row shows Oaths only for players in this server: an ordered store holds one integer | Auto | m7-spec 8.3 |
+| 2026-12-13 | A365 | A tainted match adds no Honor and holds that player's board writes until a clean match or their next lobby load. Only Studio can taint a match | Auto | m7-spec 8.4 |
+| 2026-12-13 | A366 | A refused request can carry data (`Guard.wrap` passes the handler's fifth value). `GiftClaim` NOT_YET sends `endsAt` | Auto | m7-spec 16.6 |
+| 2026-12-13 | A367 | `rank_bound` goes through `Core/Telemetry` when it is in the build, else straight to `Services.Analytics` | Auto | m7-spec 8.4, 15 |
