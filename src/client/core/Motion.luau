@@ -77,7 +77,23 @@ end
 
 -- ── Fading a whole subtree ─────────────────────────────────────────────────
 local TEXT = { "TextTransparency", "TextStrokeTransparency" }
-local rest = setmetatable({}, { __mode = "k" }) :: any -- [instance] = { prop = its own value }
+
+-- These tables are keyed by instances and must be ordinary, never weak: Luau can collect the
+-- wrapper that keys a weak table while the instance lives on, and a fade then loses the part's
+-- resting transparency and leaves it invisible. An entry goes when its instance is destroyed.
+local rest = {} :: any -- [instance] = { prop = its own value }
+local ticket = {} :: any -- [root] = the latest open or close
+local leaving = {} :: any -- [root] = the close's scale tween
+local counts = {} :: any -- [label] = { shown, ticket }
+local watched = {} :: any -- [instance] = its Destroying connection
+
+local function watch(o: Instance)
+	if not watched[o] then
+		watched[o] = o.Destroying:Connect(function()
+			rest[o], ticket[o], leaving[o], counts[o], watched[o] = nil, nil, nil, nil, nil
+		end)
+	end
+end
 
 local function propsOf(o: Instance): { string }
 	local out = {}
@@ -115,6 +131,7 @@ function Motion.fade(root: Instance, visible: boolean, seconds: number?)
 				own[p] = (o :: any)[p]
 			end
 			rest[o] = own
+			watch(o)
 		end
 		-- Only what has somewhere to go gets a tween: a panel holds hundreds of clear frames.
 		local goals = {}
@@ -149,9 +166,6 @@ function Motion.fade(root: Instance, visible: boolean, seconds: number?)
 	end
 end
 
-local ticket = setmetatable({}, { __mode = "k" }) :: any -- the latest open or close of each root
-local leaving = setmetatable({}, { __mode = "k" }) :: any -- [root] = the close's scale tween
-
 -- Puts every part under root back to its resting transparency at once. Call before redrawing a
 -- surface that may still be closing, so the redraw is not undone by an old resting value.
 function Motion.restore(root: Instance)
@@ -167,6 +181,7 @@ end
 
 -- A surface arrives: fade in, and spring up from `from` of its size (`morph` by default).
 function Motion.open(root: GuiObject, preset: string?, from: number?)
+	watch(root)
 	ticket[root] = (ticket[root] or 0) + 1
 	if leaving[root] then
 		leaving[root]:Cancel()
@@ -185,6 +200,7 @@ end
 -- `still`: fade only, for a full screen shade that must not shrink.
 function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?, still: boolean?)
 	local leave = seconds or M.dismiss
+	watch(root)
 	ticket[root] = (ticket[root] or 0) + 1
 	local mine = ticket[root]
 	if not (still or Motion.reduced()) then
@@ -228,8 +244,6 @@ function Motion.stagger(items: { GuiObject }, from: number?, after: number?)
 	end
 end
 
-local counts = setmetatable({}, { __mode = "k" }) :: any -- [label] = { shown, ticket }
-
 -- A number counts to its new value in M.count seconds, and `icon` (if any) stamps once.
 function Motion.count(label: TextLabel, value: number, format: ((number) -> string)?, icon: GuiObject?)
 	local show = format or function(n: number): string
@@ -240,6 +254,7 @@ function Motion.count(label: TextLabel, value: number, format: ((number) -> stri
 	if not c then
 		c = { shown = value, ticket = 0 }
 		counts[label] = c
+		watch(label)
 		label.Text = show(value)
 		return
 	end

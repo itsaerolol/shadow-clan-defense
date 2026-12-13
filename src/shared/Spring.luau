@@ -75,7 +75,7 @@ end
 
 type Track = { kind: string, goal: { number }, at: { number }, vel: { number }, ratio: number, freq: number }
 local tracks: { [Instance]: { [string]: Track } } = {}
-local watched = setmetatable({}, { __mode = "k" }) :: any
+local watched = {} :: any -- ordinary, not weak (see Motion); an entry goes with its instance
 local conn: RBXScriptConnection? = nil
 
 local function frame(dt: number)
@@ -117,7 +117,7 @@ function Spring.target(obj: Instance, ratio: number, frequency: number, goals: {
 		if not watched[obj] then
 			watched[obj] = true
 			obj.Destroying:Connect(function()
-				tracks[obj] = nil
+				tracks[obj], watched[obj] = nil, nil
 			end)
 		end
 	end

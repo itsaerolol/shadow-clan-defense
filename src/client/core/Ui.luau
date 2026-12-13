@@ -847,7 +847,7 @@ export type PanelOptions = {
 	home: UDim2?, -- the panel's resting position; it rises to it
 	render: (() -> ())?, -- redraws the panel before it shows
 }
-local panelOptions = setmetatable({}, { __mode = "k" }) :: any
+local panelOptions = {} :: any -- [panel] = its options; ordinary, not weak (see Motion). Panels stay.
 
 function Ui.panelOpen(sheet: GuiObject): boolean
 	return sheet:GetAttribute("Open") == true
