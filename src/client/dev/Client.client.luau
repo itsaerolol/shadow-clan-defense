@@ -738,7 +738,7 @@ function api.farPerf(seconds: number?)
 		r[mode[1]] = {
 			drawCalls = median(calls), drawCallsMax = calls[#calls], triangles = median(tris), shadowDrawCalls = median(shadows), dtMs = median(dts),
 			far = runner and runner:GetAttribute("Far"), full = runner and runner:GetAttribute("Full"),
-			oni = #liveOni(),
+			oni = #liveOni(), seen = runner and runner:GetAttribute("Seen"),
 		}
 		r[mode[1]].swapped, r[mode[1]].towers = swapped()
 	end

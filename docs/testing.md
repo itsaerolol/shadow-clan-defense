@@ -1406,6 +1406,17 @@ Look at: with a big field, turn and zoom the camera fast. No ninja should visibl
 screen edge, or flicker when the count on screen hovers. Zoomed in with 28 or fewer on screen, all are full. If full
 ninjas pop in at the edge, raise `FAR_UNITS.viewReach`.
 
+### Swapping while the camera orbits (not changed)
+
+The sweep above trades about 10 ninjas a second between full and block while orbiting 120. A Python model of the
+`farfill` field gives the same order of count (88 to full in 8 s), and letting a full ninja keep its place for a few
+ranks past the cap barely moves it (83 with 6 ranks, 81 with 10): a turn of the camera really does change which are
+nearest. A small camera wobble gives 0 swaps. Ranking by distance from the hero would stop it, but could leave the
+ninjas nearest the camera as blocks, so it is not done. Judge it in play with a big field.
+
+`farOn` with 30 far in solo Low detail, against 14 in `farOnAgain`, is the 6 stud slack: a ninja already far stays
+far down to 49 studs, one already full stays full out to 61.
+
 ## Oath rings (branch `v1-m7-rings`), not run in Studio
 
 In the lobby: `oath renew` (after `clan xp 11400`), or set `clan.prestige` and touch, then 6 times over to reach the cap.
