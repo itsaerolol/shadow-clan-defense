@@ -229,12 +229,17 @@ end
 -- Rims
 
 local function rimsOn(): boolean
-	return Prefs.get("lowDetail") ~= true and player:GetAttribute("DevNoOniOutlines") ~= true
+	return player:GetAttribute("DevNoOniOutlines") ~= true
+end
+-- The "part" fallback is not capped, so Low detail still turns it off.
+local function partRimsOn(): boolean
+	return rimsOn() and Prefs.get("lowDetail") ~= true
 end
 
 -- A Highlight draws its oni's meshes a second time, about 4.5k triangles, so 60 rims do not fit
 -- under the 500k budget (WO2). The nearest oni on screen get them: all of them while 24 or fewer
--- are on screen, fewer as the screen fills (A328). Zoomed in, every oni in view has one.
+-- are on screen, fewer as the screen fills (A328). Zoomed in, every oni in view has one. In Low
+-- detail the nearest 8 keep theirs: the element has to read on a phone (v1-grill Q9).
 local function assignRims()
 	if PERF.oniRim ~= "highlight" then
 		return
@@ -260,7 +265,8 @@ local function assignRims()
 			return rank(a) < rank(b)
 		end)
 		local near = PERF.oniRimNear
-		for i = 1, math.min(#seen, math.clamp(near.total - #seen, near.min, near.max)) do
+		local cap = if Prefs.get("lowDetail") then near.low else math.clamp(near.total - #seen, near.min, near.max)
+		for i = 1, math.min(#seen, cap) do
 			want[seen[i]] = true
 		end
 	end
@@ -281,7 +287,7 @@ local function assignRims()
 end
 
 local function rimsShow()
-	local on = rimsOn()
+	local on = partRimsOn()
 	for _, o in list do
 		if o.rim then
 			o.rim.Transparency = if on then PERF.oniRimPart.transparency else 1
@@ -323,7 +329,7 @@ local function rimPart(o: Oni)
 	p.Size = torso.Size * PERF.oniRimPart.grow
 	p.Material = Enum.Material.Neon
 	p.Color = T.element[o.element].bright
-	p.Transparency = if rimsOn() then PERF.oniRimPart.transparency else 1
+	p.Transparency = if partRimsOn() then PERF.oniRimPart.transparency else 1
 	p.CastShadow, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, false, true
 	p.CFrame = torso.CFrame
 	local weld = Instance.new("Weld")
