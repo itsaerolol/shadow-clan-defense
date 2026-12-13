@@ -40,7 +40,10 @@ local function greet(e: Instance)
 	end
 	local island = Islands.get(last.islandId) or Islands.of(last.mapId)
 	local name = island and island.name or "Mission"
-	local text = if last.won then string.format(Strings["welcome.cleared"], name, last.koban) else string.format(Strings["welcome.lost"], name, last.koban)
+	local text = if last.mode == "endless"
+		then string.format(Strings["welcome.endless"], last.waves, last.koban)
+		elseif last.won then string.format(Strings["welcome.cleared"], name, last.koban)
+		else string.format(Strings["welcome.lost"], name, last.koban)
 	last.shown = true
 	Save.main:touch(prof)
 	Welcome.shown[uidOf(e)] = text
@@ -150,7 +153,8 @@ function Welcome.arrive(e: Instance, hint: any)
 	if type(hint) ~= "table" or hint.kind ~= "return" then
 		return
 	end
-	local mine = Welcome.validHint(hint, uidOf(e))
+	-- An Endless run has no map payoff: the player lands in the courtyard with the toast.
+	local mine = hint.mode ~= "endless" and Welcome.validHint(hint, uidOf(e))
 	if mine then
 		-- The client holds the map open under the curtain while this is set (7.2 step 1).
 		e:SetAttribute("MapPending", true)

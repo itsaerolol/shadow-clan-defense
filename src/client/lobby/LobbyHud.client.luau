@@ -25,6 +25,8 @@ local MarketPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Market
 local Gear = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gear"))
 local Strings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Strings"))
 local Forge = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Forge"))
+local LobbyData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LobbyData"))
+local Strings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Strings"))
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -222,7 +224,7 @@ end)
 local zone = Ui.new("Frame", { Name = "ZonePrompt", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(230, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.15, Visible = false, Parent = bottomHud })
 Ui.corner(zone, 22)
 Ui.stroke(zone, T.PAPER, 2, true)
-Ui.text(zone, { Size = UDim2.new(1, -52, 1, 0), Position = UDim2.fromOffset(46, 0), Font = Ui.DISPLAY, TextSize = 15, Text = "MISSION GATE", TextXAlignment = Enum.TextXAlignment.Left })
+local zoneText = Ui.text(zone, { Size = UDim2.new(1, -52, 1, 0), Position = UDim2.fromOffset(46, 0), Font = Ui.DISPLAY, TextSize = 15, Text = "MISSION GATE", TextXAlignment = Enum.TextXAlignment.Left })
 -- Enso ring 28: 16 dabs that light up as the 0.6 s dwell fills.
 local enso = Ui.new("Frame", { Name = "Enso", Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, Parent = zone })
 local dabs = {}
@@ -237,6 +239,10 @@ local zoneSince = 0
 local zoneBase: UDim2 = UDim2.new()
 local function onZone()
 	local id = player:GetAttribute("Zone")
+	if id ~= nil then
+		local g = LobbyData.gate(id)
+		zoneText.Text = if g and g.endless then Strings["endless.gate"] else "MISSION GATE"
+	end
 	if id ~= nil and not inParty then
 		Motion.open(zone, "rise")
 	elseif zone.Visible then

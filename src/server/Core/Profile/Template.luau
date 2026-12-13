@@ -45,6 +45,7 @@ local function fresh()
 			maps = {}, -- [mapId][difficultyId] = { wins, losses, bestWave, bestTime, firstWin }
 			stats = {}, -- [statId] = number
 			weekly = { week = 0, honor = 0 }, -- M7
+			endless = { best = 0 }, -- EN-2: most waves cleared in one Endless run
 			lb = {}, -- M7: [boardId] = last value sent
 		},
 		items = { stacks = {}, gear = {}, nextUid = 1 }, -- M6

@@ -87,6 +87,7 @@ Party.travel = function(party: any): (boolean, string?)
 		map = party.map,
 		island = party.island,
 		diff = party.difficulty,
+		mode = party.mode,
 		leader = party.leader,
 		entries = entries,
 		-- Review M9: members who left or dropped while Traveling are not in the ticket or the trip,

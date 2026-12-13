@@ -85,6 +85,9 @@ function Arrival.valid(t: any): (boolean, string?)
 	if t.island ~= nil and not shortString(t.island) then
 		return false, "field island"
 	end
+	if t.mode ~= nil and t.mode ~= "endless" then
+		return false, "field mode"
+	end
 	if t.from ~= nil and not (type(t.from) == "string" and #t.from < 64) then
 		return false, "field from"
 	end
@@ -251,8 +254,9 @@ end
 local function open(t: any)
 	Arrival.ticket = t
 	Arrival.loadMap(t.map)
+	workspace:SetAttribute("Mode", t.mode or "") -- "endless" (EN-1); Waves.reset reads it
 	workspace:SetAttribute("MapId", t.map)
-	workspace:SetAttribute("Difficulty", t.diff)
+	workspace:SetAttribute("Difficulty", if t.mode == "endless" then "normal" else t.diff)
 	workspace:SetAttribute("IslandId", t.island)
 	Waves.reset() -- Progression gives it a new MatchId
 	gather(t)
@@ -358,6 +362,7 @@ function Arrival.hint(): any
 		island = workspace:GetAttribute("IslandId"),
 		map = t and t.map or Maps.first,
 		diff = workspace:GetAttribute("Difficulty") or "normal",
+		mode = t and t.mode,
 	}
 end
 

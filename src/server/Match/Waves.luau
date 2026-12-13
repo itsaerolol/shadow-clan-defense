@@ -14,6 +14,7 @@ local Maps = require(ReplicatedStorage.Shared.Maps)
 local Islands = require(ReplicatedStorage.Shared.Islands)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
+local Endless = require(ReplicatedStorage.Shared.Endless)
 
 local Waves = {}
 Waves.hold = false -- Studio tests: freeze the start vote timer
@@ -46,6 +47,15 @@ local skipWasOpen = false
 local bonusPaid = false
 local matchStart = 0
 local teamLocked = false
+local endless = false -- an Endless run (EN-1): the `Mode` attribute, read at reset
+
+-- The match's last wave: an Endless run has none.
+local function lastWave(): number
+	return if endless then math.huge else #WaveData
+end
+local function rowOf(w: number): any
+	return if endless then Endless.row(WaveData, w) else WaveData[w]
+end
 
 local function set(name: string, value: any)
 	workspace:SetAttribute(name, value)
@@ -165,7 +175,7 @@ end
 
 -- Builds the spawn list for wave `w` with the locked team size.
 local function buildQueue(w: number)
-	local row = WaveData[w]
+	local row = rowOf(w)
 	local size = workspace:GetAttribute("TeamSize") or 1
 	local factor = Waves.countFactor(size)
 	local q = {}
@@ -220,8 +230,10 @@ local function payBonus()
 		return
 	end
 	bonusPaid = true
-	Waves.cleared += 1
-	local amount = WaveData[wave].bonus
+	if not endless then
+		Waves.cleared += 1 -- Endless counts the dead, not the timer (countCleared)
+	end
+	local amount = rowOf(wave).bonus
 	if amount > 0 then
 		Waves.onBonus(wave, Economy.award("bonus", amount))
 	end
@@ -261,7 +273,7 @@ function Waves.startWave(w: number)
 			table.insert(queue, 1, leftover[i])
 		end
 	end
-	local row = WaveData[w]
+	local row = rowOf(w)
 	timerEnd = if row.timer then clock + row.timer else nil
 	syncTimer()
 	setState("Wave")
@@ -300,7 +312,7 @@ end
 -- The next wave, early (skip vote) or by timer.
 function Waves.advance()
 	if state == "Wave" or state == "Break" then
-		if wave < #WaveData then
+		if wave < lastWave() then
 			Waves.startWave(wave + 1)
 		end
 	end
@@ -344,8 +356,10 @@ function Waves.reset()
 	bonusPaid = false
 	Waves.cleared = 0
 	matchStart = clock
+	endless = workspace:GetAttribute("Mode") == "endless"
 	set("Wave", 0)
-	set("WaveMax", #WaveData)
+	set("WaveMax", if endless then 0 else #WaveData) -- 0: no last wave
+	set("Cleared", 0)
 	set("Kills", 0)
 	set("Playtime", 0)
 	Waves.applyIsland()
@@ -361,7 +375,7 @@ function Waves.skipWindowOpen(): boolean
 	if state == "Break" then
 		return true
 	end
-	if state ~= "Wave" or wave >= #WaveData then
+	if state ~= "Wave" or wave >= lastWave() then
 		return false
 	end
 	return #queue == 0 and pendingSpawns == 0 and clock - waveStart >= Config.EARLY_CALL.minWaveSeconds and not Enemies.bossAlive()
@@ -391,6 +405,27 @@ end
 
 local lastSync = 0
 
+-- Endless: a wave counts once no oni of it or of any earlier wave is left, so calling waves early
+-- or letting the timer stack them never raises the score by itself.
+local function countCleared()
+	if pendingSpawns > 0 then
+		return -- oni on their way into Enemies.list are in neither list
+	end
+	local oldest = wave + 1
+	for _, item in queue do
+		oldest = math.min(oldest, item.spec.wave)
+	end
+	for _, e in Enemies.list do
+		if e.alive and e.wave then
+			oldest = math.min(oldest, e.wave)
+		end
+	end
+	if oldest - 1 > Waves.cleared then
+		Waves.cleared = oldest - 1
+		set("Cleared", Waves.cleared)
+	end
+end
+
 function Waves.update(dt: number)
 	clock += dt
 	if os.clock() - lastSync > 0.5 then
@@ -412,6 +447,9 @@ function Waves.update(dt: number)
 	if (workspace:GetAttribute("BaseHP") or 0) <= 0 then
 		finish("Lost")
 		return
+	end
+	if endless then
+		countCleared()
 	end
 
 	if state == "Wave" then
@@ -442,7 +480,7 @@ function Waves.update(dt: number)
 
 		local allOut = #queue == 0 and pendingSpawns == 0
 		if allOut and Enemies.count() == 0 then
-			if wave >= #WaveData then
+			if wave >= lastWave() then
 				finish("Won")
 			else
 				enterBreak()

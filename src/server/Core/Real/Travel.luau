@@ -176,7 +176,8 @@ function Real.toLobby(entries: { Instance }, hint: any): number
 	if #list == 0 or Config.PLACES.lobby == 0 then
 		return 0
 	end
-	curtain(list, true, { kind = "map" })
+	-- An Endless run goes back to the courtyard, not to the Clan Map.
+	curtain(list, true, if hint and hint.mode == "endless" then nil else { kind = "map" })
 	for _, p in list do
 		Rejoin.clear(p) -- a deliberate way out (QL-1)
 	end

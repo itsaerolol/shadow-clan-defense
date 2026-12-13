@@ -45,10 +45,21 @@ Tokens.button = {
 	go = { C(150, 245, 40), C(60, 190, 20), C(24, 110, 16) },
 	gold = { C(255, 222, 96), C(240, 150, 20), C(150, 84, 8) },
 	danger = { C(250, 84, 72), C(196, 24, 44), C(112, 10, 28) },
-	steel = { C(120, 128, 150), C(62, 68, 88), C(32, 35, 48) },
+	-- The quiet styles (owner, 2026-12-13, replacing the three tone grey). Off shades are for a
+	-- button that cannot be used now.
+	ink = { C(50, 60, 90), C(28, 34, 52), C(16, 19, 30) },
+	inkOff = { C(38, 43, 60), C(27, 31, 44), C(16, 19, 30) },
+	indigo = { C(90, 99, 224), C(62, 70, 188), C(34, 40, 110) },
+	indigoOff = { C(56, 61, 118), C(42, 46, 92), C(24, 27, 56) },
+	paper = { C(244, 233, 204), C(218, 203, 163), C(150, 128, 90) },
+	paperOff = { C(158, 150, 126), C(134, 126, 104), C(90, 84, 68) },
 	info = { C(84, 150, 255), C(40, 84, 220), C(20, 44, 130) },
-	disabled = { C(150, 150, 156), C(96, 96, 104), C(60, 60, 66) },
 }
+
+Tokens.button.disabled = Tokens.button.inkOff
+Tokens.button.steel = Tokens.button.ink -- old name, still used by the Clan Map
+-- Words on a paper button: dark, with no outline.
+Tokens.paperText = { on = C(58, 39, 24), off = C(72, 66, 52) }
 
 Tokens.health = {
 	healthy = { C(120, 240, 60), C(40, 170, 30) },

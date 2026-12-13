@@ -34,7 +34,8 @@ local function session(): string
 end
 
 local function path(): string
-	return `{workspace:GetAttribute("MapId")}_{workspace:GetAttribute("Difficulty")}`
+	local mode = workspace:GetAttribute("Mode")
+	return `{workspace:GetAttribute("MapId")}_{if mode == "endless" then mode else workspace:GetAttribute("Difficulty")}`
 end
 
 local function arrive(e: Instance)

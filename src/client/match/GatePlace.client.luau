@@ -153,7 +153,7 @@ end
 
 local cardCount = Ui.text(row, { Name = "Count", Font = Ui.DISPLAY, TextSize = 18, AnchorPoint = Vector2.new(1, 0.5), Visible = false })
 
-local flip = Ui.button(hotbar, "", T.button.steel[1], T.button.steel[2], { Name = "GateButton", AnchorPoint = Vector2.new(0, 1), Visible = false })
+local flip = Ui.button(hotbar, "", T.button.ink[1], T.button.ink[2], { Name = "GateButton", AnchorPoint = Vector2.new(0, 1), Visible = false })
 local flipCorner = flip:FindFirstChildOfClass("UICorner")
 if flipCorner then
 	flipCorner.CornerRadius = UDim.new(1, 0)
@@ -203,7 +203,7 @@ local cluster = Ui.new("Frame", {
 	Parent = hud,
 })
 local function side(name: string, text: string, x: number): TextButton
-	return Ui.button(cluster, text, T.button.steel[1], T.button.steel[2], {
+	return Ui.button(cluster, text, T.button.ink[1], T.button.ink[2], {
 		Name = name,
 		Size = UDim2.fromOffset(CLUSTER.nudge, CLUSTER.nudge),
 		AnchorPoint = Vector2.new(1, 0),

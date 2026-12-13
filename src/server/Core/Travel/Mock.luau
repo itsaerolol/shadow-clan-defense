@@ -158,7 +158,8 @@ function Mock.toLobby(entries: { Instance }, hint: any): number
 	if #list == 0 then
 		return 0
 	end
-	curtain(list, true, { kind = "map" })
+	-- An Endless run goes back to the courtyard, not to the Clan Map.
+	curtain(list, true, if hint and hint.mode == "endless" then nil else { kind = "map" })
 	task.wait(C.curtainLead)
 	note("toLobby", #list, true, 1)
 	for _, e in list do

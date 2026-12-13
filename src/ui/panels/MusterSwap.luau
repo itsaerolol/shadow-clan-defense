@@ -21,7 +21,7 @@ function MusterSwap.build(Ui: any, ProfileView: any, remotes: Instance, scene: s
 	local close = Ui.seal(sheet, { Position = UDim2.new(1, -6, 0, 4), ZIndex = 11 })
 	local list = Ui.new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 58), Size = UDim2.new(1, -24, 1, -126), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 11, Parent = sheet })
 	Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(92, 108), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
-	local remove = Ui.button(sheet, "EMPTY SLOT", B.steel[1], B.steel[2], { Name = "Remove", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(200, 56), Position = UDim2.new(0.5, 0, 1, -8), TextSize = 20, ZIndex = 11 })
+	local remove = Ui.button(sheet, "EMPTY SLOT", B.paper[1], B.paper[2], { Name = "Remove", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(200, 56), Position = UDim2.new(0.5, 0, 1, -8), TextSize = 20, ZIndex = 11 })
 
 	local function swap(uid: string)
 		if busy then
