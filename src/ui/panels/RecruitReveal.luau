@@ -67,6 +67,12 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		-- The paper grows down from the top rod.
 		local paper = Ui.new("Frame", { Name = "Paper", Size = UDim2.new(1, -12, 0, 0), Position = UDim2.fromOffset(6, 5), BackgroundColor3 = T.PAPER, ClipsDescendants = true, ZIndex = 42, Parent = group })
 		local inner = Ui.new("Frame", { Name = "Inner", Size = UDim2.fromOffset(w - 12, h - 10), BackgroundTransparency = 1, ZIndex = 42, Parent = paper })
+		local painted = Ui.art(inner, "panel_paper", { ZIndex = 41 }) -- on `inner`, so it unrolls with the strip
+		if painted then
+			Ui.swap(painted, function(loaded)
+				paper.BackgroundTransparency = if loaded then 1 else 0
+			end)
+		end
 		if r.rarity == "Epic" or r.rarity == "Legendary" then
 			local line = Ui.new("Frame", { Name = "EpicLine", Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, ZIndex = 42, Parent = inner })
 			Ui.corner(line, 4)

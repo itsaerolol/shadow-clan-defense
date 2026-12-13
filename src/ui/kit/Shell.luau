@@ -1,4 +1,4 @@
--- The frame the M7 panels share (Orders, Clan, Market): the Forge's chrome (seal, title, koban
+-- The frame the M7 panels share (Orders, Clan, Market): the panels' chrome (header plaque, koban
 -- pill, close), a tab row, a body, one server request at a time, reward chips and the coin flight.
 -- Regular 940 x 530, compact 730 x up to 396. Every tappable is 56 du tall or more.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -105,7 +105,7 @@ function Shell.chips(Ui: any, holder: GuiObject, bundle: any, size: number)
 	end
 end
 
--- spec: { name, title, mark, color, tabs = { { id, text } } }. The panel fills `body`, then sets
+-- spec: { name, title, mark, art, header?, tabs = { { id, text } } }. The panel fills `body`, then sets
 -- `onRender(tab)` and `onSize(w, h, compact)`.
 function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 	local T = Ui.T.color
@@ -122,10 +122,7 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 	Ui.corner(sheet, 14)
 	Ui.stroke(sheet, T.LINE, 2, true)
 	Ui.panelArt(sheet, "panel_lacquer")
-	local seal = Ui.new("Frame", { Name = "Seal", Rotation = 5, BackgroundColor3 = spec.color, Parent = sheet })
-	Ui.corner(seal, 10)
-	Ui.mark(seal, spec.mark, 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, spec.color)
-	local title = Ui.text(sheet, { Name = "Title", Text = spec.title, Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(120, 40), TextXAlignment = Enum.TextXAlignment.Left })
+	local header = Ui.header(sheet, spec.title, Ui.T.header[spec.header or "default"], spec.mark, spec.art)
 	local close = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 4) })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(120, 32), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 16), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 16)
@@ -317,9 +314,7 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 			w, h = 730, Ui.panelHeight(sheet.Parent :: GuiObject, 396)
 		end
 		sheet.Size = UDim2.fromOffset(w, h)
-		seal.Size, seal.Position = UDim2.fromOffset(if c then 32 else 40, if c then 32 else 40), UDim2.fromOffset(if c then 10 else 14, if c then 14 else 10)
-		title.Position, title.TextSize = UDim2.fromOffset(if c then 48 else 62, 10), if c then 20 else 28
-		title.Size = UDim2.fromOffset(if c then 92 else 130, 40)
+		Ui.headerFit(header, if c then 140 else 196, c) -- the tabs start at 140 and 200
 		placeTabs()
 		local bx = if c then 8 else 16
 		body.Position, body.Size = UDim2.fromOffset(bx, 68), UDim2.fromOffset(w - 2 * bx, h - 68 - bx)

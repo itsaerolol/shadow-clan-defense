@@ -541,8 +541,9 @@ function Ui.hanko(parent: Instance, size: number, mark: string?): Frame
 end
 
 -- Header plate (U2 default): a lacquer plaque that hangs over the panel's top left corner, in the
--- panel's colour, with a hanko seal and the title. Returns the plate and its title label.
-function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: string?): (Frame, TextLabel)
+-- panel's colour, with a hanko seal and the title. `art` paints a belt icon over the seal. Returns
+-- the plate and its title label. Ui.headerFit sizes it to the panel's title row.
+function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: string?, art: string?): (Frame, TextLabel)
 	local c = colors or Tokens.header.default
 	local plate = Ui.new("Frame", { Name = "Header", Position = UDim2.fromOffset(-6, -6), Size = UDim2.fromOffset(250, 52), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 4, Parent = sheet })
 	Ui.corner(plate, 8)
@@ -555,16 +556,32 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 			kind = key
 		end
 	end
-	local art = Ui.art(plate, `header_{kind}`, { ZIndex = 1 })
-	if art then
-		Ui.swap(art, function(loaded)
+	local plaque = Ui.art(plate, `header_{kind}`, { ZIndex = 1 })
+	if plaque then
+		Ui.swap(plaque, function(loaded)
 			plate.BackgroundTransparency = if loaded then 1 else 0
 		end)
 	end
 	local seal = Ui.hanko(plate, 40, mark)
-	seal.Position = UDim2.fromOffset(8, 6)
-	local label = Ui.text(plate, { Name = "Title", Text = title, Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -62, 1, 0), Position = UDim2.fromOffset(56, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	if art then
+		Ui.sealArt(seal, art)
+	end
+	local label = Ui.text(plate, { Name = "Title", Text = title, Font = Ui.DISPLAY, TextSize = 26, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14, Parent = label })
+	Ui.headerFit(plate, 250, false)
 	return plate, label
+end
+
+-- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
+function Ui.headerFit(plate: Frame, width: number, compact: boolean)
+	local h, size = if compact then 46 else 52, if compact then 32 else 40
+	plate.Size = UDim2.fromOffset(width, h)
+	local seal = plate:FindFirstChild("Hanko") :: Frame
+	seal.Size, seal.Position = UDim2.fromOffset(size, size), UDim2.fromOffset(8, (h - size) / 2)
+	local label = plate:FindFirstChild("Title") :: TextLabel
+	label.Size, label.Position = UDim2.new(1, -(size + 22), 0, h - 14), UDim2.fromOffset(size + 16, 7)
+	local limit = label:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	limit.MaxTextSize = if compact then 22 else 26
 end
 
 -- The close button: a seal stamp with an ink X that presses in like a stamp. 56 du square.

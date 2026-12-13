@@ -1447,3 +1447,7 @@ In the lobby: `oath renew` (after `clan xp 11400`), or set `clan.prestige` and t
 Check at 666 x 353 and 1920: brass rings on the HUD clan plate crest (level number still clear), on the overhead plate
 (no overlap with the level, title or Patron seal), and on the results crest after a match (clear of the title and the
 boxes below). 0 Oaths looks as before. 6 Oaths draws 5 rings. Another player's rings show overhead.
+
+## Header plaques (A374)
+
+At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market, Orders, Clan and Settings. Each has one plaque at the top left with its title whole, clear of the tabs, timer, omens and pills. UiAudit on each: no new `clipped`, `overlap`, `small` or `tinyText`. With `UiTestImage` set before Play, the plaques and the two paper surfaces take the painted path with nothing covered.

@@ -47,7 +47,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local player = Players.LocalPlayer
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local s = Shell.build(Ui, ProfileView, scene, {
-		name = "ClanHall", title = "CLAN", mark = "Gate", color = INDIGO,
+		name = "ClanHall", title = "CLAN", mark = "Gate", art = "belt_clan",
 		tabs = { { id = "HALL", text = "HALL" }, { id = "TRAINING", text = "TRAINING" }, { id = "RANKS", text = "RANKS" } },
 	})
 	local panel: any = { shell = s }

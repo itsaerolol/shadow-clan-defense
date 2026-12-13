@@ -14,7 +14,6 @@ local GearPicker = require(script.Parent:WaitForChild("GearPicker"))
 
 local Panel = {}
 
-local EMBER = Color3.fromRGB(240, 120, 40)
 local CAP = Config.FORGE.gearCap
 local TIMEOUT = Config.UI.replyTimeout
 
@@ -47,12 +46,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local sheet = Ui.new("Frame", { Name = "Forge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(940, 530), BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.02, Visible = false, Active = true, ZIndex = 5, Parent = Ui.layer("Panels", scene) }) -- over Ninjas
 	Ui.corner(sheet, 14)
 	Ui.stroke(sheet, T.LINE, 2, true)
-	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = EMBER, Parent = sheet })
-	Ui.corner(seal, 10)
-	Ui.mark(seal, "Hammer", 28, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, EMBER)
-	Ui.sealArt(seal, "belt_forge")
 	Ui.panelArt(sheet, "panel_lacquer")
-	local title = Ui.text(sheet, { Name = "Title", Text = "FORGE", Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(110, 40), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left })
+	local header = Ui.header(sheet, "FORGE", Ui.T.header.forge, "Hammer", "belt_forge")
 	local close = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 4) })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(120, 32), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 16)
@@ -711,8 +706,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		local c = Ui.compact()
 		local panelH = if c then Ui.panelHeight(sheet.Parent :: GuiObject, 396) else 530
 		sheet.Size = UDim2.fromOffset(if c then 730 else 940, panelH)
-		seal.Size, seal.Position = UDim2.fromOffset(if c then 32 else 40, if c then 32 else 40), UDim2.fromOffset(if c then 10 else 14, if c then 14 else 10)
-		title.Position, title.TextSize = UDim2.fromOffset(if c then 48 else 62, if c then 10 else 10), if c then 22 else 28
+		Ui.headerFit(header, if c then 152 else 194, c) -- the tabs start at 156 and 196
 		tabs.CRAFT.Position, tabs.CRAFT.Size = UDim2.fromOffset(if c then 156 else 196, 4), UDim2.fromOffset(if c then 110 else 130, 56)
 		tabs.TEMPER.Position, tabs.TEMPER.Size = UDim2.fromOffset(if c then 272 else 332, 4), UDim2.fromOffset(if c then 110 else 130, 56)
 		pill.Position = UDim2.new(1, -72, 0, 16)

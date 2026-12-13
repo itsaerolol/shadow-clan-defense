@@ -38,6 +38,7 @@ Marks.shapes = {
 	Stun = { diamond(12, 12, 10), bar(3, 3, 3, 5, 45, 1), bar(18, 3, 3, 5, -45, 1), bar(3, 16, 3, 5, -45, 1), bar(18, 16, 3, 5, 45, 1) },
 	Soak = { circle(6, 4, 12), diamond(12, 4, 8), bar(4, 18, 8, 2, 0, 1), bar(12, 21, 8, 2, 0, 1) },
 	Rally = { bar(6, 3, 3, 18, 0, 1), bar(9, 3, 11, 8, 0, 1) },
+	Splash = { circle(7, 9, 10), circle(1, 6, 5), circle(18, 5, 5), circle(10, 1, 4), bar(3, 20, 18, 3, 0, 1) },
 	Star = { diamond(12, 12, 8) },
 	-- M6 oni states (m6-spec 6.1 to 6.3): Leap (an arc over a post), Haste (three streaks and a
 	-- chevron), Shell (a dome over a base line).

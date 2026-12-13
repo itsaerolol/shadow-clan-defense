@@ -127,7 +127,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 	local T = Ui.T.color
 	local B = Ui.T.button
 	local s = Shell.build(Ui, ProfileView, scene, {
-		name = "Orders", title = "ORDERS", mark = "Tag", color = JADE,
+		name = "Orders", title = "ORDERS", mark = "Tag", art = "belt_orders",
 		tabs = { { id = "GIFT", text = "GIFT" }, { id = "DAILY", text = "DAILY" }, { id = "WEEKLY", text = "WEEKLY" }, { id = "PATH", text = "CLAN PATH" } },
 	})
 	local panel: any = { shell = s }

@@ -37,7 +37,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, 60), BackgroundColor3 = Color3.fromRGB(70, 40, 120), Parent = sheet })
 	Ui.corner(banner, 14)
 	Ui.new("Frame", { Name = "BannerFoot", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 30), BackgroundColor3 = banner.BackgroundColor3, ZIndex = 0, Parent = sheet })
-	Ui.text(banner, { Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(18, 0), Text = "MISSION", Font = Ui.DISPLAY, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left })
+	local header = Ui.header(sheet, "MISSION", Ui.T.header.mission, "Gate")
 	local leaveBtn = Ui.button(sheet, "LEAVE", B.steel[1], B.steel[2], { Name = "Leave", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(130, 56), Position = UDim2.new(1, -8, 0, 2), TextSize = 22, ZIndex = 3 })
 
 	local function column(title: string)
@@ -612,6 +612,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local roomDu = if root and root.AbsoluteSize.Y > 1 then root.AbsoluteSize.Y / Ui.scale() else 350
 		local sheetH = if c then math.clamp(math.floor(roomDu) - 4, 300, 350) else 620
 		sheet.Size = if c then UDim2.fromOffset(730, sheetH) else UDim2.fromOffset(1160, 620)
+		Ui.headerFit(header, if c then 166 else 250, c) -- compact omens start at 170
 		local top, colH = if c then 58 else 66, if c then sheetH - 138 else 400
 		local cw = if c then { 200, 250, 254 } else { 300, 420, 400 }
 		local gap = if c then 8 else 16

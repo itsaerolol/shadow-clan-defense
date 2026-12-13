@@ -26,7 +26,7 @@ UiAssets.ids = ids
 UiAssets.marks = {
 	Fire = "element_fire", Wind = "element_wind", Earth = "element_earth", Water = "element_water",
 	Oni = "oni", Gate = "gate", Burn = "trait_burn", Chain = "trait_chain", Slow = "trait_slow",
-	Stun = "trait_stun", Iron = "mat_iron_sand", Cord = "mat_pine_cord", Reed = "mat_marsh_reed",
+	Stun = "trait_stun", Splash = "trait_splash", Iron = "mat_iron_sand", Cord = "mat_pine_cord", Reed = "mat_marsh_reed",
 	Coal = "mat_ember_coal",
 }
 
