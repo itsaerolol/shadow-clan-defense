@@ -503,8 +503,17 @@ end
 -- Unit rings: a cyan circle under every placed unit, diameter 4.4, stroke 0.06, transparency
 -- 0.15, permanent. Drawn on the server's Ring part (which stays as the tap target).
 
-type UnitRing = { gui: SurfaceGui, stroke: UIStroke }
+type UnitRing = { gui: SurfaceGui, stroke: UIStroke, color: Color3 }
 local unitRings: { [Model]: UnitRing } = {}
+local Cosmetics = require(game:GetService("ReplicatedStorage").Shared.Cosmetics)
+local BEADS = {
+	wave = { n = 10, size = 0.34, round = true },
+	thorn = { n = 12, size = 0.3, round = false },
+	sun = { n = 8, size = 0.46, round = false },
+	ink = { n = 5, size = 0.52, round = true },
+	brush = { n = 6, size = 0.42, round = false },
+	seal = { n = 4, size = 0.56, round = false },
+}
 
 local function ringFor(model: Model): UnitRing?
 	local have = unitRings[model]
@@ -538,8 +547,35 @@ local function ringFor(model: Model): UnitRing?
 	s.Transparency = 0.15
 	f.Size = UDim2.new(1, -2 * s.Thickness, 1, -2 * s.Thickness) -- the stroke draws outside the frame
 	s.Parent = f
+	-- M7 deploy mark (m7-spec 10.3): same ring size and brightness, the mark's colour and beads.
+	local mark = Cosmetics.byId[model:GetAttribute("Mark") or ""]
+	if mark and mark.color then
+		local h, sat, v = mark.color:ToHSV()
+		s.Color = Color3.fromHSV(h, sat, math.max(v, 0.85))
+		local beads = BEADS[mark.shape or ""] or { n = 8, size = 0.34, round = true }
+		for i = 1, beads.n do
+			local a = (i - 1) / beads.n * math.pi * 2
+			local bead = Instance.new("Frame")
+			bead.AnchorPoint = Vector2.new(0.5, 0.5)
+			bead.Position = UDim2.fromScale(0.5 + 0.53 * math.cos(a), 0.5 + 0.53 * math.sin(a))
+			bead.Size = UDim2.fromOffset(beads.size * 40, beads.size * 40)
+			bead.Rotation = math.deg(a) + 45
+			bead.BackgroundColor3 = s.Color
+			bead.BorderSizePixel = 0
+			if beads.round then
+				local round = Instance.new("UICorner")
+				round.CornerRadius = UDim.new(0.5, 0)
+				round.Parent = bead
+			end
+			bead.BackgroundTransparency = s.Transparency
+			s:GetPropertyChangedSignal("Transparency"):Connect(function()
+				bead.BackgroundTransparency = s.Transparency
+			end)
+			bead.Parent = f -- so it shrinks with the ring on sell
+		end
+	end
 	g.Parent = part
-	local r = { gui = g, stroke = s }
+	local r = { gui = g, stroke = s, color = s.Color }
 	unitRings[model] = r
 	model.Destroying:Connect(function()
 		unitRings[model] = nil
@@ -638,7 +674,7 @@ local function upgradeFx(model: Model)
 	local r = ringFor(model)
 	if r then
 		run(0.25, function(k)
-			r.stroke.Color = WHITE:Lerp(CYAN, k)
+			r.stroke.Color = WHITE:Lerp(r.color, k)
 		end)
 	end
 end

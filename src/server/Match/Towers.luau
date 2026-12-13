@@ -13,6 +13,7 @@ local Progress = require(ReplicatedStorage.Shared.Progress)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local UnitTemplates = require(script.Parent.Parent.Core.UnitTemplates)
 local GearLook = require(script.Parent.Parent.Core.GearLook)
+local Wardrobe = require(script.Parent.Parent.Core.Wardrobe)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -199,6 +200,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	model:SetAttribute("OwnerStars", if slot then slot.stars or 0 else 0)
 	model.Parent = folder
 	GearLook.apply(model, unitId, slot and slot.gear) -- M6: attributes and look parts
+	Wardrobe.place(model, p) -- M7: scarf dye and deploy mark
 	Rig.animate(model)
 
 	local t = Towers.record(model, unit, Roster.userId(p), pos, slot)

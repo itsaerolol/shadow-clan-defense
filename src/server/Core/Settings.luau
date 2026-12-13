@@ -27,6 +27,12 @@ Settings.KEYS = {
 	keyHints = function(v)
 		return type(v) == "boolean"
 	end,
+	feed = function(v)
+		return type(v) == "boolean"
+	end,
+	title = function(v)
+		return type(v) == "boolean"
+	end,
 	partyInvites = function(v)
 		return v == "Everyone" or v == "Friends" or v == "Nobody"
 	end,
@@ -47,6 +53,9 @@ function Settings.set(entry: Instance, key: string, value: any): (boolean, strin
 		profile.data.settings[key] = value
 	end
 	Save.main:touch(profile)
+	if key == "title" then
+		require(Core.Wardrobe).publish(entry)
+	end
 	return true
 end
 

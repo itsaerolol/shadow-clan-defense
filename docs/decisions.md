@@ -392,3 +392,8 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A274 | Looks have our own names, colours and shape words in `Shared/Cosmetics`; badge ids sit in `Shared/Products.BADGES`, all 0 | Auto | m7-spec 9.5, 10.3 |
 | 2026-12-13 | A275 | Training, Oath and Lore bonuses are already read from the profile in the reward. Team bonuses (boosts, Patron) come from `Progression.teamBonus()`, empty until S15 and S16 | Auto | m7-spec 10.6 |
 | 2026-12-13 | A276 | An Order reroll first keeps one per group. When nothing fits, it takes any row not already listed | Auto | m7-spec 7.3 |
+| 2026-12-13 | A330 | The feed log sits in `Core/Feed` with one column script in `client/core`, since the lobby party reads it too; `Match/Feed` only posts the match's lines. Past 4 lines in 10 s, thanks are dropped and other lines wait | Auto | m7-spec 11, 14.3 |
+| 2026-12-13 | A331 | A scarf dye recolours `Scarf` parts, or adds a small collar and tail to a ninja with none. The element band, sash and pads never change | Auto | m7-spec 10.3; element colours carry the matchup |
+| 2026-12-13 | A332 | A deploy mark is the unit ring in the mark's colour, lifted to at least 0.85 brightness, with beads by shape. Same size for all | Auto | m7-spec 10.3; a dark ink ring would hide range |
+| 2026-12-13 | A333 | `Core/Wardrobe` and `Lobby/LooksShop` hold looks, not `Lobby/Market`, so S14 and S18 do not edit one file. Pass looks are checked live on equip and never written as owned | Auto | m7-spec 10.7, 19 |
+| 2026-12-13 | A334 | The banner and patron lines post at wave 1, when the team is known | Auto | m7-spec 11 says match start |

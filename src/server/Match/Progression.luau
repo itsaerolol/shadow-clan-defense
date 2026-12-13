@@ -159,6 +159,9 @@ function Progression.teamBonus(): any
 	return {}
 end
 
+-- After a grant: the team feed says first clears and level ups.
+Progression.onGranted = function(_entry: Instance, _result: any) end
+
 -- Grants one player's reward from the server's own match state. won: the match result, or
 -- false for an early leave (loss rates for the waves cleared so far).
 function Progression.grant(entry: Instance, won: boolean, playtime: number?)
@@ -199,6 +202,7 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	if not result then
 		return nil, why
 	end
+	task.defer(Progression.onGranted, entry, result) -- the team feed (m7-spec 11)
 	Save.main:touch(prof)
 	Save.main:enqueue(prof, "checkpoint") -- 6.4: a crash after the results screen costs nothing
 	Progression.last[uid] = result

@@ -47,6 +47,10 @@ Guard.FORGED = {
 	BAD_GEAR = true,
 	BAD_SLOT = true,
 	WRONG_ELEMENT = true,
+	-- M7 (m7-spec 13.1): the panels and the feed cannot build these
+	BAD_LOOK = true,
+	NOT_FOR_SALE = true,
+	SELF = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.

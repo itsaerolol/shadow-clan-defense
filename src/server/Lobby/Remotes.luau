@@ -148,10 +148,29 @@ h.ForgeGet = ForgeServer.getHandler
 h.ForgeCraft = ForgeServer.craftHandler
 h.ForgeTemper = ForgeServer.temperHandler
 h.GearEquip = ForgeServer.equipHandler
+local LooksShop = require(script.Parent.LooksShop) -- M7 (m7-spec 13.1)
+h.LooksBuy = LooksShop.buyHandler
+h.LooksEquip = LooksShop.equipHandler
+-- M7 team feed: in the lobby a team is the party.
+local Feed = require(Core.Feed)
+require(Core.Wardrobe).start()
+Feed.teams.Lobby = function(userId: number)
+	local e = Party.entryOf(userId)
+	local party = e and Party.of(e)
+	if not party then
+		return if e then { e } else {}, `solo:{userId}`
+	end
+	local members = {}
+	for _, uid in party.members do
+		table.insert(members, Party.entryOf(uid))
+	end
+	return members, `party:{party.id}`
+end
+Feed.start()
 LobbyRemotes.handlers = h
 
 -- M5 and M6 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
-local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true }
+local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true, LooksBuy = true, LooksEquip = true }
 
 function LobbyRemotes.start()
 	for name, fn in h do

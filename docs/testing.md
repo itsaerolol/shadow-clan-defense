@@ -1086,3 +1086,20 @@ Hooks on `DevChecks`: `day`, `policy set|fail`, `analytics dump|clear`, `market 
 Gaps: no real `MarketplaceService`, ordered store, `AnalyticsService`, `BadgeService`, friend list or
 policy call has been made (Studio uses mocks; publishing is the owner's). Their names were read from the
 Roblox reference on 2026-12-13.
+
+## M7 slices S17 and S18: team feed and looks (branch `v1-m7-social`), not run in Studio
+
+Watch Output for `[checks] M7Social` load warnings first: nothing here has been parsed by Luau.
+
+| Check | Covers |
+|---|---|
+| `m7social` | every feed sentence, buy and equip rules, PS3 (pass looks), crest shapes, the 4 lines in 10 s limit |
+| BO11 | `boost give` needs S15 first. Run BO11 after the market branch merges. `feed thanks <seq>` calls the real handler |
+| SO7 | two mock friends, start a match, wave 1: `feed` shows a `friends` line; the results bonus shows +10% |
+| `looks buy <id>`, `looks equip <slot> <id>` | real handlers (lobby only). Then place a ninja: scarf dye and ring colour with beads |
+
+Captures owed: match with a boost chip and three feed lines (1920 x 1080 and 667 x 375), THANKS button size on the
+phone, lobby plates over two heads, clan plate with a title, results with crest and title, a dyed ninja on each of
+the three maps, each deploy mark shape.
+
+Not built here: the LOOKS tab (S19), `BoostLight` and `bought` lines (S14, S15), the Patron check on join (S16).
