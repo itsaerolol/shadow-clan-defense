@@ -444,3 +444,12 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A218 | Gate models are `Persistent`, and `Gates.client` and `Sfx.client` bind every new `Gates` folder: a map change left the new gates with no bar, effects or gate sound position | Auto | code review of the merged world pass |
 | 2026-12-13 | A290 | The gate panel moves off the HUD to the nearest free spot (beside, above or below), and prefers one that does not hide its gate. The thumb reserves count as HUD | Auto | It covered the vote card at 1920 x 1080; the jump button draws over our layers |
 | 2026-12-13 | A291 | Compact with a ninja's panel open, the boss bar and the shrunk boss banner move left. The save pill is 420 du in compact | Auto | Found by the layout numbers at 667 x 375: each covered or was covered by another frame |
+| 2026-12-13 | A320 | Element marks over ninjas show on the nearest 28 (12 in Low detail) | Auto | gap audit F3. A84's next saving; a team can field 120 since A168 |
+| 2026-12-13 | A321 | A shelled oni has a 2 px cyan strip above its bar | Auto | gap audit F1. Ironhide shells were invisible |
+| 2026-12-13 | A322 | Nightfall's red oni eyes are a colour on the `Difficulties` row, set by the server at spawn | Auto | gap audit F2, m6-spec 7.2 |
+| 2026-12-13 | A323 | An oni bar's position is written only when it changes | Auto | gap audit F4, WO4 |
+| 2026-12-13 | A324 | Co-op replay shows on the AGAIN button as a count and WAITING, not pips. Gate coins paid returns as a line in the results Mission box | Auto | gap audit 5 and 11. The vote card hides under the results card |
+| 2026-12-13 | A325 | The leader kicks by tapping a member's flag twice (KICK?, 3 s), in Forming only | Auto | gap audit 6. No new panel, and one stray tap removes nobody |
+| 2026-12-13 | A326 | Party invites is one button that steps Everyone, Friends, Nobody, under a PARTY header. Settings rows re-read their value each time the panel opens | Auto | gap audit 7, m4-spec 5.2 |
+| 2026-12-13 | A327 | A red disc of the spacing radius marks each ninja the ghost is too close to | Auto | gap audit 12, Aether feel only |
+| 2026-12-13 | A328 | Oni rims are pooled Highlights, one per oni, on the nearest on screen: 62 minus the number on screen, from 3 to 24, the boss first. Bars stay on every oni. Replaces A157's one Highlight per element. `oniRim = "part"` is unchanged and not used | Auto | WO2: rims on 60 oni cost about 270k triangles and 290 calls (746k, 897 to 913). The look stays up close; in a crowd only the nearest glow |

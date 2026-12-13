@@ -93,6 +93,7 @@ local list = Ui.new("ScrollingFrame", {
 Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = list })
 
 local rows = {} -- every row frame, so the height can follow the layout
+local shows: { () -> () } = {} -- each control redraws from Prefs: the saved values arrive later
 local order = 0
 local function rowHeight(): number
 	return if Ui.compact() then 62 else 66
@@ -137,6 +138,7 @@ local function level(r: Frame, key: string)
 		Prefs.set(key, math.min(10, Prefs.get(key) + 1))
 		show()
 	end)
+	table.insert(shows, show)
 	show()
 end
 
@@ -161,6 +163,7 @@ local function toggle(r: Frame, key: string, read: (() -> boolean)?)
 		Prefs.set(key, not value())
 		show()
 	end)
+	table.insert(shows, show)
 	show()
 end
 
@@ -178,6 +181,21 @@ toggle(row("Show my title"), "title")
 local controlsHeader = header("CONTROLS")
 local keyRow = row("Key hints")
 toggle(keyRow, "keyHints")
+-- Who may invite this player to a party (m4-spec 5.2). One button steps through the three.
+header("PARTY")
+do
+	local NEXT = { Everyone = "Friends", Friends = "Nobody", Nobody = "Everyone" }
+	local b = Ui.button(row("Party invites"), "", T.button.steel[1], T.button.steel[2], { Name = "Invites", Size = UDim2.fromOffset(150, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 18 })
+	local function show()
+		b.Text = string.upper(Prefs.get("partyInvites"))
+	end
+	b.Activated:Connect(function()
+		Prefs.set("partyInvites", NEXT[Prefs.get("partyInvites")])
+		show()
+	end)
+	table.insert(shows, show)
+	show()
+end
 local teamHeader = header("TEAM")
 order += 1
 local team = Ui.new("Frame", { Name = "Team", Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Parent = list })
@@ -233,6 +251,9 @@ local function open()
 		Ui.hooks.clearWorldUi() -- the manage panel and placing end under a modal
 	end
 	fillTeam()
+	for _, show in shows do
+		show()
+	end
 	layoutSheet()
 	sheet.Visible = true
 	backdrop.Visible = true

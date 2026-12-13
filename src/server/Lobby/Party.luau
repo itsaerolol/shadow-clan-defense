@@ -367,7 +367,7 @@ function Party.leave(e: Instance, why: string?): boolean
 		toast(party, "team", string.format(Strings["party.leaderPassed"], if lead then nameOf(lead) else "Someone"))
 	end
 	if why == "kick" and e:IsA("Player") then
-		Toast:FireClient(e, "info", "You left the party")
+		Toast:FireClient(e, "info", Strings["party.kicked"])
 	end
 	changed(party)
 	return true
