@@ -1,16 +1,19 @@
--- Ember Pass art (world-pass-spec 6.1 C2, m6-spec 5.3): ash ground with scorch patches, a lava
--- run and three pools in basalt lips, basalt boulders, columns and vents, a basalt cliff ring,
--- two rifts, map 1's torii and shrine, and braziers at the Last Gate. Parts only. Lava follows the
--- map data. Dressing positions come from shared/mapart/ember_pass
+-- Ember Pass art (world-pass-spec 2.9 and 6.1 C2, m6-spec 5.3): ash ground with scorch patches,
+-- a lava run and three pools in basalt lips, dark flagstone roads with pale edges and kerbs,
+-- maples, snags, pines and spike barricades, basalt boulders, columns and vents, a basalt cliff
+-- ring, two rifts, map 1's torii and shrine, and braziers at the Last Gate. Parts only. Lava and
+-- roads follow the map data. Dressing positions come from shared/mapart/ember_pass
 -- (art/studio-world/gen_ember_art.py).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Dressing = require(ReplicatedStorage.Shared.mapart.ember_pass)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Common = require(script.Parent.Common)
 local Flora = require(script.Parent.Flora)
 local Clan = require(script.Parent.Clan)
-local ArtLane = require(script.Parent.ArtLane)
+local Roads = require(script.Parent.Roads)
+local ArtMotion = require(script.Parent.ArtMotion)
 
 local part, light, folder, DISC, PAL = Common.part, Common.light, Common.folder, Common.DISC, Common.PAL
 local C = Color3.fromRGB
@@ -22,6 +25,7 @@ local COL = {
 	ash = C(196, 176, 150),
 	scorch = C(150, 132, 118),
 	flag = C(92, 86, 96),
+	edge = C(170, 160, 150),
 	basalt = C(72, 68, 84),
 	basalt2 = C(58, 54, 68),
 	lava = C(255, 130, 40),
@@ -96,7 +100,7 @@ local function lava(f: Instance, data: any, y: number)
 				lip(f, shapes, sh, V(sh.x + math.cos(a0) * sh.r, y, sh.z + math.sin(a0) * sh.r), V(sh.x + math.cos(a1) * sh.r, y, sh.z + math.sin(a1) * sh.r), rng)
 			end
 		end
-		ArtLane.ambient(p, "lava")
+		ArtMotion.ambient(p, "lava")
 	end
 end
 
@@ -114,13 +118,11 @@ local function column(f: Instance, it: any, y: number)
 end
 
 local function vent(f: Instance, it: any, y: number)
-	local m = Instance.new("Model")
-	m.Name = "Vent"
-	m.WorldPivot = CFrame.new(it.x, y + 1.3, it.z) -- the mouth: embers rise from here
-	m.Parent = f
+	-- the pivot is the mouth: embers rise from there
+	local m = ArtMotion.model(f, "Vent", CFrame.new(it.x, y + 1.3, it.z))
 	hex(m, CFrame.new(it.x, y + 0.6, it.z) * CFrame.Angles(0, rad(it.rot), 0), 2.4, 1.2, COL.basalt2, true, false)
 	part(m, V(0.1, 1.2, 1.2), CFrame.new(it.x, y + 1.23, it.z) * DISC, COL.ember, M.Neon, { shape = "Cylinder", name = "Mouth", shadow = false })
-	ArtLane.ambient(m, "vent")
+	ArtMotion.ambient(m, "vent")
 end
 
 local function dressing(f: Instance, y: number)
@@ -138,6 +140,10 @@ local function dressing(f: Instance, y: number)
 			column(f, it, y)
 		elseif it.kind == "vent" then
 			vent(f, it, y)
+		elseif it.kind == "tree" then
+			Flora.tree(f, it, y, "ember_pass")
+		elseif it.kind == "fence" then
+			Clan.fence(f, it, y)
 		end
 	end
 end
@@ -167,16 +173,18 @@ function Ember.build(parent: Instance, data: any, lanes: { any }, y: number): Ba
 	plateau.Color, plateau.Material = COL.ash, M.Sand
 
 	lava(folder(art, "Lava"), data, y)
-	local path = folder(art, "Path")
-	for i, l in lanes do
-		-- The lanes share the tail: the second is a hair lower so the two never flicker.
-		ArtLane.strip(path, l.points, y + 0.12 - (i - 1) * 0.008, data.laneWidth, COL.flag, M.Slate, false)
-	end
+	Roads.lay(folder(art, "Path"), lanes, y, {
+		color = COL.flag,
+		material = M.Slate,
+		edge = { color = COL.edge, material = M.Slate },
+		kerbs = { color = COL.edge, rock = COL.basalt },
+	})
+	Roads.chevrons(folder(art, "Chevrons"), lanes, data.chevrons, y, PAL.chevron)
 	Common.cliffs(folder(art, "Cliffs"), y, data.bounds, { COL.cliffA, COL.cliffB, COL.cliffTop })
 	dressing(folder(art, "Dressing"), y)
 
 	local west = lanes[1].points
-	local at, dir = ArtLane.pose(west, ArtLane.length(west) - TORII_BACK)
+	local at, dir = Road.pose(lanes[1], lanes[1].total - TORII_BACK)
 	local foot = V(at.X, y, at.Z)
 	Clan.torii(folder(art, "Torii"), CFrame.lookAt(foot, foot + dir), 1, PAL.vermilion, M.SmoothPlastic, false)
 	local hut = Clan.shrine(folder(art, "Shrine"), y, data.base.pos)

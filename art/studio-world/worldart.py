@@ -73,6 +73,25 @@ class Lane:
     def dist(self, x, z):
         return min(seg_dist(x, z, a, b) for a, b in zip(self.points, self.points[1:]))
 
+    def piece(self, i):
+        """(d0, len, turn) of piece i, counted from 1 as in the spec's tables."""
+        return (sum(p[0] for p in self.pieces[: i - 1]), *self.pieces[i - 1])
+
+    def run(self, i, frac, off):
+        """A straight run beside bend i, `off` studs out from the centre line on the outside of the
+        turn: its middle and the `rot` (degrees) that lays a fence's length along the road."""
+        d0, length, turn = self.piece(i)
+        d = d0 + length * frac
+        side = -1 if turn > 0 else 1
+        _, (ux, uz) = self.pose(d)
+        x, z = self.beside(d, side, off)
+        return (x, z), math.degrees(math.atan2(-uz, ux)) % 360
+
+
+def along(x, z, rot, k):
+    """`k` studs along a fence laid at `rot` (its local X)."""
+    return (x + math.cos(math.radians(rot)) * k, z - math.sin(math.radians(rot)) * k)
+
 
 def seg_dist(x, z, a, b):
     dx, dz = b[0] - a[0], b[1] - a[1]
@@ -231,6 +250,12 @@ def preview(path, m, dressing, colors):
         circle(*g["pos"], GATE_CLEAR, outline=(255, 220, 0))
     for it in dressing.items:
         k, x, z = it["kind"], it["x"], it["z"]
+        if k == "fence":
+            d.line([P(*along(x, z, it["rot"], -it["scale"] / 2)), P(*along(x, z, it["rot"], it["scale"] / 2))], fill=colors["fence"], width=S)
+            continue
+        if k == "tree":
+            circle(x, z, {"A": 2.5, "B": 2.0, "C": 1.5}.get(it["variant"], 6.0), fill=colors["tree"])
+            continue
         r = {"boulder": it.get("scale", 3) / 2, "pebble": it.get("scale", 1) / 2, "tuft": 1.0, "patch": it.get("scale", 4) / 2,
              "lily": it.get("scale", 2) / 2, "column": 1.4, "vent": 1.3, "scorch": it.get("scale", 6) / 2}.get(k, 1.0)
         if k == "dock":

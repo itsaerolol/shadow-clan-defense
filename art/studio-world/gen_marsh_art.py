@@ -4,11 +4,11 @@ changing the rules:
 
     python art/studio-world/gen_marsh_art.py [preview.png]
 
-Kinds: boulder (teal-grey; `water` = stepping stone), pebble, tuft (reed, 2x height), patch (pale
-reed), lily (`flower`), dock (plank jetty, `len` studs along `rot`), glint (water strip).
+Kinds: tree (`variant` of shared/Trees: bamboo A, B, C or marsh_pine; `water` = on a mud mound),
+fence (bamboo run), boulder (teal-grey; `water` = stepping stone), pebble, tuft (reed, 2x height),
+patch (pale reed), lily (`flower`), dock (plank jetty, `len` studs along `rot`), glint.
 `block` > 0 marks a blocker. Only things on land block, and nothing blocks on the two isles or the
 reed bars: they are the map's best ground (m6-spec 4.2).
-Bamboo, pines and fences along the road come with the road and tree merges.
 """
 import math
 import random
@@ -38,6 +38,15 @@ SHRINE = (15, 26)
 SPAWN = (-10, 24)
 TORII_BACK = 5  # studs before the shrine along the lane
 KEEP_OUT = [(15, 38, 17), (SPAWN[0], SPAWN[1], 8), (-47.70, -87.16, 10), (15, 21, 9)]  # yard, spawn, portal, torii
+# Landmarks (world-pass 4.4): the north bank by the portal and the south bank east of the shrine,
+# each leaning out over the water (`rot` 270 leans +Z, 90 leans -Z).
+PINES = [(-32.5, -69, 270), (39, 30, 90)]
+# Bamboo on the bank corners (x, z, variant) and then on mud mounds in the water (variants).
+CORNERS = [(-62, -97, "A"), (47, -97, "A"), (-63, -73, "B"), (47, -75, "A"), (-62, 38, "A"), (48, 17, "B")]
+MOUNDS = ["A", "B", "C", "B", "C", "B"]
+CLUMP_BLOCK = {"A": 2.0, "B": 1.6, "C": 1.2}
+# Fences: 3 runs along the outside of each hairpin (pieces 8 and 13 of the road).
+FENCES = [(8, f) for f in (0.22, 0.5, 0.78)] + [(13, f) for f in (0.25, 0.5, 0.75)]
 STARTERS = [(66, 1, 8), (60, -1, 10), (262, -1, 9), (240, 1, 9), (262, 1, 8)]  # world-pass 2.10: d, side, off
 
 
@@ -103,6 +112,10 @@ def main():
                 d.add("dock", x, z, rot=rot, len=LEN)
                 placed += 1
 
+    def off_fences(x, z, m):
+        return all(W.seg_dist(x, z, W.along(i["x"], i["z"], i["rot"], -4), W.along(i["x"], i["z"], i["rot"], 4)) > m
+                   for i in d.items if i["kind"] == "fence")
+
     def off_docks(x, z, m):
         for i in d.items:
             if i["kind"] == "dock":
@@ -120,6 +133,26 @@ def main():
     for side in (-7.8, 7.8):
         d.block(px - ux * 2 - uz * side, pz - uz * 2 + ux * side, 1.0)
 
+    for x, z, rot in PINES:
+        assert on_land(x, z, -1) and MAIN.dist(x, z) >= 10, ("pine", x, z, MAIN.dist(x, z))
+        d.add("tree", x, z, block=3.0, rot=rot, variant="marsh_pine", scale=1)
+    for x, z, variant in CORNERS:
+        x, z = x + rng.uniform(-1.5, 1.5), z + rng.uniform(-1.5, 1.5)
+        assert on_land(x, z) and MAIN.dist(x, z) >= 10, ("grove", x, z, MAIN.dist(x, z))
+        d.add("tree", x, z, block=CLUMP_BLOCK[variant], variant=variant, scale=1)
+    for piece, frac in FENCES:
+        (x, z), rot = MAIN.run(piece, frac, 5.8)
+        d.add("fence", x, z, rot=rot, style="bamboo", scale=8)
+    for variant in MOUNDS:
+        for _ in range(5000):
+            x, z = rng.uniform(-65, 50), rng.uniform(-62, 8)
+            if (in_water(x, z, 3.5) and MAIN.dist(x, z) > 10 and not on_isle_or_bar(x, z, 5) and clear(x, z, 3)
+                    and off_docks(x, z, 4) and off_fences(x, z, 4) and d.apart(x, z, 14, ("tree",))):
+                d.add("tree", x, z, variant=variant, scale=1, water=True)
+                break
+        else:
+            raise SystemExit(f"no room for a {variant} mound")
+
     # Boulders: 6 on bank ground away from the gate queues, 4 in the water as stepping stones.
     placed = 0
     while placed < 6:
@@ -135,7 +168,7 @@ def main():
     while placed < 4:
         x, z = rng.uniform(-64, 50), rng.uniform(-60, 8)
         if (in_water(x, z, 3) and MAIN.dist(x, z) > 7 and clear(x, z, 2) and off_docks(x, z, 2)
-                and d.apart(x, z, 12, ("boulder",))):
+                and off_fences(x, z, 3) and d.apart(x, z, 12, ("boulder",)) and d.apart(x, z, 6, ("tree",))):
             d.add("boulder", x, z, scale=round(rng.uniform(2.4, 3.4), 2), tone=2, water=True)
             placed += 1
 
@@ -143,7 +176,7 @@ def main():
     placed = 0
     while placed < 20:
         x, z = edge_point(rng, inward=(0.8, 3))
-        if on_land(x, z, -0.6) and off_docks(x, z, 1) and d.apart(x, z, 2.5, ("pebble", "boulder")):
+        if on_land(x, z, -0.6) and off_docks(x, z, 1) and d.apart(x, z, 2.5, ("pebble", "boulder", "tree")):
             d.add("pebble", x, z, scale=round(rng.uniform(0.6, 1.4), 2))
             placed += 1
 
@@ -151,7 +184,7 @@ def main():
     placed = 0
     while placed < 30:
         x, z = edge_point(rng)
-        if off_docks(x, z, 1.5) and d.apart(x, z, 3, ("tuft",)):
+        if off_docks(x, z, 1.5) and off_fences(x, z, 1) and d.apart(x, z, 3, ("tuft", "tree")):
             d.add("tuft", x, z, scale=2)
             placed += 1
 
@@ -170,7 +203,7 @@ def main():
     while placed < 20:
         x, z = rng.uniform(-64, 50), rng.uniform(-66, 12)
         if (in_water(x, z, 1.8) and MAIN.dist(x, z) > 6 and clear(x, z, 0) and off_docks(x, z, 2)
-                and d.apart(x, z, 3.5, ("lily", "boulder", "tuft"))):
+                and off_fences(x, z, 1.5) and d.apart(x, z, 4, ("tree",)) and d.apart(x, z, 3.5, ("lily", "boulder", "tuft"))):
             d.add("lily", x, z, scale=round(rng.uniform(1.5, 3), 2), flower=placed < 4)
             placed += 1
 
@@ -179,22 +212,22 @@ def main():
     while placed < 12:
         x, z = rng.uniform(-64, 49), rng.uniform(-62, 10)
         ends = [(x - 3, z), (x, z), (x + 3, z)]
-        if (all(not on_land(px, pz, 0.8) and MAIN.dist(px, pz) > 5 for px, pz in ends) and off_docks(x, z, 3)
-                and d.apart(x, z, 9, ("glint",)) and d.apart(x, z, 3.5, ("lily", "boulder"))):
+        if (all(not on_land(px, pz, 0.8) and MAIN.dist(px, pz) > 5 and off_fences(px, pz, 0.8) for px, pz in ends)
+                and off_docks(x, z, 3) and d.apart(x, z, 9, ("glint",)) and d.apart(x, z, 4, ("lily", "boulder", "tree"))):
             d.add("glint", x, z, rot=0)
             placed += 1
 
     W.write("bamboo_marsh", [
         "-- Bamboo Marsh dressing (world-pass-spec 6.1 C1), generated by art/studio-world/gen_marsh_art.py",
         "-- (random.Random(6)) and stored as literals so positions never shift. Do not edit by hand.",
-        "-- kind: boulder | pebble | tuft | patch | lily | dock | glint. `block`: blocker radius (studs).",
+        "-- kind: tree | fence | boulder | pebble | tuft | patch | lily | dock | glint. `block`: blocker radius (studs).",
     ], d)
     report(d)
     if len(sys.argv) > 1:
         W.preview(sys.argv[1], MAP, d, {
             "base": (50, 130, 150), "land": (86, 150, 78), "deny": (255, 130, 40), "road": (170, 128, 86),
             "boulder": (104, 140, 150), "pebble": (60, 90, 100), "tuft": (210, 240, 120), "patch": (150, 205, 130),
-            "lily": (20, 90, 40), "dock": (200, 160, 110), "glint": (200, 240, 245),
+            "lily": (20, 90, 40), "dock": (200, 160, 110), "glint": (200, 240, 245), "tree": (40, 110, 40), "fence": (230, 230, 120),
         })
 
 
