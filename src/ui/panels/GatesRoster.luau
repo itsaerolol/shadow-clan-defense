@@ -14,6 +14,7 @@ local GatePortrait = require(script.Parent.Parent:WaitForChild("kit"):WaitForChi
 local GatesRoster = {}
 
 local FILTERS = { "ALL", "Earth", "Fire", "Water", "Wind" }
+local SORTS = { "RANK", "COST", "ELEMENT", "NEW" }
 local OPPOSITE = { Fire = "Water", Water = "Fire", Wind = "Earth", Earth = "Wind" }
 
 -- go: { ninjas(back), calls() } opens the other panels. `back` runs when the screen is left for good
@@ -35,7 +36,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 			fn()
 		end
 	end
-	local st = { selected = GateRoster.STARTER, filter = "ALL", level = 0, shown = false }
+	local st = { selected = GateRoster.STARTER, filter = "ALL", sort = 1, level = 0, shown = false }
 
 	local function gates(): any
 		local d = ProfileView.data
@@ -99,6 +100,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		end
 		filters[id] = b
 	end
+	local sortBtn = button("Sort", s.body, SORTS[1])
 	local count = Ui.text(s.body, { Name = "Count", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Right })
 	local grid = Ui.new("ScrollingFrame", { Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = s.body })
 	local gridLayout = Ui.new("UIGridLayout", { CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
@@ -254,6 +256,10 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		st.shown = false
 		s.render()
 	end)
+	sortBtn.Activated:Connect(function()
+		st.sort = st.sort % #SORTS + 1
+		s.render()
+	end)
 	for id, b in filters do
 		b.Activated:Connect(function()
 			Ui.audio.play("click")
@@ -292,6 +298,29 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 			s.enable(postBtn, not offer.locked and not s.busy and s.koban() >= offer.price, "gold")
 		end
 
+		-- The grid's order. Owned gates lead on RANK and NEW; ties keep the roster's order.
+		local mode = SORTS[st.sort]
+		sortBtn.Text = mode
+		local keys = {}
+		for i, row in GateRoster.list do
+			local _, x = ownedOf(row.id)
+			local rank = Rarity.rank[row.rarity]
+			local key = if mode == "COST" then row.cost
+				elseif mode == "ELEMENT" then (table.find(FILTERS, row.element) or 0) * 10 - rank
+				elseif mode == "NEW" then (if x then -(x.got or 0) else 1)
+				else (if x then 0 else 1000) - rank * 100 - (if x then x.grade else 0)
+			table.insert(keys, { id = row.id, key = key, i = i })
+		end
+		table.sort(keys, function(a, b)
+			if a.key ~= b.key then
+				return a.key < b.key
+			end
+			return a.i < b.i
+		end)
+		for order, k in keys do
+			cards[k.id].button.LayoutOrder = order
+		end
+
 		local owned = 0
 		for _, row in GateRoster.list do
 			local c = cards[row.id]
@@ -307,7 +336,8 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 				GatePortrait.new(c.art, row.id, nil, locked)
 			end
 			local at = x and rackIndex((ownedOf(row.id)))
-			c.info.Text = if not x then "Locked" elseif at then `Rack {at} . GR {x.grade}` else `{row.cost} . GR {x.grade}`
+			local star = if x and (x.stars or 0) > 0 then ` ★{x.stars}` else ""
+			c.info.Text = if not x then "Locked" elseif at then `Rack {at} . GR {x.grade}{star}` else `{row.cost} . GR {x.grade}{star}`
 			c.edge.Thickness = if st.selected == row.id then 4 else 2
 		end
 		for id, b in filters do
@@ -408,6 +438,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		local left = if compact then 0 else 292
 		local top = rackH + 6
 		filterRow.Position, filterRow.Size = UDim2.fromOffset(left, top), UDim2.fromOffset(5 * 78, 56)
+		sortBtn.Position, sortBtn.Size = UDim2.fromOffset(left + 5 * 78 + 4, top), UDim2.fromOffset(110, 56)
 		count.Position, count.Size = UDim2.fromOffset(w - 90, top), UDim2.fromOffset(86, 56)
 		grid.Position, grid.Size = UDim2.fromOffset(left, top + 62), UDim2.fromOffset(w - left, h - top - 62)
 		gridLayout.CellSize = if compact then UDim2.fromOffset(96, 112) else UDim2.fromOffset(112, 130)

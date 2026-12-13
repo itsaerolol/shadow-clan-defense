@@ -1559,3 +1559,18 @@ finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
 - Client: `DevClient` `gatePlace` `start`, `back`, `on`, `place`, `cancel`, `state`. `tapWorld` moves the ghost while it is out.
 - By hand at 667 x 375 touch: GATE sits beside the hotbar, 44 px or more, clear of the jump button. The ghost opens on the road where ninjas reach it. PLACE, the two nudges and X are on the right. The panel shows RECALL with its refund.
 - GT-16 by hand: fire `PlaceGate` from the client with slot 9, a string and a far point. GT-27: play each map once with placed Clan Gates.
+
+## Placed gates, slices S2 to S7 (branch `v1-gate-system`), not run in Studio
+
+Nothing here has been run or compile-checked. Compile-check all three places first.
+
+| Check | How | Pass |
+|---|---|---|
+| GS1 screens | Lobby: NINJAS, then GATES. RECRUIT, then GATES. Both at 1920 x 1080 and 667 x 375 | both open and switch back. The belt tile returns to the last side. No overlap in the headers |
+| GS2 rack | ADD TO RACK, BENCH, tap a rack slot with the rack full, REINFORCE, post buy | each change shows at once and survives a rejoin. Refusals say why |
+| GS3 calls | CALL 1, CALL 5, ODDS, CALL AGAIN, ADD TO RACK on the end card | reveal plays with gate pictures, koban and the oath card move, odds rows sum to 100.00 per table |
+| GS4 restricted | A player the platform restricts | no CALL buttons, CHOOSE with a fixed price, ODDS greyed |
+| GS5 party | Two players on the Clan Map | each flag shows that player's rack |
+| GS6 match | Vote and Wave with a full rack | three gate cards, place, fortify, recall. Fire, Water, Earth and Wind gates show their kit and power |
+| GS7 pre-battle | The Mustering screen | no gate cards, ghost or coach line over it |
+| GS8 fallback | `Config.GATES.mode = "preset"` | preset rows as before, no GATES tabs, no rack tiles |

@@ -188,7 +188,7 @@ function GateCallTab.build(Ui: any, ProfileView: any, scene: string, OddsSheet: 
 			if x then
 				x.stars, x.copies = r.stars, r.copies
 			else
-				d.gates.owned[r.uid] = { id = r.gateId, grade = 1, stars = r.stars, copies = r.copies }
+				d.gates.owned[r.uid] = { id = r.gateId, grade = 1, stars = r.stars, copies = r.copies, got = workspace:GetServerTimeNow() }
 			end
 		end
 	end
