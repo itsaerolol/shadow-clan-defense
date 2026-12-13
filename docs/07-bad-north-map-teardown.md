@@ -197,3 +197,28 @@ flowchart LR
 - Nintendo UK interview (design grew out of the tech): https://www.nintendo.co.uk/News/2018/April/Interview-Taking-on-hordes-of-invading-Vikings-in-Bad-North-1368315.html
 
 Not found: any developer talk on why there is no travel animation. Section 5 is my reading of the footage, labelled as such.
+
+## 10. Owner's answers (grill, 2026-12-13)
+
+These win over sections 7 and 8.
+
+| Topic | Decision |
+|---|---|
+| Map scope | The full-screen Clan Map replaces the whole Mission screen. Picking a node slides in a side strip (difficulty, party, spoils, START) |
+| Hub | Keep the courtyard. Mission Gates open the Clan Map |
+| Frontier and fatigue | Not in the main mode. Saved for a later run mode |
+| After a match | Land on the Clan Map. The party stays together on the leader's map |
+| Squad swaps | Before wave 1 only |
+| Map panels | Ninjas and Forge open as sheets over the map |
+| Node art | Hand art per map |
+| Backdrop | Flat code-drawn paper, dark mode, dots and diamonds pattern, drifting slowly and linearly on a diagonal. Stops with Reduce Motion (v1-grill Q8) |
+| Art upload | Owner signs off a contact sheet, then Claude uploads |
+| Pre-battle | Its own phase before the start vote: orbit, name, oni heads, squad swaps, READY |
+| Filling the map | Omen side nodes. Revealed after winning the parent on Normal. One fixed difficulty. One-time first-clear prize, replays pay normal rates |
+
+Defaults, not answered by the owner (change if wrong):
+- Pre-battle ends when all are READY or after 20 s.
+- The start vote stays 30 s.
+- Exit to Map is solo only. In a party, LEAVE drops just that player.
+
+Still open: which omens and prizes each side node gets, and how the map behaves on a phone.

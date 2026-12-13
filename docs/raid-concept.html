@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Walking Mountain raid</title>
+<meta name="claude:search" content="An animated top-down concept map of a tower defense boss raid. A giant oni walks a long road while waves attack and the world turns from frost to thaw to fire. Play, pause, scrub the timeline, zoom in to follow the boss, place a rally flag to move your ninjas, or press Fall back. A game design mock-up.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e1016;color:#ece8df;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
+main{max-width:1240px;margin:0 auto}
+h1{font-size:24px;letter-spacing:.02em}
+h2{font-size:17px;margin:28px 0 10px}
+.sub{color:#9aa0ae;margin-bottom:12px}
+.hud{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;margin-bottom:8px}
+.pill{background:#191d27;border:1px solid #2b3140;border-radius:10px;padding:6px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:30px;background:#2a1618;border:1px solid #5a2a2e;border-radius:10px;overflow:hidden}
+.bar i{position:absolute;inset:0;background:linear-gradient(#ff6a55,#b72a2a);transform-origin:left}
+.bar b{position:relative;display:block;text-align:center;line-height:28px;font-size:13px;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
+.stage{position:relative;border-radius:14px;overflow:hidden;border:1px solid #2b3140;background:#000}
+canvas{display:block;width:100%;aspect-ratio:16/10}
+#cap{min-height:48px;padding:12px 4px 4px;font-size:16px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid #343b4d;background:#191d27;color:inherit;font:inherit;cursor:pointer}
+button.on{background:#e8b64c;border-color:#e8b64c;color:#1a1405;font-weight:600}
+.stage canvas.arm{cursor:crosshair}
+.fall{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);min-height:52px;padding:4px 26px;background:#e5443b;border:2px solid #ffd76a;color:#fff;font-weight:800;box-shadow:0 6px 24px #0009;white-space:nowrap;line-height:1.2}
+.fall small{display:block;font-weight:500;font-size:11px}
+.rally{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px;padding:8px;border:1px solid #2b3140;border-radius:12px;background:#12151d}
+.rally span{color:#9aa0ae;font-size:13px;margin:0 2px}
+.rally button i{display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:6px}
+#plant{font-weight:700;border-color:#e8b64c}
+.scrub{flex:1 1 100%;position:relative;height:44px}
+.scrub input{width:100%;height:44px;accent-color:#e8b64c;background:transparent}
+.scrub em{position:absolute;top:2px;width:2px;height:8px;background:#e8b64c;opacity:.8}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.card{background:#151923;border:1px solid #2b3140;border-radius:12px;padding:14px}
+.card h3{font-size:15px;margin-bottom:6px}
+.card p{color:#b9bfcc;font-size:14px;margin-top:6px}
+.card p b{color:#ece8df;font-weight:600}
+.note{color:#9aa0ae;font-size:13px;margin-top:10px}
+@media(max-width:640px){.hud{grid-template-columns:1fr 1fr}.bar{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<main>
+<h1>The Walking Mountain</h1>
+<p class="sub">Raid concept: 8 players, about 11 minutes. The boss walks for the whole raid while normal waves keep coming. All numbers are placeholders.</p>
+<div class="hud">
+  <div class="pill" id="phase">Frost</div>
+  <div class="bar"><i id="hpf"></i><b id="hpt"></b></div>
+  <div class="pill" id="clock"></div>
+  <div class="pill" id="stats"></div>
+</div>
+<div class="stage"><canvas id="c" aria-label="Animated top-down map of the raid"></canvas><button class="fall" id="fall" hidden></button></div>
+<div id="cap" aria-live="polite"></div>
+<div class="rally" id="rally"><span>Who goes</span><button id="plant">Place rally flag</button><button id="clear">Undo my orders</button></div>
+<div class="ctl">
+  <button id="play">Pause</button>
+  <button data-rate="4">Slow</button><button data-rate="9" class="on">Normal</button><button data-rate="26">Fast</button>
+  <button data-view="0" class="on">Whole map</button><button data-view="1">Follow boss</button>
+  <button id="labels" class="on">Labels</button>
+  <div class="scrub" id="scrub"><input id="range" type="range" min="0" max="660" step="0.1" value="0" aria-label="Raid time"></div>
+</div>
+<div class="chips" id="chips"></div>
+
+<h2>The world fights back</h2>
+<div class="cards">
+  <div class="card"><h3>1. Thin ice (a chance)</h3><p><b>See:</b> the lake glows, then cracks spread under the boss.</p><p><b>Do:</b> put a gate on the far shore and hold it on the ice.</p><p><b>Get:</b> a huge chunk of health and a long stall. Miss it and it walks across.</p></div>
+  <div class="card"><h3>2. The bridge falls (a shake-up)</h3><p><b>See:</b> the river swells and the side bridge breaks apart.</p><p><b>Do:</b> move ninjas and gates to cover the new ford.</p><p><b>Get:</b> a fresh layout halfway through, so one setup never wins.</p></div>
+  <div class="card"><h3>3. The mountain splits (a threat)</h3><p><b>See:</b> a lava crack opens and a new road appears near the shrine.</p><p><b>Do:</b> split the team: some stay on the boss, some turn back.</p><p><b>Get:</b> the hardest choice right before the end.</p></div>
+</div>
+<p class="note">Three rules so it feels fair: every event is warned 10 seconds ahead, it happens the same way all week so crews can learn it, and it never deletes your ninjas or coins.</p>
+
+<h2>Moving your ninjas</h2>
+<div class="cards">
+  <div class="card"><h3>Rally flag</h3><p><b>Do:</b> pick who goes, tap the flag, tap a road.</p><p><b>Then:</b> they run there and spread out on their own. They cannot attack while running, and the flag needs a short rest.</p></div>
+  <div class="card"><h3>Who goes</h3><p>All, half, or one element. Send Earth at a Water core. Send half to a new road.</p></div>
+  <div class="card"><h3>Fall back</h3><p>When a stage is lost, one button moves everyone to the next. If nobody taps it, they go after a few seconds anyway.</p></div>
+</div>
+
+<h2>Why it could keep people raiding</h2>
+<div class="cards">
+  <div class="card"><h3>The colour tells you what to bring</h3><p>Frost gives the boss a Water core, so Earth hits hardest. Thaw turns it to Earth (bring Wind). Ember turns it to Fire (bring Water). The world change stops being only decoration.</p></div>
+  <div class="card"><h3>Your score is distance</h3><p>Not just win or lose. The board shows how far from the shrine you stopped it, and how fast. Even a failed raid gives a number to beat.</p></div>
+  <div class="card"><h3>Weekly rotation</h3><p>Same boss walk for everyone that week. Next week: new theme pair, new events, new boss. Most of it is a data change.</p></div>
+</div>
+</main>
+<script>
+(function(){
+const W=1600,H=1000,DUR=660,TS=1.6;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,k)=>a+(b-a)*k;
+function rng(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function keys(k,t){if(t<=k[0][0])return k[0][1];for(let i=1;i<k.length;i++)if(t<=k[i][0]){const a=k[i-1],b=k[i];return lerp(a[1],b[1],(t-a[0])/(b[0]-a[0]||1))}return k[k.length-1][1]}
+
+function road(p){
+  const s=[];let len=0;
+  for(let i=0;i<p.length-1;i++){
+    const a=p[i-1]||p[i],b=p[i],c=p[i+1],d=p[i+2]||c;
+    for(let j=0;j<24;j++){const u=j/24,u2=u*u,u3=u2*u;
+      const f=k=>.5*(2*b[k]+(c[k]-a[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u2+(3*b[k]-a[k]-3*c[k]+d[k])*u3);
+      s.push({x:f(0),y:f(1)})}
+  }
+  s.push({x:p[p.length-1][0],y:p[p.length-1][1]});
+  s.forEach((q,i)=>{if(i)len+=Math.hypot(q.x-s[i-1].x,q.y-s[i-1].y);q.d=len});
+  return{s,len,
+    at(d){d=clamp(d,0,len);let lo=0,hi=s.length-1;while(hi-lo>1){const m=(lo+hi)>>1;s[m].d<d?lo=m:hi=m}
+      const a=s[lo],b=s[hi],k=(d-a.d)/(b.d-a.d||1);return{x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k),a:Math.atan2(b.y-a.y,b.x-a.x)}},
+    near(x,y){let best=1e9,d=0;for(const q of s){const m=Math.hypot(q.x-x,q.y-y);if(m<best){best=m;d=q.d}}return d},
+    dist(x,y){let best=1e9;for(let i=0;i<s.length;i+=3){const m=Math.hypot(s[i].x-x,s[i].y-y);if(m<best)best=m}return best},
+    path(g){g.beginPath();s.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y))}
+  };
+}
+const MAIN=road([[-60,175],[150,165],[330,130],[520,170],[650,260],[820,292],[1000,232],[1180,150],[1350,185],[1445,300],[1400,422],[1250,472],[1060,440],[900,482],[760,560],[560,562],[380,500],[220,470],[140,560],[150,700],[262,790],[450,790],[640,730],[820,770],[980,862],[1180,884],[1340,845],[1448,778]]);
+const L=MAIN.len;
+const SA=road([[830,-50],[772,60],[690,150],[650,262]]);
+const SB=road([[1650,560],[1340,592],[1130,545],[985,515],[900,482]]);
+const SB2=road([[1650,560],[1340,592],[1200,672],[1030,702],[860,655],[760,560]]);
+const SC=road([[-50,935],[120,905],[300,885],[400,840],[450,790]]);
+const SC2=road([[740,1050],[775,940],[850,860],[980,862]]);
+[SA,SB,SB2,SC,SC2].forEach(r=>{const e=r.s[r.s.length-1];r.join=MAIN.near(e.x,e.y)});
+const RIVER=road([[1100,322],[1046,392],[1002,455],[962,560],[918,668],[950,765],[992,870],[975,1060]]);
+const LAKE={x:835,y:278,rx:168,ry:90};
+
+const TH=[
+ {name:'Frost',g:'#c9d8e4',g2:'#b4c8d8',speck:'#eef5fa',road:'#93a6b8',edge:'#6d8093',peb:'#aebdcb',water:'#8cc4e2',bank:'#dfeaf2',lake:'#b5ddf0',shine:'#eaf8ff',leaf:['#2f5258','#417077','#e9f3f8'],rock:'#8493a3',rock2:'#aab8c6',boss:'#5d6b7e',boss2:'#e8f1f8'},
+ {name:'Thaw',g:'#6b9455',g2:'#5b8249',speck:'#86ad66',road:'#b89c72',edge:'#80684a',peb:'#d0b98f',water:'#3d83b3',bank:'#9a8a63',lake:'#4792c2',shine:'#9fd3ee',leaf:['#23502f','#347243','#56975a'],rock:'#77786d',rock2:'#9d9e90',boss:'#5d6a50',boss2:'#83a85c'},
+ {name:'Ember',g:'#3b2a2b',g2:'#2d1f22',speck:'#5a3a34',road:'#6e4c3c',edge:'#45291f',peb:'#8a6450',water:'#ff6a1f',bank:'#1c1112',lake:'#e2541a',shine:'#ffc45a',leaf:['#171012','#271a1b','#ff8a3a'],rock:'#453438',rock2:'#6b5054',boss:'#49302d',boss2:'#ff7a30'}
+];
+const EL={fire:'#ff5a3c',water:'#46b4ff',earth:'#d0a257',wind:'#6fdc8c'};
+const PH=[{t:0,label:'Frost: Frozen Pass',core:'water',weak:'Earth'},{t:250,label:'Thaw: River Crossing',core:'earth',weak:'Wind'},{t:430,label:'Ember: Shrine Road',core:'fire',weak:'Water'}];
+const phaseAt=t=>t>=430?2:t>=250?1:0;
+
+/* terrain, one painted layer per theme, same shapes in each */
+const clear=(x,y)=>MAIN.dist(x,y)>62&&SA.dist(x,y)>46&&SB.dist(x,y)>46&&SC.dist(x,y)>46&&RIVER.dist(x,y)>50&&Math.hypot((x-LAKE.x)/(LAKE.rx+28),(y-LAKE.y)/(LAKE.ry+28))>1;
+const TREES=[],ROCKS=[];{const r=rng(11);
+  for(let i=0;i<2600&&TREES.length<430;i++){const x=r()*W,y=r()*H;if(clear(x,y)&&!(SB2.dist(x,y)<34)&&!(SC2.dist(x,y)<34)&&Math.hypot(x-1450,y-775)>90)TREES.push({x,y,r:11+r()*13,a:r()*6})}
+  for(let i=0;i<500&&ROCKS.length<90;i++){const x=r()*W,y=r()*H;if(clear(x,y))ROCKS.push({x,y,r:4+r()*10,a:r()*6})}
+  TREES.sort((a,b)=>a.y-b.y)}
+function blob(g,x,y,r,n,j,a0){g.beginPath();for(let i=0;i<n;i++){const a=a0+i/n*6.2832,q=r*(i%2?1-j:1);g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.closePath()}
+function strokeRoad(g,rd,t,w){g.lineCap=g.lineJoin='round';
+  rd.path(g);g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=w+16;g.stroke();
+  g.strokeStyle=t.edge;g.lineWidth=w+9;g.stroke();g.strokeStyle=t.road;g.lineWidth=w;g.stroke();
+  const r=rng(5);g.fillStyle=t.peb;for(let d=0;d<rd.len;d+=9){const q=rd.at(d),o=(r()-.5)*(w-10);g.beginPath();g.arc(q.x-Math.sin(q.a)*o,q.y+Math.cos(q.a)*o,1.2+r()*2.4,0,7);g.fill()}}
+function planks(g,q,len,w,col){g.save();g.translate(q.x,q.y);g.rotate(q.a);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-len/2+5,-w/2+7,len,w);
+  for(let x=-len/2;x<len/2;x+=10){g.fillStyle=col;g.fillRect(x,-w/2,8,w)}g.fillStyle='#3a271b';g.fillRect(-len/2,-w/2-4,len,5);g.fillRect(-len/2,w/2-1,len,5);g.restore()}
+function crossing(rd){let best=1e9,p=null;for(let d=0;d<rd.len;d+=3){const q=rd.at(d),m=RIVER.dist(q.x,q.y);if(m<best){best=m;p=q}}return p}
+const BR1=(()=>{const a=[];let last=-999;for(let d=0;d<L;d+=4){const q=MAIN.at(d);if(RIVER.dist(q.x,q.y)<10&&d-last>200){a.push(MAIN.at(d));last=d}}return a})();
+const BRB=crossing(SB);
+function terrain(t,ti){
+  const c=document.createElement('canvas');c.width=W*TS;c.height=H*TS;const g=c.getContext('2d');g.scale(TS,TS);
+  g.fillStyle=t.g;g.fillRect(0,0,W,H);
+  let r=rng(3);
+  for(let i=0;i<150;i++){const x=r()*W,y=r()*H,q=30+r()*90,gr=g.createRadialGradient(x,y,0,x,y,q);gr.addColorStop(0,t.g2);gr.addColorStop(1,t.g2+'00');g.fillStyle=gr;g.fillRect(x-q,y-q,q*2,q*2)}
+  g.fillStyle=t.speck;for(let i=0;i<4200;i++){g.globalAlpha=.25+r()*.5;g.fillRect(r()*W,r()*H,1+r()*2,1+r()*2)}g.globalAlpha=1;
+  g.lineCap=g.lineJoin='round';RIVER.path(g);g.strokeStyle=t.bank;g.lineWidth=58;g.stroke();g.strokeStyle=t.water;g.lineWidth=40;g.stroke();
+  g.strokeStyle=t.shine;g.lineWidth=3;g.setLineDash([22,46]);g.globalAlpha=.7;g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  g.fillStyle=t.bank;g.beginPath();g.ellipse(LAKE.x,LAKE.y,LAKE.rx+14,LAKE.ry+12,0,0,7);g.fill();
+  g.fillStyle=t.lake;g.beginPath();g.ellipse(LAKE.x,LAKE.y,LAKE.rx,LAKE.ry,0,0,7);g.fill();
+  r=rng(8);g.strokeStyle=t.shine;g.lineWidth=2;g.globalAlpha=.8;for(let i=0;i<26;i++){const x=LAKE.x+(r()-.5)*LAKE.rx*1.6,y=LAKE.y+(r()-.5)*LAKE.ry*1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+8+r()*22,y-2+r()*4);g.stroke()}g.globalAlpha=1;
+  [SA,SB,SC].forEach(s=>strokeRoad(g,s,t,30));
+  strokeRoad(g,MAIN,t,54);
+  BR1.forEach(q=>planks(g,q,78,58,'#8a623f'));
+  for(const k of ROCKS){g.fillStyle='rgba(0,0,0,.25)';blob(g,k.x+4,k.y+5,k.r,7,.2,k.a);g.fill();g.fillStyle=t.rock;blob(g,k.x,k.y,k.r,7,.2,k.a);g.fill();g.fillStyle=t.rock2;blob(g,k.x-k.r*.25,k.y-k.r*.25,k.r*.55,5,.2,k.a);g.fill()}
+  for(const k of TREES){
+    g.fillStyle='rgba(0,0,0,.26)';g.beginPath();g.ellipse(k.x+k.r*.6,k.y+k.r*.7,k.r,k.r*.75,.5,0,7);g.fill();
+    if(ti===2){g.strokeStyle=t.leaf[0];g.lineWidth=3.5;for(let i=0;i<6;i++){const a=k.a+i*1.05;g.beginPath();g.moveTo(k.x,k.y);g.lineTo(k.x+Math.cos(a)*k.r,k.y+Math.sin(a)*k.r);g.stroke()}
+      g.fillStyle=t.leaf[1];g.beginPath();g.arc(k.x,k.y,k.r*.28,0,7);g.fill();g.fillStyle=t.leaf[2];g.beginPath();g.arc(k.x+Math.cos(k.a)*k.r*.6,k.y+Math.sin(k.a)*k.r*.6,1.8,0,7);g.fill();continue}
+    g.fillStyle=t.leaf[0];blob(g,k.x,k.y,k.r*1.12,18,.28,k.a);g.fill();
+    g.fillStyle=t.leaf[1];blob(g,k.x-k.r*.1,k.y-k.r*.14,k.r*.78,14,.3,k.a+.4);g.fill();
+    g.fillStyle=t.leaf[2];blob(g,k.x-k.r*.2,k.y-k.r*.27,k.r*.4,10,.35,k.a+.9);g.fill()}
+  /* oni gate and clan shrine */
+  g.fillStyle='rgba(20,0,20,.55)';g.beginPath();g.ellipse(30,173,34,58,0,0,7);g.fill();
+  g.fillStyle='#3a1c22';g.fillRect(52,108,16,44);g.fillRect(52,196,16,44);g.fillStyle='#6e2430';g.fillRect(46,100,28,12);g.fillRect(46,236,28,12);
+  g.save();g.translate(1470,768);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(-52,-44,120,112);g.fillStyle='#b8b0a0';g.fillRect(-66,-56,120,112);
+  g.fillStyle='#7d2e2e';g.fillRect(-52,-44,92,88);g.fillStyle='#9c3b36';g.beginPath();g.moveTo(-52,-44);g.lineTo(-6,0);g.lineTo(-52,44);g.fill();
+  g.fillStyle='#5f2224';g.beginPath();g.moveTo(40,-44);g.lineTo(-6,0);g.lineTo(40,44);g.fill();
+  g.strokeStyle='#e8b64c';g.lineWidth=5;g.beginPath();g.moveTo(-52,-44);g.lineTo(40,44);g.moveTo(40,-44);g.lineTo(-52,44);g.stroke();
+  g.fillStyle='#e8b64c';g.beginPath();g.arc(-6,0,11,0,7);g.fill();g.restore();
+  return c;
+}
+const LAYERS=TH.map(terrain);
+
+/* boss script */
+const lakeP=MAIN.near(838,292)/L;
+const BOSS=[[0,0],[60,.072],[74,.072],[150,lakeP],[174,lakeP],[220,.288],[232,.288],[250,.34],[296,.418],[310,.418],[380,.558],[394,.558],[430,.65],[475,.728],[489,.728],[545,.818],[560,.818],[590,.87],[612,.903],[660,.903]];
+const HP=[[0,1e6],[60,950000],[74,920000],[150,830000],[172,815000],[175,740000],[250,670000],[310,590000],[430,430000],[489,340000],[560,240000],[590,200000],[612,150000],[640,0]];
+const bossD=t=>keys(BOSS,t)*L;
+const mg=(p,hold,brk)=>({r:MAIN,d:p*L,hold,brk:brk||999});
+const sg=(r,f,hold,brk)=>({r,d:r.len*f,hold,brk:brk||999});
+const GATES=[mg(.092,0,74),mg(lakeP+.018,0,174),mg(.308,0,232),sg(SA,.45,0),sg(SA,.72,0),
+  mg(.44,1,310),mg(.58,1,394),sg(SB,.5,1,340),sg(SB2,.6,1),mg(.668,1),
+  mg(.748,2,489),mg(.838,2,560),mg(.925,2),sg(SC,.55,2),sg(SC2,.45,2)];
+const gateUp=(g,t)=>phaseAt(t)===g.hold&&t<g.brk&&!(g.r===SB2&&t<346)&&!(g.r===SC2&&t<528);
+
+/* waves */
+const ONI=[];{const r=rng(21);let n=0;
+  for(let s=8;s<600;s+=21,n++){const ph=phaseAt(s);const side=ph===0?SA:ph===1?(s<340?SB:SB2):(s>524&&n%2?SC2:SC);
+    const els=['fire','wind','earth','water'];
+    for(let i=0;i<9;i++)ONI.push({s:s+i*1.7,side,die:side.len+50+r()*330,o:(r()-.5)*18,el:r()<.55?PH[ph].core:els[(r()*4)|0],big:i===8,v:16+r()*2.5})}}
+function oniAt(o,t){const tr=(t-o.s)*o.v;if(tr<0||tr>o.die+70)return null;const d=Math.min(tr,o.die);
+  const q=d<o.side.len?o.side.at(d):MAIN.at(o.side.join+d-o.side.len);
+  return{x:q.x-Math.sin(q.a)*o.o,y:q.y+Math.cos(q.a)*o.o,a:q.a,dead:(tr-o.die)/70}}
+
+/* ninjas: 8 players, 6 each; they fall back as holds drop */
+const PC=['#ff6b6b','#4dabf7','#ffd43b','#69db7c','#da77f2','#ff922b','#38d9a9','#f8f9fa'];
+const RANGE=[[.05,.31],[.39,.63],[.71,.95]];
+const SPOTS=RANGE.map((rg,h)=>{const a=[],r=rng(40+h);
+  for(let i=0;i<48;i++){
+    if(i%6===5){const side=h===0?SA:h===1?SB:SC,q=side.at(side.len*(.35+.5*r())),s=i%12<6?1:-1;a.push({x:q.x-Math.sin(q.a)*34*s,y:q.y+Math.cos(q.a)*34*s});continue}
+    const q=MAIN.at(L*lerp(rg[0],rg[1],((i*17)%48)/48)),s=i%2?1:-1,o=45+r()*26;
+    a.push({x:q.x-Math.sin(q.a)*o*s,y:q.y+Math.cos(q.a)*o*s})}
+  return a});
+const NIN=[];for(let i=0;i<48;i++)NIN.push({p:i%8,el:['fire','water','earth','wind'][(i*7)%4],ph:(i*0.137)%1});
+const lerpP=(a,b,k)=>({x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k)});
+const roadsAt=t=>[MAIN,SA,t<340?SB:SB2,SC].concat(t>=520?[SC2]:[]);
+const WHO={All:()=>true,Half:i=>i%2===0,Fire:i=>NIN[i].el==='fire',Water:i=>NIN[i].el==='water',Earth:i=>NIN[i].el==='earth',Wind:i=>NIN[i].el==='wind'};
+const WHOC={All:'#f4f1ea',Half:'#e8b64c',Fire:EL.fire,Water:EL.water,Earth:EL.earth,Wind:EL.wind};
+function nearRoad(x,y,t){let best=null;for(const r of roadsAt(t)){const m=r.dist(x,y);if(!best||m<best.m)best={r,m}}return best}
+function flagOrder(t,x,y,who,you){const r=nearRoad(x,y,t).r,d=r.near(x,y),at=r.at(d),ids=NIN.map((n,i)=>i).filter(WHO[who]),dest={};
+  ids.forEach((i,k)=>{const row=k>>1,off=(row-(Math.ceil(ids.length/2)-1)/2)*25,q=r.at(clamp(d+off,30,r.len-10)),sd=k%2?1:-1,o=40+(row%3)*9;
+    dest[i]={x:clamp(q.x-Math.sin(q.a)*o*sd,14,W-14),y:clamp(q.y+Math.cos(q.a)*o*sd,14,H-14)}});
+  return{t,who,you,flag:{x:at.x,y:at.y},dest}}
+const fallOrder=(t,h,you)=>({t,you,fall:h,dest:SPOTS[h]});
+const pt=(p,f)=>{const q=MAIN.at(p*L+(f||0));return[q.x,q.y]};
+const SCRIPT=[
+  flagOrder(96,...pt(lakeP,40),'Earth'),
+  fallOrder(258,1),
+  flagOrder(346,SB2.at(SB2.len*.68).x,SB2.at(SB2.len*.68).y,'Half'),
+  fallOrder(438,2),
+  flagOrder(524,SC2.at(SC2.len*.62).x,SC2.at(SC2.len*.62).y,'Half'),
+  flagOrder(588,...pt(.903),'All')];
+let mine=[],ORDERS=SCRIPT.slice();
+const reorder=()=>{ORDERS=SCRIPT.concat(mine).sort((a,b)=>a.t-b.t)};
+function ninjaPos(i,t){let from=SPOTS[0][i],to=from,t0=0,dur=1;const lag=(i%8)*.6;
+  const where=at=>{const k=clamp((at-t0-lag)/dur,0,1);return{...lerpP(from,to,k*k*(3-2*k)),run:k>0&&k<1?1:0}};
+  for(const o of ORDERS){if(o.t>t)break;const d=o.dest[i];if(!d)continue;from=where(o.t);to=d;t0=o.t;dur=clamp(Math.hypot(to.x-from.x,to.y-from.y)/40,9,24)}
+  return where(t)}
+function drawFlags(t){for(const o of ORDERS){const a=t-o.t;if(!o.flag||a<0||a>34)continue;const{x,y}=o.flag,c=WHOC[o.who],fade=clamp((34-a)/6,0,1);
+  ring(x,y,18+(a*7%52),c,4,(1-(a*7%52)/52)*fade);g.globalAlpha=fade;
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(x+8,y+4,14,7,0,0,7);g.fill();
+  g.strokeStyle='#2a1c12';g.lineWidth=6;g.lineCap='round';g.beginPath();g.moveTo(x,y+4);g.lineTo(x,y-54);g.stroke();
+  const w=Math.sin(wall*6)*4;g.fillStyle=c;g.strokeStyle='#14121a';g.lineWidth=2.5;g.beginPath();g.moveTo(x+2,y-54);g.quadraticCurveTo(x+22,y-58+w,x+44,y-50+w);g.lineTo(x+34,y-40+w);g.lineTo(x+44,y-30+w);g.quadraticCurveTo(x+22,y-34+w,x+2,y-28);g.closePath();g.fill();g.stroke();
+  txt((o.you?'Your flag: ':'')+o.who,x,y-70,18,c);g.globalAlpha=1}}
+const CAPS=[[0,'The Walking Mountain steps through the gate. About 10 minutes until it reaches the shrine.'],[28,'Normal waves pour down the side road at the same time.'],[58,'First gate. The boss stops to smash it. Every second stopped is free damage.'],[96,'Its core is Water. One rally flag sends every Earth ninja to it.'],[146,'Thin ice. A gate on the far shore holds it on the lake...'],[174,'Crack! The ice gives way and takes 75,000 health with it.'],[250,'Hold 1 is lost and the world thaws. One tap on Fall back moves everyone.'],[280,'Its core is Earth now. Bring Wind.'],[326,'The river is rising. The side bridge will not last.'],[340,'The bridge falls. Half the team rallies to the new ford.'],[430,'Hold 2 falls. Everything catches fire. Fall back again.'],[506,'The ground is shaking...'],[520,'The mountain splits. A second road opens, so half the team turns back.'],[586,'Last stand. All flag: everyone to the core. Triple damage.'],[612,'The last gate holds. Everything you have, now.'],[640,'It falls, '+Math.round((1-.903)*L)+' steps short of the shrine. That is your score to beat.']];
+const BANNERS=[[250,'HOLD 1 HAS FALLEN'],[430,'HOLD 2 HAS FALLEN'],[588,'LAST STAND'],[642,'RAID WON']];
+const BREAKS=GATES.filter(g=>g.brk<999);
+
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+let t=0,rate=9,playing=!calm,view=0,labels=true,cam={x:800,y:500,z:1},last=0,wall=0;
+function size(){const w=cv.clientWidth,d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(w*d);cv.height=Math.round(w*.625*d)}
+addEventListener('resize',size);size();
+
+function txt(s,x,y,px,col,al){g.font='700 '+px+'px system-ui,Segoe UI,sans-serif';g.textAlign=al||'center';g.textBaseline='middle';g.lineWidth=px*.24;g.strokeStyle='rgba(8,8,12,.85)';g.lineJoin='round';g.strokeText(s,x,y);g.fillStyle=col||'#fff';g.fillText(s,x,y)}
+function ring(x,y,r,col,w,a){g.globalAlpha=a==null?1:clamp(a,0,1);g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.globalAlpha=1}
+function burst(x,y,k,col,n,sp,seed){if(k<0||k>1)return;const r=rng(seed);g.globalAlpha=1-k;g.fillStyle=col;for(let i=0;i<n;i++){const a=r()*6.28,v=(.3+r())*sp;g.save();g.translate(x+Math.cos(a)*v*k,y+Math.sin(a)*v*k);g.rotate(a+k*7);const q=3+r()*7;g.fillRect(-q,-q/2,q*2,q);g.restore()}g.globalAlpha=1}
+function jag(x0,y0,x1,y1,k,seed,j){const r=rng(seed);g.beginPath();g.moveTo(x0,y0);for(let i=1;i<=10;i++){const u=Math.min(i/10,k);g.lineTo(lerp(x0,x1,u)+(r()-.5)*j,lerp(y0,y1,u)+(r()-.5)*j);if(i/10>=k)break}g.stroke()}
+
+function drawGate(gt,t){if(!gateUp(gt,t))return;const q=gt.r.at(gt.d),w=gt.r===MAIN?66:42;const hit=Math.abs(bossD(t)-gt.d)<70&&gt.r===MAIN&&!calm;
+  g.save();g.translate(q.x+(hit?Math.sin(wall*40)*3:0),q.y);g.rotate(q.a);
+  g.fillStyle='rgba(0,0,0,.35)';g.fillRect(-2,-w/2+8,18,w);
+  g.fillStyle='#8b5a33';g.fillRect(-9,-w/2,18,w);g.fillStyle='#5d3a20';for(let y=-w/2+4;y<w/2-4;y+=12)g.fillRect(-9,y,18,3);
+  g.fillStyle='#2e2f36';g.fillRect(-12,-w/2-9,24,12);g.fillRect(-12,w/2-3,24,12);g.fillStyle='#e8b64c';g.beginPath();g.arc(0,0,6,0,7);g.fill();g.restore()}
+
+function drawOni(p,o){if(p.dead>0){burst(p.x,p.y,p.dead,EL[o.el],6,22,(o.s*10)|0);return}
+  const r=o.big?14:9.5,bob=Math.sin(wall*11+o.s)*1.6;
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(p.x+4,p.y+6,r,r*.8,0,0,7);g.fill();
+  g.save();g.translate(p.x,p.y);g.rotate(p.a);
+  g.fillStyle=EL[o.el];g.globalAlpha=.35;g.beginPath();g.arc(0,0,r+4,0,7);g.fill();g.globalAlpha=1;
+  g.fillStyle='#7c2f3a';g.beginPath();g.ellipse(bob,0,r*.85,r,0,0,7);g.fill();
+  g.fillStyle='#b3454a';g.beginPath();g.arc(r*.45+bob,0,r*.55,0,7);g.fill();
+  g.fillStyle='#f3e3c0';for(const s of[-1,1]){g.beginPath();g.moveTo(r*.5+bob,s*r*.45);g.lineTo(r*1.3+bob,s*r*.75);g.lineTo(r*.8+bob,s*r*.15);g.fill()}
+  g.restore()}
+
+function drawNinja(i,p,tx,ty){const n=NIN[i],a=tx==null?-1.57:Math.atan2(ty-p.y,tx-p.x),b=p.run?Math.sin(wall*16+i)*2:0;
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(p.x+4,p.y+5,9,7,0,0,7);g.fill();
+  g.save();g.translate(p.x,p.y+b);g.rotate(a);
+  g.strokeStyle=PC[n.p];g.lineWidth=2.6;g.beginPath();g.arc(0,0,11,0,7);g.stroke();
+  g.fillStyle='#1c2130';g.beginPath();g.ellipse(0,0,6.5,8.5,0,0,7);g.fill();
+  g.fillStyle='#2b3247';g.beginPath();g.arc(1,0,5.2,0,7);g.fill();
+  g.strokeStyle=EL[n.el];g.lineWidth=2.6;g.beginPath();g.arc(1,0,5.2,-1.1,1.1);g.stroke();
+  g.beginPath();g.moveTo(-4,0);g.lineTo(-13,-3+Math.sin(wall*7+i)*3);g.stroke();g.restore()}
+
+function drawBoss(t){const d=bossD(t),q=MAIN.at(Math.max(d,30)),th=TH[phaseAt(t)];
+  const stall=Math.abs(bossD(t+1)-d)<.5&&t<640;const w=d*.075;const sink=t>=174&&t<186?.86:1;
+  if(t>=640){const k=clamp((t-640)/14,0,1),r=rng(77);
+    for(let i=0;i<46;i++){const a=r()*6.28,v=20+r()*130,s=8+r()*20;const x=q.x+Math.cos(a)*v*Math.sqrt(k),y=q.y+Math.sin(a)*v*Math.sqrt(k);g.fillStyle='rgba(0,0,0,.3)';blob(g,x+5,y+6,s,6,.25,a);g.fill();g.fillStyle=i%5?th.boss:th.boss2;blob(g,x,y,s,6,.25,a);g.fill()}
+    burst(q.x,q.y,(t-640)/10,'#fff3c4',40,260,5);return}
+  const col=EL[PH[phaseAt(t)].core],swing=stall?0:Math.sin(w),punch=stall?Math.max(0,Math.sin(wall*6))*30:0;
+  g.fillStyle='rgba(0,0,0,.38)';g.beginPath();g.ellipse(q.x+20,q.y+28,66*sink,56*sink,0,0,7);g.fill();
+  g.save();g.translate(q.x,q.y);g.scale(sink,sink);g.rotate(q.a);
+  g.strokeStyle='#15131a';g.lineWidth=3.5;
+  for(const s of[-1,1]){g.fillStyle=th.boss;g.beginPath();g.ellipse(s*swing*24,s*30,23,15,0,0,7);g.fill();g.stroke()}
+  for(const s of[-1,1]){const ax=-s*swing*26+(s>0?punch:0);g.fillStyle=th.boss;g.beginPath();g.ellipse(ax*.5,s*52,20,17,0,0,7);g.fill();g.stroke();g.beginPath();g.arc(ax+16,s*62,19,0,7);g.fill();g.stroke();
+    g.fillStyle='#f3e3c0';for(let k=-1;k<2;k++){g.beginPath();g.arc(ax+32,s*62+k*9,3.6,0,7);g.fill()}}
+  g.fillStyle=th.boss;blob(g,-6,0,54,16,.12,.2);g.fill();g.stroke();
+  g.fillStyle=th.boss2;g.globalAlpha=.9;for(const s of[-1,1]){blob(g,-4,s*32,19,11,.3,s);g.fill()}g.globalAlpha=1;
+  for(const[x,y,r] of[[-34,-14,13],[-38,16,11],[-14,26,8]]){g.fillStyle=th.leaf[0];blob(g,x,y,r,14,.3,.3);g.fill();g.fillStyle=th.leaf[1];blob(g,x-2,y-2,r*.6,10,.3,.9);g.fill()}
+  g.fillStyle=th.boss;g.beginPath();g.arc(36,0,24,0,7);g.fill();g.stroke();
+  g.fillStyle='#f3e3c0';for(const s of[-1,1]){g.beginPath();g.moveTo(40,s*14);g.quadraticCurveTo(62,s*36,80,s*24);g.quadraticCurveTo(64,s*24,54,s*7);g.closePath();g.fill();g.stroke()}
+  g.shadowColor=col;g.shadowBlur=18;g.fillStyle=col;for(const s of[-1,1]){g.beginPath();g.ellipse(50,s*8,5,3,s*.4,0,7);g.fill()}
+  const pl=1+Math.sin(wall*5)*.12,big=t>=586?1.55:1;g.beginPath();g.moveTo(-6+17*pl*big,0);g.lineTo(-6,11*pl*big);g.lineTo(-6-17*pl*big,0);g.lineTo(-6,-11*pl*big);g.closePath();g.fill();
+  g.shadowBlur=0;g.fillStyle='#fff';g.beginPath();g.arc(-9,-3,3,0,7);g.fill();g.restore();
+  if(t>=586){ring(q.x,q.y,80+((wall*60)%40),col,5,1-((wall*60)%40)/40);txt('x3',q.x,q.y+96,26,'#ffe27a')}
+  const hp=keys(HP,t)/1e6;g.fillStyle='rgba(8,8,12,.85)';g.fillRect(q.x-66,q.y-100,132,14);g.fillStyle='#e5443b';g.fillRect(q.x-63,q.y-97,126*hp,8);txt('Walking Mountain',q.x,q.y-112,14)}
+
+function events(t){
+  const th=TH[phaseAt(t)];
+  /* new roads */
+  if(t>=340&&phaseAt(t)>=1){g.globalAlpha=clamp((t-340)/10,0,1);strokeRoad(g,SB2,th,30);const c2=crossing2;g.fillStyle=th.peb;for(let i=-3;i<4;i++){g.beginPath();g.ellipse(c2.x+Math.cos(c2.a)*i*13,c2.y+Math.sin(c2.a)*i*13,7,5,c2.a,0,7);g.fill()}g.globalAlpha=1}
+  if(t>=520){const k=clamp((t-520)/8,0,1);g.lineCap='round';
+    for(const[c,w] of[['#1a0d0c',30],['#ff6a1f',17],['#ffd36a',5]]){g.strokeStyle=c;g.lineWidth=w;jag(640,1010,700,830,k,9,30);jag(700,830,900,795,k,14,26)}
+    g.globalAlpha=k;strokeRoad(g,SC2,TH[2],30);g.globalAlpha=1;burst(700,870,(t-520)/10,'#ffb347',40,190,31)}
+  /* side bridge */
+  if(t<340){planks(g,BRB,70,36,'#8a623f')}else{const k=(t-340)/12;if(k<1){const r=rng(12);for(let i=0;i<16;i++){g.save();g.globalAlpha=1-k;g.translate(BRB.x+(r()-.5)*60-k*(30+r()*40)*.3,BRB.y+(r()-.5)*36+k*(60+r()*80));g.rotate(r()*6+k*8);g.fillStyle='#8a623f';g.fillRect(-4,-17,8,34);g.restore()}}
+    ring(BRB.x,BRB.y,20+((t-340)*6%60),'#bfe6ff',4,t<372?1-((t-340)*6%60)/60:0)}
+  if(t>=324&&t<340){ring(BRB.x,BRB.y,55+Math.sin(wall*9)*6,'#ffd43b',5);txt('BRIDGE!',BRB.x,BRB.y-74,22,'#ffd43b')}
+  if(t>=506&&t<520){ring(760,850,80+Math.sin(wall*9)*9,'#ffd43b',5);txt('FISSURE!',760,742,22,'#ffd43b')}
+  /* thin ice */
+  if(t>=146&&t<175){ring(LAKE.x,LAKE.y,104+Math.sin(wall*9)*7,'#ffd43b',5);txt('THIN ICE',LAKE.x,LAKE.y-126,22,'#ffd43b')}
+  const bq=MAIN.at(lakeP*L);
+  if(t>=156&&t<250){const k=clamp((t-156)/18,0,1);g.strokeStyle='#3d6e90';g.lineWidth=3;for(let i=0;i<11;i++){const a=i*.571+.2;jag(bq.x,bq.y,bq.x+Math.cos(a)*(100+(i%3)*22),bq.y+Math.sin(a)*(66+(i%2)*20),k,i+3,17)}}
+  if(t>=174&&t<250){g.fillStyle='#16384f';blob(g,bq.x,bq.y,74,14,.3,.5);g.fill();const r=rng(6);g.fillStyle='#d8f1ff';for(let i=0;i<9;i++){const a=r()*6.28,v=30+r()*55;blob(g,bq.x+Math.cos(a)*v,bq.y+Math.sin(a)*v*.7+Math.sin(wall*2+i)*2,6+r()*9,5,.3,a);g.fill()}}
+  if(t>=174&&t<188){ring(bq.x,bq.y,(t-174)*14,'#e6f7ff',9,1-(t-174)/14);burst(bq.x,bq.y,(t-174)/14,'#cfefff',46,200,61)}
+}
+const crossing2=crossing(SB2);
+
+function frame(now){
+  const dt=Math.min((now-last)/1000||0,.05);last=now;
+  if(playing){wall+=dt;t+=dt*rate;if(t>DUR)t=0}
+  const ph=phaseAt(t),bq=MAIN.at(Math.max(bossD(t),30)),base=cv.width/W;
+  let tz=base*(view?2.15:1),tx=view?bq.x:800,ty=view?bq.y:500;
+  if(view){const hw=cv.width/tz/2,hh=cv.height/tz/2;tx=clamp(tx,hw,W-hw);ty=clamp(ty,hh,H-hh)}
+  const k=calm||!cam.ready?1:1-Math.pow(.002,dt);cam.ready=1;cam.x=lerp(cam.x,tx,k);cam.y=lerp(cam.y,ty,k);cam.z=lerp(cam.z,tz,k);
+  let sx=0,sy=0;if(!calm&&playing){for(const gt of BREAKS){const a=t-gt.brk;if(a>0&&a<6&&gt.r===MAIN){const m=(1-a/6)*8;sx=Math.sin(wall*70)*m;sy=Math.cos(wall*55)*m}}}
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
+  g.setTransform(cam.z,0,0,cam.z,cv.width/2-cam.x*cam.z+sx*base,cv.height/2-cam.y*cam.z+sy*base);
+  const since=t-PH[ph].t;
+  if(ph&&since<26){g.drawImage(LAYERS[ph-1],0,0,W,H);const e=since/26;g.save();g.beginPath();g.arc(bq.x,bq.y,e*e*1900+40,0,7);g.clip();g.drawImage(LAYERS[ph],0,0,W,H);g.restore();ring(bq.x,bq.y,e*e*1900+40,TH[ph].shine,16,1-e)}
+  else g.drawImage(LAYERS[ph],0,0,W,H);
+
+  events(t);
+  const bd=bossD(t);
+  for(let i=1;i<=16;i++){const d=Math.floor(bd/62)*62-i*62;if(d<60)break;const q=MAIN.at(d),s=(d/62)%2?1:-1;g.fillStyle='rgba(20,14,16,'+(.34*(1-i/17))+')';g.beginPath();g.ellipse(q.x-Math.sin(q.a)*24*s,q.y+Math.cos(q.a)*24*s,17,11,q.a,0,7);g.fill()}
+  GATES.forEach(gt=>drawGate(gt,t));
+  for(const gt of BREAKS){const a=(t-gt.brk)/11;if(a>0&&a<1&&phaseAt(gt.brk)===gt.hold){const q=gt.r.at(gt.d);burst(q.x,q.y,a,'#a06a3c',30,150,(gt.d|0)+1)}}
+
+  const live=[];for(const o of ONI){const p=oniAt(o,t);if(p){drawOni(p,o);if(p.dead<=0)live.push(p)}}
+  const bossAlive=t<640;
+  for(let i=0;i<NIN.length;i++){const p=ninjaPos(i,t);let tgt=null;
+    if(!p.run){if(bossAlive&&Math.hypot(bq.x-p.x,bq.y-p.y)<175)tgt=bq;else{let best=120;for(const q of live){const m=Math.hypot(q.x-p.x,q.y-p.y);if(m<best){best=m;tgt=q}}}}
+    drawNinja(i,p,tgt&&tgt.x,tgt&&tgt.y);
+    if(tgt&&t>2){const u=(wall*1.7+NIN[i].ph)%1,x=lerp(p.x,tgt.x,u),y=lerp(p.y,tgt.y,u);g.save();g.translate(x,y);g.rotate(wall*25);g.fillStyle=EL[NIN[i].el];blob(g,0,0,6,8,.65,0);g.fill();g.restore();
+      if(u>.9&&tgt===bq&&NIN[i].el===PH[ph].weak.toLowerCase())txt('strong',p.x,p.y-20,13,'#ffe27a');
+      if(u>.9&&tgt===bq)ring(tgt.x+Math.sin(i*9)*30,tgt.y+Math.cos(i*7)*30,(u-.9)*90,EL[NIN[i].el],3,(1-u)*10)}}
+  drawFlags(t);
+  drawBoss(t);
+  if(t>=174&&t<204)txt('-75,000',MAIN.at(lakeP*L).x,MAIN.at(lakeP*L).y-60-(t-174)*2.4,36,'#ffe27a');
+  txt('Clan Shrine',1462,690,19);
+
+  if(labels&&!view){[['Hold 1: Frozen Pass',400,58],['Hold 2: River Crossing',530,416],['Hold 3: Shrine Road',300,960],['Side road: waves',925,44],['Side road: waves',1490,515],['Side road: waves',150,862],['Boss gate',80,80]].forEach(a=>txt(a[0],a[1],a[2],22,'#fff'))}
+
+  /* weather and banners, in screen space */
+  g.setTransform(1,0,0,1,0,0);
+  if(!calm){const r=rng(90),cw=cv.width,ch=cv.height,u=cw/1200;for(let i=0;i<90;i++){const x0=r()*cw,y0=r()*ch,v=(20+r()*40)*u,s=(1+r()*2.6)*u;
+    let x=(x0+wall*v*(ph===1?1.4:.4))%cw,y=(y0+wall*v*(ph===2?-1:1))%ch;if(y<0)y+=ch;x+=Math.sin(wall*2+i)*6*u;
+    g.globalAlpha=.75;g.fillStyle=ph===0?'#fff':ph===1?'#d6ef9a':'#ffae45';g.beginPath();if(ph===1)g.ellipse(x,y,s*1.8,s*.8,wall*3+i,0,7);else g.arc(x,y,s,0,7);g.fill()}g.globalAlpha=1}
+  const u=cv.width/1200;
+  for(const[bt,s] of BANNERS){const a=t-bt;if(a>=0&&a<17){const al=clamp(Math.min(a/2,(17-a)/3),0,1);g.globalAlpha=al*.82;g.fillStyle='#0b0c12';g.fillRect(0,cv.height*.13,cv.width,66*u);g.globalAlpha=al;txt(s,cv.width/2,cv.height*.13+33*u,34*u,'#ffd76a');g.globalAlpha=1}}
+  hud(t,ph);rallyUI(t);
+  requestAnimationFrame(frame);
+}
+const $=id=>document.getElementById(id);let shown={};
+function set(id,v){if(shown[id]!==v){shown[id]=v;$(id).textContent=v}}
+function hud(t,ph){const hp=Math.max(0,Math.round(keys(HP,t)/1000)*1000);$('hpf').style.transform='scaleX('+hp/1e6+')';
+  set('hpt','Boss '+hp.toLocaleString('en-US')+'  ·  core '+PH[ph].core+', weak to '+PH[ph].weak);
+  set('phase',PH[ph].label);set('clock',Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+' / 11:00');
+  set('stats','Shrine '+(t>=600?14:t>=520?15:t>=360?18:20)+'/20  ·  Gates '+GATES.filter(x=>gateUp(x,t)).length+'/5');
+  let c=CAPS[0][1];for(const a of CAPS)if(t>=a[0])c=a[1];set('cap',note||c);
+  if(document.activeElement!==$('range'))$('range').value=t}
+
+const press=(sel,el)=>{document.querySelectorAll(sel).forEach(b=>b.classList.toggle('on',b===el))};
+const setPlay=v=>{playing=v;$('play').textContent=v?'Pause':'Play'};setPlay(playing);
+$('play').onclick=()=>setPlay(!playing);
+document.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{rate=+b.dataset.rate;press('[data-rate]',b);setPlay(true)});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=+b.dataset.view;press('[data-view]',b)});
+$('labels').onclick=e=>{labels=!labels;e.target.classList.toggle('on',labels)};
+$('range').oninput=e=>{t=+e.target.value;wall+=.05};
+[['Start',0],['First gate',54],['Thin ice',150],['Fall back',249],['Bridge falls',328],['Mountain splits',510],['Last stand',583],['Finish',634]].forEach(([n,at])=>{
+  const b=document.createElement('button');b.textContent=n;b.onclick=()=>{t=at;setPlay(true)};$('chips').appendChild(b);
+  if(at){const m=document.createElement('em');m.style.left=(at/DUR*100)+'%';$('scrub').appendChild(m)}});
+let who='All',armed=false,note='',noteAt=0;
+Object.keys(WHO).forEach(n=>{const b=document.createElement('button');b.dataset.who=n;if(n==='All')b.className='on';
+  b.innerHTML='<i style="background:'+WHOC[n]+'"></i>'+n;b.onclick=()=>{who=n;press('[data-who]',b)};$('rally').insertBefore(b,$('plant'))});
+const lastMine=()=>mine.filter(o=>o.flag&&o.t<=t).reduce((m,o)=>Math.max(m,o.t),-99);
+const arm=v=>{armed=v;cv.classList.toggle('arm',v);$('plant').classList.toggle('on',v)};
+$('plant').onclick=()=>{arm(!armed);note=armed?'Now tap a road on the map.':'';noteAt=performance.now()};
+$('clear').onclick=()=>{mine=[];reorder();arm(false)};
+cv.addEventListener('pointerdown',e=>{if(!armed)return;const r=cv.getBoundingClientRect(),k=cv.width/r.width;
+  const x=((e.clientX-r.left)*k-cv.width/2)/cam.z+cam.x,y=((e.clientY-r.top)*k-cv.height/2)/cam.z+cam.y;
+  noteAt=performance.now();if(nearRoad(x,y,t).m>70){note='Tap on a road.';return}
+  mine.push(flagOrder(t,x,y,who,true));reorder();arm(false);note=who+' ninjas are on the way.';setPlay(true)});
+const fallAt=()=>t>=250&&t<258?1:t>=430&&t<438?2:0;
+$('fall').onclick=()=>{const h=fallAt();if(!h||mine.some(o=>o.fall===h))return;mine.push(fallOrder(t,h,true));reorder();note='Falling back.';noteAt=performance.now();setPlay(true)};
+function rallyUI(t){const left=Math.ceil(30-(t-lastMine())),rest=left>0&&left<=30,b=$('plant');
+  if(b.disabled!==rest){b.disabled=rest;if(rest)arm(false)}
+  const label=rest?'Flag ready in '+left+'s':armed?'Tap a road':'Place rally flag';if(b.textContent!==label)b.textContent=label;
+  const h=fallAt(),f=$('fall'),show=!!h&&!mine.some(o=>o.fall===h&&o.t<=t);f.hidden=!show;
+  if(show){const n=Math.ceil((h===1?258:438)-t),html='FALL BACK<small>goes on its own in '+n+'s</small>';if(f.dataset.n!==h+'-'+n){f.dataset.n=h+'-'+n;f.innerHTML=html}}
+  if(note&&performance.now()-noteAt>2600)note=''}
+window.raid={flag(x,y,w){mine.push(flagOrder(t,x,y,w,true));reorder()},ninja:(i)=>ninjaPos(i,t),seek(v,vw){t=v;if(vw!=null){view=vw;cam.ready=0}setPlay(false)},gates:()=>GATES.filter(x=>gateUp(x,t)).length};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
