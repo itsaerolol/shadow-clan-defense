@@ -1037,3 +1037,32 @@ Re-check, 667 x 375 first:
 3. Bug 3: switch gates and reopen during the close. The panel ends at 100% (button 50 px on the phone).
 4. Bug 4: Ninjas, Recruit and Forge are inside the safe area, with CALL, CRAFT and the squad row whole. Also the odds sheet, the gear picker and the materials sheet. In each panel nothing overlaps: the featured ninja card (no flavour line when short), the oath box and the "need more koban" line in Recruit; four need rows with the short summary in Forge; the scrolling detail column in Ninjas.
 5. 1920 x 1080: the three panels look as before.
+
+## v1 merges, 2026-12-12: tested in Studio before the pause
+
+| Merge | Result |
+|---|---|
+| Balance (`4e58737`) | no `[checks]` warnings, `m6gates` 2 of 2, suite 389 of 389 |
+| Roads A1, A2 (`1da6cff`, `6349dd2`) | `worldroad` 8 of 8 after a fix to WD5's tolerance, `m6data,m6maps` 10 of 10, `wp2` 4 of 4. Suite 395 of 397: WD5 before the fix, and `m5traits/U1 burn` once (4 of 4 alone, a timing flake). Server frame with 60 oni: 1.45 ms before, 1.36 and 1.52 after |
+| World B1, B2 (`b0bfb23`) | partly, see below |
+
+World B1, B2: `wt1data` and `wt1map` pass on map 1 (14 trees, 306 parts, 3 of 3 landmarks). Reduce motion: no writes
+(WM3). Instance count flat over 55 s (WM4). Two frames 0.8 s apart differ only in the canopies (WM5).
+**WM1 fails on time:** 215 parts (limit 320), but mean 0.86 to 1.06 ms (limit 0.5) and p95 2.3 to 2.5 ms (limit 1.0).
+Note that `DevClient:Invoke("motion")` keeps its old times while nothing moves, so read it only in Full motion.
+
+## Merged without Studio, owed
+
+Checked with `rojo build` for default, lobby and match only. **Nothing below has been compiled by Luau**, so the first
+Play is the compile check: look for errors and `[checks]` warnings before anything else. Restart `rojo serve` first
+(it was stopped for these merges), and press Stop if Studio is still in Play from 2026-12-12.
+
+| Merge | Checks | Captures |
+|---|---|---|
+| World B1, B2 (`b0bfb23`) | full suite (it never finished: Studio stopped answering), WM2 Low detail, WM1 again | none |
+| Roads A3 (`a010e24`) | `worldroad`, then the suite. Map 1: 56 `Path`, 56 `PathEdge`, 114 `Kerb`, 42 `Chevron`; static parts under 1,800 (WB2). Low detail and Reduce motion: chevrons hold still and still pulse | evaluation camera at 160 x 90; the crossing from above and at match zoom, two frames 0.5 s apart; tightest bend of the Knot; wide mouths at portal and shrine; chevrons on a bend, two frames |
+| UI fixes (`daf7964`) | the five re-checks under "Fixes for bugs 1 to 4", and the 60 open/close stress loop | 667 x 375: Ninjas, Recruit, Forge, gate panel, lobby HUD after six open/close |
+| Map art (`6239761`) | `scene Match bamboo_marsh` and `ember_pass` boot clean; `m6art` (about 650 to 700 parts a map, lights 8 and 10, casters under 400); `m6maps` D3 (bamboo 1185 legal, reed 60, mist 61, both 18 23, back 219; ember 1706, anvil 41, both 40, last 43, west 74, east 74); `motion` on maps 2 and 3, whose reeds nest a `grass` tuft inside a `reed` group | WP1: each map from the evaluation camera; hero wading and stepping back onto a bank; lava lips; the mirrored east rift; braziers fall with the Last Gate and come back on rebuild |
+
+Still owed from before these merges: WO2 triangles again now that the trees are in (510,654 against 500,000 before),
+and the balance run list under "Step 2 and 3", which needed the roads first. The dials stay untouched until it has run.
