@@ -3,6 +3,7 @@
 -- grant (OrdersGet, GiftClaim, OrderClaim, OrderClaimAll, OrderReroll, InboxClaim).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Oath = require(ReplicatedStorage.Shared.Oath)
 local Orders = require(ReplicatedStorage.Shared.Orders)
@@ -45,7 +46,8 @@ local function rewardText(bundle: any): string
 		table.insert(parts, `{n} {if m then m.name else id}`)
 	end
 	for id, n in bundle.boosts or {} do
-		table.insert(parts, `{n} {if id == "drum" then "War Drum" elseif id == "wind" then "Forge Wind" else "Fortune Bell"}`)
+		local boost = Boosts.byId[id]
+		table.insert(parts, `{n} {if boost then boost.name else id}`)
 	end
 	if bundle.looks and #bundle.looks > 0 then
 		table.insert(parts, "a new look")

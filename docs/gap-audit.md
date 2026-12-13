@@ -91,7 +91,7 @@ Code read only. Every remote in m7-spec 13.1 has a server handler and a client c
 |---|---|---|---|---|---|
 | 11 | M7 has not run in Studio. Sections 16.2 to 16.16 are all owed | 16, testing.md | high | high | tester |
 | 12 | The release capture set (`docs/release/captures/`: 3 icons, T1 to T5) does not exist | 17.2 | high | medium | tester, then owner picks |
-| 13 | Order, Clan Path and boost texts sit in `Orders.luau` and `Boosts.luau`, not in `Strings` | 12 | high | low | M7 panels |
+| 13 | Order, Clan Path and boost texts sit in `Orders.luau` and `Boosts.luau`, not in `Strings`. Fixed on `v1-m7-strings` (A372) | 12 | high | low | M7 panels |
 | 14 | The crest ring per Oath shows on the Clan HALL only, not on overhead plates or results | 6.1 | high | low | looks |
 
 Gaps 1 to 4 and 8 to 10 above after the merge: 2 has a far-ninja build now (`farfill`, `farPerf`), still unmeasured. 3 and 8 have fixes in code, unseen. 9 is an open owner question. The others stand.

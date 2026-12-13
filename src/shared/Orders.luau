@@ -4,6 +4,7 @@
 -- A reward is a bundle (Core/Rewards.give) that may also carry `horns = n`: n horns of the
 -- element of today's Calling Scroll. Orders.resolve turns it into material ids.
 local Forge = require(script.Parent.Forge)
+local Strings = require(script.Parent.Strings)
 
 local O = {}
 
@@ -33,51 +34,51 @@ end
 -- `also` is a second one.
 -- `when` names a condition of O.qualifies.
 O.DAILY = {
-	{ id = "d_win", text = "Win a mission", need = 1, group = "win", event = "match_end", reward = { koban = 150 } },
-	{ id = "d_waves", text = "Clear 20 waves", need = 20, group = "play", event = "match_end", reward = { koban = 120 } },
-	{ id = "d_slay", text = "Slay 150 oni with your team", need = 150, group = "play", event = "match_end", reward = { koban = 100 } },
-	{ id = "d_element", text = "Win with a %s ninja on the field", need = 1, group = "win", event = "match_end", reward = { koban = 150 }, when = "element" },
-	{ id = "d_lord", text = "Defeat 2 oni lords", need = 2, group = "boss", event = "match_end", reward = { koban = 80, horns = 1 } },
-	{ id = "d_gate", text = "Fortify gates 3 times", need = 3, group = "gate", event = "match_end", reward = { koban = 100, mats = { iron = 10 } } },
-	{ id = "d_team", text = "Finish a mission with a teammate", need = 1, group = "social", event = "match_end", reward = { koban = 150 } },
-	{ id = "d_call", text = "Call 2 ninjas", need = 2, group = "lobby", event = "call", reward = { koban = 100 } },
-	{ id = "d_forge", text = "Craft or temper once", need = 1, group = "lobby", event = "craft", also = "temper", reward = { koban = 60, mats = { iron = 20 } }, when = "forge" },
-	{ id = "d_hard", text = "Win on Hard or Nightfall", need = 1, group = "win", event = "match_end", reward = { koban = 200 }, when = "hard" },
-	{ id = "d_new_map", text = "Win on Bamboo Marsh or Ember Pass", need = 1, group = "win", event = "match_end", reward = { koban = 180 }, when = "map2" },
+	{ id = "d_win", need = 1, group = "win", event = "match_end", reward = { koban = 150 } },
+	{ id = "d_waves", need = 20, group = "play", event = "match_end", reward = { koban = 120 } },
+	{ id = "d_slay", need = 150, group = "play", event = "match_end", reward = { koban = 100 } },
+	{ id = "d_element", need = 1, group = "win", event = "match_end", reward = { koban = 150 }, when = "element" },
+	{ id = "d_lord", need = 2, group = "boss", event = "match_end", reward = { koban = 80, horns = 1 } },
+	{ id = "d_gate", need = 3, group = "gate", event = "match_end", reward = { koban = 100, mats = { iron = 10 } } },
+	{ id = "d_team", need = 1, group = "social", event = "match_end", reward = { koban = 150 } },
+	{ id = "d_call", need = 2, group = "lobby", event = "call", reward = { koban = 100 } },
+	{ id = "d_forge", need = 1, group = "lobby", event = "craft", also = "temper", reward = { koban = 60, mats = { iron = 20 } }, when = "forge" },
+	{ id = "d_hard", need = 1, group = "win", event = "match_end", reward = { koban = 200 }, when = "hard" },
+	{ id = "d_new_map", need = 1, group = "win", event = "match_end", reward = { koban = 180 }, when = "map2" },
 }
 O.DAILY_BONUS = { koban = 150, clanXp = 30 } -- every Order of the day claimed
 
 O.WEEKLY = {
-	{ id = "w_wins", text = "Win 10 missions", need = 10, group = "w_wins", event = "match_end", reward = { koban = 600 } },
-	{ id = "w_waves", text = "Clear 150 waves", need = 150, group = "w_waves", event = "match_end", reward = { koban = 500 } },
-	{ id = "w_daily", text = "Claim 12 daily Orders", need = 12, group = "w_daily", event = "order_claim", reward = { koban = 300, boosts = { drum = 1 } } },
-	{ id = "w_lords", text = "Defeat 10 oni lords", need = 10, group = "w_lords", event = "match_end", reward = { mats = { horn_earth = 1, horn_fire = 1, horn_wind = 1, horn_water = 1 } } },
-	{ id = "w_team", text = "Finish 3 missions with a teammate", need = 3, group = "w_team", event = "match_end", reward = { koban = 500 } },
-	{ id = "w_temper", text = "Temper gear 3 times", need = 3, group = "w_temper", event = "temper", reward = { mats = { iron = 60 } }, when = "forge" },
-	{ id = "w_hard", text = "Win 3 times on Hard or Nightfall", need = 3, group = "w_hard", event = "match_end", reward = { koban = 400, horns = 2 }, when = "hard" },
+	{ id = "w_wins", need = 10, group = "w_wins", event = "match_end", reward = { koban = 600 } },
+	{ id = "w_waves", need = 150, group = "w_waves", event = "match_end", reward = { koban = 500 } },
+	{ id = "w_daily", need = 12, group = "w_daily", event = "order_claim", reward = { koban = 300, boosts = { drum = 1 } } },
+	{ id = "w_lords", need = 10, group = "w_lords", event = "match_end", reward = { mats = { horn_earth = 1, horn_fire = 1, horn_wind = 1, horn_water = 1 } } },
+	{ id = "w_team", need = 3, group = "w_team", event = "match_end", reward = { koban = 500 } },
+	{ id = "w_temper", need = 3, group = "w_temper", event = "temper", reward = { mats = { iron = 60 } }, when = "forge" },
+	{ id = "w_hard", need = 3, group = "w_hard", event = "match_end", reward = { koban = 400, horns = 2 }, when = "hard" },
 }
 O.WEEKLY_BONUS = { koban = 500, clanXp = 100, boosts = { wind = 1 } }
 
 -- 7.5, one time each.
 O.PATH = {
-	{ id = "p_first_win", text = "Win your first mission", need = 1, reward = { koban = 200 } },
-	{ id = "p_call", text = "Call a ninja", need = 1, reward = { koban = 100 } },
-	{ id = "p_squad", text = "Put a new ninja in your squad", need = 1, reward = { koban = 100 } },
-	{ id = "p_map1", text = "Win on Crow Pine Pass", need = 1, reward = { looks = { "title_passkeeper" } } },
-	{ id = "p_map2", text = "Win on Bamboo Marsh", need = 1, reward = { koban = 300, looks = { "dye_reed" } } },
-	{ id = "p_map3", text = "Win on Ember Pass", need = 1, reward = { koban = 400, looks = { "dye_cinder" } } },
-	{ id = "p_forge", text = "Craft a piece of gear", need = 1, reward = { mats = { iron = 40 } } },
-	{ id = "p_team", text = "Win a mission with a teammate", need = 1, reward = { koban = 200, looks = { "title_comrade" } } },
-	{ id = "p_hard", text = "Win on Hard", need = 1, reward = { koban = 400, looks = { "mark_brush" } } },
-	{ id = "p_night", text = "Win on Nightfall", need = 1, reward = { koban = 600, looks = { "crest_newmoon" } } },
-	{ id = "p_train", text = "Buy 5 Training ranks", need = 5, reward = { koban = 300 } },
-	{ id = "p_star", text = "Raise a ninja to 3 stars", need = 1, reward = { boosts = { bell = 1 } } },
-	{ id = "p_gift7", text = "Reach a 7 day Gift streak", need = 7, reward = { boosts = { drum = 1 }, looks = { "title_faithful" } } },
-	{ id = "p_gift30", text = "Reach a 30 day Gift streak", need = 30, reward = { looks = { "crest_dawns" } } },
-	{ id = "p_summit", text = "Win on Ember Pass, Nightfall", need = 1, reward = { looks = { "crest_summit", "title_nightwalker" } } },
-	{ id = "p_oath", text = "Renew the Oath", need = 1, reward = { looks = { "mark_oathseal" } } },
-	{ id = "p_thanks", text = "Be thanked 10 times in the team feed", need = 10, reward = { looks = { "title_benefactor" } } },
-	{ id = "p_recruiter", text = "Bring in 3 new clan members", need = 3, reward = { looks = { "title_recruiter" } } },
+	{ id = "p_first_win", need = 1, reward = { koban = 200 } },
+	{ id = "p_call", need = 1, reward = { koban = 100 } },
+	{ id = "p_squad", need = 1, reward = { koban = 100 } },
+	{ id = "p_map1", need = 1, reward = { looks = { "title_passkeeper" } } },
+	{ id = "p_map2", need = 1, reward = { koban = 300, looks = { "dye_reed" } } },
+	{ id = "p_map3", need = 1, reward = { koban = 400, looks = { "dye_cinder" } } },
+	{ id = "p_forge", need = 1, reward = { mats = { iron = 40 } } },
+	{ id = "p_team", need = 1, reward = { koban = 200, looks = { "title_comrade" } } },
+	{ id = "p_hard", need = 1, reward = { koban = 400, looks = { "mark_brush" } } },
+	{ id = "p_night", need = 1, reward = { koban = 600, looks = { "crest_newmoon" } } },
+	{ id = "p_train", need = 5, reward = { koban = 300 } },
+	{ id = "p_star", need = 1, reward = { boosts = { bell = 1 } } },
+	{ id = "p_gift7", need = 7, reward = { boosts = { drum = 1 }, looks = { "title_faithful" } } },
+	{ id = "p_gift30", need = 30, reward = { looks = { "crest_dawns" } } },
+	{ id = "p_summit", need = 1, reward = { looks = { "crest_summit", "title_nightwalker" } } },
+	{ id = "p_oath", need = 1, reward = { looks = { "mark_oathseal" } } },
+	{ id = "p_thanks", need = 10, reward = { looks = { "title_benefactor" } } },
+	{ id = "p_recruiter", need = 3, reward = { looks = { "title_recruiter" } } },
 }
 
 -- 7.2: seven stamps, one claim a day, a missed day never resets the strip.
@@ -95,6 +96,7 @@ O.byId = {} :: { [string]: any }
 for _, list in { O.DAILY, O.WEEKLY, O.PATH } do
 	for _, row in list do
 		O.byId[row.id] = row
+		row.text = Strings[`order.{row.id}`] -- the words live in Strings (m7-spec 12)
 	end
 end
 
