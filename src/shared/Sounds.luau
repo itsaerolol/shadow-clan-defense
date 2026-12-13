@@ -5,7 +5,8 @@
 --   id, volume (0..1), pitch = { min, max } (PlaybackSpeed, random per play),
 --   voices (most at once for this row; over the cap the play is skipped, never queued),
 --   delay (s after the event), group ("SFX" or "Music"), world (true: positional, else flat),
---   stop (s: cut a longer file short with a 60 ms fade), loop (true: loops until stopped),
+--   stop (s: cut a longer file short with a fade), fade (s: that fade, else 60 ms),
+--   loop (true: loops until stopped), region = { from, to } (s: a loop repeats only this part),
 --   layer (name of a second row played with it), again (s: play a second time after this gap),
 --   rise = { step, cap, window }: pitch goes up by step per play within window s, up to cap.
 --   key (true: feedback for a player's own action or a match beat; when all 12 voices are
@@ -51,7 +52,8 @@ return {
 
 	-- Coins and gates
 	coinGain = s(130378474223829, 0.18, { tier = 1, voices = 3, stop = 0.2, rise = { step = 0.03, cap = 1.3, window = 1 } }),
-	fortify = s(9119072660, 0.60, { key = true, tier = 1, stop = 0.8 }),
+	fortify = s(9119072660, 0.60, { key = true, tier = 1, stop = 0.8, layer = "gong" }),
+	gong = s(9125585925, 0.50, { key = true, tier = 1, voices = 1, stop = 1.4, fade = 0.5 }),
 	rebuild = s(9114756916, 0.60, { key = true, tier = 1, stop = 0.8 }),
 	gateHit = s(9113647302, 0.60, { tier = 1, voices = 2, pitch = { 0.92, 1.04 }, stop = 0.45, layer = "gateHitCrack" }),
 	-- An oni reached the shrine (BaseHit). One voice, so a crowd of hits rings once per 1.4 s.
@@ -65,18 +67,24 @@ return {
 	waveClear = s(9120917813, 0.40, { tier = 2, voices = 2, again = 0.14 }),
 	bossBanner = s(6875748361, 0.60, { tier = 2, voices = 1, stop = 1.6 }),
 	bossArrival = s(9125484367, 1.00, { key = true, tier = 1, voices = 1, stop = 1.2, layer = "bossArrivalBright" }),
-	bossArrivalBright = s(9118612665, 0.80, { key = true, tier = 1, voices = 1, stop = 1.0 }),
-	bossDeath = s(9125484743, 0.90, { tier = 2, voices = 1, stop = 1.6 }),
+	bossArrivalBright = s(9118612665, 0.80, { key = true, tier = 1, voices = 1, stop = 1.0, layer = "demonRoar" }),
+	demonRoar = s(9116299987, 1.00, { key = true, tier = 1, voices = 1, pitch = { 0.8, 0.8 }, stop = 3.2, fade = 0.8 }),
+	bossDeath = s(9125484743, 0.90, { tier = 2, voices = 1, stop = 1.6, layer = "gongDeep" }),
+	-- The same gong, played low so it reads as a large one.
+	gongDeep = s(9125585925, 0.80, { key = true, tier = 1, voices = 1, pitch = { 0.62, 0.62 }, stop = 2.6, fade = 0.8 }),
 	victory = s(1836473422, 0.70, { key = true, tier = 1, voices = 1, stop = 3 }),
 	defeat = s(9045918379, 0.70, { key = true, tier = 1, voices = 1, stop = 2.5 }),
 	results = s(80984744279155, 0.35, { tier = 2, voices = 2, stop = 0.35, again = 0.77 }),
-	loading = s(0, 0.30, { tier = 3 }),
+	-- Played by first/Curtain as the seal lands, before Audio is up.
+	loading = s(9047072745, 0.30, { tier = 3 }),
 
 	-- Music (loops, Music group)
 	musicLobby = s(76684747203407, 0.25, { tier = 3, group = "Music", loop = true, voices = 1 }),
 	musicMatch = s(114866759876150, 0.22, { tier = 2, group = "Music", loop = true, voices = 1 }),
 	musicBoss = s(74553068502659, 0.28, { tier = 2, group = "Music", loop = true, voices = 1 }),
 	ambience = s(9112748005, 0.05, { tier = 3, loop = true }),
+	-- The file is very quiet, so its volume is high. The region skips its fade in and out.
+	wind = s(9113286969, 0.70, { tier = 3, loop = true, region = { 3, 31 } }),
 	-- M6 forge (m6-spec 9.6): three hammer strikes, then the seal (craft) or the chime (temper).
 	forgeHammer = s(9113130730, 0.40, { key = true, tier = 2, voices = 3, stop = 0.3 }),
 	forgeDone = s(9113131192, 0.50, { key = true, tier = 2, stop = 0.9 }),
