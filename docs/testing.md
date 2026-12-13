@@ -1115,5 +1115,5 @@ By hand, FB7 from the real client:
 1. `workspace:SetAttribute("BannerSteel", 99)` on the Client, then `DevChecks banner` on the Server still reads the old value.
 2. `D:Invoke("remote", "TrainBuy", "steel", 99)` answers `BAD_ARGS`.
 
-FB8 by hand: the Mission screen does not draw the War Banner row yet.
+FB8 by hand: with `v1-m7-panels` merged, the Mission screen shows the WAR BANNER row between CHANGE and START.
 OA6's "next day has 4 Orders" is slice S8's check.
