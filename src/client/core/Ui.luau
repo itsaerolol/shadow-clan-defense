@@ -400,7 +400,7 @@ function Ui.text(parent: Instance, props: { [string]: any })
 end
 
 -- The lacquer gloss: a light band over the top half, then the two fill colours.
--- The quiet styles (ink, indigo, paper) only shine softly: no hard band, a faint gloss image.
+-- The quiet styles (ink, indigo, paper) only shine softly: no hard band, no gloss image.
 local function soft(top: Color3): string?
 	for _, name in { "ink", "inkOff", "indigo", "indigoOff", "paper", "paperOff" } do
 		if Tokens.button[name][1] == top then
@@ -413,8 +413,8 @@ end
 local function gloss(top: Color3, bottom: Color3): ColorSequence
 	if soft(top) then
 		return ColorSequence.new({
-			ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.16)),
-			ColorSequenceKeypoint.new(0.55, top),
+			ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.22)),
+			ColorSequenceKeypoint.new(0.6, top),
 			ColorSequenceKeypoint.new(1, bottom),
 		})
 	end
@@ -471,7 +471,7 @@ local function finish(b: TextButton, top: Color3)
 	local style = soft(top)
 	local shine = b:FindFirstChild("Gloss")
 	if shine and shine:IsA("ImageLabel") then
-		shine.ImageTransparency = if style then 0.75 else 0
+		shine.ImageTransparency = if style then 1 else 0 -- the image is the hard band
 		shine:SetAttribute("Rest", shine.ImageTransparency)
 	end
 	local paper = style == "paper" or style == "paperOff"
@@ -553,7 +553,8 @@ function Ui.dimButton(b: TextButton, dim: boolean)
 				s.Transparency = if dim then 1 - (1 - rest) * 0.3 else rest
 			end
 		elseif c.Name == "Gloss" then
-			(c :: ImageLabel).ImageTransparency = if dim then 0.8 else (c:GetAttribute("Rest") or 0)
+			local rest = c:GetAttribute("Rest") or 0
+			;(c :: ImageLabel).ImageTransparency = if dim then math.max(rest, 0.7) else rest
 		end
 	end
 end
