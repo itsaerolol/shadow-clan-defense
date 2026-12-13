@@ -642,6 +642,7 @@ function startPlacing(unit)
 	if not live() then
 		return
 	end
+	Ui.setState("gatePlacing", false) -- one ghost at a time
 	if placing and placing.unit == unit then
 		stopPlacing()
 		return
@@ -1118,7 +1119,7 @@ end
 -- Mouse hover: the gate under the pointer lights up (3.5.1). Touch has the tap.
 RunService.RenderStepped:Connect(function()
 	local model: Model? = nil
-	if Ui.input() == "Mouse" and not placing and player:GetAttribute("Scene") == "Match" and live() then
+	if Ui.input() == "Mouse" and not placing and not Ui.state.gatePlacing and player:GetAttribute("Scene") == "Match" and live() then
 		local at = UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
 		if not GatePanel.covers(at) then
 			local _, gate = targetAt(at)
@@ -1154,7 +1155,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			request(remotes.UpgradeUnit)
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if placing then
+		if Ui.state.gatePlacing then -- GatePlace's ghost takes the click
+			Ui.hooks.gateConfirm()
+		elseif placing then
 			confirm()
 		else
 			selectAt(Vector2.new(input.Position.X, input.Position.Y))
@@ -1167,6 +1170,9 @@ end)
 local function tapScreen(p: Vector2)
 	if Ui.inReserve(p) then
 		return "reserve"
+	end
+	if Ui.state.gatePlacing then -- the tap moves GatePlace's ghost
+		return Ui.hooks.gateTap(p)
 	end
 	if placing then
 		local hit = groundHit(camera:ScreenPointToRay(p.X, p.Y))
@@ -1215,6 +1221,13 @@ end)
 player:GetAttributeChangedSignal("UnitCount"):Connect(function()
 	refreshTeam()
 	refreshPlaceBtn()
+end)
+
+Ui.onState(function(key: string, value: any)
+	if key == "gatePlacing" and value then
+		stopPlacing()
+		closePanel()
+	end
 end)
 
 workspace:GetAttributeChangedSignal("MatchState"):Connect(function()

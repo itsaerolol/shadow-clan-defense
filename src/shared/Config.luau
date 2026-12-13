@@ -25,7 +25,45 @@ return {
 	},
 	TEAM_LIMIT = 30, -- ninjas on the field per player, any team size (v1 grill Q2)
 
-	GATE_CLEAR = 5, -- placement keeps this far from a gate
+	GATE_CLEAR = 5, -- placement keeps this far from a gate (preset gates only)
+
+	-- Gates (gate-system-spec). mode: "placed", players put their own gates on the road. "preset"
+	-- keeps the map files' gates, the way back for one release.
+	GATES = {
+		mode = "placed",
+		rackSlots = 3,
+		posts = 2, -- gates one player may have on the road at the start
+		postsMax = 4,
+		share = { 4, 3, 2, 2 }, -- most posts each, by team size
+		fieldCap = 8, -- gates on the whole field
+		teamHp = { 1, 1.15, 1.3, 1.45 }, -- gate HP by team size (placed gates; prices never scale)
+		raiseSeconds = 3, -- a gate placed during a wave stops nothing for this long
+		refund = 0.5, -- recall after the start vote: this share of place and fortify coins x HP left
+		fortify = { levels = 5, growth = 1.4, rebuildGrowth = 1.25 },
+		-- The snap (5.1). Studs.
+		snapReach = 14, -- farther than this from every lane is not on the road
+		portalClear = 16,
+		shrineClear = 12,
+		crossClear = 9, -- no other road this near the gate
+		crossApart = 12, -- studs of road: nearer than this is the same stretch
+		queueDepth = 10, -- where the last row of oni stands, before the gate
+		queueClear = 4, -- no other road this near the last row
+		sameRoad = 0.5, -- lanes this close at the same d share one gate
+		spacingRoad = 16, -- between two gates on one lane
+		spacingWorld = 10, -- between any two gates
+		width = 9.5, -- the built gate is squeezed to this across the road
+		nudge = 2, -- studs a nudge button slides the ghost
+		nudgeRepeat = 0.15, -- seconds, while the button is held
+		queue = { width = 6, length = 10 }, -- the strip that shows where oni will stand
+		reachRings = 30,
+		-- Element gates, growth outside the match and the shop (later slices).
+		element = { strong = 1.25, weak = 0.8 },
+		grade = { max = 10, step = 0.04, koban = 40, iron = 10 }, -- Grade g to g+1 costs koban x g and iron x g
+		starStep = 0.04,
+		postPrice = { third = 1500, thirdLevel = 4, fourth = 4000, fourthLevel = 9 },
+		choose = { Common = 150, Rare = 400, Epic = 1200, Legendary = 4000 }, -- restricted players (9.5)
+		logCap = 20,
+	},
 
 	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, tooCloseClear = 0.55, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
 	GATE_STOP = { distance = 2.5, rowDepth = 2.5, perRow = 3, rows = 4 },
@@ -173,7 +211,15 @@ return {
 		-- du. The button is 56 tall so it is 44.8 px at the compact floor scale 0.8.
 		-- beside: du between the gate and a panel moved to its side; hidesGate: what covering the
 		-- gate costs, in du of extra travel, when the panel must move off the HUD.
-		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14, beside = 24, hidesGate = 1000 },
+		gatePanel = {
+			regular = { 288, 212 }, compact = { 272, 204 },
+			main = { regular = { 164, 52 }, compact = { 150, 56 } }, -- FORTIFY, REPAIR, REBUILD
+			recall = { regular = { 92, 52 }, compact = { 94, 56 } },
+			gap = 14, beside = 24, hidesGate = 1000,
+		},
+		-- The gate placing cluster (10.2), du: nudge buttons, PLACE and the cancel button.
+		gatePlace = { nudge = 56, place = { 130, 56 }, gap = 8, inset = { regular = 16, compact = 12 } },
+		gateButton = { regular = 96, compact = 50, gap = { regular = 26, compact = 7 } }, -- beside the hotbar
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},

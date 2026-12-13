@@ -1,6 +1,7 @@
 -- Builds the map in play from its data (m6-spec 3, 14 S2): lanes, oni portals, gates, and the
 -- Clan Shrine. Map 1 gets its M3 art; a map without art yet is built as a graybox
 -- (plain blocks: ground, water or lava, lanes, portals, shrine). `Map.data` is the map in play.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -34,37 +35,69 @@ local function groundY(): number
 	return if hit then hit.Position.Y else 0
 end
 
+-- Narrows a built gate across the road: every part moves in by `s` and the side of it that runs
+-- across the road shrinks by `s`. Balls and lanterns keep their shape.
+local function squeeze(model: Model, look: CFrame, s: number)
+	local function inward(cf: CFrame): CFrame
+		local rel = look:ToObjectSpace(cf)
+		return look * CFrame.new(rel.X * s, rel.Y, rel.Z) * rel.Rotation
+	end
+	for _, d in model:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		local rel = look:ToObjectSpace(d.CFrame)
+		local ball = d:IsA("Part") and d.Shape == Enum.PartType.Ball
+		if not ball and d.Name ~= "GateLantern" then
+			local x, y, z = math.abs(rel.RightVector.X), math.abs(rel.UpVector.X), math.abs(rel.LookVector.X)
+			local size = d.Size
+			d.Size = if x >= y and x >= z then Vector3.new(size.X * s, size.Y, size.Z)
+				elseif y >= z then Vector3.new(size.X, size.Y * s, size.Z)
+				else Vector3.new(size.X, size.Y, size.Z * s)
+		end
+		d.CFrame = inward(d.CFrame)
+		local pivot = d:GetAttribute("Pivot")
+		if pivot then
+			d:SetAttribute("Pivot", inward(pivot))
+		end
+	end
+end
+
+-- The built gate's full width over the roof (Clan.gate, outer style).
+local GATE_WIDTH = 13.4
+
 -- One gate (m3-spec 4.3): stone bases, plaster towers, doors, roof, banners, one new piece per
--- fortify level, and rubble for when it is broken.
--- Returns a view { model, ground, show(g) } for the gate module.
-local function buildGate(folder: Instance, data, lane, y: number)
+-- fortify level, and rubble for when it is broken. narrow: squeeze to Config.GATES.width.
+-- Returns a view { model, ground, show(g) } for the gate module; the model has no parent yet.
+local function gateView(name: string, pos: Vector3, dir: Vector3, big: boolean, narrow: boolean)
 	local model = Instance.new("Model")
-	model.Name = data.name:gsub(" ", "")
-	local pos = Vector3.new(data.pos.X, y, data.pos.Z)
-	-- The road's direction at the gate.
-	local _, dir = Road.pose(lane, data.d)
+	model.Name = name:gsub(" ", "")
 	-- The gate faces the oni (back towards the portal), so its front is at -look.LookVector.
 	local look = CFrame.lookAt(pos, pos - dir)
-	local art = MapArt.gate(model, look, data.id == "inner" or data.startHp >= 420)
+	local art = MapArt.gate(model, look, big)
+	if narrow then
+		squeeze(model, look, Config.GATES.width / GATE_WIDTH)
+	end
 	model.PrimaryPart = art.standing:FindFirstChild("Wall") :: BasePart
 	-- The client reads the doors and roof once, for the bar and the hurt pose: send gates whole
 	-- and never stream them out.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	model.Parent = folder
 
 	-- Remember each standing part's collision so a broken gate can drop it and a rebuild restore it.
 	local collide = {}
 	for _, p in art.standing:GetChildren() do
 		collide[p] = (p :: BasePart).CanCollide
 	end
-	local view = { model = model, ground = y }
+	local view = { model = model, ground = pos.Y }
 	function view.show(g)
 		for _, p in art.standing:GetChildren() do
 			local bp = p :: BasePart
 			local lvl = bp:GetAttribute("FortifyLevel")
 			local shown = not g.broken and (lvl == nil or g.level >= lvl)
-			bp.Transparency = if shown then (if bp.Name == "GateLantern" then 0.2 else 0) else 1
-			bp.CanCollide = shown and collide[p] == true
+			-- Raising: a see-through scaffold that stops nothing yet.
+			local solid = if bp.Name == "GateLantern" then 0.2 else 0
+			bp.Transparency = if not shown then 1 elseif g.raiseUntil then 0.6 else solid
+			bp.CanCollide = shown and not g.raiseUntil and collide[p] == true
 			local l = bp:FindFirstChildOfClass("PointLight")
 			if l then
 				l.Enabled = shown
@@ -75,6 +108,43 @@ local function buildGate(folder: Instance, data, lane, y: number)
 		end
 	end
 	return view
+end
+
+-- A placed gate on the road at `pos` (ground), across the direction `dir`.
+function Map.gateView(pos: Vector3, dir: Vector3, row: any)
+	return gateView(row.name, pos, dir, false, true)
+end
+
+-- The gate the client clones for its placing ghost: ReplicatedStorage.GateGhost, facing -Z at
+-- the origin, standing parts only.
+local function ghostTemplate()
+	if ReplicatedStorage:FindFirstChild("GateGhost") then
+		return
+	end
+	local model = gateView("GateGhost", Vector3.zero, Vector3.new(0, 0, 1), false, true).model
+	model.Name = "GateGhost"
+	local rubble = model:FindFirstChild("Rubble")
+	if rubble then
+		rubble:Destroy()
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("Light") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			if d:GetAttribute("FortifyLevel") then
+				d:Destroy()
+			else
+				CollectionService:RemoveTag(d, "Ambient")
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+				d.CastShadow = false
+			end
+		end
+	end
+	model.PrimaryPart = nil -- or WorldPivot is ignored
+	model.WorldPivot = CFrame.new()
+	model.Parent = ReplicatedStorage
 end
 
 -- Graybox for a map with no art yet: every piece is a plain block, so gameplay can be played and
@@ -173,11 +243,18 @@ function Map.build(id: string?)
 	end
 	local path = lanes[1].points
 
+	-- Placed gates: the art leaves no gaps or lanterns for the map file's gates.
+	local placed = Config.GATES.mode == "placed"
+	local art = data
+	if placed then
+		art = table.clone(data)
+		art.gates = {}
+	end
 	local shrine
 	MapArt.applyLighting(if LightingData[id :: string] then id else "map1")
 	if Map.ART[id :: string] then
 		-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
-		shrine = MapArt.build(folder, path, y, data, lanes)
+		shrine = MapArt.build(folder, path, y, art, lanes)
 	else
 		shrine = graybox(folder, data, lanes, y)
 	end
@@ -186,7 +263,7 @@ function Map.build(id: string?)
 	gateFolder.Name = "Gates"
 	gateFolder.Parent = folder
 	local gateViews = {}
-	for _, g in data.gates do
+	for _, g in art.gates do
 		-- A lane gate sits on its own lane; a shared gate on the first lane past the join.
 		local lane = lanes[1]
 		for _, l in lanes do
@@ -194,13 +271,18 @@ function Map.build(id: string?)
 				lane = l
 			end
 		end
-		table.insert(gateViews, buildGate(gateFolder, g, lane, y))
+		-- The road's direction at the gate.
+		local _, dir = Road.pose(lane, g.d)
+		local view = gateView(g.name, Vector3.new(g.pos.X, y, g.pos.Z), dir, g.id == "inner" or g.startHp >= 420, false)
+		view.model.Parent = gateFolder
+		table.insert(gateViews, view)
 	end
-	MapArt.afterGates(data, gateFolder, y)
+	MapArt.afterGates(art, gateFolder, y)
+	ghostTemplate()
 
 	Map.id, Map.data = id, data
 	workspace:SetAttribute("MapId", id)
-	return { folder = folder, towers = towers, path = path, lanes = lanes, shrine = shrine, gateViews = gateViews, ground = y, data = data }
+	return { folder = folder, towers = towers, path = path, lanes = lanes, shrine = shrine, gateViews = gateViews, gateFolder = gateFolder, ground = y, data = data }
 end
 
 return Map

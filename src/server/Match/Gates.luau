@@ -1,14 +1,18 @@
--- Gates in the path (m2-spec §8). Oni stop at a standing gate in rows and hit it until it breaks.
--- Fortify adds max HP and heals (a repair only, after level 5). A broken gate is rebuilt.
--- Both are bought from the gate panel: see Match/GateRequests.
+-- Gates in the path (m2-spec §8, gate-system-spec). Oni stop at a standing gate in rows and hit it
+-- until it breaks. Fortify adds max HP and heals (a repair only, after level 5). A broken gate is
+-- rebuilt. Two modes (Config.GATES.mode, read when a map is set up): "preset" uses the map file's
+-- gates; "placed" starts empty and players put their own on the road (Match/GateRequests).
 -- Gate model attributes for the client: GateId, GateName, Hp, Max, NextMax, Level, Broken, Price,
--- RebuildPrice, Repair.
+-- RebuildPrice, Repair; placed gates also Owner (UserId), OwnerName, GateRow, Element, Rarity, D,
+-- Lanes, Raising and Refund.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
+
+local G = Config.GATES
 
 local Gates = {}
 Gates.list = {}
@@ -17,11 +21,21 @@ Gates.onHit = function(_g) end
 Gates.onBroken = function(_g) end
 Gates.onRebuilt = function(_g, _by: Instance) end
 Gates.onFortified = function(_g, _by: Instance) end
-Gates.factor = 1 -- oni count factor, set from the team size
+Gates.onPlaced = function(_g, _by: Instance) end
+Gates.onRecalled = function(_g, _by: Instance) end
+Gates.factor = 1 -- preset: the oni count factor. Placed: teamHp
 Gates.banner = 1 -- the War Banner's Stout Gates (m7-spec 5.4), on top of the team scale
+Gates.placed = false
+Gates.lanes = {} -- the built lanes of the map in play
+Gates.teamSize = 1
+-- Builds a placed gate's model, unparented: (pos, dir, row) -> { model, show(g) }. Set by Start.
+Gates.build = nil :: any
 
-local LEVELS = 5 -- set from the map in play (Gates.setup)
-local GATE -- the map's `gate` row: levels and growth
+local LEVELS = 5 -- set from the map or Config in Gates.setup
+local GATE = G.fortify -- levels and growth
+local folder: Instance -- workspace.Match.Gates
+local nextId = 0 -- placed gate ids: never reused while the server lives
+local freeUsed: { [number]: boolean } = {} -- [userId]: the free gate of this match is spent
 
 local function round10(x: number): number
 	return math.floor(x / 10 + 0.5) * 10
@@ -36,8 +50,19 @@ local function prices(first: number, growth: number, n: number): { number }
 	return out
 end
 
-local function maxFor(g): number
-	return math.floor((g.data.startHp + g.level * g.data.fortifyAdd) * Gates.factor * Gates.banner + 0.5)
+local function maxAt(g, level: number): number
+	return math.floor((g.data.startHp + level * g.data.fortifyAdd) * Gates.factor * Gates.banner + 0.5)
+end
+
+-- What recall pays the owner now (4.3). During the start vote it is everything they paid.
+function Gates.refundFor(g): number
+	if workspace:GetAttribute("MatchState") == "Vote" then
+		return g.payments[g.owner] or 0
+	end
+	if g.broken or g.max <= 0 then
+		return 0
+	end
+	return math.floor(G.refund * (g.placePaid + g.fortifyPaid) * g.hp / g.max / 10) * 10
 end
 
 local function sync(g)
@@ -49,7 +74,11 @@ local function sync(g)
 	m:SetAttribute("Repair", g.level >= LEVELS)
 	m:SetAttribute("Price", g.fortify.cost)
 	m:SetAttribute("RebuildPrice", g.rebuild.cost)
-	m:SetAttribute("NextMax", math.floor((g.data.startHp + math.min(g.level + 1, LEVELS) * g.data.fortifyAdd) * Gates.factor * Gates.banner + 0.5))
+	m:SetAttribute("NextMax", maxAt(g, math.min(g.level + 1, LEVELS)))
+	if g.owner then
+		m:SetAttribute("Raising", g.raiseUntil ~= nil)
+		m:SetAttribute("Refund", Gates.refundFor(g))
+	end
 	g.view.show(g)
 end
 
@@ -57,49 +86,96 @@ local function fortifyCost(g): number
 	return g.fortifyPrices[math.min(g.level + 1, LEVELS)]
 end
 
--- view: { model, show(g) } built by Map.
-function Gates.setup(views, mapData)
+-- A gate record. data: { startHp, fortifyAdd, fortifyPrice, rebuildPrice }. view: { model, show(g) }.
+local function record(id: string, name: string, data: any, d: number, lanes: any, view: any)
+	local g = {
+		id = id,
+		name = name,
+		d = d,
+		lanes = lanes, -- { [laneId] = true }, nil: every lane
+		data = data,
+		level = 0,
+		hp = 0,
+		max = 0,
+		broken = false,
+		queue = {},
+		rebuilds = 0,
+		fortifyPrices = prices(data.fortifyPrice, GATE.fortifyGrowth or GATE.growth, LEVELS),
+		view = view,
+		model = view.model,
+		lastHitFx = 0,
+	}
+	g.fortify = { cost = 0 } -- price of the next fortify (or repair)
+	g.rebuild = { cost = data.rebuildPrice }
+	g.model:SetAttribute("GateId", id)
+	g.model:SetAttribute("GateName", name)
+	return g
+end
+
+local function fresh(g)
+	g.level = 0
+	g.broken = false
+	g.rebuilds = 0
+	table.clear(g.queue)
+	g.max = maxAt(g, 0)
+	g.hp = g.max
+	g.fortify.cost = fortifyCost(g)
+	g.rebuild.cost = g.data.rebuildPrice
+	sync(g)
+end
+
+local function add(g)
+	table.insert(Gates.list, g)
+	Gates.byId[g.id] = g
+end
+
+-- m: Map.build's result ({ lanes, gateViews, gateFolder }).
+function Gates.setup(m: any, mapData: any)
 	table.clear(Gates.list)
 	table.clear(Gates.byId)
-	GATE = mapData.gate
-	LEVELS = GATE.levels
+	table.clear(freeUsed)
+	Gates.placed = G.mode == "placed"
+	workspace:SetAttribute("GateMode", G.mode) -- the client shows the GATE button when "placed"
+	Gates.lanes = m.lanes
+	folder = m.gateFolder
+	if Gates.placed then
+		GATE, LEVELS = G.fortify, G.fortify.levels
+		return
+	end
+	GATE, LEVELS = mapData.gate, mapData.gate.levels
 	for i, data in mapData.gates do
-		local g = {
-			id = data.id,
-			name = data.name,
-			d = data.d,
-			data = data,
-			level = 0,
-			hp = 0,
-			max = 0,
-			broken = false,
-			queue = {},
-			rebuilds = 0,
-			fortifyPrices = prices(data.fortifyPrice, GATE.fortifyGrowth, LEVELS),
-			view = views[i],
-			model = views[i].model,
-			lastHitFx = 0,
-		}
-		g.fortify = { cost = 0 } -- price of the next fortify (or repair)
-		g.rebuild = { cost = 0 }
-		g.model:SetAttribute("GateId", g.id)
-		g.model:SetAttribute("GateName", g.name)
-		table.insert(Gates.list, g)
-		Gates.byId[g.id] = g
+		local lanes = if data.lane then { [data.lane] = true } else nil
+		add(record(data.id, data.name, data, data.d, lanes, m.gateViews[i]))
 	end
 end
 
+local function release(g)
+	for _, e in g.queue do
+		if e.stopped == g.id then
+			e.stopped = nil
+		end
+	end
+	table.clear(g.queue)
+end
+
+function Gates.remove(g)
+	release(g)
+	g.model:Destroy()
+	table.remove(Gates.list, table.find(Gates.list, g))
+	Gates.byId[g.id] = nil
+end
+
+-- A new match: preset gates stand again; placed gates are gone and the free gate is back.
 function Gates.reset()
+	table.clear(freeUsed)
+	if Gates.placed then
+		for i = #Gates.list, 1, -1 do
+			Gates.remove(Gates.list[i])
+		end
+		return
+	end
 	for _, g in Gates.list do
-		g.level = 0
-		g.broken = false
-		g.rebuilds = 0
-		table.clear(g.queue)
-		g.max = maxFor(g)
-		g.hp = g.max
-		g.fortify.cost = fortifyCost(g)
-		g.rebuild.cost = g.data.rebuildPrice
-		sync(g)
+		fresh(g)
 	end
 end
 
@@ -107,7 +183,7 @@ end
 function Gates.applyFactor(factor: number)
 	Gates.factor = factor
 	for _, g in Gates.list do
-		g.max = maxFor(g)
+		g.max = maxAt(g, g.level)
 		g.hp = g.max
 		sync(g)
 	end
@@ -121,17 +197,119 @@ function Gates.applyBanner(mult: number)
 	end
 end
 
-local function release(g)
-	for _, e in g.queue do
-		if e.stopped == g.id then
-			e.stopped = nil
-		end
+-- Recall refunds move with the match state (full during the vote).
+function Gates.resync()
+	for _, g in Gates.list do
+		sync(g)
 	end
-	table.clear(g.queue)
 end
 
+-- ── Placed gates ───────────────────────────────────────────────────────────
+
+-- Was this id ever handed out? A gate already recalled is not a forged request.
+function Gates.issued(id: string): boolean
+	local n = tonumber(string.match(id, "^g(%d+)$"))
+	return n ~= nil and n >= 1 and n <= nextId
+end
+
+-- Gates of a user on the road: standing, raising or broken.
+function Gates.owned(userId: number): number
+	local n = 0
+	for _, g in Gates.list do
+		if g.owner == userId then
+			n += 1
+		end
+	end
+	return n
+end
+
+function Gates.postsFor(_e: Instance): number
+	return math.min(G.posts, G.share[math.clamp(Gates.teamSize, 1, #G.share)])
+end
+
+function Gates.freeFor(e: Instance): boolean
+	return not freeUsed[Roster.userId(e)]
+end
+
+-- What the client's button reads: GatePosts and FreeGate on the player or bot.
+function Gates.publish(e: Instance)
+	e:SetAttribute("GatePosts", Gates.postsFor(e))
+	e:SetAttribute("FreeGate", Gates.freeFor(e))
+end
+
+-- The caller has checked the spot, posts and coins and taken `cost` from the bank.
+function Gates.place(by: Instance, spot: any, row: any, cost: number, raising: boolean)
+	local uid = Roster.userId(by)
+	nextId += 1
+	local data = { startHp = row.hp, fortifyAdd = row.add, fortifyPrice = row.fortify, rebuildPrice = row.rebuild }
+	local view = Gates.build(spot.pos, spot.dir, row)
+	local g = record(`g{nextId}`, row.name, data, spot.d, spot.lanes, view)
+	g.pos = spot.pos
+	g.row = row
+	g.owner = uid
+	g.ownerName = Roster.name(by)
+	g.free = not freeUsed[uid]
+	g.placePaid = cost
+	g.fortifyPaid = 0
+	g.payments = { [uid] = cost } -- [userId] = coins, for a full refund during the vote
+	g.raiseUntil = if raising then Enemies.time + G.raiseSeconds else nil
+	freeUsed[uid] = true
+
+	local m = g.model
+	m:SetAttribute("Owner", uid)
+	m:SetAttribute("OwnerName", g.ownerName)
+	m:SetAttribute("GateRow", row.id)
+	m:SetAttribute("Element", row.element)
+	m:SetAttribute("Rarity", row.rarity)
+	m:SetAttribute("D", spot.d)
+	local ids = {}
+	for id in spot.lanes do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	m:SetAttribute("Lanes", table.concat(ids, ","))
+	g.max = maxAt(g, 0)
+	g.hp = g.max
+	g.fortify.cost = fortifyCost(g)
+	add(g)
+	sync(g)
+	m.Parent = folder
+	Gates.publish(by)
+	Gates.onPlaced(g, by)
+	return g
+end
+
+-- Takes the gate off the road. Returns { [userId] = coins } to hand back.
+function Gates.recall(g, by: Instance): { [number]: number }
+	local refunds
+	if workspace:GetAttribute("MatchState") == "Vote" then
+		refunds = table.clone(g.payments)
+		if g.free then
+			freeUsed[g.owner] = nil
+		end
+	else
+		refunds = { [g.owner] = Gates.refundFor(g) }
+	end
+	Gates.remove(g)
+	Gates.publish(by)
+	Gates.onRecalled(g, by)
+	return refunds
+end
+
+-- Ends a raise on the match clock.
+function Gates.update()
+	for _, g in Gates.list do
+		if g.raiseUntil and Enemies.time >= g.raiseUntil then
+			g.raiseUntil = nil
+			sync(g)
+		end
+	end
+end
+
+-- ── The match ──────────────────────────────────────────────────────────────
+
 function Gates.damage(g, amount: number)
-	if g.broken or amount <= 0 then
+	if g.broken or g.raiseUntil or amount <= 0 then
 		return
 	end
 	g.hp = math.max(0, g.hp - amount)
@@ -150,7 +328,7 @@ function Gates.fortify(g, by: Instance)
 	g.repaired = g.level >= LEVELS
 	if g.level < LEVELS then
 		g.level += 1
-		g.max = maxFor(g)
+		g.max = maxAt(g, g.level)
 	end
 	g.hp = g.max
 	g.fortify.cost = fortifyCost(g)
@@ -167,14 +345,18 @@ function Gates.rebuildDone(g, by: Instance)
 	Gates.onRebuilt(g, by)
 end
 
+local function holds(g, lane: string): boolean
+	return g.lanes == nil or g.lanes[lane] == true
+end
+
 -- Enemies.stopAt: the nearest standing gate ahead whose stop line this oni has not passed, on
--- its lane (m6-spec 5.2: a gate with no lane stops every lane; its queue mixes them in one set of rows).
--- Rows: the first 3 stop at gate.d - 2.5, the next 3 at gate.d - 5, up to 4 rows.
+-- its lane (m6-spec 5.2: a gate on several lanes mixes them in one set of rows). A raising gate
+-- stops nothing. Rows: the first 3 stop at gate.d - 2.5, the next 3 at gate.d - 5, up to 4 rows.
 function Gates.stopAt(e, _step: number)
 	local cfg = Config.GATE_STOP
 	local best = nil
 	for _, g in Gates.list do
-		if not g.broken and (g.data.lane == nil or g.data.lane == e.lane) and e.d < g.d - cfg.distance + 1e-3 then
+		if not g.broken and not g.raiseUntil and holds(g, e.lane) and e.d < g.d - cfg.distance + 1e-3 then
 			if not best or g.d < best.d then
 				best = g
 			end
@@ -217,7 +399,7 @@ Enemies.onGateHit = Gates.onGateHit
 Enemies.gatesOnLane = function(e): { number }
 	local out = {}
 	for _, g in Gates.list do
-		if not g.broken and (g.data.lane == nil or g.data.lane == e.lane) then
+		if not g.broken and not g.raiseUntil and holds(g, e.lane) then
 			table.insert(out, g.d)
 		end
 	end

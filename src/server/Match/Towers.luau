@@ -61,6 +61,7 @@ local function sync(t)
 	t.model:SetAttribute("Target", Config.TARGET_MODES[t.target])
 	t.model:SetAttribute("Spent", t.spent)
 	t.model:SetAttribute("Damage", t.damage)
+	t.model:SetAttribute("Range", t.unit.levels[t.level].range + t.gearRange) -- the gate ghost counts reach
 end
 
 local function owned(e: Instance): number

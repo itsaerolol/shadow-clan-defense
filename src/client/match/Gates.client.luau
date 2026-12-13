@@ -991,6 +991,14 @@ local function watchGates(folder: Instance)
 	folder.ChildAdded:Connect(function(m)
 		task.spawn(build, m)
 	end)
+	folder.ChildRemoved:Connect(function(m) -- a recalled gate; ids are never reused in a match
+		local id = m:GetAttribute("GateId")
+		if id and views[id] and views[id].model == m then
+			views[id] = nil
+			lastHit[id] = nil
+			shaking[id] = nil
+		end
+	end)
 	for _, m in folder:GetChildren() do
 		task.spawn(build, m)
 	end

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 local Match = script.Parent
 local Map = require(Match.Map)
 local Enemies = require(Match.Enemies)
@@ -37,7 +38,7 @@ local Fortified = event("Fortified") -- (gateId, player?)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt, lane?) lane nil: the first lane
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
-for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction" } do
+for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction", "PlaceGate" } do
 	func(name)
 end
 
@@ -56,11 +57,12 @@ end
 -- The map in play reaches every module through here (m6-spec 14 S2): path, gates, wave
 -- table, spawn point. A change of map happens only between matches (Arrival.open, Dev scene).
 local spawnHome: CFrame? = nil
+Gates.build = Map.gateView
 local function applyMap(m)
 	map = m
 	Enemies.setLanes(m.lanes)
 	workspace:SetAttribute("GroundY", m.ground)
-	Gates.setup(m.gateViews, m.data)
+	Gates.setup(m, m.data)
 	Waves.setMap(m.data, Maps.waves(m.data.id))
 	for _, s in workspace:GetChildren() do
 		if s:IsA("SpawnLocation") then
@@ -205,8 +207,22 @@ RunService.Heartbeat:Connect(function()
 		clearBoss()
 	end
 end)
+local function publishGates()
+	for _, e in Roster.list do
+		Gates.publish(e)
+	end
+end
 Waves.onTeamApplied = function(size)
-	Gates.applyFactor(Waves.countFactor(size))
+	Gates.teamSize = size
+	-- Preset gates scale like the oni count. Placed gates grow in number, so each grows less.
+	Gates.applyFactor(if Gates.placed then Config.GATES.teamHp[size] else Waves.countFactor(size))
+	publishGates()
+end
+Gates.onPlaced = function(g)
+	toastAll("team", Strings["gate.placed"]:format(g.ownerName, g.name))
+end
+Gates.onRecalled = function(g)
+	toastAll("team", Strings["gate.recalled"]:format(g.ownerName, g.name))
 end
 Gates.onHit = function(g)
 	local now = os.clock()
@@ -231,6 +247,11 @@ end
 Waves.onReset = function()
 	Gates.reset()
 	Towers.clear()
+	-- The gate mode is read at match start: a change rebuilds the map's gates.
+	if (Config.GATES.mode == "placed") ~= Gates.placed then
+		applyMap(Map.build(Map.id))
+	end
+	publishGates()
 	Economy.reset()
 	Guard.reset()
 	for _, e in Roster.list do
@@ -247,14 +268,18 @@ local handlers = {
 	TargetUnit = Guard.wrap("TargetUnit", { args = { "number" }, states = LIVE }, Towers.cycleTarget),
 	-- (gateId, "fortify" | "repair" | "rebuild"), world-pass 3.5.1
 	GateAction = Guard.wrap("GateAction", { args = { "string", "string" }, states = LIVE }, GateRequests.act),
+	-- (rackSlot, groundPoint), gate-system-spec 7.1
+	PlaceGate = Guard.wrap("PlaceGate", { args = { "number", "Vector3" }, states = LIVE }, GateRequests.place),
 }
 Debug.handlers = handlers
 for name, h in handlers do
 	(remotes:FindFirstChild(name) :: RemoteFunction).OnServerInvoke = function(p, ...)
-		local ok, code, text = h(p, ...)
+		local ok, code, text, data = h(p, ...)
 		if name == "GateAction" then
 			local gate = (...)
 			return { ok = ok, code = code, text = text, gate = gate }
+		elseif name == "PlaceGate" then
+			return { ok = ok, code = code, text = text, gate = data }
 		end
 		return ok, text
 	end
@@ -267,6 +292,7 @@ end)
 
 -- Which vote is open follows the match state and the skip window.
 Waves.onStateChanged = function(s)
+	Gates.resync()
 	if s == "Vote" then
 		Votes.open("Start")
 	elseif s == "Won" or s == "Lost" then
@@ -310,6 +336,7 @@ Roster.onAdded = function(e)
 	Towers.rebind(e) -- and its units and caps
 	e:SetAttribute("Forged", 0)
 	Waves.applyTeam()
+	Gates.publish(e)
 	Votes.recount()
 end
 Roster.onRemoved = function(e)
@@ -333,6 +360,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local s = Waves.state()
 	if s == "Vote" or s == "Wave" or s == "Break" then
 		Enemies.update(dt)
+		Gates.update()
 		Towers.update(dt)
 	end
 	Waves.update(dt)

@@ -220,7 +220,13 @@ end
 
 -- One GateAction, as a tap on the panel's button sends it (world-pass 3.5.1; it replaces walking
 -- onto a pad). `who` is a player name or a roster entry such as a bot.
-function api.gate(id: string, action: string, who: any)
+function api.gate(id: string, action: string, who: any, ...)
+	-- Placed gates (Dev/GtCore): gate spot|place|act|list|legal ...
+	if id == "act" then
+		id, action, who = action, who, (...)
+	elseif api["gate_" .. id] then
+		return api["gate_" .. id](action, who, ...)
+	end
 	local e = if typeof(who) == "Instance" then who else assert(player(who), "no player")
 	local ok, code = Debug.call(e, "GateAction", id, action)
 	return { ok = ok, code = code }
@@ -2018,11 +2024,17 @@ function api.run(which: string?, scale: number?): string
 	end
 	local out = {}
 	local t0 = os.clock()
+	-- The gt checks play placed gates; every other check was written for the preset ones.
+	local gateMode = Config.GATES.mode
 	for _, name in names do
 		local fn = checks[name]
 		if not fn then
 			table.insert(out, `FAIL {name}: no such check`)
 			continue
+		end
+		Config.GATES.mode = if string.sub(name, 1, 2) == "gt" then "placed" else "preset"
+		if Gates.placed ~= (Config.GATES.mode == "placed") then
+			api.newMatch()
 		end
 		local ok, lines = pcall(fn)
 		if ok then
@@ -2034,6 +2046,7 @@ function api.run(which: string?, scale: number?): string
 		end
 	end
 	-- Leave a normal match running.
+	Config.GATES.mode = gateMode
 	api.newMatch()
 	ctx.waves.hold = false
 	local usedScale = Checks.timeScale()
@@ -2104,6 +2117,9 @@ Checks.helpers = {
 	clearBots = function()
 		clearBots()
 	end,
+	gates = function()
+		return checks.gates()
+	end,
 }
 -- The match context from Match/Start ({ map, mapNow, loadMap, handlers, waves }).
 function Checks.context()
@@ -2132,7 +2148,7 @@ function Checks.attach(context)
 	end
 	ctx = context
 	for _, m in script.Parent:GetChildren() do
-		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "M7" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 5) == "World") then
+		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "M7" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 2) == "Gt" or string.sub(m.Name, 1, 5) == "World") then
 			local ok, mod = pcall(require, m)
 			if ok then
 				Checks.extend(mod)

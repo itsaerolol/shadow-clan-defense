@@ -1502,3 +1502,12 @@ At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market,
 ## UI gaps (A375)
 
 At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new `tinyText`, `clipped` or `inReserve`. In a match, the manage panel's close seal presses in. `LookCrest` set to `crest_star` (and `crest_crow`): the plate shows the shape with the level under it, and clears back to the level alone. In a party with Mission open, light a boost: the line and THANKS sit in the WHO column, not under the backdrop, and fade after 6 s. Flags and the privacy button still take taps.
+
+## Placed gates, slice S1 (branch `v1-gate-system`), not run in Studio
+
+- `D:Invoke("run", "gt_core")`: GT-1 to GT-16. It loads all three maps and puts `gates` A10 to A14 back through the preset mode.
+- `D:Invoke("gate", "spot"|"place"|"act"|"list"|"legal", ...)` and `D:Invoke("gatemode", "preset"|"placed")`.
+- Before `refrun`, `stress`, `vp1` or the balance runs: `D:Invoke("gatemode", "preset")` (A466).
+- Client: `DevClient` `gatePlace` `start`, `back`, `on`, `place`, `cancel`, `state`. `tapWorld` moves the ghost while it is out.
+- By hand at 667 x 375 touch: GATE sits beside the hotbar, 44 px or more, clear of the jump button. The ghost opens on the road where ninjas reach it. PLACE, the two nudges and X are on the right. The panel shows RECALL with its refund.
+- GT-16 by hand: fire `PlaceGate` from the client with slot 9, a string and a far point. GT-27: play each map once with placed Clan Gates.
