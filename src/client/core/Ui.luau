@@ -908,6 +908,7 @@ function Ui.showPanel(sheet: GuiObject, options: PanelOptions?)
 	if shown then
 		return
 	end
+	Audio.play("panelOpen")
 	if o.scene then
 		Ui.modal(sheet.Name, o.scene, true)
 	end
@@ -939,6 +940,7 @@ function Ui.hidePanel(sheet: GuiObject)
 		end
 		return
 	end
+	Audio.play("panelClose")
 	if o.backdrop then
 		Motion.close(o.backdrop, nil, nil, true)
 	end

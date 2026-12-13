@@ -275,6 +275,9 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		local stroke = Ui.stroke(b, T.PAPER, 2, true)
 		local tile = Ui.new("Frame", { Name = "Tile", BackgroundTransparency = 1, Parent = b })
 		local name = Ui.text(b, { Name = "Name", Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
+		-- The compact column is narrower than some craft names at 16: shrink those instead of cutting them.
+		name.TextScaled = true
+		Ui.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 12, Parent = name })
 		local sub = Ui.text(b, { Name = "Sub", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 		local right = Ui.new("Frame", { Name = "Right", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(40, 40), Parent = b })
 		Ui.motion.press(b)
