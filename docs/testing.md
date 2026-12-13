@@ -1093,7 +1093,7 @@ Watch Output for `[checks] M7Orders` first: nothing here has been parsed by Luau
 
 | Check | Covers |
 |---|---|
-| `m7orders` | OR1 to OR13 (OR8 as same list on two profiles), GF1 to GF5, GF7, on plain tables with their own clock |
+| `m7orders` | OR1 to OR13 (OR8 as same list on two profiles), GF1 to GF5, GF7, the Orders half of OA6, on plain tables with their own clock |
 | `m7ranks` | RK1 to RK9, RK11, RK12 on a plain table and the mock ordered store |
 | `run all` | the older checks still pass with the new match end hooks |
 

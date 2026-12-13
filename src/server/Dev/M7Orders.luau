@@ -277,6 +277,15 @@ function checks.m7orders()
 	Rewards.grant(g, table.clone(info))
 	add(g.quests.weekly.list[1].n == 1 and g.quests.weekly.list[2].n == 12, "m7orders/OR5 once", `{g.quests.weekly.list[1].n} win, {g.quests.weekly.list[2].n} waves`)
 
+	-- OA6, the Orders half: the Fourth Order art. Also the same day it is bought (A368).
+	local q = fresh(2)
+	Quests.roll(q, UID, T0)
+	q.upgrades.art_order = 1
+	Quests.roll(q, UID, T0)
+	local sameDay = #q.quests.daily.list
+	Quests.roll(q, UID, T0 + 86400)
+	add(sameDay == 4 and #q.quests.daily.list == 4 and Schema.validate(q), "m7orders/OA6 fourth Order", `{sameDay} rows, next day {#q.quests.daily.list}`)
+
 	-- GF1 to GF5, GF7.
 	local f = fresh(1)
 	local kg = f.wallet.koban

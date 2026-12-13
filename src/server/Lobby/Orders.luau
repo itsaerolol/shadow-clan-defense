@@ -364,9 +364,8 @@ function OrdersServer.get(e: Instance)
 		return false, code, detail
 	end
 	local now = Quests.now()
-	if prepare(prof.data, prof.userId, now) then
-		Save.main:touch(prof)
-	end
+	prepare(prof.data, prof.userId, now)
+	Save.main:touch(prof) -- the panel draws from ProfileSync, so every get sends one
 	return true, nil, nil, nil, OrdersServer.state(prof.data, prof.userId, now)
 end
 

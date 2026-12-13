@@ -400,3 +400,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A365 | A tainted match adds no Honor and holds that player's board writes until a clean match or their next lobby load. Only Studio can taint a match | Auto | m7-spec 8.4 |
 | 2026-12-13 | A366 | A refused request can carry data (`Guard.wrap` passes the handler's fifth value). `GiftClaim` NOT_YET sends `endsAt` | Auto | m7-spec 16.6 |
 | 2026-12-13 | A367 | `rank_bound` goes through `Core/Telemetry` when it is in the build, else straight to `Services.Analytics` | Auto | m7-spec 8.4, 15 |
+| 2026-12-13 | A368 | A Fourth Order art bought mid-day adds its Order to the same day, not only from the next one | Auto | m7-spec 7.3, OA6 |
