@@ -960,3 +960,33 @@ The dimmed button checked by properties only: `BackgroundTransparency` 0.5 and a
 Second try, 2026-12-12, with the Studio window restored: still no frames (`RenderStepped` never fires in Edit or Play,
 captures time out). `ViewportSize` in Edit still read 791 x 514, so that number alone does not mean Studio is drawing. The PC
 had had no input for hours, so the display was probably asleep. The panels captures (3e) are owed too.
+
+## v1 visual checks, 2026-12-12 (screen awake)
+
+Main at `d230765`. Device simulator `SCD Phone-S` (667 x 375) and `SCD Desk-HD` (1920 x 1080). Captures and videos are in
+`art/v1/captures/`.
+
+**Bugs found. The first one fails the panels merge; its earlier pass was without pixels.**
+
+| # | Bug | Evidence |
+|---|---|---|
+| 1 | `Motion.luau` keeps `rest`, `ticket` and `leaving` in weak-keyed tables. Instance keys get collected while the part still exists, so a fade loses the part's resting transparency and leaves it invisible. The first open and close of any lobby panel hides the belt icons and 17 outlines in the lobby HUD, for the rest of the session | 50 of 50 instances left a weak table after garbage churn. Stress test: 60 of 60 parts stuck now, 0 of 60 with ordinary tables. In game with the change: lobby HUD 0 stuck over 6 open/close. Fix is a patch in the side session notes, not applied. Entries still need clearing when a part is destroyed |
+| 2 | The gate panel can reopen blank (only the verb on the button). Intermittent: seen three times, not reproduced on demand (60 clean reopens, and 0 of 10 in a stress loop on current main). Bug 1 is the likely cause, not proven | `bug-667-gate-panel-blank.jpg` |
+| 3 | After switching gates, or reopening during the close, the gate panel stays at 85% size (button 42 px on the phone). `GatePanel.close` starts its own scale tween that `Motion.open` does not cancel | scale trace `0.97 0.87 0.85` |
+| 4 | On 667 x 375 the usable area is 297 tall on this preset (78 px inset), but Ninjas, Recruit and Forge are 354 tall. CALL, MAX/CRAFT and the squad row are partly off screen. `Layout.scale` uses the whole viewport, not the safe area | `667-recruit.jpg`, `667-forge-craft.jpg` |
+| 5 | Triangles in the 60-oni scene: 510,654, limit 500,000. Same with rims and bars off, so `oniRim = "part"` would not help and was not applied | WO2 |
+
+Also seen, not traced: the coin and team icons are missing from the match HUD in later captures. At 1920 x 1080 the gate
+panel covers part of the vote card.
+
+| Check | Result |
+|---|---|
+| WO2 draw calls | pass: 509 to 527 scene, 378 UI 2D with bars (101 without). Triangles fail (bug 5) |
+| WO3 | captured both sizes. Bars, icons and element colours read |
+| WO4 | 64 frames; bar pass 0.35 ms mean over 39 samples against a 0.3 limit, in a Studio window running about 15 fps: recheck |
+| WG7 667 x 375, three maps | button 50 px, panel on screen and clear of the hotbar, pick areas 60 px wide or more. Some gate centres sit just above the top edge from the spawn camera |
+| WG8 by real taps, map 1 | pass: FORTIFY, REBUILD, REPAIR each charged once, a double tap once, short of coins charged nothing, tap off closes |
+| WG10 | full: grows 0.62 to 1, closes to 0.85. Reduce motion: fade only |
+| Cannot afford | reads as dimmed, red price, "Need n more" |
+| Lobby panel motion | full: 0.92 to 1 and a 31 px rise. Reduce motion: no scale, no move |
+| F16 | captured. Not captured: invite list and card, vote card WAITING |
