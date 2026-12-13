@@ -153,6 +153,12 @@ local function placedFor(userId: number): { [string]: number }
 	return out
 end
 
+-- The team-wide reward bonuses of this match (m7-spec 10.6): { bell, drum, wind, patron }.
+-- Boosts and the Clan Patron fill this in (slices S15, S16). Nothing while none are built.
+function Progression.teamBonus(): any
+	return {}
+end
+
 -- Grants one player's reward from the server's own match state. won: the match result, or
 -- false for an early leave (loss rates for the waves cleared so far).
 function Progression.grant(entry: Instance, won: boolean, playtime: number?)
@@ -185,6 +191,7 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		placed = placedFor(uid),
 		bosses = table.clone(cur.bosses),
 		bossKills = #cur.bosses,
+		team = Progression.teamBonus(),
 		playtime = playtime or workspace:GetAttribute("Playtime") or (os.clock() - cur.started),
 		kills = nil,
 	})

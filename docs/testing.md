@@ -1067,3 +1067,22 @@ Play is the compile check: look for errors and `[checks]` warnings before anythi
 
 Still owed from before these merges: WO2 triangles again now that the trees are in (510,654 against 500,000 before),
 and the balance run list under "Step 2 and 3", which needed the roads first. The dials stay untouched until it has run.
+
+## M7 base: slices S1 to S3 (branch `v1-m7-base`), not run in Studio
+
+Watch Output for `[checks] M7...` load warnings first: nothing here has been parsed by Luau.
+
+| Check | Covers |
+|---|---|
+| `m7data` | D1 to D10, FP3, RG4, the M7 repair rules, the client view |
+| `m7services` | the mocks behind `Services`: market, ordered stores, analytics, badges, mail, policy, friends |
+| `m7rewards` | RG2, bonuses adding, `Rewards.give`, the inbox |
+| `run all` | RG1: every M2 to M6 check still passes with nothing owned |
+
+Hooks on `DevChecks`: `day`, `policy set|fail`, `analytics dump|clear`, `market owns|failOwns|finishPass|buy|deliver|state`,
+`ordered dump|failNext|budget`, `mail seed|dump`, `badges`, `give <json>`, `inbox [claim|keep]`, `shop`.
+`market buy` answers "no handler" until slice S14 sets one.
+
+Gaps: no real `MarketplaceService`, ordered store, `AnalyticsService`, `BadgeService`, friend list or
+policy call has been made (Studio uses mocks; publishing is the owner's). Their names were read from the
+Roblox reference on 2026-12-13.

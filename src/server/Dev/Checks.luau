@@ -2012,7 +2012,7 @@ function Checks.attach(context)
 	end
 	ctx = context
 	for _, m in script.Parent:GetChildren() do
-		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 5) == "World") then
+		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "M7" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 5) == "World") then
 			local ok, mod = pcall(require, m)
 			if ok then
 				Checks.extend(mod)

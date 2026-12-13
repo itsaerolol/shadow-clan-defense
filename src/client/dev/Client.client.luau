@@ -364,7 +364,7 @@ function api.profileView()
 		table.insert(keys, k)
 	end
 	table.sort(keys)
-	return { loaded = true, keys = keys, koban = d.wallet and d.wallet.koban, units = d.units and d.units.owned and d.units.owned.u1 ~= nil, ledger = d.ledger ~= nil, receipts = d.shop ~= nil, lock = d.lock ~= nil, music = Prefs.get("music") }
+	return { loaded = true, keys = keys, koban = d.wallet and d.wallet.koban, units = d.units and d.units.owned and d.units.owned.u1 ~= nil, ledger = d.ledger ~= nil, receipts = d.shop ~= nil and d.shop.receipts ~= nil, lock = d.lock ~= nil, music = Prefs.get("music") }
 end
 
 function api.perf(op: string, seconds: number?)
