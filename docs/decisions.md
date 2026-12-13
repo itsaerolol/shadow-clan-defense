@@ -541,3 +541,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | MON-4 | Players where paid random rolls are banned cannot roll at all, with earned koban either. They choose at a fixed price | Owner | grill |
 | 2026-12-13 | MON-5 | Luck and 2x Koban passes are not sold on the web. Luck strength stays | Owner | grill |
 | 2026-12-13 | MON-6 | Claude suggests pack and pass prices, the owner approves and sets them | Owner | grill |
+| 2026-12-13 | ART-6 | Rocks wear a painted stone `MaterialVariant`. Tree foliage is our own leaf clumps: plain parts joined by solid modelling in Studio and saved as `shared/SceneryLeaves.rbxm`, one union per shape and map colour (`art/v1/scenery`). Without the file the old Part pieces are built | Auto | ART-5. Mesh upload from a script was off (Studio beta) and Open Cloud is not granted; unions need no upload. Their geometry sits in the file's SharedStrings, so any place grafting must carry that block |

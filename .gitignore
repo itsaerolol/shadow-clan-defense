@@ -11,6 +11,8 @@ __pycache__/
 # Roblox and Rojo build outputs (the dev place is committed as places/dev.rbxlx)
 *.rbxl
 *.rbxm
+# Source, not output: the tree leaf clumps (art/v1/scenery/bake.luau)
+!src/shared/SceneryLeaves.rbxm
 *.lock
 build/
 

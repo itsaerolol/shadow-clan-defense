@@ -15,10 +15,10 @@ with a flat-shaded Python preview of the same maths, not with Roblox lighting or
 | Cliffs read as a row of plain boxes: one face each, square to each other, about 4 parts per 40 studs where 2.4 asks 6 to 9 | **Fixed here.** Neighbours turn against each other; each has a sloped foot and a buttress |
 | Rocks read as cubes with small bumps | **Fixed here.** A small tilted core, sloped wedges on three sides, a low peak |
 | Yard had no border of flat stones (2.4) and no clan props (2.6: banner, weapon rack) | **Fixed here.** Stone border, two swaying banners, a spear rack |
-| Rock and cliff faces are one flat colour. The Aether frames have a stone texture | Open, owner. Needs a `MaterialVariant` image: an upload or a free store texture (art-direction 7, item 5) |
+| Rock and cliff faces are one flat colour. The Aether frames have a stone texture | **Fixed (ART-6).** Our own painted stone (`art/v1/scenery/make_stone.py`, `shared/SceneryStone`), uploaded under ART-4. Seen in Studio |
 | Ground is one flat tone with round patches | By spec (flat, "empty space is part of the look"). Change only if the owner asks |
 | Beyond the cliff ring there is only sky | By spec (the ring fills the top of the frame). Not looked at |
-| Clump trees read as stacked flat slabs, most on Ember Pass | Open, v1-world (`shared/Trees`, world-pass 4.2). The recipe matches the spec; the look is a judgement |
+| Clump trees read as stacked flat slabs, most on Ember Pass | **Fixed (ART-6).** Pointed-leaf clumps and needle pads (`shared/SceneryLeaves.rbxm`) on boughs; the pines keep their layered pads. Seen in Studio, motion not seen in Play |
 
 ## Map 1, Crow Pine Pass
 
@@ -46,7 +46,7 @@ columns, vents with embers, spike barricades, two rifts, braziers, ash crows.
 |---|---|
 | Lava read as dark cobble from the match camera | **Fixed here.** Short Neon streaks that breathe with the lava (art-direction 2.5) |
 | The great dead tree, the map's landmark, read as a stick | **Fixed here.** 1.5 times the size |
-| Maples are flat red and gold slabs | Open, v1-world, as above |
+| Maples are flat red and gold slabs | **Fixed (ART-6)**, as above |
 
 ## Budgets (estimates, not measured)
 

@@ -51,7 +51,7 @@ end
 -- The map art's part call (MapArt Common.part), for shared/Trees.
 local function artPart(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, opts: { [string]: any }?): BasePart
 	local o = opts or {}
-	local p: BasePart = if o.kind == "Wedge" then Instance.new("WedgePart") elseif o.kind == "CornerWedge" then Instance.new("CornerWedgePart") else Instance.new("Part")
+	local p: BasePart = if o.template then o.template:Clone() elseif o.kind == "Wedge" then Instance.new("WedgePart") elseif o.kind == "CornerWedge" then Instance.new("CornerWedgePart") else Instance.new("Part")
 	p.Name = o.name or "Art"
 	p.Anchored = true
 	p.Size = size
