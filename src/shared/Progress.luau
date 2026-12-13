@@ -91,11 +91,12 @@ function Progress.firstClear(f: number, m: number?): number
 	return round(Progress.FIRST_CLEAR * f * (m or 1))
 end
 
--- Is the map open for this progress.maps table (m6-spec 7.1)? A map opens once the map it names
--- in `unlock` was won on Normal. Derived from wins only: nothing new is saved.
-function Progress.mapOpen(maps: any, mapId: string): boolean
-	local Maps = require(script.Parent.Maps)
-	local row = Maps.row(mapId)
+-- Is the island open for this progress.maps table (m6-spec 7.1, clan-map-spec 1.4)? It opens once
+-- the island it names in `unlock` was won on Normal. A main island's id is its map id, so map ids
+-- read the same as before. Derived from wins only: nothing new is saved.
+function Progress.mapOpen(maps: any, id: string): boolean
+	local Islands = require(script.Parent.Islands)
+	local row = Islands.get(id)
 	if not row then
 		return false
 	end

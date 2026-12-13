@@ -17,6 +17,8 @@ export type Map = {
 	omens: { [string]: { string } },
 	types: { string },
 	marks: { string },
+	province: number?, -- Clan Map page, default 1 (clan-map-spec 1.1)
+	at: { number }?, -- x, y of the main island in the node field, 0..1
 }
 
 local rows: { Map } = {
@@ -26,6 +28,7 @@ local rows: { Map } = {
 		waves = 12,
 		order = 1,
 		built = true,
+		at = { 0.22, 0.50 },
 		unlock = nil,
 		factor = 1.0,
 		material = "cord",
@@ -39,6 +42,7 @@ local rows: { Map } = {
 		waves = 14,
 		order = 2,
 		built = true,
+		at = { 0.52, 0.48 },
 		unlock = "crow_pine_pass",
 		factor = 1.15,
 		material = "reed",
@@ -52,6 +56,7 @@ local rows: { Map } = {
 		waves = 15,
 		order = 3,
 		built = true,
+		at = { 0.84, 0.52 },
 		unlock = "bamboo_marsh",
 		factor = 1.3,
 		material = "coal",
