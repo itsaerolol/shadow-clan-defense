@@ -1502,3 +1502,22 @@ At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market,
 ## UI gaps (A375)
 
 At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new `tinyText`, `clipped` or `inReserve`. In a match, the manage panel's close seal presses in. `LookCrest` set to `crest_star` (and `crest_crow`): the plate shows the shape with the level under it, and clears back to the level alone. In a party with Mission open, light a boost: the line and THANKS sit in the WHO column, not under the backdrop, and fade after 6 s. Flags and the privacy button still take taps.
+
+## Full look at the 80 ninja cap (PF-1, branch `v1-cap80`), not run in Studio
+
+The owner capped the field at 80, so 120 is no longer the worst case. Today the rule gives 25 full looks on screen at
+80 (28, one fewer per 6 past 60). The number is not changed until it is measured.
+
+Estimate from the rows above, for Full detail at 80 on screen. A full ninja costs about 5.8k triangles more than a far
+one and about 3.6 draw calls. Triangles allow about 28 with 45 oni and about 25 with 60 oni and Tier 4. Draw calls
+cannot be estimated: nothing shows what 40 fewer far ninjas save.
+
+Run, map 1, viewport 666 x 353, painted HUD up, Low detail off:
+
+1. `run farunits`.
+2. `farfill 80 4 45`, then `D:Invoke("farSweep", { 22, 25, 28, 31, 34 }, 3)`.
+3. `farfill 80 4 60`, the same sweep. This is the field if one player may hold all 80.
+4. `farclear`.
+
+Record every row: `cap`, `drawCallsMax`, `triangles`, `ui2d`, `fullSeen`, `far`, `seen`, `oni`. `fullSeen` should equal
+`cap` while `seen` is 80. The highest row at or under 900 calls and 500k triangles in both runs sets `maxFull.full`.
