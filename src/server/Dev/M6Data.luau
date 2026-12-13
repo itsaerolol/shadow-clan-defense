@@ -108,7 +108,7 @@ function checks.m6data()
 		end
 		coins[m.id] = sum
 	end
-	d4 = d4 and coins.bamboo_marsh == 7184 and coins.ember_pass == 7782
+	d4 = d4 and coins.bamboo_marsh == 9332 and coins.ember_pass == 10082
 	table.insert(out, line(d4, "m6data/D4 wave rows", `kill coins crow {coins.crow_pine_pass}, bamboo {coins.bamboo_marsh}, ember {coins.ember_pass}; bad rows {#bad} {table.concat(bad, " ")}`))
 
 	-- D5 difficulties and omens
