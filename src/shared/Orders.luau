@@ -29,7 +29,8 @@ function O.weekEnds(week: number): number
 	return ((week + 1) * 7 - 3) * O.DAY
 end
 
--- `group`: at most one per group in a day. `event` is the Quests.bump event that feeds the row.
+-- `group`: at most one per group in a day. `event` is the Quests.bump event that feeds the row;
+-- `also` is a second one.
 -- `when` names a condition of O.qualifies.
 O.DAILY = {
 	{ id = "d_win", text = "Win a mission", need = 1, group = "win", event = "match_end", reward = { koban = 150 } },
@@ -40,7 +41,7 @@ O.DAILY = {
 	{ id = "d_gate", text = "Fortify gates 3 times", need = 3, group = "gate", event = "match_end", reward = { koban = 100, mats = { iron = 10 } } },
 	{ id = "d_team", text = "Finish a mission with a teammate", need = 1, group = "social", event = "match_end", reward = { koban = 150 } },
 	{ id = "d_call", text = "Call 2 ninjas", need = 2, group = "lobby", event = "call", reward = { koban = 100 } },
-	{ id = "d_forge", text = "Craft or temper once", need = 1, group = "lobby", event = "craft", reward = { koban = 60, mats = { iron = 20 } }, when = "forge" },
+	{ id = "d_forge", text = "Craft or temper once", need = 1, group = "lobby", event = "craft", also = "temper", reward = { koban = 60, mats = { iron = 20 } }, when = "forge" },
 	{ id = "d_hard", text = "Win on Hard or Nightfall", need = 1, group = "win", event = "match_end", reward = { koban = 200 }, when = "hard" },
 	{ id = "d_new_map", text = "Win on Bamboo Marsh or Ember Pass", need = 1, group = "win", event = "match_end", reward = { koban = 180 }, when = "map2" },
 }

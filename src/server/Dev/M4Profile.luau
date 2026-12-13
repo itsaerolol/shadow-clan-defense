@@ -60,7 +60,7 @@ function checks.schema()
 
 	-- View (6.7): wallet and units in, ledger, meta and receipts out.
 	local view = Schema.view(Template.new())
-	table.insert(out, line(view.wallet and view.units and view.ledger == nil and view.meta == nil and view.shop == nil, "schema/view", "no ledger, meta or shop"))
+	table.insert(out, line(view.wallet and view.units and view.ledger == nil and view.meta == nil and (view.shop == nil or view.shop.receipts == nil), "schema/view", "no ledger, meta or shop"))
 	return out
 end
 
