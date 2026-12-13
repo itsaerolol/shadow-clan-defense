@@ -21,7 +21,7 @@ local Map = require(script.Parent.Map)
 
 local Towers = {}
 -- owner: the roster entry now playing it; ownerId: its UserId, which owns the unit for the
--- whole match (a player who leaves and rejoins keeps their units and caps).
+-- whole match (a player who leaves and rejoins keeps their units and their team count).
 Towers.list = {} -- { model, id, unit, level, owner, ownerId, pos, cd, target, spent, damage }
 Towers.onShot = function(_from: Vector3, _target: Model, _element: string) end
 Towers.onPlaced = function(_pos: Vector3) end
@@ -44,17 +44,6 @@ local function positions(): { Vector3 }
 		table.insert(out, t.pos)
 	end
 	return out
-end
-
-local function countFor(p: Instance, unitId: string): number
-	local uid = Roster.userId(p)
-	local n = 0
-	for _, t in Towers.list do
-		if t.ownerId == uid and t.unit.id == unitId then
-			n += 1
-		end
-	end
-	return n
 end
 
 local function find(id: number)
@@ -88,11 +77,6 @@ Towers.owned = owned
 -- A player rejoined: their units are keyed on UserId (ownerId), so only the count needs setting.
 function Towers.rebind(e: Instance)
 	e:SetAttribute("UnitCount", owned(e))
-end
-
-local function totalCap(): number
-	local size = math.clamp(workspace:GetAttribute("TeamSize") or 1, 1, 4)
-	return Config.CAPS.total[size]
 end
 
 local function inHotbar(id: string): boolean
@@ -191,12 +175,9 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	if not ok then
 		return false, code, `at {math.floor(pos.X)},{math.floor(pos.Z)}`, text
 	end
-	if countFor(p, unitId) >= unit.cap then
-		return false, "UNIT_CAP", `{unitId} cap {unit.cap}`, `Unit limit reached ({unit.cap})`
-	end
-	local cap = totalCap()
-	if owned(p) >= cap then
-		return false, "TOTAL_CAP", `total cap {cap}`, `Team limit reached ({cap})`
+	-- One team limit per player, no per-ninja caps (v1 grill Q2).
+	if owned(p) >= Config.TEAM_LIMIT then
+		return false, "TOTAL_CAP", `team limit {Config.TEAM_LIMIT}`
 	end
 	-- The template first (m3 review M4): a failed rig build must never cost coins.
 	local template = templates:FindFirstChild(unitId)

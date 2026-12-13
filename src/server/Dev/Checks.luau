@@ -205,6 +205,14 @@ function api.target(id: number, name: string?)
 	return { ok = ok, code = code, reason = reason }
 end
 
+-- One GateAction, as a tap on the panel's button sends it (world-pass 3.5.1; it replaces walking
+-- onto a pad). `who` is a player name or a roster entry such as a bot.
+function api.gate(id: string, action: string, who: any)
+	local e = if typeof(who) == "Instance" then who else assert(player(who), "no player")
+	local ok, code = Debug.call(e, "GateAction", id, action)
+	return { ok = ok, code = code }
+end
+
 -- Moves the player's character to (x, z), or back to spawn.
 function api.moveTo(x: number?, z: number?, name: string?)
 	local p = assert(player(name), "no player")
@@ -338,7 +346,7 @@ local REF = {
 	{ "up", "iwao", 1 }, { "up", "soyo", 1 }, { "place", "soyo" }, { "up", "kaen", 3 }, { "up", "kaen", 1 },
 	{ "up", "kaen", 2 }, { "place", "iwao" }, { "up", "kaen", 3 }, { "up", "shizuku", 1 },
 }
-local PARK = Vector3.new(-30, 0, 5) -- off every pad, for the real player between pad visits
+local PARK = Vector3.new(-30, 0, 5) -- where the real player waits during a reference run
 
 -- Lane samples every 2 studs with a weight: the Outer Gate approach and stop rows count 3,
 -- the Inner Gate approach 2, the rest 1.
@@ -458,38 +466,37 @@ local function refStep(r): boolean
 	return ok
 end
 
--- Which pad the runner should stand on now: a broken gate's rebuild pad at any time,
--- a fortify pad between waves when a gate is under half HP.
-local function gateJob(): Vector3?
+-- Which gate the runners should buy now: a broken one at any time, a hurt one (under half HP)
+-- between waves.
+local function gateJob(): any
 	for _, g in Gates.list do
 		if g.broken then
-			return g.rebuild.pos
+			return g
 		end
 	end
 	if state() == "Break" then
 		for _, g in Gates.list do
 			if g.hp < g.max * 0.5 then
-				return g.fortify.pos
+				return g
 			end
 		end
 	end
 	return nil
 end
 
-local function moveRunner(r, pos: Vector3?)
+local function parkRunner(r)
 	if Roster.isBot(r.e) then
-		Debug.moveBot(r.e, pos)
+		Debug.moveBot(r.e, nil)
 	else
 		local char = r.e.Character
 		if char then
-			local to = pos or PARK
-			char:PivotTo(CFrame.new(to.X, (workspace:GetAttribute("GroundY") or 0) + 3, to.Z))
+			char:PivotTo(CFrame.new(PARK.X, (workspace:GetAttribute("GroundY") or 0) + 3, PARK.Z))
 		end
 	end
 end
 
 -- opts (M5 balance, m5-spec 13.6): build (steps like REF), stopWave (stop once this wave is
--- over), stopOnLeak (stop at the first gate or shrine damage), noPads (never stand on a pad).
+-- over), stopOnLeak (stop at the first gate or shrine damage), noGates (never buy at a gate).
 -- Also reports the waves a gate took damage in, the first break, and the final boss.
 local function referenceRun(size: number, opts: any?)
 	opts = opts or {}
@@ -506,9 +513,9 @@ local function referenceRun(size: number, opts: any?)
 	end
 	local runners = {}
 	for _, e in entries do
-		local r = { e = e, step = 1, build = build, units = {}, refused = {}, at = nil }
+		local r = { e = e, step = 1, build = build, units = {}, refused = {} }
 		table.insert(runners, r)
-		moveRunner(r, nil)
+		parkRunner(r)
 	end
 	ctx.waves.hold = false
 	local W = ctx.waves
@@ -563,18 +570,16 @@ local function referenceRun(size: number, opts: any?)
 		if opts.stopWave and (ds.wave > opts.stopWave or (ds.wave == opts.stopWave and st ~= "Wave" and startClock)) then
 			break
 		end
-		local job = if opts.noPads then nil else gateJob()
 		for _, r in runners do
-			if job then
-				if r.at ~= job then
-					moveRunner(r, job)
-					r.at = job
+			-- Asked again per runner: the gate changes as soon as one of them buys.
+			local g = if opts.noGates then nil else gateJob()
+			if g then
+				-- A runner with a gate to pay for saves until it can; no build steps meanwhile.
+				local price = if g.broken then g.rebuild.cost else g.fortify.cost
+				if coins(r.e) >= price then
+					api.gate(g.id, if g.broken then "rebuild" elseif g.model:GetAttribute("Repair") then "repair" else "fortify", r.e)
 				end
 			else
-				if r.at then
-					moveRunner(r, nil)
-					r.at = nil
-				end
 				for _ = 1, 3 do
 					if not refStep(r) then
 						break
@@ -611,7 +616,7 @@ local function referenceRun(size: number, opts: any?)
 			Debug.removeBot(e)
 		end
 	end
-	moveRunner(runners[1], nil)
+	parkRunner(runners[1])
 	local dw = {}
 	for w in damagedWaves do
 		table.insert(dw, w)
@@ -776,14 +781,13 @@ function checks.forged()
 	expect("F3 pos NaN", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(0 / 0, 0, 0), 0) end)
 	expect("F4 out of bounds", "OUT_OF_BOUNDS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(9999, 0, 0), 0) end)
 	expect("F5 lane centre", "ON_PATH", function() return call(p, "PlaceUnit", "kaen", MapData.lane[3]:Lerp(MapData.lane[4], 0.5), 0) end)
-	expect("F6 fortify pad", "ON_PAD", function() return call(p, "PlaceUnit", "kaen", MapData.gates[1].fortifyPad, 0) end)
 	api.coins(0)
 	expect("F7 no coins", "NO_COINS", function() return call(p, "PlaceUnit", "kaen", good, 0) end)
 	expect("F19 extra arg", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", good, 0, string.rep("x", 5000)) end)
 	expect("F10 unknown tower", "UNKNOWN_TOWER", function() return call(p, "UpgradeUnit", 99999) end)
 	expect("tower id as string", "BAD_ARGS", function() return call(p, "SellUnit", "1") end)
 
-	-- Caps: 6 Kaen, the 7th refused; then fill to 14 total, the 15th refused.
+	-- Team limit (v1 grill Q2): 30 of one ninja go down, the 31st is refused.
 	api.coins(1e6)
 	local free = spots(Vector3.new(-20, 0, -20))
 	local used = 0
@@ -805,17 +809,11 @@ function checks.forged()
 			end
 		end
 	end
-	for _ = 1, 6 do
+	for _ = 1, Config.TEAM_LIMIT do
 		call(p, "PlaceUnit", "kaen", nextSpot(), 0)
 	end
-	expect("F8 7th Kaen", "UNIT_CAP", function() return call(p, "PlaceUnit", "kaen", nextSpot(), 0) end)
-	for _ = 1, 6 do
-		call(p, "PlaceUnit", "soyo", nextSpot(), 0)
-	end
-	call(p, "PlaceUnit", "iwao", nextSpot(), 0)
-	call(p, "PlaceUnit", "iwao", nextSpot(), 0)
-	table.insert(out, line(#Towers.list == 14, "forged/14 placed", `{#Towers.list} units`))
-	expect("F9 15th unit", "TOTAL_CAP", function() return call(p, "PlaceUnit", "iwao", nextSpot(), 0) end)
+	table.insert(out, line(#Towers.list == Config.TEAM_LIMIT, "forged/team placed", `{#Towers.list} units`))
+	expect("F9 31st unit", "TOTAL_CAP", function() return call(p, "PlaceUnit", "iwao", nextSpot(), 0) end)
 
 	-- Max level.
 	local t1 = Towers.list[1]
@@ -1153,7 +1151,7 @@ local function gate(id: string)
 	return Debug.state().gates[id]
 end
 
--- A10 to A14: gates block, break, rebuild, keep partial payments; leaks by type.
+-- A10 to A14: gates block, break, rebuild, fortify at the whole price; leaks by type.
 function checks.gates()
 	local p = assert(player(), "no player")
 	local out = {}
@@ -1184,7 +1182,7 @@ function checks.gates()
 	table.insert(out, line(list[1].d == outer.d - 2.5 and list[3].d == outer.d - 2.5 and math.abs(rate - 12) < 1.5 and shrine == 20, "gates/A10 block",
 		`stopped at {table.concat(ds, ", ")}, gate loses {string.format("%.1f", rate)}/s, shrine {shrine}`))
 
-	-- A11: break it. The pile walks on to the Inner Gate. Pads swap.
+	-- A11: break it. The pile walks on to the Inner Gate.
 	Debug.damageGate("outer", 300)
 	local g = gate("outer")
 	local moved = waitFor(function()
@@ -1195,42 +1193,26 @@ function checks.gates()
 		end
 		return true
 	end, realTime(15))
-	local model = (if ctx.mapNow then ctx.mapNow() else ctx.map).gateViews[1].model
-	table.insert(out, line(g.broken and moved and model.FortifyPad.Transparency == 1 and model.RebuildPad.Transparency == 0, "gates/A11 break",
-		`broken {g.broken}, pile at the Inner Gate {moved}, fortify pad hidden {model.FortifyPad.Transparency == 1}, rebuild pad shown {model.RebuildPad.Transparency == 0}`))
+	table.insert(out, line(g.broken and moved, "gates/A11 break", `broken {g.broken}, pile at the Inner Gate {moved}`))
 	Debug.killAll()
 
-	-- A12: stand on the rebuild pad with 1000 coins.
+	-- A12: rebuild from the gate panel with 1000 coins.
 	api.coins(1000)
-	api.moveTo(outer.rebuildPad.X, outer.rebuildPad.Z)
-	local rebuilt = waitFor(function()
-		return not gate("outer").broken
-	end, realTime(8))
-	api.moveTo(0, 0)
+	local rebuilt = api.gate("outer", "rebuild").ok
 	g = gate("outer")
-	table.insert(out, line(rebuilt and coins(p) == 700 and g.hp == g.max and g.rebuildPrice == 380 and model.FortifyPad.Transparency == 0, "gates/A12 rebuild",
+	table.insert(out, line(rebuilt and not g.broken and coins(p) == 700 and g.hp == g.max and g.rebuildPrice == 380, "gates/A12 rebuild",
 		`bank 1000 -> {coins(p)}, hp {g.hp}/{g.max}, rebuild price {g.rebuildPrice}`))
 
-	-- A13: partial payment stays on the pad.
+	-- A13: the whole price or nothing: 100 coins buy nothing, 500 buy level 1 for 250.
 	api.coins(100)
-	api.moveTo(outer.fortifyPad.X, outer.fortifyPad.Z)
-	waitFor(function()
-		return coins(p) == 0
-	end, realTime(6))
-	api.moveTo(0, 0)
-	gameWait(1)
-	local paid = gate("outer").paid
+	local first = api.gate("outer", "fortify")
+	local early, why = first.ok, first.code
+	local short = coins(p)
 	api.coins(500)
-	gameWait(1)
-	local still = gate("outer").paid
-	api.moveTo(outer.fortifyPad.X, outer.fortifyPad.Z)
-	waitFor(function()
-		return gate("outer").level == 1
-	end, realTime(8))
-	api.moveTo(0, 0)
+	local paid = api.gate("outer", "fortify").ok
 	g = gate("outer")
-	table.insert(out, line(paid == 100 and still == 100 and g.level == 1 and g.max == 400 and g.hp == 400 and g.price == 350 and coins(p) + g.paid == 350, "gates/A13 partial stays",
-		`paid {paid}, after leaving {still}; then level {g.level}, max {g.max}, price {g.price}, bank {coins(p)} (+{g.paid} already on the next level)`))
+	table.insert(out, line(not early and why == "NO_COINS" and short == 100 and paid and g.level == 1 and g.max == 400 and g.hp == 400 and g.price == 350 and coins(p) == 250, "gates/A13 whole price",
+		`with 100: {why}, bank {short}; then level {g.level}, max {g.max}, price {g.price}, bank {coins(p)}`))
 
 	-- A14: both gates down, one Gaki and one Dozan leak: shrine 20 -> 16.
 	Debug.damageGate("outer", 1e6)
@@ -1435,30 +1417,14 @@ function checks.coop()
 	Debug.call(p, "Vote", "Start")
 	table.insert(out, line(needNow == 2 and stillVote and state() == "Wave", "coop/M6 voter leaves", `need {needNow}, still open {stillVote}, then {state()}`))
 
-	-- M7: shared pad. Player and a bot on the Outer fortify pad with 200 each.
+	-- M7: two taps, one after the other. Each payer pays the whole price of the level they bought.
 	local b7 = team(2)[1]
-	local pad = MapData.gates[1].fortifyPad
-	api.coins(200)
-	Debug.setCoins(b7, 200)
-	-- GatePaid is read the moment level 1 lands; standing on afterwards pays toward level 2.
-	local gp
-	local oldFort = Gates.onFortified
-	Gates.onFortified = function(g, by)
-		if not gp then
-			gp = (p:GetAttribute("GatePaid") or 0) + (b7:GetAttribute("GatePaid") or 0)
-		end
-		oldFort(g, by)
-	end
-	Debug.moveBot(b7, Vector3.new(pad.X, 0, pad.Z))
-	api.moveTo(pad.X, pad.Z)
-	local done = waitFor(function()
-		return gp ~= nil
-	end, realTime(8))
-	api.moveTo(0, 0)
-	Debug.moveBot(b7, nil)
-	Gates.onFortified = oldFort
-	table.insert(out, line(done and coins(p) < 200 and coins(b7 :: any) < 200 and gp == 250, "coop/M7 shared pad",
-		`fortified {done}, banks {coins(p)} and {coins(b7 :: any)}, GatePaid sum {gp}`))
+	api.coins(1000)
+	Debug.setCoins(b7, 1000)
+	local first = api.gate("outer", "fortify", b7).ok
+	local second = api.gate("outer", "fortify").ok
+	table.insert(out, line(first and second and coins(b7 :: any) == 750 and coins(p) == 650 and b7:GetAttribute("GatePaid") == 250 and p:GetAttribute("GatePaid") == 350, "coop/M7 one payer each",
+		`teammate {first}, then {second}; banks {coins(b7 :: any)} and {coins(p)}, level {Debug.state().gates.outer.level}`))
 
 	-- M8: bot places a Kaen; the player cannot sell it.
 	Debug.setCoins(b7, 1000)
@@ -1467,13 +1433,13 @@ function checks.coop()
 	local ok8, code8 = Debug.call(p, "SellUnit", bt.id)
 	table.insert(out, line(okb and not ok8 and code8 == "NOT_OWNER" and bt.model.Parent ~= nil, "coop/M8 ownership", `-> {code8}`))
 
-	-- M9: team of 4, the player's 8th unit is refused.
+	-- M9: a team of 4 still has the full team limit each (v1 grill Q2).
 	team(4)
 	api.coins(1e6)
 	local free = spots(Vector3.new(-20, 0, -20))
 	local placed, last = 0, nil
 	for _, v in free do
-		local ok, code = Debug.call(p, "PlaceUnit", if placed < 6 then "kaen" else "soyo", v, 0)
+		local ok, code = Debug.call(p, "PlaceUnit", "kaen", v, 0)
 		if ok then
 			placed += 1
 		elseif code == "TOTAL_CAP" then
@@ -1481,7 +1447,7 @@ function checks.coop()
 			break
 		end
 	end
-	table.insert(out, line(placed == 7 and last == "TOTAL_CAP", "coop/M9 total cap", `{placed} placed, then {last}`))
+	table.insert(out, line(placed == Config.TEAM_LIMIT and last == "TOTAL_CAP", "coop/M9 team limit", `{placed} placed, then {last}`))
 
 	-- M10: team of 2, the bot places 2 units, leaves mid wave. Units keep shooting; TeamSize stays 2.
 	local b10 = team(2)[1]
@@ -1593,7 +1559,7 @@ function checks.review()
 	end, realTime(10))
 	table.insert(out, line(allOut and ended, "review/R3 wave ends after failed spawns", `all spawns done {allOut}, wave cleared {ended} ({state()})`))
 
-	-- R4 (M4): a repair pad on a full gate takes nothing; it takes coins once the gate is hurt.
+	-- R4 (M4): a full gate at the last level takes nothing; once hurt it takes the repair price.
 	bots = team(2)
 	bot = bots[1]
 	local g = Gates.byId.outer
@@ -1601,15 +1567,15 @@ function checks.review()
 		Gates.fortify(g, bot)
 	end
 	Debug.setCoins(bot, 3000)
-	Debug.moveBot(bot, Vector3.new(g.fortify.pos.X, 0, g.fortify.pos.Z))
-	gameWait(2)
+	local atFull = api.gate("outer", "repair", bot)
+	local okFull, why4 = atFull.ok, atFull.code
 	local full = coins(bot :: any)
 	Gates.damage(g, 50)
-	gameWait(2)
+	local price = g.fortify.cost
+	local okHurt = api.gate("outer", "repair", bot).ok
 	local hurt = coins(bot :: any)
-	Debug.moveBot(bot, nil)
-	table.insert(out, line(full == 3000 and hurt < 3000, "review/R4 repair pad at full HP",
-		`level {g.level}, full gate: {3000 - full} taken, hurt gate: {3000 - hurt} taken`))
+	table.insert(out, line(not okFull and why4 == "MAX_LEVEL" and full == 3000 and okHurt and hurt == 3000 - price and g.hp == g.max, "review/R4 repair at full HP",
+		`level {g.level}, full gate: {why4}, hurt gate: {3000 - hurt} taken`))
 
 	-- R5 (L2): early call in a team of 4 pays what the card shows (EarlyCall.each).
 	team(4)
@@ -1677,18 +1643,16 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 			if kit then
 				-- Stress bots field only the default hotbar, so a kit goes in through devPlace at
 				-- tier 4. Each owner fields up to units / owners, round robin over the kit, within
-				-- each unit's per player cap (M5 review R7).
+				-- devPlace skips the team limit.
 				local queue = {}
 				local per = math.ceil(units / #owners)
 				for oi, owner in owners do
-					local count, n = {}, 0
+					local n = 0
 					local progress = true
 					while n < per and progress do
 						progress = false
 						for _, kind in ids do
-							local u = Units.get(kind)
-							if n < per and u and (count[kind] or 0) < u.cap then
-								count[kind] = (count[kind] or 0) + 1
+							if n < per and Units.get(kind) then
 								n += 1
 								progress = true
 								table.insert(queue, { owner = if owner:IsA("Player") then (owner :: Player).UserId else -oi, kind = kind })
@@ -1709,7 +1673,7 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 					if placed >= units then
 						break
 					end
-					-- Each owner gets one of each unit in turn, so no per-unit cap is hit.
+					-- Each owner gets one of each unit in turn.
 					local owner = owners[(placed % #owners) + 1]
 					local kind = ids[((placed + placed // #owners) % #ids) + 1]
 					local ok2 = Debug.call(owner, "PlaceUnit", kind, spot, 0)
@@ -1990,7 +1954,7 @@ end
 
 function api.help()
 	return "snapshot | timeScale n | hold bool | skipBuild (start vote passes) | newMatch | coins n [player] | place x z [facing unit player]"
-		.. " | upgrade id | sell id | target id | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
+		.. " | upgrade id | sell id | target id | gate id fortify|repair|rebuild [player] | moveTo x z | debug name ... | run [all|boot,waves,...] [timeScale] | start [..] [timeScale] | report"
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
 		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1), oniCap"

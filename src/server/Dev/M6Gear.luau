@@ -86,6 +86,7 @@ function checks.m6gear()
 	prof.data = saved
 	Save.main:touch(prof)
 	Progression.sendLoadout(p)
+	A.scene("Match") -- won and lost run next and expect a match
 	return out
 end
 

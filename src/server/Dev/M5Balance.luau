@@ -227,7 +227,7 @@ function checks.m5solo()
 	for _, u in Units.list do
 		if u.rarity ~= "Common" then
 			setup(`kaen,{u.id},-,-,-`, 1, 0, "normal")
-			local st, _, _, _, _, refused, x = Checks.runBuild(1, { build = { { "place", u.id } }, coins = u.cost, stopWave = 5, stopOnLeak = true, noPads = true })
+			local st, _, _, _, _, refused, x = Checks.runBuild(1, { build = { { "place", u.id } }, coins = u.cost, stopWave = 5, stopOnLeak = true, noGates = true })
 			table.insert(out, line(x.leakWave ~= nil, `m5solo/B2 {u.id}`,
 				`gates {#Gates.list}; {if x.leakWave then `leaked in wave {x.leakWave}` else `no leak through wave {st.wave}`}` .. (if #refused > 0 then `, refused {table.concat(refused, " ")}` else "")))
 		end

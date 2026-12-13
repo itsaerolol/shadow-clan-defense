@@ -21,7 +21,6 @@ local roof, torii, stoneLantern, shrine, portal = Clan.roof, Clan.torii, Clan.st
 
 local MapArt = {}
 MapArt.gate = Clan.gate
-MapArt.pad = Clan.pad
 
 -- ── Lighting ───────────────────────────────────────────────────────────────
 function MapArt.applyLighting(name: string?)
@@ -77,7 +76,7 @@ local BUILD = {
 }
 
 -- ── Build ──────────────────────────────────────────────────────────────────
--- Everything except the gates and pads (Map.luau builds those through MapArt.gate / pad).
+-- Everything except the gates (Map.luau builds those through MapArt.gate).
 -- Returns the hut Part (named "Shrine") and the counts.
 function MapArt.build(parent: Instance, pts: { Vector3 }, y: number)
 	stats.parts, stats.shadows, stats.lights = 0, 0, 0

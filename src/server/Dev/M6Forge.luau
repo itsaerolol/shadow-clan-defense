@@ -328,6 +328,7 @@ function checks.m6forge()
 	prof.data = saved
 	Save.main:touch(prof)
 	Save.main:saveNow(prof, "checkpoint")
+	A.scene("Match") -- the checks after this one expect a match
 	return out
 end
 

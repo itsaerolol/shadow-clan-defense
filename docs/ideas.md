@@ -128,3 +128,4 @@ Status: **new**, **adopted (Mn)**, **parked**, **dropped**.
 | 2026-12-12 | Unit marks by distance (A84 next saving): only the nearest N unit marks draw, like the oni bar budget. The 4 player stress field reads 764 to 875 draw calls against a 600 budget (A148) | builder, R7 | new |
 | 2026-12-12 | Spread overlapping oni bars in a pile (or merge same-element bars into one with a count) | With every bar shown, 60 oni at one gate stack their bars | new |
 | 2026-12-12 | Move `client/core/Audio.luau` from `Sound` and `SoundGroup` to AudioPlayer, Wire and AudioEmitter. Why: Roblox now recommends the modular Audio API. `Sound` is not deprecated, so it is its own task, not part of v1 | v1 sound pass | new |
+- Co-op gate pooling: a "chip in" button on the gate panel, so teammates can share a price again (see A167).

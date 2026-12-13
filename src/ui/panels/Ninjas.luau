@@ -510,7 +510,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		dTrait.Text = traitLine(s, unit)
 		dMatch.Text = `strong {string.upper(Elements.beats[unit.element])} . weak {string.upper(Elements.weakTo[unit.element])}`
 		local nextTier = unit.levels[st.tier + 1]
-		dPrice.Text = `Place {unit.cost}.` .. (if nextTier then ` Tier {st.tier + 1} for {nextTier.cost}.` else " Top tier.") .. ` Field limit {unit.cap}`
+		dPrice.Text = `Place {unit.cost}.` .. (if nextTier then ` Tier {st.tier + 1} for {nextTier.cost}.` else " Top tier.") .. ``
 		help.Text = ""
 		if not x then
 			setAction("RECRUIT", "info")

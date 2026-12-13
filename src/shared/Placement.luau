@@ -31,24 +31,6 @@ local function lanesOf(map: any): { any }
 end
 Placement.lanes = lanesOf
 
--- Every pad position on a map (fortify and rebuild pads of each gate), cached per map table.
-local padCache = setmetatable({}, { __mode = "k" }) :: any
-local function padsOf(map: any): { Vector3 }
-	local out = padCache[map]
-	if not out then
-		out = {}
-		for _, g in map.gates do
-			table.insert(out, g.fortifyPad)
-			table.insert(out, g.rebuildPad)
-		end
-		padCache[map] = out
-	end
-	return out
-end
-function Placement.pads(map: any?): { Vector3 }
-	return padsOf(map or MapData)
-end
-
 -- Dressing that blocks (m3-spec 4.2): map 1 reads MapArtData; another map its `blockers`, if any
 -- (S7 and S8 fill them from shared/mapart).
 function Placement.blockers(map: any): { any }
@@ -71,21 +53,18 @@ end
 -- PLACE button labels while the spot is bad (m3-spec 2.5).
 Placement.SHORT = {
 	ON_PATH = "ON THE PATH",
-	ON_PAD = "ON A PAD",
 	TOO_CLOSE = "TOO CLOSE",
 	BLOCKED = "BLOCKED",
 	OUT_OF_BOUNDS = "OUT OF BOUNDS",
 	WATER = "IN WATER",
 	LAVA = "LAVA",
 	NO_COINS = "NO COINS",
-	UNIT_CAP = "UNIT LIMIT",
-	TEAM_CAP = "TEAM LIMIT",
+	TEAM_CAP = "TEAM FULL",
 }
 
 Placement.TEXT = {
 	OUT_OF_BOUNDS = "Out of bounds",
 	ON_PATH = "Can't place on the path",
-	ON_PAD = "Can't place on a pad",
 	TOO_CLOSE = "Too close to another unit",
 	BLOCKED = "Something is in the way",
 	WATER = "Ninjas can't stand in water",
@@ -94,7 +73,7 @@ Placement.TEXT = {
 
 -- Placement.check(map, pos, others), or Placement.check(pos, others) for map 1 (M2's checks pass
 -- no map). others: positions of units already placed. Order (m6-spec 10.2): bounds, ground,
--- lanes, pads, shrine and portal circles, dressing, gates, spacing.
+-- lanes, shrine and portal circles, dressing, gates, spacing.
 -- Returns true, or false, a refusal code and a short line for the player.
 function Placement.check(a: any, b: any, c: any?): (boolean, string?, string?)
 	local map, pos, others
@@ -135,11 +114,6 @@ function Placement.check(a: any, b: any, c: any?): (boolean, string?, string?)
 			if distToSegment(p, xz(lane[i - 1]), xz(lane[i])) < clear then
 				return false, "ON_PATH", Placement.TEXT.ON_PATH
 			end
-		end
-	end
-	for _, pad in padsOf(map) do
-		if (p - xz(pad)).Magnitude < Config.PAD_SIZE then
-			return false, "ON_PAD", Placement.TEXT.ON_PAD
 		end
 	end
 	for _, zone in map.noBuild or {} do
