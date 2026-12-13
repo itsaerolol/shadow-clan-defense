@@ -217,7 +217,7 @@ local tip = Ui.new("Frame", {
 })
 Ui.corner(tip, 10)
 Ui.stroke(tip, Ui.LINE, 2, true)
-local tipTitle = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 4), Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
+local tipTitle = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 20), Position = UDim2.fromOffset(8, 4), Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 41 })
 local tipStats = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 24), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
 local tipMatch = Ui.text(tip, { Size = UDim2.new(1, -16, 0, 16), Position = UDim2.fromOffset(8, 41), TextSize = 13, TextColor3 = Color3.fromRGB(190, 190, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41 })
 local function hideTip()
@@ -308,13 +308,13 @@ local function buildCard(i: number, unit: any?)
 			TextColor3 = Ui.RARITY[unit.rarity] or Ui.WHITE,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		local nameText = Ui.text(card, {
+		local nameText = Ui.fitName(Ui.text(card, {
 			Size = UDim2.new(1, -8, 0, 18),
 			Position = UDim2.new(0, 6, 1, -38),
 			Text = unit.name,
 			TextSize = 18,
 			TextXAlignment = Enum.TextXAlignment.Left,
-		})
+		}))
 		local coinIcon = Ui.coin(card, 12, UDim2.new(0, 6, 1, -17))
 		local cost = Ui.text(card, {
 			Size = UDim2.new(1, -24, 0, 18),
@@ -768,7 +768,7 @@ local panel = Ui.sheet(Ui.layer("Panels", "Match"), {
 	Visible = false,
 })
 
-local pName = Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(116, 28), Position = UDim2.fromOffset(44, 8), TextXAlignment = Enum.TextXAlignment.Left })
+local pName = Ui.fitName(Ui.text(panel, { Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.fromOffset(116, 28), Position = UDim2.fromOffset(44, 8), TextXAlignment = Enum.TextXAlignment.Left }), 13)
 local pElement: Frame? = nil
 -- "Storm Kunai +2, Gale Charm +1" under the name, or nothing (m6-spec 9.6).
 local pGear = Ui.text(panel, { Name = "Gear", TextSize = 14, TextWrapped = true, Visible = false, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = Color3.fromRGB(255, 214, 90) })
@@ -849,7 +849,7 @@ local targetBtn = Ui.button(right, "TARGET", Color3.fromRGB(60, 120, 255), Color
 local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fromRGB(200, 20, 60), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(140, 206), TextSize = 20 })
 
 -- Teammate's unit: stats show, the three buttons hide, one line names the owner (m3-spec 2.6).
-local ownerLine = Ui.text(right, { Name = "Owner", Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 16, TextColor3 = Color3.fromRGB(190, 190, 200), Visible = false })
+local ownerLine = Ui.fitName(Ui.text(right, { Name = "Owner", Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 16, TextColor3 = Color3.fromRGB(190, 190, 200), TextWrapped = true, Visible = false }))
 
 -- The close seal, on the Panels layer, pinned to the panel's top right corner.
 local closeBtn = Ui.closeSeal(Ui.layer("Panels", "Match"))

@@ -67,15 +67,16 @@ end
 
 local BOOST_MARK = { drum = "Rally", wind = "Wind", bell = "Pip" }
 
--- A reward bundle as small tiles in a row, right to left aware: the caller sets the holder.
-function Shell.chips(Ui: any, holder: GuiObject, bundle: any, size: number)
+-- A reward bundle as small tiles in a row: the caller sets the holder. Tiles sit to the right (or
+-- where `align` says); more of them than the holder is wide for scroll, so none is cut off.
+function Shell.chips(Ui: any, holder: GuiObject, bundle: any, size: number, align: Enum.HorizontalAlignment?)
 	local T = Ui.T.color
 	holder:ClearAllChildren()
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = holder })
+	local row = Ui.strip(holder, 4, align or Enum.HorizontalAlignment.Right, { Name = "Chips", Position = UDim2.fromOffset(-3, 0), Size = UDim2.new(1, 6, 1, 0) })
 	local order = 0
 	local function tile(mark: string?, color: Color3, label: string)
 		order += 1
-		local t = Ui.new("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = T.INK, LayoutOrder = order, Parent = holder })
+		local t = Ui.new("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = T.INK, LayoutOrder = order, Parent = row })
 		Ui.corner(t, 6)
 		if mark == "koban" then
 			Ui.koban(t, math.floor(size * 0.46), UDim2.new(0.5, -math.floor(size * 0.23), 0, 4))
@@ -92,7 +93,7 @@ function Shell.chips(Ui: any, holder: GuiObject, bundle: any, size: number)
 	end
 	for id, n in bundle.mats or {} do
 		order += 1
-		Items.material(Ui, holder, id, size, n, { LayoutOrder = order })
+		Items.material(Ui, row, id, size, n, { LayoutOrder = order })
 	end
 	for id, n in bundle.boosts or {} do
 		tile(BOOST_MARK[id] or "Pip", Color3.fromRGB(190, 150, 255), `x{n}`)
@@ -133,8 +134,10 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 
 	local tabs: { [string]: any } = {}
 	local track = Ui.tabTrack(sheet)
-	for _, t in spec.tabs do
-		local b = Ui.new("TextButton", { Name = t.id, Text = t.text, Font = Ui.DISPLAY, TextSize = 18, AutoButtonColor = true, ZIndex = 4, Parent = sheet })
+	local tabRow = Ui.strip(sheet, 4, nil, { Name = "Tabs", ZIndex = 4 }) -- more tabs than the row holds scroll
+	for i, t in spec.tabs do
+		local b = Ui.new("TextButton", { Name = t.id, Text = t.text, Font = Ui.DISPLAY, TextSize = 18, AutoButtonColor = true, ZIndex = 4, LayoutOrder = i, Parent = tabRow })
+		Ui.fitName(b)
 		Ui.tabStyle(b, false)
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
@@ -169,14 +172,18 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 			x0, gap = if c then 200 else 256, 4
 		end
 		local avail = (if c then 730 else 940) - x0 - 198 -- the pill and the close seal
-		local w = math.min(if c then 110 else 130, math.floor((avail - gap * (#spec.tabs - 1)) / #spec.tabs))
+		-- Tabs share the row down to 72 wide, then keep that and the row scrolls.
+		local w = math.clamp(math.floor((avail - gap * (#spec.tabs - 1)) / #spec.tabs), 72, if c then 110 else 130)
 		if spec.board then
 			w = if c then 104 else 110
 		end
 		local y = if c then 2 else 4
-		Ui.fitTrack(track, x0, y, #shown * w + (#shown - 1) * gap)
-		for i, b in shown do
-			b.Position, b.Size = UDim2.fromOffset(x0 + (i - 1) * (w + gap), y), UDim2.fromOffset(w, 56)
+		local rowW = math.min(#shown * w + (#shown - 1) * gap, avail)
+		Ui.fitTrack(track, x0, y, rowW)
+		Ui.fitStrip(tabRow, x0, y, rowW, 56)
+		;(tabRow:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, gap)
+		for _, b in shown do
+			b.Size = UDim2.fromOffset(w, 56)
 			b.TextSize = if w < 100 then 15 else 18
 		end
 	end

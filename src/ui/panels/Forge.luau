@@ -63,26 +63,29 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	end
 
 	-- ── Materials ─────────────────────────────────────────────────────────────
-	local strip = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1, Parent = sheet })
+	local strip = Ui.strip(sheet, 5, nil, { Name = "Materials" }) -- one chip per material, then it scrolls
 	local matBtn = Ui.button(sheet, "MATERIALS", B.indigo[1], B.indigo[2], { Name = "MaterialsButton", TextSize = 17 })
 	local matShade = Ui.new("TextButton", { Name = "MaterialShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10, Parent = sheet })
 	Ui.corner(matShade, 14)
 	local matSheet = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Name = "MaterialSheet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(440, 250), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = matShade })
 	Ui.corner(matSheet, 12)
 	Ui.stroke(matSheet, T.LINE, 2, true)
+	-- Four to a row; a ninth material starts a third row and the sheet scrolls.
+	local matGrid = Ui.new("ScrollingFrame", { Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = matSheet })
+	Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(100, 104), CellPadding = UDim2.fromOffset(5, 8), FillDirectionMaxCells = 4, SortOrder = Enum.SortOrder.LayoutOrder, Parent = matGrid })
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingLeft = UDim.new(0, 12), Parent = matGrid })
 	local stripCounts: { [string]: TextLabel } = {}
 	local sheetCounts: { [string]: TextLabel } = {}
 	for i, m in Forge.MATERIALS do
-		local cell = Ui.new("Frame", { Name = m.id, BackgroundColor3 = T.INK, Position = UDim2.fromOffset((i - 1) * 113, 0), Size = UDim2.fromOffset(108, 44), Parent = strip })
+		local cell = Ui.new("Frame", { Name = m.id, BackgroundColor3 = T.INK, Size = UDim2.fromOffset(108, 44), LayoutOrder = i, Parent = strip })
 		Ui.corner(cell, 8)
 		Items.material(Ui, cell, m.id, 40, nil, { Position = UDim2.fromOffset(2, 2) })
 		stripCounts[m.id] = Ui.text(cell, { Name = "Count", Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -52, 1, 0), Text = "0", Font = Ui.DISPLAY, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left })
 
-		local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
-		local box = Ui.new("Frame", { Name = m.id, BackgroundTransparency = 1, Position = UDim2.fromOffset(12 + col * 105, 16 + row * 112), Size = UDim2.fromOffset(100, 104), ZIndex = 12, Parent = matSheet })
+		local box = Ui.new("Frame", { Name = m.id, BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 12, Parent = matGrid })
 		Items.material(Ui, box, m.id, 56, nil, { Position = UDim2.fromOffset(22, 0), ZIndex = 12 })
 		sheetCounts[m.id] = Ui.text(box, { Name = "Count", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 20), Text = "0", Font = Ui.DISPLAY, TextSize = 18, ZIndex = 13 })
-		Ui.text(box, { Name = "Name", Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 18), Text = m.name, TextSize = 15, TextColor3 = T.MUTE, ZIndex = 13 })
+		Ui.fitName(Ui.text(box, { Name = "Name", Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 18), Text = m.name, TextSize = 15, TextColor3 = T.MUTE, ZIndex = 13 }))
 	end
 
 	-- ── Columns ───────────────────────────────────────────────────────────────
@@ -101,7 +104,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	Ui.corner(stamp, 10)
 	local stampScale = Ui.new("UIScale", { Parent = stamp })
 	Ui.mark(stamp, "Check", 28, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 7 }, T.SEAL)
-	local aName = Ui.text(anvil, { Name = "Name", Font = Ui.DISPLAY, TextSize = 24, Text = "" })
+	local aName = Ui.fitName(Ui.text(anvil, { Name = "Name", Font = Ui.DISPLAY, TextSize = 24, Text = "" }), 13)
 	local aLevel = Ui.text(anvil, { Name = "Level", Font = Ui.DISPLAY, TextSize = 20, TextColor3 = T.GOLD, Text = "" })
 	local chip = Ui.new("Frame", { Name = "Chip", AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = T.INK, Parent = anvil })
 	Ui.corner(chip, 8)
@@ -112,21 +115,27 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	Ui.motion.press(wornBtn)
 	local wornHead = Ui.new("Frame", { Name = "Head", BackgroundTransparency = 1, Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(6, 4), Parent = wornBtn })
 	Ui.text(wornBtn, { Name = "Label", Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -70, 0, 18), Text = "WORN BY", Font = Ui.DISPLAY, TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
-	local wornName = Ui.text(wornBtn, { Name = "Who", Position = UDim2.fromOffset(62, 28), Size = UDim2.new(1, -70, 0, 22), Text = "Nobody", Font = Ui.DISPLAY, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left })
+	local wornName = Ui.fitName(Ui.text(wornBtn, { Name = "Who", Position = UDim2.fromOffset(62, 28), Size = UDim2.new(1, -70, 0, 22), Text = "Nobody", Font = Ui.DISPLAY, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left }))
 
 	local needs = Ui.new("Frame", { Name = "Needs", BackgroundColor3 = T.PANEL_LO, Parent = sheet })
 	Ui.corner(needs, 10)
 	Ui.text(needs, { Name = "Heading", Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 18), Text = "NEEDS", Font = Ui.DISPLAY, TextSize = 15, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+	-- One row per thing the recipe asks for, however many, scrolling above the summary.
+	local needList = Ui.new("ScrollingFrame", { Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = needs })
 	local needRows = {}
-	for i = 1, 4 do
-		local r = Ui.new("Frame", { Name = `Need{i}`, BackgroundColor3 = T.INK, Visible = false, Parent = needs })
+	local function needRow(i: number)
+		if needRows[i] then
+			return needRows[i]
+		end
+		local r = Ui.new("Frame", { Name = `Need{i}`, BackgroundColor3 = T.INK, Visible = false, Parent = needList })
 		Ui.corner(r, 8)
 		local holder = Ui.new("Frame", { Name = "Tile", BackgroundTransparency = 1, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(4, 4), Parent = r })
 		local nameT = Ui.text(r, { Name = "Name", Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -130, 1, 0), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
 		local amount = Ui.text(r, { Name = "Amount", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 84, 1, 0), Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
 		needRows[i] = { frame = r, holder = holder, name = nameT, amount = amount, id = nil :: string?, size = 0 }
+		return needRows[i]
 	end
-	local summary = Ui.text(needs, { Name = "Summary", TextSize = 15, TextColor3 = T.RED, TextWrapped = true, Text = "" })
+	local summary = Ui.fitName(Ui.text(needs, { Name = "Summary", TextSize = 15, TextColor3 = T.RED, TextWrapped = true, Text = "" }))
 	local action = Ui.button(needs, "CRAFT", B.gold[1], B.gold[2], { Name = "Action", TextSize = 22 })
 
 	local picker
@@ -278,7 +287,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		-- The compact column is narrower than some craft names at 16: shrink those instead of cutting them.
 		name.TextScaled = true
 		Ui.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 12, Parent = name })
-		local sub = Ui.text(b, { Name = "Sub", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+		local sub = Ui.text(b, { Name = "Sub", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
 		local right = Ui.new("Frame", { Name = "Right", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), Size = UDim2.fromOffset(40, 40), Parent = b })
 		Ui.motion.press(b)
 		local row = { button = b, stroke = stroke, tile = tile, name = name, sub = sub, right = right, tileKey = "", rightKey = "" }
@@ -441,10 +450,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			end
 			table.insert(need, { id = "koban", n = cost.koban })
 		end
-		for i, r in needRows do
+		for i = 1, math.max(#need, #needRows) do
+			local r = needRow(i)
 			local n = need[i]
 			r.frame.Visible = n ~= nil
-			r.frame.Position, r.frame.Size = UDim2.fromOffset(6, needTop + (i - 1) * (rh + needGap)), UDim2.new(1, -12, 0, rh)
+			r.frame.Position, r.frame.Size = UDim2.fromOffset(6, (i - 1) * (rh + needGap)), UDim2.new(1, -12, 0, rh)
 			if n then
 				if r.id ~= n.id or r.size ~= mat then
 					r.id, r.size = n.id, mat
@@ -714,7 +724,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		tabs.TEMPER.Position, tabs.TEMPER.Size = UDim2.fromOffset(if c then 272 else 332, 4), UDim2.fromOffset(if c then 110 else 130, 56)
 		pill.Position = UDim2.new(1, -72, 0, 16)
 		strip.Visible = not c
-		strip.Position, strip.Size = UDim2.fromOffset(18, 68), UDim2.fromOffset(904, 44)
+		Ui.fitStrip(strip, 18, 68, 904, 44)
 		matBtn.Visible = c
 		matBtn.Position, matBtn.Size = UDim2.fromOffset(388, 4), UDim2.fromOffset(140, 56)
 		if not c and Ui.panelOpen(matSheet) then
@@ -746,6 +756,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		needTop = if shortNeeds then 24 else 28
 		needRh = if not c then 48 elseif shortNeeds then 28 else 40
 		needGap = if shortNeeds then 2 else 4
+		needList.Position = UDim2.fromOffset(0, needTop)
+		needList.Size = UDim2.new(1, 0, 1, -(needTop + (if shortNeeds then 98 else 110)))
 		action.Size, action.Position = UDim2.new(1, -16, 0, 56), UDim2.new(0, 8, 1, -64)
 		summary.Size, summary.Position = UDim2.new(1, -16, 0, if shortNeeds then 30 else 40), UDim2.new(0, 8, 1, if shortNeeds then -96 else -108)
 		anvilKey = ""

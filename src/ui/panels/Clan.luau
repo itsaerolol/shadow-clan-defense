@@ -83,6 +83,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	Ui.corner(xpFill, 5)
 	local xpText = Ui.text(hall, { Name = "Xp", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local nameBtn = Ui.button(hall, "", B.indigo[1], B.indigo[2], { Name = "ClanName", TextSize = 17 })
+	Ui.fitName(nameBtn)
 	local oathText = Ui.text(hall, { Name = "Oaths", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local renewBtn = Ui.button(hall, "RENEW THE OATH", B.danger[1], B.danger[2], { Name = "Renew", TextSize = 18 })
 	local hallList = scroller(hall, "HallList")
@@ -264,11 +265,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 				term(1 + i, t.name, `{rank} to {kept}`)
 			end
 		end
-		term(20, "You keep", "koban, ninjas, gear, maps, looks, Orders")
+		term(100, "You keep", "koban, ninjas, gear, maps, looks, Orders")
 		local bonus = function(n: number): number
 			return math.floor(Oath.kobanBonus(n) * 100 + 0.5)
 		end
-		term(21, "You gain", `{Oath.marks(level)} Oath Marks. Oaths {prestige} to {prestige + 1}. Koban bonus +{bonus(prestige)}% to +{bonus(prestige + 1)}%`)
+		term(101, "You gain", `{Oath.marks(level)} Oath Marks. Oaths {prestige} to {prestige + 1}. Koban bonus +{bonus(prestige)}% to +{bonus(prestige + 1)}%`)
 		oathShade.Visible = true
 	end)
 	local function closeOath()
@@ -292,7 +293,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		clear(training)
 		local c = s.compact
 		local n, h = Training.CEILING.normal, Training.CEILING.hard
-		Ui.text(training, { Name = "Rule", Size = UDim2.new(1, -16, 0, 34), LayoutOrder = 0, TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, Text = `Ranks marked TEAM are shared by your whole team and count up to {n} on Normal, {h} on Hard.` })
+		Ui.text(training, { Name = "Rule", Size = UDim2.new(1, -16, 0, 34), LayoutOrder = 0, TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, Text = `A ninja seal means your whole team shares the rank. Shared ranks count up to {n} on Normal, {h} on Hard.` })
 		local koban = s.koban()
 		for i, t in Training.TRACKS do
 			local rank = upgrades(d)[t.id] or 0
@@ -303,8 +304,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			local tile = Ui.new("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, (rowH - 40) / 2), BackgroundColor3 = T.PANEL_LO, Parent = row })
 			Ui.corner(tile, 8)
 			Ui.mark(tile, if open then TRACK_MARK[t.id] or "Pip" else "Lock", 26, if open then T.PAPER else T.GREY, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, T.PANEL_LO)
-			local team = if t.group == "field" then "  TEAM" else ""
-			Ui.text(row, { Size = UDim2.new(1, -214, 0, 22), Position = UDim2.fromOffset(60, rowH / 2 - 23), Font = Ui.DISPLAY, TextSize = 17, Text = `{t.name}  {rank}{team}`, TextXAlignment = Enum.TextXAlignment.Left })
+			if t.group == "field" then -- shared by the team: a seal on the tile, not a word on the name
+				local seal = Ui.hanko(tile, 18, "Ninja")
+				seal.Name, seal.AnchorPoint, seal.Position = "Team", Vector2.new(0.5, 0.5), UDim2.fromScale(0.95, 0.05)
+			end
+			Ui.text(row, { Size = UDim2.new(1, -214, 0, 22), Position = UDim2.fromOffset(60, rowH / 2 - 23), Font = Ui.DISPLAY, TextSize = 17, Text = `{t.name}  {rank}`, TextXAlignment = Enum.TextXAlignment.Left })
 			Ui.text(row, { Size = UDim2.new(1, -214, 0, 22), Position = UDim2.fromOffset(60, rowH / 2 + 1), RichText = true, TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = `+{rank}% <font color="#9dff5a">to +{rank + 1}%</font> {t.text}` })
 			if not open then
 				Ui.text(row, { Size = UDim2.fromOffset(140, 30), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 15, TextColor3 = T.GREY, Text = Shell.lockText(t.unlock) })
@@ -336,6 +340,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local ranks = Ui.new("Frame", { Name = "Ranks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body })
 	local board, scope = Ranks.BOARDS[1].id, "world"
 	local boardButtons, scopeButtons = {}, {}
+	local boardRow = Ui.strip(ranks, 6, nil, { Name = "Boards" }) -- one per board, then it scrolls
 	local boardText = Ui.text(ranks, { Name = "About", Size = UDim2.new(1, -8, 0, 18), Position = UDim2.fromOffset(4, 58), TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local rankList = scroller(ranks, "List")
 	local ownRow = Ui.new("Frame", { Name = "You", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = T.PANEL_HI, Parent = ranks })
@@ -390,8 +395,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			local head = Ui.new("ImageLabel", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(62, 4), BackgroundColor3 = T.PANEL_LO, Image = `rbxthumb://type=AvatarHeadShot&id={row.userId}&w=48&h=48`, Parent = f })
 			Ui.corner(head, 18)
 		end
-		local oaths = if (row.oaths or 0) > 0 then `  Oaths {row.oaths}` else ""
-		Ui.text(f, { Size = UDim2.new(1, -220, 1, 0), Position = UDim2.fromOffset(106, 0), TextSize = 16, Text = (row.name or "Ninja") .. oaths, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+		-- Oaths are a seal with their count beside the score, never words after the name.
+		local oaths = row.oaths or 0
+		Ui.text(f, { Name = "Who", Size = UDim2.new(1, if oaths > 0 then -250 else -220, 1, 0), Position = UDim2.fromOffset(106, 0), TextSize = 16, Text = row.name or "Ninja", TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+		if oaths > 0 then
+			local seal = Ui.hanko(f, 26)
+			seal.Name, seal.AnchorPoint, seal.Position = "Oaths", Vector2.new(1, 0.5), UDim2.new(1, -116, 0.5, 0)
+			Ui.text(seal, { Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 15, Text = tostring(oaths), ZIndex = 4 })
+		end
 		Ui.text(f, { Size = UDim2.fromOffset(100, 44), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Font = Ui.DISPLAY, TextSize = 18, TextColor3 = T.GOLD, Text = Shell.commas(row.score or 0), TextXAlignment = Enum.TextXAlignment.Right })
 		return f
 	end
@@ -431,9 +442,10 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end
 	end
 
-	local function pickButton(name: string, text: string, fn: () -> ()): TextButton
-		local b = Ui.new("TextButton", { Name = name, Text = text, Font = Ui.DISPLAY, TextSize = 16, AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, TextColor3 = T.STEEL, Parent = ranks })
+	local function pickButton(parent: Instance, name: string, text: string, fn: () -> ()): TextButton
+		local b = Ui.new("TextButton", { Name = name, Text = text, Font = Ui.DISPLAY, TextSize = 16, AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, TextColor3 = T.STEEL, Parent = parent })
 		Ui.corner(b, 8)
+		Ui.fitName(b)
 		Ui.motion.press(b)
 		b.Activated:Connect(function()
 			Ui.audio.play("click")
@@ -442,13 +454,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end)
 		return b
 	end
-	for _, r in Ranks.BOARDS do
-		boardButtons[r.id] = pickButton(r.id, string.upper(r.name), function()
+	for i, r in Ranks.BOARDS do
+		boardButtons[r.id] = pickButton(boardRow, r.id, string.upper(r.name), function()
 			board = r.id
 		end)
+		boardButtons[r.id].LayoutOrder = i
 	end
 	for _, sc in SCOPES do
-		scopeButtons[sc.id] = pickButton(sc.id, sc.text, function()
+		scopeButtons[sc.id] = pickButton(ranks, sc.id, sc.text, function()
 			scope = sc.id
 		end)
 	end
@@ -507,13 +520,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		doRenew.Position, notNow.Position = UDim2.fromOffset(20, oh - 64), UDim2.fromOffset(230, oh - 64)
 
 		local boardW, scopeW = if c then 126 else 150, if c then 94 else 110
-		for i, r in Ranks.BOARDS do
-			local b = boardButtons[r.id]
-			b.Size, b.Position = UDim2.fromOffset(boardW, 56), UDim2.fromOffset((i - 1) * (boardW + 6), 0)
+		for _, b in boardButtons do
+			b.Size = UDim2.fromOffset(boardW, 56)
 		end
+		-- The boards take what the three scopes on the right leave.
+		Ui.fitStrip(boardRow, 0, 0, math.min(#Ranks.BOARDS * (boardW + 6) - 6, w - #SCOPES * (scopeW + 6) - 10), 56)
 		for i, sc in SCOPES do
 			local b = scopeButtons[sc.id]
-			b.Size, b.Position = UDim2.fromOffset(scopeW, 56), UDim2.fromOffset(w - (4 - i) * (scopeW + 6) + 6, 0)
+			b.Size, b.Position = UDim2.fromOffset(scopeW, 56), UDim2.fromOffset(w - (#SCOPES + 1 - i) * (scopeW + 6) + 6, 0)
 		end
 		rankList.Position, rankList.Size = UDim2.fromOffset(0, 78), UDim2.fromOffset(w, h - 78 - 48)
 	end

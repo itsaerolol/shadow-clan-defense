@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Units = require(ReplicatedStorage.Shared.Units)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
+local Squad = require(ReplicatedStorage.Shared.Squad)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local Reveal = {}
@@ -43,7 +44,7 @@ local function ninjaKit(Ui: any, ProfileView: any, panel: any, remotes: Instance
 		if not d then
 			return false
 		end
-		for i = 1, 5 do
+		for i = 1, Squad.SIZE do
 			if (d.loadout.slots[i] or "") == "" then
 				return true
 			end
@@ -67,7 +68,7 @@ local function ninjaKit(Ui: any, ProfileView: any, panel: any, remotes: Instance
 			return
 		end
 		local slots = table.clone(d.loadout.slots)
-		for i = 1, 5 do
+		for i = 1, Squad.SIZE do
 			if (slots[i] or "") == "" then
 				slots[i] = uid
 				break
@@ -169,7 +170,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any, cust
 		-- Text block: name, element, pips, rarity word.
 		local info = Ui.new("CanvasGroup", { Name = "Info", Size = UDim2.fromOffset(w - 24, 56), Position = UDim2.fromOffset(6, ph + 16), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 43, Parent = inner })
 		local small = w < 200
-		Ui.text(info, { Name = "Name", Size = UDim2.new(1, 0, 0, if small then 20 else 28), Text = kit.nameOf(id), Font = Ui.DISPLAY, TextSize = if small then 18 else 26, TextColor3 = T.INK, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44 })
+		Ui.fitName(Ui.text(info, { Name = "Name", Size = UDim2.new(1, 0, 0, if small then 20 else 28), Text = kit.nameOf(id), Font = Ui.DISPLAY, TextSize = if small then 18 else 26, TextColor3 = T.INK, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44 }))
 		local meta = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, if small then 22 else 30), BackgroundTransparency = 1, ZIndex = 44, Parent = info })
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), VerticalAlignment = Enum.VerticalAlignment.Center, Parent = meta })
 		if element and Ui.T.element[element] then

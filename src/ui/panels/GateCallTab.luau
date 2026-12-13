@@ -275,7 +275,9 @@ function GateCallTab.build(Ui: any, ProfileView: any, scene: string, OddsSheet: 
 
 		local oy = poolH + 8
 		oath.Position, oath.Size = UDim2.fromOffset(px, oy), UDim2.fromOffset(pw, top - oy)
-		local d, pitch = if compact then 28 else 40, if compact then 34 else 46
+		local d = if compact then 28 else 40
+		-- A meter, not targets: a longer oath draws the stamps closer, never past the count.
+		local pitch = math.min(if compact then 34 else 46, (pw - 122 - d) // math.max(1, #stamps - 1))
 		for i, x in stamps do
 			x.frame.Size, x.frame.Position = UDim2.fromOffset(d, d), UDim2.fromOffset(10 + (i - 1) * pitch, 8)
 		end

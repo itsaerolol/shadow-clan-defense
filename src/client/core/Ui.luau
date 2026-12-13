@@ -654,6 +654,58 @@ function Ui.tabStyle(b: TextButton, on: boolean)
 	b.TextColor3 = if on then Tokens.color.INK else Tokens.color.PAPER
 end
 
+-- A row that scrolls sideways once its cells no longer fit, for anything whose count comes from
+-- data. Cells keep their own size and are ordered by LayoutOrder. `align` holds while they all
+-- fit; past that the row starts at the left, so no cell is out of reach. Place it with
+-- `fitStrip`, which leaves 3 du round the cells so their outlines are not clipped.
+local STRIP_PAD = 3
+function Ui.strip(parent: Instance, gap: number, align: Enum.HorizontalAlignment?, props: { [string]: any }?): ScrollingFrame
+	local f = Ui.new("ScrollingFrame", {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Tokens.color.BRASS,
+		Parent = parent,
+	})
+	for k, v in props or {} do
+		(f :: any)[k] = v
+	end
+	local edge = UDim.new(0, STRIP_PAD)
+	Ui.new("UIPadding", { PaddingLeft = edge, PaddingRight = edge, Parent = f })
+	local list = Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = align or Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, gap), Parent = f })
+	-- Only a row that overflows takes drags, so it never swallows its parent's scroll.
+	local function fit()
+		local fits = list.AbsoluteContentSize.X <= f.AbsoluteWindowSize.X - 2 * STRIP_PAD * Layout.scale() + 1
+		f.ScrollingEnabled = not fits
+		if align then
+			list.HorizontalAlignment = if fits then align else Enum.HorizontalAlignment.Left
+		end
+	end
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	f:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(fit)
+	return f
+end
+
+-- Puts a strip where a fixed row of `w` x `h` cells at (x, y) would be.
+function Ui.fitStrip(f: ScrollingFrame, x: number, y: number, w: number, h: number)
+	f.Position = UDim2.fromOffset(x - STRIP_PAD, y - STRIP_PAD)
+	f.Size = UDim2.fromOffset(w + 2 * STRIP_PAD, h + 2 * STRIP_PAD)
+end
+
+-- For a name that can run long: it shrinks from its TextSize down to `min`, then ends in dots.
+function Ui.fitName(label: any, min: number?): any
+	local limit = Ui.new("UITextSizeConstraint", { MaxTextSize = label.TextSize, MinTextSize = math.min(min or 11, label.TextSize), Parent = label })
+	label.TextScaled = true
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label:GetPropertyChangedSignal("TextSize"):Connect(function()
+		limit.MaxTextSize = label.TextSize
+	end)
+	return label
+end
+
 -- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
 -- Compact does not hang over the sheet's top: a phone's sheet sits 2 px under the safe edge.
 function Ui.headerFit(plate: Frame, width: number, compact: boolean)

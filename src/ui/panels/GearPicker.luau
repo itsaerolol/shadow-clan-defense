@@ -22,7 +22,7 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 	local box = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Name = "Picker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = shade })
 	Ui.corner(box, 12)
 	Ui.stroke(box, T.LINE, 2, true)
-	local title = Ui.text(box, { Name = "Title", Text = "WHO WEARS IT?", Font = Ui.DISPLAY, TextSize = 20, Size = UDim2.new(1, -90, 0, 40), Position = UDim2.fromOffset(14, 8), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 })
+	local title = Ui.fitName(Ui.text(box, { Name = "Title", Text = "WHO WEARS IT?", Font = Ui.DISPLAY, TextSize = 20, Size = UDim2.new(1, -90, 0, 40), Position = UDim2.fromOffset(14, 8), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 }))
 	local close = Ui.seal(box, { Position = UDim2.new(1, -6, 0, 4), ZIndex = 12 })
 	local grid = Ui.new("ScrollingFrame", { Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Position = UDim2.fromOffset(12, 64), ZIndex = 12, Parent = box })
 	local layout = Ui.new("UIGridLayout", { CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
@@ -97,12 +97,20 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 			Ui.stroke(c, if row.uid == prefer then T.GOLD else tone.bright, if row.uid == prefer then 4 else 2, true)
 			local vp = Ui.portrait(c, row.unit.id, { Name = "Portrait", Size = UDim2.new(1, 0, 1, -38), ZIndex = 12 })
 			vp.Active = false
-			Ui.text(c, { Name = "Name", Position = UDim2.new(0, 4, 1, -38), Size = UDim2.new(1, -8, 0, 18), Text = row.unit.name, Font = Ui.DISPLAY, TextSize = 15, ZIndex = 13 })
+			Ui.fitName(Ui.text(c, { Name = "Name", Position = UDim2.new(0, 4, 1, -38), Size = UDim2.new(1, -8, 0, 18), Text = row.unit.name, Font = Ui.DISPLAY, TextSize = 15, ZIndex = 13 }))
 			local worn = row.gear and row.gear[def.slot]
 			local other = worn and data.items.gear[worn]
 			local od = other and Gear.get(other.id)
-			local line = if row.uid == current.wearer then "WEARING" elseif od then `{od.name} +{other.level}` else "empty"
-			Ui.text(c, { Name = "Has", Position = UDim2.new(0, 4, 1, -20), Size = UDim2.new(1, -8, 0, 16), Text = line, TextSize = 14, TextColor3 = if row.uid == current.wearer then T.GOLD else T.MUTE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 })
+			-- The wearer takes a seal with a check, never a word under the name.
+			if od then
+				Ui.text(c, { Name = "Has", Position = UDim2.new(0, 4, 1, -20), Size = UDim2.new(1, -8, 0, 16), Text = `{od.name} +{other.level}`, TextSize = 14, TextColor3 = if row.uid == current.wearer then T.GOLD else T.MUTE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 })
+			else
+				Ui.mark(c, "Plus", 14, T.GREY, { Name = "Has", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -19), ZIndex = 13 }, T.PANEL_HI)
+			end
+			if row.uid == current.wearer then
+				local seal = Ui.hanko(c, 24, "Check")
+				seal.Name, seal.AnchorPoint, seal.Position, seal.ZIndex = "Wearing", Vector2.new(1, 0), UDim2.new(1, -4, 0, 4), 14
+			end
 		end
 		Ui.showPanel(box, { backdrop = shade, home = UDim2.fromScale(0.5, 0.5) })
 		local tiles: { GuiObject } = {}

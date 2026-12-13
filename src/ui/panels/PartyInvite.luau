@@ -24,7 +24,7 @@ function PartyInvite.build(Ui: any, remotes: Instance, scene: string, partyId: (
 	local card = Ui.new("Frame", { Name = "InviteCard", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(420, 132), BackgroundColor3 = T.INK, Visible = false, ZIndex = 20, Parent = Ui.layer("Overlay", scene) })
 	Ui.corner(card, 12)
 	Ui.stroke(card, T.GOLD, 2, true)
-	local cardText = Ui.text(card, { Name = "Text", Size = UDim2.new(1, -80, 0, 56), Position = UDim2.fromOffset(16, 8), TextSize = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21 })
+	local cardText = Ui.fitName(Ui.text(card, { Name = "Text", Size = UDim2.new(1, -80, 0, 56), Position = UDim2.fromOffset(16, 8), TextSize = 17, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21 }), 13)
 	local joinBtn = Ui.button(card, "JOIN", B.go[1], B.go[2], { Name = "Join", AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(150, 56), Position = UDim2.new(0, 16, 1, -8), TextSize = 22, ZIndex = 21 })
 	local cardClose = Ui.seal(card, { Position = UDim2.new(1, -6, 0, 6), ZIndex = 21 })
 	p.sheet, p.card = inviteSheet, card
@@ -60,7 +60,7 @@ function PartyInvite.build(Ui: any, remotes: Instance, scene: string, partyId: (
 				n += 1
 				local row = Ui.new("Frame", { Name = other.Name, Size = UDim2.new(1, -6, 0, 64), BackgroundColor3 = T.INK, LayoutOrder = n, ZIndex = 11, Parent = inviteList })
 				Ui.corner(row, 8)
-				Ui.text(row, { Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(12, 0), Text = other.DisplayName, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 })
+				Ui.text(row, { Size = UDim2.new(1, -150, 1, 0), Position = UDim2.fromOffset(12, 0), Text = other.DisplayName, TextTruncate = Enum.TextTruncate.AtEnd, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12 })
 				local b = Ui.button(row, "INVITE", B.go[1], B.go[2], { AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(120, 56), Position = UDim2.new(1, -4, 0.5, 0), TextSize = 18, ZIndex = 12 })
 				b.Activated:Connect(function()
 					p.invite(other.UserId)

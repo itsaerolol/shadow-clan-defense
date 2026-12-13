@@ -323,8 +323,6 @@ return {
 	["muster.waiting"] = "Waiting for %s",
 	["muster.hold"] = "The oni wait for your signal",
 	["muster.count"] = "Wave 1 in %d",
-	["muster.mustering"] = "MUSTERING",
-	["muster.field"] = "IN THE FIELD",
 	["results.toMap"] = "CLAN MAP",
 	["results.island"] = "Island reward: %s",
 } :: { [string]: string }

@@ -294,7 +294,9 @@ plate.Activated:Connect(function()
 	Ui.audio.play("click")
 	openClan("HALL")
 end)
-local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = bottomHud })
+-- A scroller only so that tiles can never leave the screen; it holds still while they all fit.
+local belt = Ui.new("ScrollingFrame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = bottomHud })
+Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingTop = UDim.new(0, 3), Parent = belt })
 local tiles = {}
 local actions = {
 	ninjas = function()
@@ -488,6 +490,14 @@ end
 local function beltWidth(w: number, gap: number, groupGap: number): number
 	return beltX(#tiles, w, gap, groupGap) + w
 end
+-- Sizes the belt `total` x `h` with its bottom `up` du above the screen's, or as much as fits.
+local function placeBelt(total: number, h: number, up: number)
+	local screen = bottomHud.AbsoluteSize.X / Ui.scale()
+	local room = if screen > 1 then screen - 24 else total
+	belt.ScrollingEnabled = total > room
+	belt.Size = UDim2.fromOffset(math.min(total, room) + 6, h + 6)
+	belt.Position = UDim2.new(0.5, 0, 1, -(up - 3))
+end
 
 local function layout()
 	local c = Ui.compact()
@@ -508,7 +518,7 @@ local function layout()
 		zone.Position = UDim2.new(0.5, 0, 1, -66)
 		-- 56 du is 44.8 px at compact scale 0.8 (R8). Six tiles fit between the thumb reserves.
 		local w, h, gap, groupGap = 56, 56, 5, 10
-		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -6)
+		placeBelt(beltWidth(w, gap, groupGap), h, 6)
 		for i, t in tiles do
 			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(beltX(i, w, gap, groupGap), 0)
 			-- Phones keep the names (ui-system 4.5: under 56 wide they would go): a smaller seal makes room.
@@ -530,7 +540,7 @@ local function layout()
 		deployMark.Visible = true
 		zone.Position = UDim2.new(0.5, 0, 1, -112)
 		local w, h, gap, groupGap = 96, 84, 10, 26
-		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -12)
+		placeBelt(beltWidth(w, gap, groupGap), h, 12)
 		for i, t in tiles do
 			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(beltX(i, w, gap, groupGap), 0)
 			t.seal.Size, t.seal.Position = UDim2.fromOffset(44, 44), UDim2.new(0.5, 0, 0, 8)

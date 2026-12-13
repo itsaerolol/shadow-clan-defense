@@ -20,7 +20,8 @@ local GateTabs = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("
 
 local Ninjas = {}
 
-local ELEMENTS = { "Fire", "Wind", "Earth", "Water" }
+local ELEMENTS = Elements.LIST
+local FILTERS = { "ALL", table.unpack(ELEMENTS) }
 local SORTS = { "RANK", "COST", "ELEMENT", "NEW" }
 local TIMEOUT = require(ReplicatedStorage.Shared.Config).UI.replyTimeout
 
@@ -93,13 +94,13 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	end)
 	local countPill = Ui.new("Frame", { Name = "Count", Size = UDim2.fromOffset(96, 32), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(countPill, 16)
-	local countText = Ui.text(countPill, { Name = "Text", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 17, Text = "0 / 16" })
+	local countText = Ui.text(countPill, { Name = "Text", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 17, Text = `0 / {#Units.list}` })
 	local close = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 4) })
 
 	-- ── Squad strip ───────────────────────────────────────────────────────────
 	local strip = Ui.new("CanvasGroup", { Name = "Squad", BackgroundColor3 = T.PANEL_LO, Parent = sheet })
 	Ui.corner(strip, 8)
-	local slotRow = Ui.new("Frame", { Name = "Slots", BackgroundTransparency = 1, Parent = strip })
+	local slotRow = Ui.strip(strip, 6, nil, { Name = "Slots" }) -- scrolls if the squad grows
 	local covers = Ui.new("Frame", { Name = "Covers", BackgroundTransparency = 1, Parent = strip })
 	local coversLabel = Ui.text(covers, { Name = "Label", Text = "COVERS", Font = Ui.DISPLAY, TextSize = 15, TextColor3 = T.MUTE, Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Left })
 	local coverMarks = {}
@@ -109,9 +110,9 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	local warnText = Ui.text(strip, { Name = "Warning", Text = "", TextSize = 13, TextColor3 = T.RED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- ── Tabs and sort ─────────────────────────────────────────────────────────
-	local tabRow = Ui.new("Frame", { Name = "Tabs", BackgroundTransparency = 1, Parent = sheet })
+	local tabRow = Ui.strip(sheet, 6, nil, { Name = "Tabs" }) -- one tab per element, then it scrolls
 	local tabs = {}
-	for i, id in { "ALL", "Fire", "Wind", "Earth", "Water" } do
+	for i, id in FILTERS do
 		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = tabRow })
 		Ui.corner(b, 8)
 		local label = if id == "ALL" then Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Text = "ALL", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.STEEL, NoStroke = true }) else nil
@@ -139,7 +140,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	Ui.corner(pFrame, 8)
 	local pGrad = Ui.gradient(pFrame, T.PANEL_HI, T.PANEL, 90)
 	local nameRow = row("NameRow", 30, 2)
-	local dName = Ui.text(nameRow, { Name = "Name", Size = UDim2.new(1, -90, 1, 0), Font = Ui.DISPLAY, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local dName = Ui.fitName(Ui.text(nameRow, { Name = "Name", Size = UDim2.new(1, -90, 1, 0), Font = Ui.DISPLAY, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, Text = "" }), 13)
 	local dPips = Ui.new("Frame", { Name = "Pips", Size = UDim2.fromOffset(84, 30), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), BackgroundTransparency = 1, Parent = nameRow })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2), Parent = dPips })
 	local dRarity = Ui.text(row("Rarity", 16, 3), { Name = "Rarity", Size = UDim2.fromScale(1, 1), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
@@ -160,10 +161,10 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	local dCopies = Ui.text(levelRow, { Name = "Copies", Size = UDim2.new(1, -96, 0, 14), Position = UDim2.fromOffset(94, 20), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = T.MUTE, Text = "" })
 	-- M6 gear slots (m6-spec 9.6): weapon and charm. Tap opens the Forge on TEMPER for that slot.
 	local gearRow = row("Gear", 56, 6)
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = gearRow })
+	local gearStrip = Ui.strip(gearRow, 8, Enum.HorizontalAlignment.Center, { Name = "Slots", Position = UDim2.fromOffset(-3, -3), Size = UDim2.new(1, 6, 1, 6) })
 	local gearSlots = {}
 	for i, slot in Gear.SLOTS do
-		local b = Ui.new("TextButton", { Name = slot, Text = "", AutoButtonColor = true, Size = UDim2.fromOffset(116, 56), BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = gearRow })
+		local b = Ui.new("TextButton", { Name = slot, Text = "", AutoButtonColor = true, Size = UDim2.fromOffset(116, 56), BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = gearStrip })
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
 		local holder = Ui.new("Frame", { Name = "Holder", BackgroundTransparency = 1, Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(4, 4), Parent = b })
@@ -195,10 +196,14 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		end
 	end
 	local tierRow = row("Tier", 56, 7)
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = tierRow })
+	local tierStrip = Ui.strip(tierRow, 6, Enum.HorizontalAlignment.Center, { Name = "Buttons", Position = UDim2.fromOffset(-3, -3), Size = UDim2.new(1, 6, 1, 6) })
+	local maxTiers = 0
+	for _, u in Units.list do
+		maxTiers = math.max(maxTiers, #u.levels)
+	end
 	local tierBtns = {}
-	for t = 1, 4 do
-		local b = Ui.new("TextButton", { Name = `Tier{t}`, Size = UDim2.fromOffset(56, 56), Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = t, Parent = tierRow })
+	for t = 1, maxTiers do
+		local b = Ui.new("TextButton", { Name = `Tier{t}`, Size = UDim2.fromOffset(56, 56), Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = t, Parent = tierStrip })
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
 		local l = Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 15, Text = `T{t}`, TextColor3 = T.STEEL, NoStroke = true })
@@ -255,7 +260,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			return st.slots
 		end
 		local d = data()
-		return if d then d.loadout.slots else { "", "", "", "", "" }
+		return if d then d.loadout.slots else table.create(Squad.SIZE, "")
 	end
 	local function slotOf(uid: string?): number?
 		if not uid then
@@ -304,12 +309,12 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local p = pips(footer, unit.rarity, 10)
 		p.Position = UDim2.fromOffset(5, 2)
 		p.ZIndex = 3
-		local name = Ui.text(footer, { Name = "Name", Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(5, 12), Text = unit.name, Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+		local name = Ui.fitName(Ui.text(footer, { Name = "Name", Size = UDim2.new(1, -8, 0, 16), Position = UDim2.fromOffset(5, 12), Text = unit.name, Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 }))
 		local coin = Ui.coin(footer, 10, UDim2.new(0, 5, 1, -12))
 		coin.ZIndex = 3
 		local cost = Ui.text(footer, { Name = "Cost", Size = UDim2.fromOffset(40, 13), Position = UDim2.new(0, 17, 1, -13), Text = tostring(unit.cost), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 		local lv = Ui.text(footer, { Name = "Level", Size = UDim2.fromOffset(44, 13), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 1, -13), Text = "", TextSize = 13, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
-		local stars = Ui.new("Frame", { Name = "Stars", Size = UDim2.fromOffset(5 * 13, 12), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -38), BackgroundTransparency = 1, ZIndex = 3, Parent = c })
+		local stars = Ui.new("Frame", { Name = "Stars", Size = UDim2.fromOffset(Rarity.MAX_STARS * 13, 12), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -38), BackgroundTransparency = 1, ZIndex = 3, Parent = c })
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 1), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = stars })
 		local starList = {}
 		for i = 1, Rarity.MAX_STARS do
@@ -406,13 +411,13 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		end
 		table.clear(slotBtns)
 		local size = if Ui.compact() then 56 else 84
-		local gap = if Ui.compact() then 6 else 10
+		;(slotRow:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, if Ui.compact() then 6 else 10)
 		local covered = {}
 		for i = 1, Squad.SIZE do
 			local uid = slots()[i] or ""
 			local x = uid ~= "" and owned()[uid]
 			local unit = x and Units.get(x.id)
-			local b = Ui.new("TextButton", { Name = `Slot{i}`, LayoutOrder = i, Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset((i - 1) * (size + gap), 0), Text = "", AutoButtonColor = true, BackgroundColor3 = if unit then Ui.WHITE else T.PANEL_HI, ClipsDescendants = true, Parent = slotRow })
+			local b = Ui.new("TextButton", { Name = `Slot{i}`, LayoutOrder = i, Size = UDim2.fromOffset(size, size), Text = "", AutoButtonColor = true, BackgroundColor3 = if unit then Ui.WHITE else T.PANEL_HI, ClipsDescendants = true, Parent = slotRow })
 			Ui.corner(b, 8)
 			if unit then
 				covered[unit.element] = true
@@ -421,7 +426,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 				Ui.stroke(b, if st.selected == unit.id then T.PAPER else tone.bright, if st.selected == unit.id then 3 else 2.5, true)
 				Ui.portrait(b, unit.id, { Size = UDim2.fromScale(1, 1) })
 				if not Ui.compact() then
-					Ui.text(b, { Name = "Name", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.new(0, 3, 1, -16), Text = unit.name, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+					Ui.fitName(Ui.text(b, { Name = "Name", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.new(0, 3, 1, -16), Text = unit.name, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 }))
 				end
 			else
 				local s = Ui.stroke(b, T.LINE, 2, true)
@@ -506,6 +511,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			dCopies.Text = if needC then `copies {x.copies or 0} / {needC}` else "MAX STARS"
 		end
 		for t, tb in tierBtns do
+			tb.button.Visible = unit.levels[t] ~= nil
 			local on = t == st.tier
 			tb.button.BackgroundColor3 = if on then T.PAPER else T.PANEL_HI
 			tb.label.TextColor3 = if on then T.INK else T.STEEL
@@ -575,7 +581,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		sortBtn.Visible = d ~= nil
 		if not d then
 			detail.Visible = false
-			countText.Text = "- / 16"
+			countText.Text = `- / {#Units.list}`
 			countText:SetAttribute("CountTo", nil)
 			return
 		end
@@ -873,13 +879,13 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			Ui.headerFit(header, 200, true)
 			countPill.Position = UDim2.new(1, -72, 0, 12)
 			placeSides(200, 2, 104)
-			tabRow.Position, tabRow.Size = UDim2.fromOffset(8, 62), UDim2.fromOffset(340, 56)
+			Ui.fitStrip(tabRow, 8, 62, 316, 56) -- up to the sort button
 			sortBtn.Size, sortBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(330, 62)
 			grid.Position, grid.Size = UDim2.fromOffset(8, 122), UDim2.fromOffset(430, h - 196)
 			gridLayout.CellSize = UDim2.fromOffset(96, 112)
 			strip.Position, strip.Size = UDim2.fromOffset(8, h - 70), UDim2.fromOffset(714, 64)
-			slotRow.Position, slotRow.Size = UDim2.fromOffset(6, 4), UDim2.fromOffset(5 * 62, 56)
-			covers.Position, covers.Size = UDim2.fromOffset(330, 4), UDim2.fromOffset(110, 24)
+			Ui.fitStrip(slotRow, 6, 4, 318, 56) -- up to the covers
+			covers.Position, covers.Size = UDim2.fromOffset(330, 4), UDim2.fromOffset(#ELEMENTS * 26 + 6, 24)
 			coversLabel.Visible = false
 			warnText.Position, warnText.Size = UDim2.fromOffset(330, 28), UDim2.fromOffset(380, 32)
 			detail.Position, detail.Size = UDim2.fromOffset(446, 52), UDim2.fromOffset(276, h - 128)
@@ -889,12 +895,12 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			countPill.Position = UDim2.new(1, -76, 0, 16)
 			placeSides(256, 4, 110)
 			strip.Position, strip.Size = UDim2.fromOffset(16, 64), UDim2.fromOffset(908, 104)
-			slotRow.Position, slotRow.Size = UDim2.fromOffset(12, 10), UDim2.fromOffset(5 * 94, 84)
-			covers.Position, covers.Size = UDim2.fromOffset(520, 14), UDim2.fromOffset(240, 28)
+			Ui.fitStrip(slotRow, 12, 10, 496, 84)
+			covers.Position, covers.Size = UDim2.fromOffset(520, 14), UDim2.fromOffset(84 + #ELEMENTS * 30, 28)
 			coversLabel.Visible = true
 			warnText.Position, warnText.Size = UDim2.fromOffset(520, 48), UDim2.fromOffset(380, 40)
 			detail.Position, detail.Size = UDim2.fromOffset(16, 176), UDim2.fromOffset(280, 344)
-			tabRow.Position, tabRow.Size = UDim2.fromOffset(312, 176), UDim2.fromOffset(400, 56)
+			Ui.fitStrip(tabRow, 312, 176, 474, 56)
 			sortBtn.Size, sortBtn.Position = UDim2.fromOffset(130, 56), UDim2.fromOffset(794, 176)
 			grid.Position, grid.Size = UDim2.fromOffset(312, 240), UDim2.fromOffset(616, 280)
 			gridLayout.CellSize = UDim2.fromOffset(112, 132)
@@ -904,12 +910,10 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		for i, el in ELEMENTS do
 			coverMarks[el].Position = UDim2.fromOffset(x0 + (i - 1) * (if c then 26 else 30), 2)
 		end
-		-- tabs. Compact narrows them so the row ends at 320, clear of the sort button at 330.
-		local tx = 0
-		for _, id in { "ALL", "Fire", "Wind", "Earth", "Water" } do
-			local w = if id == "ALL" then (if c then 64 else 72) else (if c then 56 else 60)
-			tabs[id].button.Size, tabs[id].button.Position = UDim2.fromOffset(w, 56), UDim2.fromOffset(tx, 0)
-			tx += w + 6
+		-- tabs. Compact narrows them so four elements end clear of the sort button at 330.
+		for id, t in tabs do
+			local w = if id == "ALL" then (if c then 60 else 72) else (if c then 56 else 60)
+			t.button.Size = UDim2.fromOffset(w, 56)
 		end
 		-- detail inside: body above the button
 		local dw, dh = detail.Size.X.Offset, detail.Size.Y.Offset
