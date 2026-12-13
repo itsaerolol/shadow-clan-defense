@@ -200,6 +200,18 @@ return {
 		crossGateClear = 14, -- studs of road between a crossing and a gate line
 		crossLift = 0.01, -- height step between overlapping strips
 	},
+	-- Far ninjas (G9, gap 2): beyond `distance` studs from the camera, or past the nearest
+	-- `maxFull`, a ninja wears the cheap build (shared/FarBuild). low: the Low detail setting.
+	FAR_UNITS = {
+		enabled = true,
+		distance = { full = 90, low = 55 }, -- the camera zooms 12 to 70 studs from the hero
+		maxFull = { full = 40, low = 16 }, -- so a crowd next to the camera is bounded too
+		hysteresis = 6, -- studs of slack before a ninja switches back
+		minPiece = 0.9, -- longest side of a weapon or kit piece that still shows far off
+		ring = false, -- the unit ring on far ninjas (one SurfaceGui each)
+		checkEvery = 0.25, -- s
+		maxSwaps = 12, -- per check, so a fast camera never hitches
+	},
 	-- World motion (world-pass 3.1): the Ambient runner and the small life pools.
 	MOTION = {
 		hz = { mouse = 30, touch = 20 }, -- moves a second

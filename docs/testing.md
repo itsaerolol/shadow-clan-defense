@@ -1272,3 +1272,22 @@ Bridge: `DevLobby:Invoke("m7Dev", { "orders"|"clan"|"market", "open"|"tab"|"clos
 11. Mission screen (FB8, needs `v1-m7-clan`): the War Banner row between CHANGE and START reads the team's three ranks and the ceiling line. Hidden when all three are 0, and while ENEMIES is up.
 
 Gaps: no screen has been looked at. Rows, stamps and cards are sized by hand.
+
+## Far ninjas (branch `v1-far-units`, gap audit 2), not run in Studio
+
+Watch Output for `[checks] V1Far` and `FarUnits` errors first: nothing here has been parsed by Luau.
+
+1. `run farunits` (pure rules: what stays, the cap of 40 / 16, distance slack).
+2. Map 1, viewport 666 x 353. `DevChecks farfill` (120 ninjas at Tier 2, 45 oni). Then `D:Invoke("farPerf", 3)`.
+   Record `farOn` and `farOff`: draw calls, triangles, shadow draw calls, dtMs, far and full counts.
+   Pass (VP1): `farOn` at 900 draw calls and 500k triangles or fewer. Repeat after `D:Invoke("pref", "lowDetail", true)`.
+3. `farfill 30 4 60` is the solo field of VP1. `farclear` when done.
+
+Look at: zoom out and pan so ninjas cross the line (no flicker, no holes, colours return exactly); a far ninja of
+each element reads by sash and pads; Tier 2 to 4 pieces still show; kit silhouettes (banner, wheel, blades, umbrella,
+staff) still read; no hidden face decal floating; a far ninja taps open and turns full; selling a far ninja.
+
+Check in particular that `Transparency = 1` on the rig parts really lowers `farOn` against `farOff`. If it does not,
+the next step is to take the humanoid parts out of the client model instead.
+
+If it still fails: lower `maxFull`, then `distance`, then `minPiece` upward to drop more kit.
