@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="stat_range1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a52"/><stop offset="1" stop-color="#a5141c"/></linearGradient><clipPath id="stat_range2"><path d="M24 128 a104 104 0 1 0 208 0 a104 104 0 1 0 -208 0 Z"/></clipPath><linearGradient id="stat_range3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf0d8"/><stop offset="1" stop-color="#d3bc8c"/></linearGradient><clipPath id="stat_range4"><path d="M54 128 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z"/></clipPath><linearGradient id="stat_range5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a52"/><stop offset="1" stop-color="#a5141c"/></linearGradient><clipPath id="stat_range6"><path d="M82 128 a46 46 0 1 0 92 0 a46 46 0 1 0 -92 0 Z"/></clipPath><linearGradient id="stat_range7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe588"/><stop offset="1" stop-color="#d98a10"/></linearGradient><clipPath id="stat_range8"><path d="M108 128 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z"/></clipPath></defs>
+<path d="M24 128 a104 104 0 1 0 208 0 a104 104 0 1 0 -208 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="14" stroke-linejoin="round"/>
+<path d="M24 128 a104 104 0 1 0 208 0 a104 104 0 1 0 -208 0 Z" fill="url(#stat_range1)"/>
+<path d="M54 128 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="14" stroke-linejoin="round"/>
+<path d="M54 128 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z" fill="url(#stat_range3)"/>
+<path d="M82 128 a46 46 0 1 0 92 0 a46 46 0 1 0 -92 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="14" stroke-linejoin="round"/>
+<path d="M82 128 a46 46 0 1 0 92 0 a46 46 0 1 0 -92 0 Z" fill="url(#stat_range5)"/>
+<path d="M108 128 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+<path d="M108 128 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0 Z" fill="url(#stat_range7)"/>
+<path d="M128 128 L214 42" fill="none" stroke="#0c0c10" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M128 128 L214 42" fill="none" stroke="#b9824c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M128 128 L214 42" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+<path d="M214 42 L210 12 L238 18 Z" fill="#3cd6aa" opacity="1" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+<path d="M214 42 L244 46 L238 18 Z" fill="#3cd6aa" opacity="1" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+</svg>

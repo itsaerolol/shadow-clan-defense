@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="element_water1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8cc4ff"/><stop offset="1" stop-color="#1c4ebe"/></linearGradient><clipPath id="element_water2"><path d="M128 18 C162 80 210 116 210 162 C210 208 174 238 128 238 C82 238 46 208 46 162 C46 116 94 80 128 18 Z"/></clipPath></defs>
+<path d="M128 18 C162 80 210 116 210 162 C210 208 174 238 128 238 C82 238 46 208 46 162 C46 116 94 80 128 18 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M128 18 C162 80 210 116 210 162 C210 208 174 238 128 238 C82 238 46 208 46 162 C46 116 94 80 128 18 Z" fill="url(#element_water1)"/>
+<g clip-path="url(#element_water2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M62 176 C82 154 102 154 120 174 C138 194 160 196 194 170" fill="none" stroke="#eaf5ff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M76 208 C94 194 108 196 122 208 C136 218 152 218 176 204" fill="none" stroke="#eaf5ff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M92 102 Q95.52 114.48 108 118 Q95.52 121.52 92 134 Q88.48 121.52 76 118 Q88.48 114.48 92 102 Z" fill="#fff" opacity="0.95"/>
+</svg>

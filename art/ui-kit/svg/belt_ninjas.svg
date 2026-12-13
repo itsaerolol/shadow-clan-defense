@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="belt_ninjas1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe6f2"/><stop offset="1" stop-color="#636c86"/></linearGradient><clipPath id="belt_ninjas2"><path d="M128 14 C140 70 160 98 242 128 C160 158 140 186 128 242 C116 186 96 158 14 128 C96 98 116 70 128 14 Z"/></clipPath><linearGradient id="belt_ninjas3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a48"/><stop offset="1" stop-color="#a01814"/></linearGradient><clipPath id="belt_ninjas4"><path d="M94 128 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z"/></clipPath></defs>
+<path d="M128 14 C140 70 160 98 242 128 C160 158 140 186 128 242 C116 186 96 158 14 128 C96 98 116 70 128 14 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M128 14 C140 70 160 98 242 128 C160 158 140 186 128 242 C116 186 96 158 14 128 C96 98 116 70 128 14 Z" fill="url(#belt_ninjas1)"/>
+<g clip-path="url(#belt_ninjas2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M128 14 C132 60 134 90 128 128 L14 128 C96 98 116 70 128 14 Z" fill="#fff" opacity="0.28"/>
+<path d="M94 128 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="10" stroke-linejoin="round"/>
+<path d="M94 128 a34 34 0 1 0 68 0 a34 34 0 1 0 -68 0 Z" fill="url(#belt_ninjas3)"/>
+<g clip-path="url(#belt_ninjas4)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M114 128 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0 Z" fill="#0c0c10" opacity="1"/>
+</svg>
