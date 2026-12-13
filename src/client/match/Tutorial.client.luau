@@ -91,7 +91,7 @@ Ui.corner(card, 12)
 Ui.stroke(card, Ui.GOLD, 1.5, true)
 local count = Ui.text(card, { Name = "Count", Size = UDim2.fromOffset(40, 16), Position = UDim2.fromOffset(12, 6), Font = Ui.DISPLAY, TextSize = 14, TextColor3 = Ui.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 local words = Ui.text(card, { Name = "Words", Size = UDim2.new(1, -96, 1, -22), Position = UDim2.fromOffset(12, 20), TextSize = 16, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
-local skip = Ui.button(card, Strings["tutorial.skip"], T.button.steel[1], T.button.steel[2], { Name = "Skip", Size = UDim2.fromOffset(72, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), TextSize = 16 })
+local skip = Ui.button(card, Strings["tutorial.skip"], T.button.paper[1], T.button.paper[2], { Name = "Skip", Size = UDim2.fromOffset(72, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), TextSize = 16 })
 GatePanel.avoid(card)
 
 -- Clear of the shrine bar, the vote card, the manage panel and both thumb corners.

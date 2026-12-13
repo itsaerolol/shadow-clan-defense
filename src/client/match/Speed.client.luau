@@ -9,7 +9,7 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SpeedSet")
 local B = Ui.T.button
 
-local button = Ui.button(Ui.layer("Hud", "Match"), "1x", B.steel[1], B.steel[2], {
+local button = Ui.button(Ui.layer("Hud", "Match"), "1x", B.ink[1], B.ink[2], {
 	Name = "Speed",
 	Size = UDim2.fromOffset(56, 56),
 	AnchorPoint = Vector2.new(1, 0),
@@ -29,7 +29,7 @@ local function refresh()
 	local mine = player:GetAttribute("Speed2x") == true
 	button.Visible = LIVE[workspace:GetAttribute("MatchState") or ""] == true and (mine or fast)
 	button.Text = if fast then `{speed()}x` else "1x"
-	local colors = if fast then B.gold else B.steel
+	local colors = if fast then B.gold else B.ink
 	Ui.setButtonColors(button, colors[1], colors[2])
 end
 

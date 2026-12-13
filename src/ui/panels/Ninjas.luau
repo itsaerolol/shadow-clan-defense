@@ -14,6 +14,7 @@ local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Squad = require(ReplicatedStorage.Shared.Squad)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Gear = require(ReplicatedStorage.Shared.Gear)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Items"))
 local GateTabs = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("GateTabs"))
 
@@ -80,7 +81,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	Ui.corner(sheet, 14)
 	Ui.stroke(sheet, T.LINE, 2, true)
 	Ui.panelArt(sheet, "panel_lacquer")
-	local header = Ui.header(sheet, "NINJAS", Ui.T.header.ninjas, "Ninja", "belt_ninjas")
+	local header = Ui.header(sheet, Strings[if Config.GATES.mode == "placed" then "board.ninjas" else "gates.ninjas"], Ui.T.header.ninjas, "Ninja", "belt_ninjas")
 	local placeSides = GateTabs.build(Ui, sheet, function()
 		local gates = Ui.panels and Ui.panels.gates
 		if gates then
@@ -118,7 +119,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		Ui.motion.press(b)
 		tabs[id] = { button = b, label = label, mark = mark }
 	end
-	local sortBtn = Ui.button(sheet, "RANK", B.steel[1], B.steel[2], { Name = "Sort", TextSize = 17 })
+	local sortBtn = Ui.button(sheet, "RANK", B.indigo[1], B.indigo[2], { Name = "Sort", TextSize = 17 })
 
 	-- ── Grid ──────────────────────────────────────────────────────────────────
 	local grid = Ui.new("ScrollingFrame", { Name = "Grid", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = sheet })
@@ -528,7 +529,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		if not x then
 			setAction("RECRUIT", "info")
 		elseif slotOf(uid) then
-			setAction("BENCH", "steel")
+			setAction("BENCH", "paper")
 		elseif emptySlot() then
 			setAction("ADD TO SQUAD", "go")
 		else
@@ -871,10 +872,10 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			sheet.Size = UDim2.fromOffset(730, h)
 			Ui.headerFit(header, 200, true)
 			countPill.Position = UDim2.new(1, -72, 0, 12)
-			placeSides(200, 0, 104)
-			tabRow.Position, tabRow.Size = UDim2.fromOffset(8, 58), UDim2.fromOffset(340, 56)
-			sortBtn.Size, sortBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(330, 58)
-			grid.Position, grid.Size = UDim2.fromOffset(8, 118), UDim2.fromOffset(430, h - 192)
+			placeSides(200, 2, 104)
+			tabRow.Position, tabRow.Size = UDim2.fromOffset(8, 62), UDim2.fromOffset(340, 56)
+			sortBtn.Size, sortBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(330, 62)
+			grid.Position, grid.Size = UDim2.fromOffset(8, 122), UDim2.fromOffset(430, h - 196)
 			gridLayout.CellSize = UDim2.fromOffset(96, 112)
 			strip.Position, strip.Size = UDim2.fromOffset(8, h - 70), UDim2.fromOffset(714, 64)
 			slotRow.Position, slotRow.Size = UDim2.fromOffset(6, 4), UDim2.fromOffset(5 * 62, 56)

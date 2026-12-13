@@ -82,7 +82,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local xpFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 190, 255), Parent = xpTrack })
 	Ui.corner(xpFill, 5)
 	local xpText = Ui.text(hall, { Name = "Xp", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
-	local nameBtn = Ui.button(hall, "", B.steel[1], B.steel[2], { Name = "ClanName", TextSize = 17 })
+	local nameBtn = Ui.button(hall, "", B.indigo[1], B.indigo[2], { Name = "ClanName", TextSize = 17 })
 	local oathText = Ui.text(hall, { Name = "Oaths", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local renewBtn = Ui.button(hall, "RENEW THE OATH", B.danger[1], B.danger[2], { Name = "Renew", TextSize = 18 })
 	local hallList = scroller(hall, "HallList")
@@ -114,7 +114,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		xpText.Text = `{Shell.commas(clan.xp or 0)} / {Shell.commas(need)} XP`
 		local named = Shell.unlocked(d, "clan_name")
 		nameBtn.Text = ClanNames.label(clan.name) or `{player.DisplayName}'s Clan`
-		s.enable(nameBtn, named and not s.busy, "steel")
+		s.enable(nameBtn, named and not s.busy, "indigo")
 		oathText.Text = `Oaths {prestige} . Marks {clan.marks or 0} . koban +{math.floor(Oath.kobanBonus(prestige) * 100 + 0.5)}%`
 		local can = Shell.unlocked(d, "oath") and level >= Oath.MIN_LEVEL
 		s.enable(renewBtn, can and not s.busy, "danger")
@@ -176,7 +176,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local preview = Ui.text(nameBox, { Name = "Preview", Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 6), Font = Ui.DISPLAY, TextSize = 20, Text = "" })
 	local firstList = scroller(nameBox, "First")
 	local secondList = scroller(nameBox, "Second")
-	local cancelName = Ui.button(nameBox, "CANCEL", B.steel[1], B.steel[2], { Name = "Cancel", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
+	local cancelName = Ui.button(nameBox, "CANCEL", B.paper[1], B.paper[2], { Name = "Cancel", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
 	local saveName = Ui.button(nameBox, "SAVE", B.go[1], B.go[2], { Name = "Save", Size = UDim2.fromOffset(190, 56), TextSize = 22 })
 	local pick = { first = "crow", second = "pine" }
 	local wordButtons = { first = {}, second = {} } :: any
@@ -239,7 +239,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	Ui.text(oathBox, { Name = "Title", Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 6), Font = Ui.DISPLAY, TextSize = 24, Text = "RENEW THE OATH?" })
 	local oathScroll = scroller(oathBox, "Terms")
 	oathScroll.ZIndex = 12
-	local notNow = Ui.button(oathBox, "NOT NOW", B.steel[1], B.steel[2], { Name = "NotNow", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
+	local notNow = Ui.button(oathBox, "NOT NOW", B.paper[1], B.paper[2], { Name = "NotNow", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
 	local doRenew = Ui.button(oathBox, "RENEW", B.danger[1], B.danger[2], { Name = "Confirm", Size = UDim2.fromOffset(190, 56), TextSize = 22 })
 	local oathLevel = 0
 

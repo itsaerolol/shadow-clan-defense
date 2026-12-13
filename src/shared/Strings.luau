@@ -126,6 +126,7 @@ return {
 	-- The rack and the gate calls (later slices).
 	["gates.title"] = "GATES",
 	["gates.ninjas"] = "NINJAS",
+	["board.ninjas"] = "NINJAS & GATES", -- the one board that holds both tabs
 	["gates.rack"] = "GATE RACK",
 	["gates.posts"] = "POSTS",
 	["gates.post3"] = "THIRD POST %s",

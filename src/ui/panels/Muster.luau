@@ -48,7 +48,7 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 	local status = Ui.text(root, { Name = "Status", AnchorPoint = Vector2.new(1, 1), TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
 	local deploy = Ui.button(root, Strings["muster.deploy"], B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 30 })
 	Ui.shine(deploy)
-	local exit = Ui.button(root, Strings["muster.exit"], B.steel[1], B.steel[2], { Name = "Exit", AnchorPoint = Vector2.new(1, 1), TextSize = 20 })
+	local exit = Ui.button(root, Strings["muster.exit"], B.paper[1], B.paper[2], { Name = "Exit", AnchorPoint = Vector2.new(1, 1), TextSize = 20 })
 	deploy.Activated:Connect(on.deploy)
 	exit.Activated:Connect(on.exit)
 

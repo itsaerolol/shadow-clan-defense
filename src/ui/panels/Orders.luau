@@ -295,14 +295,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 				entry.claim(b)
 			end)
 		elseif entry.go then
-			local b = Ui.button(row, "GO", B.steel[1], B.steel[2], { Name = "Go", Size = UDim2.fromOffset(100, 52), AnchorPoint = Vector2.new(1, 0.5), Position = at, TextSize = 20 })
+			local b = Ui.button(row, "GO", B.indigo[1], B.indigo[2], { Name = "Go", Size = UDim2.fromOffset(100, 52), AnchorPoint = Vector2.new(1, 0.5), Position = at, TextSize = 20 })
 			b.Activated:Connect(function()
 				s.close()
 				go(entry.go)
 			end)
 		end
 		if entry.reroll then
-			local b = Ui.button(row, `SWAP {entry.reroll.left}`, B.steel[1], B.steel[2], { Name = "Reroll", Size = UDim2.fromOffset(64, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -116, 0.5, 0), TextSize = 15 })
+			local b = Ui.button(row, `SWAP {entry.reroll.left}`, B.ink[1], B.ink[2], { Name = "Reroll", Size = UDim2.fromOffset(64, 52), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -116, 0.5, 0), TextSize = 15 })
 			b.Activated:Connect(entry.reroll.run)
 		end
 	end

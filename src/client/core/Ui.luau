@@ -400,7 +400,24 @@ function Ui.text(parent: Instance, props: { [string]: any })
 end
 
 -- The lacquer gloss: a light band over the top half, then the two fill colours.
+-- The quiet styles (ink, indigo, paper) only shine softly: no hard band, no gloss image.
+local function soft(top: Color3): string?
+	for _, name in { "ink", "inkOff", "indigo", "indigoOff", "paper", "paperOff" } do
+		if Tokens.button[name][1] == top then
+			return name
+		end
+	end
+	return nil
+end
+
 local function gloss(top: Color3, bottom: Color3): ColorSequence
+	if soft(top) then
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.22)),
+			ColorSequenceKeypoint.new(0.6, top),
+			ColorSequenceKeypoint.new(1, bottom),
+		})
+	end
 	return ColorSequence.new({
 		ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.34)),
 		ColorSequenceKeypoint.new(0.47, top:Lerp(Color3.new(1, 1, 1), 0.08)),
@@ -449,6 +466,29 @@ local function face(b: TextButton)
 	b.TextTransparency = 1
 end
 
+-- What a style changes besides the fill: the gloss image and, on paper, the words.
+local function finish(b: TextButton, top: Color3)
+	local style = soft(top)
+	local shine = b:FindFirstChild("Gloss")
+	if shine and shine:IsA("ImageLabel") then
+		shine.ImageTransparency = if style then 1 else 0 -- the image is the hard band
+		shine:SetAttribute("Rest", shine.ImageTransparency)
+	end
+	local paper = style == "paper" or style == "paperOff"
+	if paper then
+		b.TextColor3 = if style == "paper" then Tokens.paperText.on else Tokens.paperText.off
+		b:SetAttribute("Paper", true)
+	elseif b:GetAttribute("Paper") then
+		b.TextColor3 = Ui.WHITE
+		b:SetAttribute("Paper", nil)
+	end
+	local words = b:FindFirstChild("Face")
+	local outline = words and words:FindFirstChildOfClass("UIStroke")
+	if outline then
+		outline.Enabled = not paper
+	end
+end
+
 -- Big rounded button: lacquer gloss fill, ink edge, gold inner line, springs back on release.
 function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, props: { [string]: any }?)
 	local b = Ui.new("TextButton", {
@@ -471,6 +511,7 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 	rim(b, 3, Tokens.color.BRASS, 1, 0.35)
 	Ui.art(b, "gloss_band", { Name = "Gloss", Size = UDim2.new(1, -8, 0.45, 0), Position = UDim2.fromOffset(4, 3), ZIndex = 2 })
 	face(b)
+	finish(b, top)
 	Motion.press(b)
 	-- Sound on press: the Sfx attribute names a Sounds row, default "click".
 	b.Activated:Connect(function()
@@ -481,6 +522,7 @@ end
 
 function Ui.setButtonColors(b: TextButton, top: Color3, bottom: Color3)
 	(b:FindFirstChild("Fill") :: UIGradient).Color = gloss(top, bottom)
+	finish(b, top)
 end
 
 -- Fades a small icon built by Ui.coin, painted or drawn.
@@ -511,7 +553,8 @@ function Ui.dimButton(b: TextButton, dim: boolean)
 				s.Transparency = if dim then 1 - (1 - rest) * 0.3 else rest
 			end
 		elseif c.Name == "Gloss" then
-			(c :: ImageLabel).ImageTransparency = if dim then 0.7 else 0
+			local rest = c:GetAttribute("Rest") or 0
+			;(c :: ImageLabel).ImageTransparency = if dim then math.max(rest, 0.7) else rest
 		end
 	end
 end
@@ -590,6 +633,25 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 	Ui.new("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14, Parent = label })
 	Ui.headerFit(plate, 250, false)
 	return plate, label
+end
+
+-- The tabs in a panel's title row sit in their own dark track, so they read as one control with a
+-- place on the frame. `tabTrack` makes it, `fitTrack` wraps it round tabs at (x, y), `tabStyle`
+-- paints one tab: paper when picked, indigo when not.
+function Ui.tabTrack(sheet: GuiObject): Frame
+	local track = Ui.new("Frame", { Name = "TabTrack", BackgroundColor3 = Ui.INK, ZIndex = 3, Parent = sheet })
+	Ui.corner(track, 12)
+	Ui.stroke(track, Tokens.color.BRASS, 1.5, true)
+	return track
+end
+
+function Ui.fitTrack(track: Frame, x: number, y: number, width: number)
+	track.Position, track.Size = UDim2.fromOffset(x - 4, y - 2), UDim2.fromOffset(width + 8, 60)
+end
+
+function Ui.tabStyle(b: TextButton, on: boolean)
+	b.BackgroundColor3 = if on then Tokens.color.PAPER else Tokens.button.indigoOff[1]
+	b.TextColor3 = if on then Tokens.color.INK else Tokens.color.PAPER
 end
 
 -- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
