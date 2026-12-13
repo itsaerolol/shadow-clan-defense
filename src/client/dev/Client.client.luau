@@ -759,7 +759,7 @@ end
 -- is hidden on this client only (Transparency 1, put back after), and the drop in
 -- SceneTriangleCount is its cost. `rest` is what no layer holds (terrain, sky, effects). Also a
 -- count by shape for each layer, so a cut can be priced from the code [world-pass R10]. Run it
--- with the pile full (DevChecks stressWO2, about 20 s in). Yields about 3 s a layer.
+-- with the pile full (DevChecks stressWO2, about 20 s in; it lasts 120 s). Yields about 55 s.
 -- The pile changes while this runs, so each layer gets its own baseline taken just before it
 -- is hidden, Oni goes first, and each layer reports the live oni count at both samples
 -- (`oniBefore`, `oniAfter`). A layer whose counts differ is not a clean read.

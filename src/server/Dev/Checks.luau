@@ -1855,14 +1855,14 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 end
 
 -- WO2 (world-pass 3.7.1) asks for 60 oni against A148's scene. That scene is a team of 4, which
--- caps at 45 (A82), so this run alone lifts the cap to 60. 60 s: the pile is full from about 15 s,
--- then DevClient oniPerf has time to run.
+-- caps at 45 (A82), so this run alone lifts the cap to 60. 120 s: the pile is full from about
+-- 15 s, then DevClient oniPerf (about 20 s) or triSplit (about 55 s) has time to finish.
 function api.stressWO2()
 	if stressJob.running then
 		return "already running"
 	end
 	stressCap = 60
-	return api.stress(60, 28, 60, "off", 3)
+	return api.stress(60, 28, 120, "off", 3)
 end
 
 -- VP1 (v1-balance-spec 7): "solo" is 30 ninjas at Tier 4 with 60 oni, "team" is four players with
