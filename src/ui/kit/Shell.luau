@@ -31,9 +31,22 @@ function Shell.left(seconds: number): string
 	return string.format("%02d:%02d", s // 60, s % 60)
 end
 
+-- The server's clock as its replies give it. Its Studio test hooks move it by whole days, which
+-- this client's own clock does not see.
+local skew = 0
+function Shell.now(): number
+	return workspace:GetServerTimeNow() + skew
+end
+function Shell.setNow(t: any)
+	if type(t) == "number" then
+		local d = t - workspace:GetServerTimeNow()
+		skew = if math.abs(d) < 5 then 0 else d
+	end
+end
+
 -- The element of today's Calling Scroll: the Orders and the Gift pay its horn.
 function Shell.element(): string
-	local _, element = Recruit.scrollAt(workspace:GetServerTimeNow())
+	local _, element = Recruit.scrollAt(Shell.now())
 	return element
 end
 

@@ -16,6 +16,7 @@ local RecruitPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Recru
 local OddsSheet = require(UIFolder:WaitForChild("panels"):WaitForChild("OddsSheet"))
 local RecruitReveal = require(UIFolder:WaitForChild("panels"):WaitForChild("RecruitReveal"))
 local ForgePanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Forge")) -- M6
+local Shell = require(UIFolder:WaitForChild("kit"):WaitForChild("Shell")) -- M7: the server's clock
 local OrdersPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Orders")) -- M7
 local ClanPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Clan")) -- M7
 local MarketPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Market")) -- M7
@@ -314,7 +315,7 @@ local function refreshTracker()
 	local sum = OrdersPanel.summary(d)
 	local open = (d.clan and d.clan.level or 1) >= 2
 	-- Today's Orders are rolled by the server when they are first asked for.
-	local today = math.floor(workspace:GetServerTimeNow() / 86400)
+	local today = math.floor(Shell.now() / 86400)
 	if open and (d.quests.daily.day ~= today or askedDay ~= today) and os.clock() - askedAt > 60 then
 		askedDay, askedAt = today, os.clock()
 		orders.sync()

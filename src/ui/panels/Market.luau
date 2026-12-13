@@ -185,7 +185,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		if not row then
 			return 0, 0
 		end
-		return row.charges or 0, math.max(0, (row["until"] or 0) - workspace:GetServerTimeNow())
+		return row.charges or 0, math.max(0, (row["until"] or 0) - Shell.now())
 	end
 
 	local function renderBoosts(d: any)
@@ -216,7 +216,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 					end
 					local row = shop(d).boosts[boost.id]
 					s.request("BoostLight", { boost.id }, function()
-						local now = workspace:GetServerTimeNow()
+						local now = Shell.now()
 						row.charges = math.max(0, (row.charges or 0) - 1)
 						row["until"] = math.max(now, row["until"] or 0) + Boosts.MINUTES * 60
 						s.toast(`{boost.name} is lit for your team`, "team")

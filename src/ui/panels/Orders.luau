@@ -55,6 +55,7 @@ end
 
 -- What the server says it paid (`data.got`), else what the row promised.
 local function got(reply: any, bundle: any): any
+	Shell.setNow(type(reply) == "table" and reply.state and reply.state.now)
 	return (type(reply) == "table" and reply.got) or bundle
 end
 
@@ -73,7 +74,7 @@ function Panel.summary(d: any): any
 	if not q then
 		return out
 	end
-	local now = workspace:GetServerTimeNow()
+	local now = Shell.now()
 	local today = Orders.day(now)
 	if Shell.unlocked(d, "gift") and (q.gift.claimedDay or 0) < today then
 		out.gift += 1
@@ -152,7 +153,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 	local note = s.note(body)
 
 	local function today(): number
-		return Orders.day(workspace:GetServerTimeNow())
+		return Orders.day(Shell.now())
 	end
 
 	-- After an ok reply: the toast, the coins and the sound. The sync brings the real state.
@@ -233,7 +234,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 		streak.Text = `streak {days} {if days == 1 then "day" else "days"}`
 		streak.Size, streak.Position = UDim2.fromOffset(160, 56), UDim2.new(0, 4, 1, -58)
 		s.enable(giftBtn, not claimedToday and not s.busy, "gold")
-		giftBtn.Text = if s.busy then "..." elseif claimedToday then "NEXT IN " .. Shell.left(Orders.dayEnds(today()) - workspace:GetServerTimeNow()) else `CLAIM DAY {pressed + 1}`
+		giftBtn.Text = if s.busy then "..." elseif claimedToday then "NEXT IN " .. Shell.left(Orders.dayEnds(today()) - Shell.now()) else `CLAIM DAY {pressed + 1}`
 	end
 
 	giftBtn.Activated:Connect(function()
@@ -375,7 +376,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 	end
 
 	local function resetsText(tab: string): string
-		local now = workspace:GetServerTimeNow()
+		local now = Shell.now()
 		if tab == "DAILY" then
 			return "resets in " .. Shell.left(Orders.dayEnds(Orders.day(now)) - now)
 		elseif tab == "WEEKLY" then
@@ -437,7 +438,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 		bw, bh = w, h
 	end
 	s.onOpen = function()
-		s.fetch("OrdersGet", {})
+		panel.sync()
 	end
 	s.ready()
 
@@ -450,7 +451,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 				if d and d.quests then
 					if s.tab == "GIFT" then
 						if (d.quests.gift.claimedDay or 0) >= today() then
-							giftBtn.Text = "NEXT IN " .. Shell.left(Orders.dayEnds(today()) - workspace:GetServerTimeNow())
+							giftBtn.Text = "NEXT IN " .. Shell.left(Orders.dayEnds(today()) - Shell.now())
 						end
 					else
 						resets.Text = resetsText(s.tab)
@@ -468,7 +469,9 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 		s.close()
 	end
 	function panel.sync() -- the lobby tracker needs today's list once
-		s.fetch("OrdersGet", {})
+		s.fetch("OrdersGet", {}, function(reply)
+			Shell.setNow(type(reply) == "table" and reply.now)
+		end)
 	end
 	return panel
 end
