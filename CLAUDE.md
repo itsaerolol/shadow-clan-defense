@@ -61,6 +61,10 @@ Each `execute_luau` call has its own `require` cache, so a test cannot set state
 
 **The world is built by code** (`server/Match/MapArt`, `server/Lobby/World`, `server/Core/Rig`). `places/dev.rbxlx` supplies the saved baseplate, spawn and lighting. It can also hold stale copies of old scripts, which have broken gates before (`docs/playtest-1.md`).
 
+## Studio windows
+
+At most two Roblox Studio windows open at once, across every agent and session (owner). Close yours as soon as the check is done.
+
 ## Rules that are easy to break
 
 - Elements are opposed pairs, never a loop (Fire and Water, Wind and Earth): 1.5x on the opposite, 0.75x on the same, else 1x. Use `shared/Elements`. A new element arrives with its pair.
