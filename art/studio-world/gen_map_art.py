@@ -1,27 +1,87 @@
-"""Generates src/shared/MapArtData.luau: the dressing list for map 1 (m3-spec 4.2).
+"""Generates src/shared/MapArtData.luau: the dressing list for map 1 (m3-spec 4.2, world-pass 2.10).
 
+The lane is sampled from the road in src/shared/maps/crow_pine_pass.luau, so it cannot drift.
 One seeded run (random.Random(3)); the result is written as literals so positions never shift.
-Rules: no blocker within 3 studs of the lane edge, 8 of a pad centre, 10 of spawn; trees 6
-from the lane edge; nothing on the shrine yard, gates, torii or portal. After generating, the
-kill zones (d 50 to 85 and 115 to 150) must keep 6 legal unit spots per side within 16 studs.
+Rules: no blocker within 3 studs of the lane edge or 10 of spawn; trees 6 from the lane edge;
+nothing on the shrine yard, gates, torii or portal; nothing inside the Knot but its pine; the
+gate corner and the starter spots stay open. After generating, the kill zones (d 50 to 85 and
+170 to 205) must keep 6 legal unit spots per side within 16 studs.
 
 Run from the repo root:  python art/studio-world/gen_map_art.py
 """
 import math
 import random
+import re
 
-LANE = [(-40, -90), (-40, -50), (20, -50), (20, -10), (-10, -10), (-10, 25)]
+MAP = open("src/shared/maps/crow_pine_pass.luau", encoding="utf-8").read()
+NUM = r"(-?\d+(?:\.\d+)?)"
+V3 = r"V\(\s*" + NUM + r",\s*0,\s*" + NUM + r"\s*\)"
+
+
+def read_road():
+    road = MAP[MAP.index("road = {"):MAP.index("laneWidth")]
+    start = tuple(float(v) for v in re.search(r"start = " + V3, road).groups())
+    heading = float(re.search(r"heading = " + NUM, road).group(1))
+    pieces = [(float(a), float(b)) for a, b in re.findall(r"\{\s*" + NUM + r",\s*" + NUM + r"\s*\}", road[road.index("pieces"):])]
+    return start, heading, pieces
+
+
+def advance(x, z, th, length, turn):
+    if turn == 0:
+        return x + length * math.cos(th), z + length * math.sin(th), th
+    r = length / turn
+    return x + r * (math.sin(th + turn) - math.sin(th)), z + r * (math.cos(th) - math.cos(th + turn)), th + turn
+
+
+(START, HEADING, PIECES) = read_road()
+SEGS, TOTAL = [], 0.0
+x, z, th = START[0], START[1], math.radians(HEADING)
+for length, turn in PIECES:
+    turn = math.radians(turn)
+    SEGS.append((TOTAL, x, z, th, length, turn))
+    x, z, th = advance(x, z, th, length, turn)
+    TOTAL += length
+
+
+def point_at(d):
+    """The point and unit direction at road distance d."""
+    d = max(0.0, min(TOTAL, d))
+    for d0, x, z, th, length, turn in reversed(SEGS):
+        if d >= d0:
+            part = d - d0
+            px, pz, h = advance(x, z, th, part, turn * part / length)
+            return (px, pz), (math.cos(h), math.sin(h))
+
+
+N = int(math.floor(TOTAL / 2 + 0.5))
+LANE = [point_at(i * TOTAL / N)[0] for i in range(N + 1)]
 LANE_HALF = 3.5          # visual half width (7 wide)
 RULE_CLEAR = 3 + 2.0     # laneWidth/2 + PLACE.laneClearance (Placement.check)
 BOUNDS = (-70, 50, -100, 40)  # minX, maxX, minZ, maxZ
-PADS = [(5, -40), (5, -60), (10, -20), (10, 0)]
-GATES = [(5, -50), (10, -10)]
+GATES = [(float(a), float(b)) for a, b in re.findall(r"pos = " + V3 + r", startHp", MAP)]
 GATE_CLEAR = 5           # Config.GATE_CLEAR
-SPAWN = (0, 0)
-NO_BUILD = [((-10, 29), 9), ((-40, -92), 6)]
-YARD = (-25, 5, 25, 49)  # shrine yard box
-TORII = [(-16.5, 14), (-3.5, 14)]
-PORTAL = (-40, -92)
+SPAWN = tuple(float(v) for v in re.search(r"spawn = " + V3, MAP).groups())
+BASE = tuple(float(v) for v in re.search(r'name = "Clan Shrine", pos = ' + V3, MAP).groups())
+NO_BUILD = [((float(a), float(b)), float(r)) for a, b, r in re.findall(r"\{ pos = " + V3 + r", radius = " + NUM, MAP)]
+YARD = (BASE[0] - 15, BASE[0] + 15, BASE[1], BASE[1] + 24)  # shrine yard box
+TORII_AT = point_at(TOTAL - 5)[0]  # the clan torii stands across the last straight
+TORII = [(TORII_AT[0] - 6.5, TORII_AT[1]), (TORII_AT[0] + 6.5, TORII_AT[1])]
+PORTAL = (START[0], START[1] - 2)
+# The Knot: the loop between the two passes of the crossing (world-pass 2.6, 2.7).
+KNOT = [point_at(100.84 + k * (189.16 - 100.84) / 60)[0] for k in range(61)]
+# Landmark pines (world-pass 4.1.1, 4.4): the Knot Pine, one behind the hut, one west of the portal.
+LANDMARKS = [NO_BUILD[2][0], (-19.0, 47.0), (-66.0, -57.0)]
+# Starter spots (world-pass 2.10): (d, side, off). Side -1 is the walker's left.
+SPOTS = [(70, 1, 7), (72, -1, 7), (110, -1, 8), (132, -1, 7), (158, -1, 7), (178, 1, 8), (196, 1, 8), (214, -1, 8)]
+
+
+def beside(d, side, off):
+    (px, pz), (ux, uz) = point_at(d)
+    return (px - uz * side * off, pz + ux * side * off)
+
+
+STARTER = [beside(*s) for s in SPOTS]
+QUEUES = [[point_at(g - 10 + k * 0.5)[0] for k in range(16)] for g in (85, 205)]
 
 rng = random.Random(3)
 
@@ -44,6 +104,19 @@ def dist(a, b):
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
+def inside_knot(p):
+    hit = False
+    for i in range(len(KNOT)):
+        a, b = KNOT[i - 1], KNOT[i]
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]):
+            hit = not hit
+    return hit
+
+
+def in_gate_corner(p):
+    return all(min(dist(p, q) for q in queue) <= 17 for queue in QUEUES)
+
+
 def in_box(p, box, pad=0):
     return box[0] - pad <= p[0] <= box[1] + pad and box[2] - pad <= p[1] <= box[3] + pad
 
@@ -55,7 +128,11 @@ items = []
 def free_for_blocker(p, r, lane_gap=3.0):
     if lane_dist(p) < LANE_HALF + lane_gap + r:
         return False
-    if any(dist(p, q) < 8 + r for q in PADS):
+    if inside_knot(p) or in_gate_corner(p):
+        return False
+    if any(dist(p, q) < r + 2.5 for q in STARTER):
+        return False
+    if any(dist(p, q) < 3 + r + 1.5 for q in LANDMARKS):
         return False
     if any(dist(p, g) < 9 + r for g in GATES):
         return False
@@ -112,12 +189,13 @@ def ledge(p):
     return {"kind": "ledge", "x": p[0], "z": p[1], "rot": rng.uniform(0, 360), "scale": 1, "block": r}
 
 
-def tree(p, pine=False):
+def tree(p, variant):
     r = 1.5
     if lane_dist(p) < LANE_HALF + 6 + r or not free_for_blocker(p, r):
         return None
     blockers.append((p[0], p[1], r))
-    return {"kind": "pine" if pine else "tree", "x": p[0], "z": p[1], "rot": rng.uniform(0, 360), "scale": rng.uniform(0.9, 1.15), "block": r}
+    return {"kind": "tree", "x": p[0], "z": p[1], "rot": rng.uniform(0, 360), "scale": rng.uniform(0.9, 1.15), "block": r,
+            "variant": variant}
 
 
 def pebble(p):
@@ -126,29 +204,30 @@ def pebble(p):
     return {"kind": "pebble", "x": p[0], "z": p[1], "rot": rng.uniform(0, 360), "scale": rng.uniform(1.5, 3)}
 
 
-# Boulders and ledges first (largest), then trees (8 against the edges, 4 inside), then the rest.
+# Landmarks first (their places are fixed), then boulders and ledges, then the filler clumps
+# (world-pass 4.4: 4 A, 4 B, 3 C, most against the edges), then the rest.
+for p in LANDMARKS:
+    blockers.append((p[0], p[1], 3))
+    items.append({"kind": "pine", "x": p[0], "z": p[1], "rot": rng.uniform(0, 360), "scale": 1.15, "block": 3,
+                  "variant": "meadow_pine", "landmark": True})
 sample(3, "ledge", ledge)
 sample(16, "boulder", boulder)
-n_edge = sample(8, "tree", lambda p: tree(p, pine=len([i for i in items if i["kind"] == "pine"]) < 4), near_edge=14)
-sample(12 - n_edge, "tree", lambda p: tree(p, pine=len([i for i in items if i["kind"] == "pine"]) < 4))
+for variant, edge, inner in (("A", 3, 1), ("B", 3, 1), ("C", 2, 1)):
+    got = sample(edge, "tree", lambda p: tree(p, variant), near_edge=14)
+    got += sample(edge + inner - got, "tree", lambda p: tree(p, variant))
+    assert got == edge + inner, "not enough room for trees"
 sample(30, "pebble", pebble)
 
-# Fences: outside of the four bends, then plateau-edge runs. Posts block 1 stud per 4 studs.
+# Fences: outside of the big bends, then plateau-edge runs. Posts block 1 stud per 4 studs.
 fences = []
-for i in range(1, len(LANE) - 1):
-    a, b, c = LANE[i - 1], LANE[i], LANE[i + 1]
-    u1 = ((b[0] - a[0]), (b[1] - a[1]))
-    u2 = ((c[0] - b[0]), (c[1] - b[1]))
-    l1, l2 = math.hypot(*u1), math.hypot(*u2)
-    u1 = (u1[0] / l1, u1[1] / l1)
-    u2 = (u2[0] / l2, u2[1] / l2)
-    out = (u1[0] - u2[0], u1[1] - u2[1])  # outside of the bend
-    lo = math.hypot(*out)
-    out = (out[0] / lo, out[1] / lo)
-    centre = (b[0] + out[0] * 11, b[1] + out[1] * 11)
-    # Run direction (cos rot, -sin rot) is across the outward diagonal (CFrame.Angles(0, rot, 0)).
-    perp = (-out[1], out[0])
-    rot = math.degrees(math.atan2(-perp[1], perp[0]))
+for d0, _, _, _, length, turn in SEGS:
+    if abs(math.degrees(turn)) < 55:
+        continue
+    (px, pz), (ux, uz) = point_at(d0 + length / 2)
+    out = (uz, -ux) if turn > 0 else (-uz, ux)  # away from the bend's centre
+    centre = (px + out[0] * 11, pz + out[1] * 11)
+    # A run along the road: CFrame.Angles(0, rot, 0) turns +X to (cos rot, -sin rot).
+    rot = math.degrees(math.atan2(-uz, ux))
     fences.append((centre, rot, rng.choice([10, 12]), rng.choice(["rail", "bamboo"])))
 placed_fences = []
 
@@ -219,8 +298,6 @@ def legal(p):
         return False
     if lane_dist(p) < RULE_CLEAR:
         return False
-    if any(dist(p, q) < 8 for q in PADS):
-        return False
     if any(dist(p, c) < r for c, r in NO_BUILD):
         return False
     if any(dist(p, g) < GATE_CLEAR for g in GATES):
@@ -228,18 +305,6 @@ def legal(p):
     if any(dist(p, (b[0], b[1])) < b[2] + 1 for b in blockers):
         return False
     return True
-
-
-def point_at(d):
-    acc = 0
-    for i in range(1, len(LANE)):
-        a, b = LANE[i - 1], LANE[i]
-        L = dist(a, b)
-        if acc + L >= d:
-            t = (d - acc) / L
-            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
-        acc += L
-    return LANE[-1], (0, 1)
 
 
 def zone_spots(d0, d1):
@@ -269,9 +334,11 @@ def zone_spots(d0, d1):
 
 
 z1 = zone_spots(50, 85)
-z2 = zone_spots(115, 150)
+z2 = zone_spots(170, 205)
 print("kill zone spots (left, right):", z1, z2)
 assert min(z1) >= 6 and min(z2) >= 6, "kill zones lost legal spots"
+for spec, p in zip(SPOTS, STARTER):
+    assert legal(p), "starter spot %s at (%.1f, %.1f) is not legal" % (spec, p[0], p[1])
 counts = {}
 for i in items:
     counts[i["kind"]] = counts.get(i["kind"], 0) + 1
@@ -292,13 +359,14 @@ lines = [
     "-- Map 1 dressing, generated by art/studio-world/gen_map_art.py (random.Random(3)) and stored as",
     "-- literals so positions never shift (m3-spec 4.2). Do not edit by hand: change the script and rerun.",
     "-- kind: boulder | ledge | tree | pine | pebble | fence | tuft | patch. `block`: blocker radius in studs.",
+    "-- `variant`: the tree's build in shared/Trees (world-pass 4.2). `landmark`: a big pine to steer by.",
     "-- Placement.check refuses a spot within block + 1 of any blocker (code BLOCKED).",
     "local M = {}",
     "",
     "M.items = {",
 ]
 for i in items:
-    keys = ["kind", "x", "z", "rot", "scale"] + [k for k in ("block", "moss", "tone", "style") if k in i]
+    keys = ["kind", "x", "z", "rot", "scale"] + [k for k in ("block", "moss", "tone", "style", "variant", "landmark") if k in i]
     lines.append("\t{ " + ", ".join("%s = %s" % (k, fmt(i[k])) for k in keys) + " },")
 lines.append("}")
 lines.append("")

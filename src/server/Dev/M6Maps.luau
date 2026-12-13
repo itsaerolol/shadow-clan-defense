@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Match = ServerScriptService.Server.Match
 local Debug = require(Match.Debug)
 local Guard = require(ServerScriptService.Server.Core.Guard)
+local Road = require(Shared.Road)
 
 local line = Checks.line
 local api, checks = {}, {}
@@ -18,28 +19,12 @@ local function me(): Player
 	return assert(Checks.player(), "no player")
 end
 
--- The point at path distance d on a point list (XZ, Y 0).
-local function at(points: { Vector3 }, d: number): Vector3
-	local acc = 0
-	for i = 2, #points do
-		local a, b = points[i - 1], points[i]
-		local seg = Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude
-		if acc + seg >= d then
-			local t = (d - acc) / seg
-			local p = a:Lerp(b, t)
-			return Vector3.new(p.X, 0, p.Z)
-		end
-		acc += seg
-	end
-	local last = points[#points]
-	return Vector3.new(last.X, 0, last.Z)
-end
-
--- Sample points every stud along a lane from d0 to d1.
-local function stretch(points: { Vector3 }, d0: number, d1: number): { Vector3 }
+-- Points every stud of road along a lane from d0 to d1 (XZ, Y 0).
+local function stretch(lane: any, d0: number, d1: number): { Vector3 }
 	local out = {}
 	for d = d0, d1, 1 do
-		table.insert(out, at(points, d))
+		local p = Road.pose(lane, d)
+		table.insert(out, Vector3.new(p.X, 0, p.Z))
 	end
 	return out
 end
@@ -55,14 +40,14 @@ end
 -- A gate's queue: the lane where its oni stand (gate.d - rows x rowDepth - stop distance to gate.d - stop distance).
 local function queueOf(data, gate): { Vector3 }
 	local lanes = Maps.lanes(data)
-	local pts = lanes[1].points
+	local lane = lanes[1]
 	for _, l in lanes do
 		if l.id == gate.lane then
-			pts = l.points
+			lane = l
 		end
 	end
 	local S = Config.GATE_STOP
-	return stretch(pts, gate.d - S.distance - S.rowDepth * (S.rows - 1), gate.d - S.distance)
+	return stretch(lane, gate.d - S.distance - S.rowDepth * (S.rows - 1), gate.d - S.distance)
 end
 
 -- spots <mapId>: legal placement spots on a 3 stud grid (13.1), in total and per kill zone.
@@ -106,7 +91,7 @@ function api.spots(mapId: string?)
 	out.zones.badGround = wet
 	if id == "bamboo_marsh" then
 		local reed, mist = queueOf(data, data.gates[1]), queueOf(data, data.gates[2])
-		local back = stretch(data.lane, 163, 284)
+		local back = stretch(Maps.lanes(data)[1], 163, 284)
 		count("reed16", function(p) return nearest(p, reed) <= 16 end)
 		count("mist16", function(p) return nearest(p, mist) <= 16 end)
 		count("both18", function(p) return nearest(p, reed) <= 18 and nearest(p, mist) <= 18 end)
@@ -114,8 +99,8 @@ function api.spots(mapId: string?)
 		count("back16", function(p) return nearest(p, back) <= 16 end)
 	elseif id == "ember_pass" then
 		local lanes = Maps.lanes(data)
-		local west, east = stretch(lanes[1].points, 0, 115), stretch(lanes[2].points, 0, 115)
-		count("anvil", function(p) return p.X >= -13 and p.X <= 3 and p.Z >= -48 and p.Z <= -27 end)
+		local west, east = stretch(lanes[1], 0, 115), stretch(lanes[2], 0, 115)
+		count("anvil", function(p) return p.X >= -21 and p.X <= 6 and p.Z >= -54 and p.Z <= -42 end)
 		count("bothBranches16", function(p) return nearest(p, west) <= 16 and nearest(p, east) <= 16 end)
 		count("last16", function(p) return nearest(p, queueOf(data, data.gates[3])) <= 16 end)
 		count("west16", function(p) return nearest(p, queueOf(data, data.gates[1])) <= 16 end)
@@ -178,9 +163,9 @@ function checks.m6maps()
 	A.scene("Match", "bamboo_marsh", "normal")
 	A.coins(5000)
 	local f0 = p:GetAttribute("Forged") or 0
-	local okA = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(0, 0, -46), 0)
+	local okA = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(-12, 0, -42), 0)
 	local okB = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(0, 0, -10), 0)
-	local okC, codeC = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(20, 0, -46), 0)
+	local okC, codeC = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(25, 0, -42), 0)
 	local last = Guard.log[#Guard.log]
 	table.insert(out, line(okA and okB and not okC and codeC == "WATER" and last and last.level == "info" and (p:GetAttribute("Forged") or 0) == f0,
 		"m6maps/P2 water", `isle {okA}, Heron Isle {okB}, water {codeC} logged {last and last.level}`))
@@ -188,8 +173,8 @@ function checks.m6maps()
 	-- P3 lava (Ember Pass)
 	A.scene("Match", "ember_pass", "normal")
 	A.coins(5000)
-	local okD = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(-5, 0, -38), 0)
-	local okE, codeE = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(-5, 0, -70), 0)
+	local okD = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(-6, 0, -48), 0)
+	local okE, codeE = Debug.call(p, "PlaceUnit", "kaen", Vector3.new(-7, 0, -70), 0)
 	table.insert(out, line(okD and not okE and codeE == "LAVA", "m6maps/P3 lava", `Anvil {okD}, lava run {codeE}`))
 
 	A.scene("Match")

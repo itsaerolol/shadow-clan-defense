@@ -1,4 +1,4 @@
--- World pass stream A: the winding roads (world-pass-spec 5: WD1 to WD5, WD7, D2).
+-- World pass stream A: the winding roads (world-pass-spec 5: WD1 to WD7, D2; D3 is m6maps).
 -- `run worldroad` is pure and quick. `run wp2` walks one Gaki down every lane at real speed
 -- (about 2 minutes, run it at timeScale 1).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +21,14 @@ local api, checks = {}, {}
 
 local LENGTHS = { crow_pine_pass = { main = 245 }, bamboo_marsh = { main = 284 }, ember_pass = { west = 200, east = 200 } }
 local FORK = 115 -- Ember Pass: where the two branches join
+-- The starter spot list of the reference build (2.10): { lane, d, side, off }. Side -1 is left.
+local SPOTS = {
+	crow_pine_pass = { { "main", 70, 1, 7 }, { "main", 72, -1, 7 }, { "main", 110, -1, 8 }, { "main", 132, -1, 7 },
+		{ "main", 158, -1, 7 }, { "main", 178, 1, 8 }, { "main", 196, 1, 8 }, { "main", 214, -1, 8 } },
+	bamboo_marsh = { { "main", 66, 1, 8 }, { "main", 60, -1, 10 }, { "main", 262, -1, 9 }, { "main", 240, 1, 9 }, { "main", 262, 1, 8 } },
+	ember_pass = { { "west", 44, -1, 8 }, { "east", 44, 1, 8 }, { "west", 100, -1, 8 }, { "east", 100, 1, 8 },
+		{ "west", 119, 1, 9 }, { "west", 150, -1, 8 } },
+}
 -- Map 1's lane as of b6122a5, four square corners. Its only home: the input that proves the check.
 local OLD_CROW = { V(-40, 0, -90), V(-40, 0, -50), V(20, 0, -50), V(20, 0, -10), V(-10, 0, -10), V(-10, 0, 25) }
 
@@ -120,6 +128,10 @@ local function laneById(data: any, id: string?): any
 		end
 	end
 	return data.lanes[1]
+end
+
+function api.starterSpots()
+	return SPOTS
 end
 
 function checks.worldroad()
@@ -223,6 +235,23 @@ function checks.worldroad()
 	local test = crossings({ { id = "a", points = a.points, step = a.step }, { id = "b", points = b.points, step = b.step } })
 	local refused = #test == 1 and crossingFault(test[1], {})
 	table.insert(out, line(wd5 and refused, "worldroad/WD5 crossings", `{table.concat(rows, "; ")}; a {test[1] and f(test[1].angle)} degree test crossing refused {refused}`))
+
+	-- WD6 every starter spot takes a ninja
+	rows = {}
+	local wd6, total = true, 0
+	for _, m in Maps.list do
+		local data = Maps.data(m.id)
+		for _, spot in SPOTS[m.id] do
+			local pos = Road.beside(laneById(data, spot[1]), spot[2], spot[3], spot[4])
+			local ok, code = Placement.check(data, pos, {})
+			total += 1
+			if not ok then
+				wd6 = false
+				table.insert(rows, `{m.id} {spot[1]} {spot[2]} {if spot[3] < 0 then "L" else "R"} {spot[4]}: {code}`)
+			end
+		end
+	end
+	table.insert(out, line(wd6, "worldroad/WD6 starter spots", `{total} spots; refused: {if #rows > 0 then table.concat(rows, "; ") else "none"}`))
 
 	-- WD7 the Knot: build ground inside it, on a 3 stud grid from the bounds' corner
 	local crow = Maps.data("crow_pine_pass")
