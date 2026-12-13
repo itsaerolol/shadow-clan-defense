@@ -1106,5 +1106,6 @@ Bridge: `DevLobby:Invoke("m7Dev", { "orders"|"clan"|"market", "open"|"tab"|"clos
 8. RANKS (level 5): three boards, FRIENDS, SERVER, WORLD, your own row pinned. Switching fast never shows the wrong board.
 9. MARKET: with every id 0 and no mock, only LOOKS shows. In Studio with the mock: PASSES and BOOSTS show, TEST buys through `DevPurchase`, OWNED stamps, LIGHT uses one banked boost.
 10. LOOKS: Crest, Title, Dye, Mark; buy one with koban, EQUIP it, tap again to take it off. Text in the 134 du cards is not cut off.
+11. Mission screen (FB8, needs `v1-m7-clan`): the War Banner row between CHANGE and START reads the team's three ranks and the ceiling line. Hidden when all three are 0, and while ENEMIES is up.
 
 Gaps: no screen has been looked at. Rows, stamps and cards are sized by hand.

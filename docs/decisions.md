@@ -400,3 +400,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A297 | The Order reroll button reads "SWAP n", not an arrow glyph | Auto | fonts may lack the glyph |
 | 2026-12-13 | A298 | The Market opens on LOOKS. A pass or boost card needs a live id; a pass look shows once its pass is live or owned. Banked boosts can be lit with no id | Auto | m7-spec 10.4 |
 | 2026-12-13 | A299 | A tap on the clan plate opens Clan HALL, in place of the XP tip. The XP is in HALL | Auto | m7-spec 12 |
+| 2026-12-13 | A370 | The Mission War Banner row sits in the bottom row between CHANGE and START: the columns are full on a phone. "War Banner" as a title shows on wide screens only | Auto | m7-spec 5.4, FB8 |
