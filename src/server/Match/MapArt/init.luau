@@ -17,7 +17,6 @@ local M = Enum.Material
 
 local PAL, stats, part, light, folder, DISC = Common.PAL, Common.stats, Common.part, Common.light, Common.folder, Common.DISC
 local ground, cliffs = Common.ground, Common.cliffs
-local path, chevrons = Roads.path, Roads.chevrons
 local roof, torii, stoneLantern, shrine, portal = Clan.roof, Clan.torii, Clan.stoneLantern, Clan.shrine, Clan.portal
 
 local MapArt = {}
@@ -84,8 +83,13 @@ function MapArt.build(parent: Instance, pts: { Vector3 }, y: number, data: any?,
 	local art = folder(parent, "Art")
 	ground(folder(art, "Ground"), y)
 	local pf = folder(art, "Path")
-	path(pf, pts, y)
-	chevrons(folder(art, "Chevrons"), pts, y)
+	Roads.lay(pf, lanes :: { any }, y, {
+		color = PAL.path,
+		material = M.Cobblestone,
+		edge = { color = PAL.pathEdge, material = M.Slate },
+		kerbs = { color = PAL.pathEdge, rock = PAL.rock2 },
+	})
+	Roads.chevrons(folder(art, "Chevrons"), lanes :: { any }, (data :: any).chevrons, y, PAL.chevron)
 	cliffs(folder(art, "Cliffs"), y)
 	local df = folder(art, "Dressing")
 	for _, it in MapArtData.items do
@@ -113,7 +117,7 @@ end
 MapArt.kit = {
 	part = part, light = light, folder = folder, DISC = DISC, PAL = PAL, BUILD = BUILD, stats = stats,
 	roof = roof, torii = torii, stoneLantern = stoneLantern, cliffs = cliffs, shrine = shrine, portal = portal,
-	ground = ground,
+	ground = ground, lay = Roads.lay, chevrons = Roads.chevrons,
 }
 
 return MapArt

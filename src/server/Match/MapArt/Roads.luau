@@ -1,106 +1,219 @@
--- The lane: path strips with rounded bends, and the chevrons on it (world-pass-spec 6.0).
+-- The road (world-pass-spec 2.9): curved strips on an edge band, kerb stones, and chevrons that
+-- follow the curve. Built from the lanes' pieces, so a road two lanes share is laid once.
+-- `lanes` = { { id, points, step, total, segs } }, as `Maps.data(id).lanes` or `Map.build` give.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Road = require(ReplicatedStorage.Shared.Road)
+local Common = require(script.Parent.Common)
+local part = Common.part
+
+local R = Config.ROAD
 local M = Enum.Material
 local rad = math.rad
 local V = Vector3.new
 
-local Common = require(script.Parent.Common)
-local part, PAL = Common.part, Common.PAL
+local TOP, BAND_TOP = 0.12, 0.06 -- studs above the ground
+local ENDS, END_STUDS, TAIL = 10, 8, 2 -- wider mouths, and the last strip runs on into the yard
+local OWN = 14 -- studs of road either way that count as the same pass
 
--- ── Path ───────────────────────────────────────────────────────────────────
--- Straight runs between rounded bends. Each bend is a radius 4 fillet of 5 short runs; the
--- gameplay polyline stays sharp (gap at the corner 1.66 studs, inside the half width). M3-4.
-local PATH_W, EDGE_W, FILLET_R, FILLET_RUNS = 7, 8, 4, 5
-local function run(f: Instance, a: Vector3, b: Vector3, y: number, width: number?)
-	local len = (b - a).Magnitude
-	if len < 0.05 then
-		return
-	end
-	local mid = (a + b) / 2
-	local look = CFrame.lookAt(V(mid.X, y, mid.Z), V(b.X, y, b.Z))
-	local w = width or PATH_W
-	part(f, V(w, 0.3, len + 0.6), look * CFrame.new(0, 0.12 - 0.15, 0), PAL.path, M.Cobblestone, { name = "Path" })
-	part(f, V(w + 1, 0.3, len + 0.8), look * CFrame.new(0, 0.06 - 0.15, 0), PAL.pathEdge, M.Slate, { name = "PathEdge" })
+export type Style = {
+	color: Color3,
+	material: Enum.Material,
+	width: number?, -- default Config.ROAD.width
+	ends: number?, -- width of the first and last 8 studs (default 10)
+	thickness: number?, -- default 0.3
+	collide: boolean?,
+	edge: { color: Color3, material: Enum.Material }?, -- the band under the strips; nil: none
+	kerbs: { color: Color3, rock: Color3 }?, -- nil: none
+}
+
+local Roads = {}
+
+local function flatDistance(p: Vector3, a: Vector3, b: Vector3): (number, number)
+	local ex, ez = b.X - a.X, b.Z - a.Z
+	local len2 = ex * ex + ez * ez
+	local t = if len2 > 0 then math.clamp(((p.X - a.X) * ex + (p.Z - a.Z) * ez) / len2, 0, 1) else 0
+	return math.sqrt((p.X - a.X - ex * t) ^ 2 + (p.Z - a.Z - ez * t) ^ 2), t
 end
 
-local function path(f: Instance, pts: { Vector3 }, y: number)
-	-- A sampled road: one run per 4 samples and no fillets, until the curved strips of A3.
-	if #pts > 20 then
-		for i = 1, #pts - 1, 4 do
-			run(f, pts[i], pts[math.min(i + 4, #pts)], y + (i % 8) * 0.001)
-		end
-		return
-	end
-	local n = #pts
-	local starts, ends = {}, {}
-	for i = 1, n do
-		starts[i], ends[i] = pts[i], pts[i]
-	end
-	local arcs = {}
-	for i = 2, n - 1 do
-		local a, b, c = pts[i - 1], pts[i], pts[i + 1]
-		local u1, u2 = (b - a).Unit, (c - b).Unit
-		local turn = math.acos(math.clamp(u1:Dot(u2), -1, 1))
-		local t = FILLET_R * math.tan(turn / 2)
-		local p1, p2 = b - u1 * t, b + u2 * t
-		ends[i] = p1 -- the leg into this bend stops at p1
-		starts[i] = p2 -- the leg out of it starts at p2
-		local side = if u1:Cross(u2).Y > 0 then 1 else -1
-		local normal = V(-u1.Z, 0, u1.X) * -side -- towards the inside of the turn
-		local centre = p1 + normal * FILLET_R
-		local arc = {}
-		for k = 0, FILLET_RUNS do
-			local frac = k / FILLET_RUNS
-			-- rotate (p1 - centre) about Y by frac * turn, the way the lane turns
-			local r0 = p1 - centre
-			local ang = -side * turn * frac
-			local cs, sn = math.cos(ang), math.sin(ang)
-			table.insert(arc, centre + V(r0.X * cs - r0.Z * sn, 0, r0.X * sn + r0.Z * cs))
-		end
-		arcs[i] = arc
-	end
-	for i = 2, n do
-		run(f, starts[i - 1], ends[i], y)
-		local arc = arcs[i]
-		if arc then
-			for k = 2, #arc do
-				run(f, arc[k - 1], arc[k], y)
+-- The pieces of every lane, a shared one once, in lane order.
+local function pieces(lanes: { any }): { { lane: any, seg: any } }
+	local out, seen = {}, {}
+	for _, lane in lanes do
+		for _, s in lane.segs do
+			local key = string.format("%.2f %.2f %.3f %.3f %.4f", s.x, s.z, s.th, s.len, s.turn)
+			if not seen[key] then
+				seen[key] = true
+				table.insert(out, { lane = lane, seg = s })
 			end
 		end
 	end
-	-- Entry and exit widen to 10 for the last 8 studs (portal and shrine).
-	local u0 = (pts[2] - pts[1]).Unit
-	run(f, pts[1], pts[1] + u0 * 8, y + 0.01, 10)
-	local un = (pts[n] - pts[n - 1]).Unit
-	run(f, pts[n] - un * 8, pts[n] + un * 2, y + 0.01, 10)
+	return out
 end
 
--- Chevron sets: 3 Neon Vs pointing along the lane (client pulses them, S9).
-local function chevrons(f: Instance, pts: { Vector3 }, y: number)
-	local function at(d: number): (Vector3, Vector3)
-		local acc = 0
-		for i = 2, #pts do
-			local seg = (pts[i] - pts[i - 1]).Magnitude
-			if acc + seg >= d then
-				local u = (pts[i] - pts[i - 1]).Unit
-				return pts[i - 1] + u * (d - acc), u
-			end
-			acc += seg
+-- Strips of one piece: { a, b (lane d), width, turn (radians per strip) }. A piece splits where the
+-- wide mouths end, and an arc into strips of `stripTurnDeg` at most.
+local function cut(lane: any, s: any, width: number, ends: number): { any }
+	local marks = { s.d }
+	for _, d in { END_STUDS, lane.total - END_STUDS } do
+		if d > s.d + 0.01 and d < s.d + s.len - 0.01 then
+			table.insert(marks, d)
 		end
-		return pts[#pts], (pts[#pts] - pts[#pts - 1]).Unit
 	end
+	table.insert(marks, s.d + s.len)
+	local out = {}
+	for i = 1, #marks - 1 do
+		local a, b = marks[i], marks[i + 1]
+		local turn = math.abs(s.turn) * (b - a) / s.len
+		local n = if turn == 0 then 1 else math.ceil(math.deg(turn) / R.stripTurnDeg - 1e-4)
+		local mouth = b <= END_STUDS + 0.01 or a >= lane.total - END_STUDS - 0.01
+		for k = 0, n - 1 do
+			table.insert(out, { a = a + (b - a) * k / n, b = a + (b - a) * (k + 1) / n, width = if mouth then ends else width, turn = turn / n })
+		end
+	end
+	return out
+end
+
+-- Lays the strips, their band and the kerb stones into `f`.
+function Roads.lay(f: Instance, lanes: { any }, y: number, style: Style)
+	local width = style.width or R.width
+	local ends = style.ends or ENDS
+	local thick = style.thickness or 0.3
+	local laid: { any } = {} -- { pos, d, lane, lift } samples of the strips so far
+	local count = 0
+
+	-- A point of an earlier strip is on another pass if it is far along the road, or on another
+	-- lane's own road.
+	local function otherPass(d: number, lane: any, q: any): boolean
+		if math.abs(d - q.d) > OWN then
+			return true
+		end
+		if q.lane == lane then
+			return false
+		end
+		local here = Road.pose(lane, q.d)
+		return (here - q.pos).Magnitude > 0.1
+	end
+
+	for _, piece in pieces(lanes) do
+		local lane = piece.lane
+		for _, strip in cut(lane, piece.seg, width, ends) do
+			count += 1
+			local a, b = strip.a, strip.b
+			local p0, dir = Road.pose(lane, a)
+			local p1 = Road.pose(lane, b)
+			local chord = p1 - p0
+			local along = if chord.Magnitude > 0.01 then chord.Unit else dir
+			local len = chord.Magnitude + (if strip.turn == 0 then 0.4 else (strip.width + 1) * math.tan(strip.turn / 2))
+			local mid = (p0 + p1) / 2
+			if b >= lane.total - 0.01 then
+				len += TAIL
+				mid += along * (TAIL / 2)
+			end
+
+			-- A strip over an earlier pass sits crossLift higher than it (2.6).
+			local samples = {}
+			local lift = 0
+			local n = math.max(1, math.ceil(b - a))
+			for k = 0, n do
+				local d = a + (b - a) * k / n
+				local pos = Road.pose(lane, d)
+				for _, q in laid do
+					if q.lift >= lift and (pos - q.pos).Magnitude < strip.width and otherPass(d, lane, q) then
+						lift = q.lift + R.crossLift
+					end
+				end
+				table.insert(samples, { pos = pos, d = d, lane = lane })
+			end
+			for _, q in samples do
+				q.lift = lift
+				table.insert(laid, q)
+			end
+
+			local up = y + lift + (count % 2) * 0.004 -- neighbours never share a face
+			local centre = V(mid.X, 0, mid.Z)
+			local function at(top: number, t: number): CFrame
+				local c = centre + V(0, up + top - t / 2, 0)
+				return CFrame.lookAt(c, c + along)
+			end
+			part(f, V(strip.width, thick, len), at(TOP, thick), style.color, style.material, { name = "Path", collide = style.collide })
+			if style.edge then
+				part(f, V(strip.width + 1, 0.3, len + 0.2), at(BAND_TOP, 0.3), style.edge.color, style.edge.material, { name = "PathEdge" })
+			end
+		end
+	end
+
+	local kerbs = style.kerbs
+	if not kerbs then
+		return
+	end
+	-- A stone that would lie in the road of another pass is left out (2.6).
+	local reach = width / 2 + 0.6
+	local function inRoad(pos: Vector3, d: number, lane: any): boolean
+		for _, other in lanes do
+			local pts = other.points
+			for i = 1, #pts - 1 do
+				local off, t = flatDistance(pos, pts[i], pts[i + 1])
+				if off <= reach then
+					local there = (i - 1 + t) * other.step
+					local own = math.abs(there - d) <= OWN and (other == lane or (lane.points[i] ~= nil and (lane.points[i] - pts[i]).Magnitude < 0.1))
+					if not own then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+	local rng = Random.new(7)
+	local stone = 0
+	for _, piece in pieces(lanes) do
+		local lane, s = piece.lane, piece.seg
+		local first = math.ceil((s.d - R.kerbEvery / 2) / R.kerbEvery)
+		for k = first, math.huge do
+			local d = R.kerbEvery / 2 + k * R.kerbEvery
+			if d >= s.d + s.len then
+				break
+			end
+			local half = if d < END_STUDS or d > lane.total - END_STUDS then ends / 2 else width / 2
+			local _, dir = Road.pose(lane, d)
+			for _, side in { -1, 1 } do
+				local pos = Road.beside(lane, d, side, half + 0.4)
+				if inRoad(pos, d, lane) then
+					continue
+				end
+				stone += 1
+				local size = if stone % 2 == 0 then V(0.8, 0.35, 1.2) else V(0.7, 0.3, 0.9)
+				local c = V(pos.X, y + BAND_TOP + size.Y / 2 - 0.1, pos.Z)
+				part(f, size, CFrame.lookAt(c, c + dir) * CFrame.Angles(0, rad(rng:NextNumber(-8, 8)), 0), if stone % 3 == 0 then kerbs.rock else kerbs.color, M.Slate, { name = "Kerb", shadow = false })
+			end
+		end
+	end
+end
+
+-- Chevron sets: 3 Neon Vs that follow the curve, at the d values in `sets[lane.id]`. The client
+-- pulses them and slides each along the road from its `D` (FxWorld).
+function Roads.chevrons(f: Instance, lanes: { any }, sets: { [string]: { number } }, y: number, color: Color3)
 	local set = 0
-	for _, d in { 20, 60, 77, 120, 142, 185 } do
-		set += 1
-		for k = 0, 2 do
-			local p, u = at(d + k * 1.5)
-			local look = CFrame.lookAt(V(p.X, y + 0.14, p.Z), V(p.X + u.X, y + 0.14, p.Z + u.Z))
-			for _, s in { -1, 1 } do
-				local c = part(f, V(0.5, 0.05, 2.6), look * CFrame.Angles(0, rad(35 * s), 0) * CFrame.new(0, 0, 1.1), PAL.chevron, M.Neon, { name = "Chevron", shadow = false })
-				c:SetAttribute("Set", set)
-				c:SetAttribute("Step", k)
+	for _, lane in lanes do
+		for _, d in sets[lane.id] or {} do
+			set += 1
+			for k = 0, 2 do
+				local at = d + k * 1.5
+				local pos, dir = Road.pose(lane, at)
+				local foot = V(pos.X, y + 0.14, pos.Z)
+				local look = CFrame.lookAt(foot, foot + dir)
+				for _, s in { -1, 1 } do
+					local c = part(f, V(0.5, 0.05, 2.6), look * CFrame.Angles(0, rad(35 * s), 0) * CFrame.new(0, 0, 1.1), color, M.Neon, { name = "Chevron", shadow = false })
+					c:SetAttribute("Set", set)
+					c:SetAttribute("Step", k)
+					c:SetAttribute("D", at)
+					c:SetAttribute("Lane", lane.id)
+				end
 			end
 		end
 	end
 end
 
-return { run = run, path = path, chevrons = chevrons }
+return Roads
