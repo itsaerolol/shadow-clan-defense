@@ -92,6 +92,21 @@ def edge_point(rng, inward=(-1.2, 0.8)):
             return x, z
 
 
+# m6-spec 4.3 asks bamboo 22 to 30 tall. The match camera looks from the south at about 40 degrees,
+# so a clump hides what lies north of it for its height / 0.85 studs. Each one is scaled as tall as
+# it can be without hiding the road or an isle. South of z 10 it stands by the camera: kept low.
+def tall(x, z, most=2.4, least=1.0):
+    s = 1.4 if z > 10 else most
+    while s > least:
+        reach = 9.5 * s / 0.85  # 9.5: the tallest stalk in shared/Trees
+        hides = any(abs(x - px) < 5 and 0 < z - pz < reach for px, pz in MAIN.points) or any(
+            on_isle_or_bar(x + dx, z - k) for k in range(1, int(reach) + 1) for dx in (-3, 0, 3))
+        if not hides:
+            break
+        s -= 0.2
+    return round(max(s, least), 2)
+
+
 def main():
     rng = random.Random(6)
     d = W.Dressing(rng)
@@ -139,7 +154,7 @@ def main():
     for x, z, variant in CORNERS:
         x, z = x + rng.uniform(-1.5, 1.5), z + rng.uniform(-1.5, 1.5)
         assert on_land(x, z) and MAIN.dist(x, z) >= 10, ("grove", x, z, MAIN.dist(x, z))
-        d.add("tree", x, z, block=CLUMP_BLOCK[variant], variant=variant, scale=1)
+        d.add("tree", x, z, block=CLUMP_BLOCK[variant], variant=variant, scale=tall(x, z))
     for piece, frac in FENCES:
         (x, z), rot = MAIN.run(piece, frac, 5.8)
         d.add("fence", x, z, rot=rot, style="bamboo", scale=8)
@@ -148,7 +163,7 @@ def main():
             x, z = rng.uniform(-65, 50), rng.uniform(-62, 8)
             if (in_water(x, z, 3.5) and MAIN.dist(x, z) > 10 and not on_isle_or_bar(x, z, 5) and clear(x, z, 3)
                     and off_docks(x, z, 4) and off_fences(x, z, 4) and d.apart(x, z, 14, ("tree",))):
-                d.add("tree", x, z, variant=variant, scale=1, water=True)
+                d.add("tree", x, z, variant=variant, scale=tall(x, z), water=True)
                 break
         else:
             raise SystemExit(f"no room for a {variant} mound")

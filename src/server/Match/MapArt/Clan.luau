@@ -135,6 +135,32 @@ local function stoneLantern(f: Instance, pos: Vector3, y: number): BasePart
 	return glow
 end
 
+-- A clan banner on a pole (art-direction 2.6, clan props). `at` is the foot.
+local function banner(f: Instance, at: Vector3)
+	part(f, V(0.35, 8, 0.35), CFrame.new(at + V(0, 4, 0)), PAL.beam, M.Wood, { name = "BannerPole" })
+	part(f, V(2.6, 0.2, 0.2), CFrame.new(at + V(0, 7.6, 0)), PAL.beam, M.Wood, { name = "BannerBar", shadow = false })
+	local top = CFrame.new(at + V(0, 7.5, -0.25))
+	local cloth = part(f, V(2.2, 4.2, 0.08), top * CFrame.new(0, -2.1, 0), PAL.vermilion, M.Fabric, { name = "BannerCloth" })
+	ambient(cloth, "cloth", top)
+	local band = part(f, V(2.22, 0.6, 0.1), top * CFrame.new(0, -1.2, 0), PAL.paper, M.Fabric, { name = "BannerBand", shadow = false })
+	ambient(band, "cloth", top)
+end
+
+-- A spear rack: two posts, two rails and four spears leaning in it.
+local function rack(f: Instance, at: CFrame)
+	for _, x in { -2, 2 } do
+		part(f, V(0.35, 3, 0.35), at * CFrame.new(x, 1.5, 0), PAL.beam, M.Wood, { name = "RackPost" })
+	end
+	for _, h in { 1, 2.6 } do
+		part(f, V(4.4, 0.2, 0.2), at * CFrame.new(0, h, 0), PAL.beam, M.Wood, { name = "RackRail", shadow = false })
+	end
+	for k = -1, 2 do
+		local foot = at * CFrame.new(k * 0.9 - 0.45, 0, -0.35) * CFrame.Angles(rad(8), 0, 0)
+		part(f, V(0.14, 4.6, 0.14), foot * CFrame.new(0, 2.3, 0), PAL.fence, M.Wood, { name = "Spear", shadow = false })
+		part(f, V(0.1, 0.7, 0.3), foot * CFrame.new(0, 4.9, 0), PAL.iron, M.Metal, { kind = "Wedge", name = "SpearHead", shadow = false })
+	end
+end
+
 local function shrine(f: Instance, y: number, basePos: Vector3?): BasePart
 	local yard = basePos or MapData.base.pos
 	local centre = V(yard.X, y, yard.Z + 12) -- (-10, 37)
@@ -152,6 +178,17 @@ local function shrine(f: Instance, y: number, basePos: Vector3?): BasePart
 		part(f, V(sx - 0.2, 1.6, sz - 0.2), CFrame.new(centre + off + V(0, 1.8, 0)), PAL.plaster, M.Plaster, { name = "WallBody", collide = true })
 		part(f, V(sx + 0.4, 0.4, sz + 0.4), CFrame.new(centre + off + V(0, 2.8, 0)), PAL.roof, M.Slate, { name = "WallCap", shadow = false })
 	end
+	-- A border of flat stones along the open side, broken where the road comes in.
+	for x = -13.5, 13.5, 3 do
+		if math.abs(x) > 5 then
+			part(f, V(2.6, 0.45, 1.2), CFrame.new(centre + V(x, 0.22, -12)) * CFrame.Angles(0, rad((x * 37) % 9 - 4), 0), PAL.stone, M.Slate, { name = "YardStone", shadow = false })
+		end
+	end
+	-- Clan props: a banner each side of the way in, a spear rack by the hut.
+	for _, x in { -13, 13 } do
+		banner(f, centre + V(x, 0, -10))
+	end
+	rack(f, CFrame.new(centre + V(-10.5, 0.3, 5)) * CFrame.Angles(0, rad(20), 0))
 	-- Shoji hut 10 x 7 x 8 at (-10, 42), facing the lane (-Z).
 	local hutCf = CFrame.lookAt(V(yard.X, y, yard.Z + 17), V(yard.X, y, yard.Z))
 	local hut = part(f, V(10, 7, 8), hutCf * CFrame.new(0, 3.5, 0), PAL.paper, M.SmoothPlastic, { name = "Shrine", collide = true, query = true })

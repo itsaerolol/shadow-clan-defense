@@ -194,13 +194,23 @@ local function cliffs(f: Instance, y: number, bounds: any?, tones: { Color3 }?)
 			local depth = rng:NextNumber(14, 20)
 			local p = s.a + u * (d + w / 2) + s.out * (depth / 2)
 			local face = CFrame.lookAt(V(p.X, y + h / 2 - 2, p.Z), V(p.X, y + h / 2 - 2, p.Z) - s.out)
-			local tilt = CFrame.Angles(rad(-rng:NextNumber(4, 12)), rad(rng:NextNumber(-6, 6)), rad(rng:NextNumber(-4, 4)))
 			blocks += 1
+			-- Neighbours turn against each other, so a side never reads as one flat wall.
+			local turn = if blocks % 2 == 0 then 1 else -1
+			local tilt = CFrame.Angles(rad(-rng:NextNumber(4, 12)), rad(turn * rng:NextNumber(12, 22)), rad(rng:NextNumber(-4, 4)))
 			local tone = if blocks % 2 == 0 then grey else blue
 			local core = part(f, V(w, h, depth), face * tilt, tone, M.SmoothPlastic, { name = "Cliff", collide = true })
 			-- A wedge on top breaks the skyline.
 			local ww = w * rng:NextNumber(0.5, 0.8)
 			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), top, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop" })
+			-- Art-direction 2.4 asks 6 to 9 parts per 40 studs: a sloped foot and a buttress on the
+			-- inner face. Both stay inside the 8 stud margin between the ring line and the bounds, and
+			-- stand on the untilted frame. Local -Z is toward the play area.
+			local other = if tone == blue then grey else blue
+			local fw, fh, fd = w * rng:NextNumber(0.6, 0.9), h * rng:NextNumber(0.28, 0.5), rng:NextNumber(6, 8)
+			part(f, V(fw, fh, fd), face * CFrame.new(rng:NextNumber(-0.2, 0.2) * w, (fh - h) / 2 + 0.5, -depth / 2 - (fd / 2 - 2.5)) * CFrame.Angles(0, rad(rng:NextNumber(-28, 28)), 0), other, M.SmoothPlastic, { kind = "Wedge", name = "CliffFoot", shadow = false, collide = true })
+			local bw, bh = w * rng:NextNumber(0.34, 0.5), h * rng:NextNumber(0.35, 0.62)
+			part(f, V(bw, bh, bw * 0.8), face * CFrame.new(turn * rng:NextNumber(0.3, 0.45) * w, (bh - h) / 2 - 1, -depth / 2 + 3) * CFrame.Angles(rad(rng:NextNumber(8, 18)), rad(turn * rng:NextNumber(30, 48)), rad(-turn * rng:NextNumber(6, 16))), if blocks % 3 == 0 then top else other, M.SmoothPlastic, { name = "CliffFacet", shadow = false, collide = true })
 			d += w * 0.75
 		end
 	end
@@ -216,16 +226,30 @@ local function boulder(f: Instance, it, y: number)
 		r1, r2 = it.colors[1], it.colors[2]
 	end
 	local tone = if it.tone == 2 then r2 else r1
-	local base = CFrame.new(it.x, (it.y or y) + s * 0.22, it.z) * CFrame.Angles(0, rad(it.rot), 0)
-	local core = part(f, V(s, s * 0.7, s * 0.85), base * CFrame.Angles(rad(rng:NextNumber(10, 20)), 0, rad(rng:NextNumber(-12, 12))), tone, M.SmoothPlastic, { name = "Boulder", collide = s * 0.7 > 2 })
-	for k = 1, 3 do
-		local kind = if k == 3 then "CornerWedge" else "Wedge"
-		local ws = s * rng:NextNumber(0.45, 0.7)
-		local off = V(rng:NextNumber(-0.4, 0.4) * s, rng:NextNumber(-0.1, 0.25) * s, rng:NextNumber(-0.4, 0.4) * s)
-		part(f, V(ws, ws * 0.8, ws), core.CFrame * CFrame.new(off) * CFrame.Angles(rad(rng:NextNumber(-25, 25)), rad(rng:NextNumber(20, 50) * (if k % 2 == 0 then 1 else -1)), rad(rng:NextNumber(-20, 20))), if k == 2 then (if tone == r1 then r2 else r1) else tone, M.SmoothPlastic, { kind = kind, name = "BoulderFacet" })
+	local other = if tone == r1 then r2 else r1
+	local base = CFrame.new(it.x, (it.y or y) + s * 0.2, it.z) * CFrame.Angles(0, rad(it.rot), 0)
+	-- A small tilted core, sloped wedges round three of its sides and a low peak: a mound with
+	-- no flat cube face (art-direction 2.4, "faceted rock").
+	local cw, ch, cd = s * 0.52, s * 0.6, s * 0.46
+	local solid = s * 0.7 > 2
+	local core = part(f, V(cw, ch, cd), base * CFrame.Angles(rad(rng:NextNumber(8, 16)), rad(rng:NextNumber(-10, 10)), rad(rng:NextNumber(-14, 14))), tone, M.SmoothPlastic, { name = "Boulder", collide = solid })
+	local skip = rng:NextInteger(0, 3)
+	for k = 0, 3 do
+		if k == skip then
+			continue
+		end
+		local along = k % 2 == 0 -- the core's front and back are `cw` wide, its sides `cd`
+		local half = (if along then cd else cw) / 2
+		local w = (if along then cw else cd) * rng:NextNumber(1, 1.35)
+		local h = ch * rng:NextNumber(0.55, 0.95)
+		local d = s * rng:NextNumber(0.26, 0.4)
+		-- the wedge's tall back is against the core, its slope runs out to the ground
+		part(f, V(w, h, d), base * CFrame.Angles(0, rad(k * 90 + rng:NextNumber(-14, 14)), 0) * CFrame.new(rng:NextNumber(-0.06, 0.06) * s, h / 2 - s * 0.34, -(half + d * 0.32)), if k == (skip + 2) % 4 then other else tone, M.SmoothPlastic, { kind = "Wedge", name = "BoulderFacet", collide = solid })
 	end
+	local ph = s * rng:NextNumber(0.13, 0.2)
+	part(f, V(cw * 0.92, ph, cd * 0.92), core.CFrame * CFrame.new(rng:NextNumber(-0.06, 0.06) * s, ch / 2 + ph * 0.3, rng:NextNumber(-0.06, 0.06) * s) * CFrame.Angles(0, rad(rng:NextNumber(20, 50)), 0), if it.moss then other else tone, M.SmoothPlastic, { kind = "CornerWedge", name = "BoulderFacet" })
 	if it.moss then
-		part(f, V(s * 0.7, 0.4, s * 0.6), core.CFrame * CFrame.new(0, s * 0.35 + 0.15, 0), PAL.grass, M.Grass, { name = "Moss", shadow = false })
+		part(f, V(cw * 0.8, 0.3, cd * 0.5), core.CFrame * CFrame.new(0, ch / 2 + 0.12, cd * 0.3) * CFrame.Angles(rad(8), 0, 0), PAL.grass, M.Grass, { name = "Moss", shadow = false })
 	end
 end
 

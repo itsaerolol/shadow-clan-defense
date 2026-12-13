@@ -6,7 +6,7 @@ local M = {}
 M.items = {
 	{ kind = "tree", x = 3.75, z = 0.54, rot = 166.68, variant = "ember_pine", scale = 1, block = 3.0 },
 	{ kind = "tree", x = -19.57, z = -5.1, rot = 134.39, variant = "ember_pine", scale = 1, block = 3.0 },
-	{ kind = "tree", x = -14.5, z = -75.5, rot = 49.87, variant = "dead_tree", scale = 1, block = 2.5 },
+	{ kind = "tree", x = -14.5, z = -75.5, rot = 49.87, variant = "dead_tree", scale = 1.5, block = 2.5 },
 	{ kind = "fence", x = -20.86, z = -72.91, rot = 225.0, style = "spike", scale = 8 },
 	{ kind = "fence", x = -48.77, z = -75.35, rot = 225.0, style = "spike", scale = 8 },
 	{ kind = "fence", x = -44.36, z = -30.76, rot = 330.0, style = "spike", scale = 8 },
