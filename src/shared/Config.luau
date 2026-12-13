@@ -201,11 +201,15 @@ return {
 		crossLift = 0.01, -- height step between overlapping strips
 	},
 	-- Far ninjas (G9, gap 2): beyond `distance` studs from the camera, or past the nearest
-	-- `maxFull`, a ninja wears the cheap build (shared/FarBuild). low: the Low detail setting.
+	-- `maxFull` on screen, a ninja wears the cheap build (shared/FarBuild). low: the Low detail setting.
 	FAR_UNITS = {
 		enabled = true,
 		distance = { full = 90, low = 55 }, -- the camera zooms 12 to 70 studs from the hero
-		maxFull = { full = 40, low = 16 }, -- so a crowd next to the camera is bounded too
+		maxFull = { full = 28, low = 16 }, -- on screen, nearest first: a crowd by the camera is bounded too
+		-- Past `over` on screen, one fewer full build for each `per` more, down to `least`. A field
+		-- that big is seen from well back, and 500k triangles is the budget (VP1).
+		crowd = { over = 60, per = 6, least = { full = 20, low = 16 } },
+		viewReach = 8, -- studs around a ninja that still count as on screen
 		hysteresis = 6, -- studs of slack before a ninja switches back
 		minPiece = 0.9, -- longest side of a weapon or kit piece that still shows far off
 		ring = false, -- the unit ring on far ninjas (one SurfaceGui each)

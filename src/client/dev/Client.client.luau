@@ -749,6 +749,7 @@ function api.farPerf(seconds: number?)
 		found = runner ~= nil,
 		watched = runner and runner:GetAttribute("Watched"),
 		ready = runner and runner:GetAttribute("Ready"),
+		seen = runner and runner:GetAttribute("Seen"),
 		error = runner and runner:GetAttribute("Error"),
 	}
 	r.pass = r.farOn.swapped > 0 and r.farOff.swapped == 0 and r.farOn.drawCallsMax <= 900 and r.farOn.triangles <= 500000

@@ -115,6 +115,39 @@ function checks.farunits()
 	add(not FarBuild.keeps("Head", 1.2) and not FarBuild.keeps("Hood", 1.46) and not FarBuild.keeps("GearCharm", 0.5)
 		and FarBuild.keeps("TierTail", 0.2, true) and FarBuild.keeps("Sash", 0.1), "keep rules", "body and hood go, tier and sash stay")
 
+	-- The cap: fewer full builds as the field on screen grows, never under the floor.
+	local caps = `{FarBuild.cap(30, false)} {FarBuild.cap(60, false)} {FarBuild.cap(96, false)} {FarBuild.cap(120, false)} {FarBuild.cap(120, true)}`
+	local least = cfg.crowd.least
+	add(FarBuild.cap(30, false) == cfg.maxFull.full and FarBuild.cap(cfg.crowd.over, false) == cfg.maxFull.full
+		and FarBuild.cap(96, false) < cfg.maxFull.full and FarBuild.cap(1000, false) == least.full
+		and FarBuild.cap(1000, true) == least.low, "cap by crowd", `30 60 96 120 low120: {caps}`)
+
+	-- Off screen: no place taken, and full within the distance.
+	local mixed = {}
+	for i = 1, 60 do
+		mixed[i] = { dist = 10 + i * 0.1, far = false, seen = i > 20 }
+	end
+	mixed[61] = { dist = cfg.distance.full + 100, far = false, seen = false }
+	local out2 = FarBuild.choose(mixed, false)
+	local unseen, shown = 0, 0
+	for i = 1, 60 do
+		if not out2[i] then
+			if i > 20 then
+				shown += 1
+			else
+				unseen += 1
+			end
+		end
+	end
+	add(unseen == 20 and shown == FarBuild.cap(40, false) and out2[61] == true, "off screen",
+		`{unseen} of 20 unseen full, {shown} of 40 seen full, past the distance far={tostring(out2[61])}`)
+
+	local cf = CFrame.lookAt(Vector3.new(0, 38, 46), Vector3.zero)
+	local ahead = FarBuild.inView(cf, 70, 1.9, Vector3.zero, cfg.viewReach)
+	local behind = FarBuild.inView(cf, 70, 1.9, Vector3.new(0, 38, 120), cfg.viewReach)
+	local aside = FarBuild.inView(cf, 70, 1.9, Vector3.new(200, 0, 0), cfg.viewReach)
+	add(ahead and not behind and not aside, "in view", `ahead {tostring(ahead)} behind {tostring(behind)} aside {tostring(aside)}`)
+
 	-- 120 ninjas in one place: only the cap stays full, in both detail settings.
 	for _, low in { false, true } do
 		local items = {}
@@ -126,7 +159,7 @@ function checks.farunits()
 		for i = 1, 120 do
 			full += if far[i] then 0 else 1
 		end
-		local want = if low then cfg.maxFull.low else cfg.maxFull.full
+		local want = FarBuild.cap(120, low)
 		add(full == want and not far[1] and far[120] == true, `cap {if low then "low" else "full"}`, `{full} full of 120, want {want}`)
 	end
 

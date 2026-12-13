@@ -202,35 +202,50 @@ local function step()
 	end
 	local off = not CFG.enabled or player:GetAttribute("DevNoFar") == true
 	local models, items = {}, {}
-	local watched = 0
+	local watched, shown = 0, 0
+	local view = cam.ViewportSize
+	local aspect = view.X / math.max(view.Y, 1)
 	for model, s in units do
 		watched += 1
 		-- Wait until the whole rig is here, and leave a unit that is being sold.
 		if model:FindFirstChild("UpperTorso") and not model:GetAttribute("Sold") then
+			local at = model:GetPivot().Position
+			local seen = FarBuild.inView(cam.CFrame, cam.FieldOfView, aspect, at, CFG.viewReach)
+			if seen then
+				shown += 1
+			end
 			table.insert(models, model)
 			table.insert(items, {
-				dist = (model:GetPivot().Position - cam.CFrame.Position).Magnitude,
+				dist = (at - cam.CFrame.Position).Magnitude,
 				far = s.far,
 				picked = model:GetAttribute("Picked") == true,
+				seen = seen,
 			})
 		end
 	end
 	-- For farPerf: how many the loop sees and how many are ready, set before anything can fail.
 	script:SetAttribute("Watched", watched)
 	script:SetAttribute("Ready", #models)
+	script:SetAttribute("Seen", shown)
 	local far = if off then {} else FarBuild.choose(items, Prefs.get("lowDetail") == true)
+	-- The swaps a check can afford go to ninjas on screen first.
 	local swaps, count = 0, 0
-	for i, model in models do
-		local s = units[model]
-		local want = far[i] == true
-		if want ~= s.far and (swaps < CFG.maxSwaps or items[i].picked or off) then
-			swaps += 1
-			if want then
-				makeFar(model, s)
-			else
-				makeNear(model, s)
+	for _, pass in { true, false } do
+		for i, model in models do
+			local s = units[model]
+			local want = far[i] == true
+			if items[i].seen == pass and want ~= s.far and (swaps < CFG.maxSwaps or items[i].picked or off) then
+				swaps += 1
+				if want then
+					makeFar(model, s)
+				else
+					makeNear(model, s)
+				end
 			end
 		end
+	end
+	for _, model in models do
+		local s = units[model]
 		if s.far then
 			count += 1
 			if not CFG.ring then

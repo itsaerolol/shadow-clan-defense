@@ -44,19 +44,48 @@ function FarBuild.keeps(name: string, size: number, tierPiece: boolean?): boolea
 	return size >= Config.FAR_UNITS.minPiece
 end
 
-export type Item = { dist: number, far: boolean, picked: boolean? }
+-- `seen`: on screen, or close to it (inView). nil counts as seen.
+export type Item = { dist: number, far: boolean, picked: boolean?, seen: boolean? }
 
--- Which ninjas are far. The nearest `maxFull` within the distance keep the full build; a ninja
--- already full gets `hysteresis` studs of slack, so a moving camera does not make them flicker.
--- A picked ninja (its panel is open) is always full.
+-- How many ninjas on screen keep the full build when `shown` of them are there.
+function FarBuild.cap(shown: number, low: boolean): number
+	local cfg = Config.FAR_UNITS
+	local most = if low then cfg.maxFull.low else cfg.maxFull.full
+	local least = if low then cfg.crowd.least.low else cfg.crowd.least.full
+	local fewer = math.floor(math.max(0, shown - cfg.crowd.over) / cfg.crowd.per)
+	return math.max(math.min(most, least), most - fewer)
+end
+
+-- Whether `pos` is on screen, or within `reach` studs of it: the four side planes of the view.
+-- fov is the camera's vertical one in degrees, aspect is width over height.
+function FarBuild.inView(cf: CFrame, fov: number, aspect: number, pos: Vector3, reach: number): boolean
+	local rel = cf:PointToObjectSpace(pos)
+	local z = -rel.Z -- ahead of the camera
+	if z < -reach then
+		return false
+	end
+	local tanV = math.tan(math.rad(fov) / 2)
+	local tanH = tanV * aspect
+	return math.abs(rel.X) - z * tanH <= reach * math.sqrt(1 + tanH * tanH)
+		and math.abs(rel.Y) - z * tanV <= reach * math.sqrt(1 + tanV * tanV)
+end
+
+-- Which ninjas are far. Of those on screen, the nearest `cap` within the distance keep the full
+-- build; a ninja already full gets `hysteresis` studs of slack, so a moving camera does not make
+-- them flicker. One within the distance but off screen is full and takes no place: the engine
+-- does not draw it, and it is already dressed when the camera turns. A picked ninja (its panel
+-- is open) is always full.
 function FarBuild.choose(items: { Item }, low: boolean): { boolean }
 	local cfg = Config.FAR_UNITS
 	local limit = if low then cfg.distance.low else cfg.distance.full
-	local maxFull = if low then cfg.maxFull.low else cfg.maxFull.full
-	local order = {}
-	for i in items do
+	local order, shown = {}, 0
+	for i, it in items do
 		order[i] = i
+		if it.seen ~= false then
+			shown += 1
+		end
 	end
+	local maxFull = FarBuild.cap(shown, low)
 	local function score(i: number): number
 		local it = items[i]
 		if it.picked then
@@ -72,8 +101,10 @@ function FarBuild.choose(items: { Item }, low: boolean): { boolean }
 	local full = 0
 	for _, i in order do
 		local it = items[i]
-		local near = it.picked or (full < maxFull and it.dist <= limit + (if it.far then -cfg.hysteresis else cfg.hysteresis))
-		if near then
+		local inRange = it.dist <= limit + (if it.far then -cfg.hysteresis else cfg.hysteresis)
+		local counts = it.seen ~= false
+		local near = it.picked or (inRange and (not counts or full < maxFull))
+		if near and counts then
 			full += 1
 		end
 		out[i] = not near
