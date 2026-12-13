@@ -53,6 +53,11 @@ local function rewardText(bundle: any): string
 	return if #parts > 0 then "+" .. table.concat(parts, ", +") else "Claimed"
 end
 
+-- What the server says it paid (`data.got`), else what the row promised.
+local function got(reply: any, bundle: any): any
+	return (type(reply) == "table" and reply.got) or bundle
+end
+
 local function giftReward(d: any, index: number): any
 	local out = Orders.resolve(Orders.GIFT[index], Shell.element())
 	if out.koban then
@@ -180,8 +185,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 			local b = Ui.button(card, "CLAIM", B.gold[1], B.gold[2], { Name = "Claim", Size = UDim2.fromOffset(84, 52), Position = UDim2.new(1, -86, 0, 2), TextSize = 16 })
 			b.Activated:Connect(function()
 				local from = s.centre(b)
-				s.request("InboxClaim", { item.id }, function()
-					paid(from, item.bundle or {})
+				s.request("InboxClaim", { item.id }, function(reply)
+					paid(from, got(reply, item.bundle or {}))
 					local at = table.find(items, item)
 					if at then
 						table.remove(items, at)
@@ -239,8 +244,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 		local g = d.quests.gift
 		local index = (g.day or 0) + 1
 		local from = s.centre(giftBtn)
-		s.request("GiftClaim", {}, function()
-			paid(from, giftReward(d, index))
+		s.request("GiftClaim", {}, function(reply)
+			paid(from, got(reply, giftReward(d, index)))
 			local now = today()
 			g.streak = if now - (g.claimedDay or 0) == 1 then (g.streak or 0) + 1 else 1
 			g.claimedDay = now
@@ -251,7 +256,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 	-- ── List render ───────────────────────────────────────────────────────────
 	local function rerollsLeft(d: any): number
 		local free = (if Shell.unlocked(d, "reroll") then 1 else 0) + (if d.shop and d.shop.passes and d.shop.passes.patron then 1 else 0)
-		return math.max(0, free - (d.quests.daily.rerolls or 0))
+		-- Free ones left today plus bought ones, as the server counts them.
+		return math.max(0, free - (d.quests.daily.rerolls or 0)) + (d.flags and d.flags.rerollBank or 0)
 	end
 
 	-- entry: { key, order, text, n, need, claimed, reward, claim = () -> ()?, go, reroll }
@@ -301,8 +307,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 	local function claim(kind: string, id: string, bundle: any, mark: () -> ())
 		return function(button: GuiObject)
 			local from = s.centre(button)
-			s.request("OrderClaim", { kind, id }, function()
-				paid(from, bundle)
+			s.request("OrderClaim", { kind, id }, function(reply)
+				paid(from, got(reply, bundle))
 				mark()
 			end)
 		end
@@ -419,8 +425,9 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 
 	allBtn.Activated:Connect(function()
 		local from = s.centre(allBtn)
-		s.request("OrderClaimAll", {}, function()
-			s.toast("Orders claimed", "reward")
+		s.request("OrderClaimAll", {}, function(reply)
+			local total = got(reply, {})
+			s.toast(if next(total) then rewardText(total) else "Orders claimed", "reward")
 			Ui.audio.play("coinGain")
 			s.fly(from)
 		end)
