@@ -549,6 +549,33 @@ Captures (1920 x 1080 and 667 x 375):
 
 Feel (by hand): belt tile, hotbar card and any button press down and spring back; koban counts up with a coin stamp after a match; the vote card drops away; the zone prompt and clan tip rise in. Turn Reduce motion on: fades only, no sweep.
 
+## 3e. v1 panels: motion, art wiring, patterns (branch v1-ui-panels)
+
+Not run in Studio yet. Build check only (all three `rojo build`).
+
+Server (`datamodel_type = "Server"`):
+
+```lua
+return game.ServerStorage.DevChecks:Invoke("run", "v1assets,v1motion")
+```
+
+Expect `v1assets` 4 lines and `v1motion` 10 lines, all pass.
+
+Then rerun the panel checks (Ninjas, Recruit, Forge, Mission, results, manage, gate) and look at the Output window: no errors from `Ui`, `Motion`, `UiAssets`, `Items` or any panel. Wait about 0.6 s after opening a panel before a capture or a UiAudit, so tiles are at full size.
+
+Captures (1920 x 1080 and 667 x 375):
+
+1. Each of Ninjas, Recruit, Forge and Mission: the world is blurred, DEPLOY and the belt are gone, the close button is a seal. Close it: blur off, HUD back.
+2. Forge: gear picker, materials sheet. Recruit: odds sheet. Mission: invite list and invite card.
+3. Match: manage panel open. Results card mid wipe (four brush strokes) and after (tiles full size, blur behind, no hotbar).
+4. Hotbar: element wash, waves, brass level tab, a crest in each empty slot.
+5. Item tiles (Forge strip, gear slots), belt tiles and the koban pill.
+6. Gate panel short of cash: the whole button is dim, the price is solid red.
+
+By hand: open, close and reopen each panel fast (no text or line stays faded). In Ninjas, open Forge from a gear slot and close it. In Mission, tap CHANGE and come back. Turn Reduce motion on: fades only, nothing moves or scales.
+
+Painted paths without an upload: in Edit, run `game.ReplicatedStorage:SetAttribute("UiTestImage", "rbxasset://textures/ui/GuiImagePlaceholder.png")`, then Play. Every wired image shows the placeholder and no code drawn shape shows through it. Remove the attribute after.
+
 ## 4. Results
 
 ### 2026-12-12, M5 review fixes (`reviews/m5-review.md`, `design/m5-balance-call.md`)

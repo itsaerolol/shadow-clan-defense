@@ -947,7 +947,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local list = order()
 		for _, u in list do
 			local c = cards[u.id]
-			table.insert(grid_, { id = u.id, locked = c and c.lock.Visible, seal = c and c.seal.Visible and c.sealText.Text or nil, new = c and c.dot.Visible, w = c and c.button.AbsoluteSize.X })
+			table.insert(grid_, { id = u.id, locked = c and c.lock.Visible, seal = c and c.seal.Visible and c.sealText.Text or nil, new = c and c.dot.Visible, w = c and Ui.restingSize(c.button).X })
 		end
 		local squadIds = {}
 		for i = 1, Squad.SIZE do
@@ -1016,7 +1016,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			worstPx = math.floor(worst * 10) / 10,
 			scale = s,
 			compact = Ui.compact(),
-			sheet = { sheet.AbsoluteSize.X, sheet.AbsoluteSize.Y },
+			sheet = { Ui.restingSize(sheet).X, Ui.restingSize(sheet).Y },
 		}
 	end
 	local _ = Players

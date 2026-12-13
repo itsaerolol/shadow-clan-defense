@@ -814,16 +814,6 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			end
 		end
 		local s = Ui.scale()
-		-- Sizes at rest: an opening panel or an arriving row is still growing.
-		local function growth(o: Instance?): number
-			local k = 1
-			while o and o:IsA("GuiObject") do
-				local m = o:FindFirstChild("Motion") :: UIScale?
-				k *= if m then m.Scale else 1
-				o = o.Parent
-			end
-			return k
-		end
 		local worst = math.huge
 		for _, d in sheet:GetDescendants() do
 			if d:IsA("GuiButton") and d.Visible and d.AbsoluteSize.X > 0 then
@@ -835,7 +825,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 					a = a.Parent
 				end
 				if vis then
-					worst = math.min(worst, math.min(d.AbsoluteSize.X, d.AbsoluteSize.Y) / growth(d))
+					local size = Ui.restingSize(d)
+					worst = math.min(worst, math.min(size.X, size.Y))
 				end
 			end
 		end

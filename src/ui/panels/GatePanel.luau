@@ -249,7 +249,15 @@ local function refresh(animate: boolean?)
 	info.Text = note or (if short then Strings["gate.need"]:format(cost - coins()) else gives)
 	info.TextColor3 = if note or short then Color3.fromRGB(255, 120, 120) else MUTED
 	local dim = maxed or short
-	buy.BackgroundTransparency = if dim then 0.5 else 0
+	Ui.dimButton(buy, dim)
+	-- The verb and coin fade with the button. The price stays solid: red says why.
+	verb.TextTransparency = if dim then 0.45 else 0
+	for _, s in verb:GetChildren() do
+		if s:IsA("UIStroke") then
+			s.Transparency = if dim then 0.6 else 0
+		end
+	end
+	Ui.dim(coin, dim)
 	buy:SetAttribute("Sfx", if dim then "invalid" else "click")
 	local gold = animate and level > shown.level and not still
 	local colors = if gold then GOLD else (if maxed then GREY else GREEN)

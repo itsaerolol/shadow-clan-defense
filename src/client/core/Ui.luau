@@ -460,6 +460,39 @@ function Ui.setButtonColors(b: TextButton, top: Color3, bottom: Color3)
 	(b:FindFirstChild("Fill") :: UIGradient).Color = gloss(top, bottom)
 end
 
+-- Fades a small icon built by Ui.coin, painted or drawn.
+function Ui.dim(icon: GuiObject, dim: boolean)
+	local all = icon:GetDescendants()
+	table.insert(all, icon)
+	for _, o in all do
+		local prop = if o:IsA("ImageLabel") then "ImageTransparency" elseif o:IsA("UIStroke") then "Transparency" elseif o:IsA("GuiObject") then "BackgroundTransparency" else nil
+		-- A part at 1 is one the painted image has replaced: leave it.
+		if prop and (o :: any)[prop] ~= 1 then
+			local rest = o:GetAttribute("Rest") or (o :: any)[prop]
+			o:SetAttribute("Rest", rest)
+			;(o :: any)[prop] = if dim then 1 - (1 - rest) * 0.5 else rest
+		end
+	end
+end
+
+-- A button that cannot be used now: fill, rims and gloss fade together, so it reads as dimmed.
+-- The words on it are the caller's to fade.
+function Ui.dimButton(b: TextButton, dim: boolean)
+	b.BackgroundTransparency = if dim then 0.5 else 0
+	for _, c in b:GetChildren() do
+		if c.Name == "Rim" then
+			local s = c:FindFirstChildOfClass("UIStroke")
+			if s then
+				local rest = s:GetAttribute("Rest") or s.Transparency
+				s:SetAttribute("Rest", rest)
+				s.Transparency = if dim then 1 - (1 - rest) * 0.3 else rest
+			end
+		elseif c.Name == "Gloss" then
+			(c :: ImageLabel).ImageTransparency = if dim then 0.7 else 0
+		end
+	end
+end
+
 -- A slow light sweep for the one main action on a screen.
 function Ui.shine(b: GuiObject)
 	Motion.shine(b)
@@ -842,8 +875,7 @@ function Ui.showPanel(sheet: GuiObject, options: PanelOptions?)
 		Ui.modal(sheet.Name, o.scene, true)
 	end
 	if o.backdrop then
-		o.backdrop.Visible = true
-		Motion.fade(o.backdrop, true)
+		Motion.open(o.backdrop, nil, 1) -- size stays 1; `open` also calls off a pending close
 	end
 	sheet.Visible = false -- so it starts from the small size even half way through a close
 	if o.home then
@@ -885,6 +917,18 @@ function Ui.arrive(items: { GuiObject }, rows: boolean?)
 		return a.LayoutOrder < b.LayoutOrder
 	end)
 	Motion.stagger(items, if rows then motionConfig.rowFrom else nil, motionConfig.tileDelay)
+end
+
+-- AbsoluteSize as it will be once no motion scale is still growing it (Studio checks).
+function Ui.restingSize(obj: GuiObject): Vector2
+	local k = 1
+	local o: Instance? = obj
+	while o and o:IsA("GuiObject") do
+		local m = o:FindFirstChild("Motion")
+		k *= if m and m:IsA("UIScale") then m.Scale else 1
+		o = o.Parent
+	end
+	return obj.AbsoluteSize / k
 end
 
 -- A match sheet: the dark rounded panel with a thin line, used by the manage panel.
