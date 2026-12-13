@@ -76,13 +76,13 @@ button.on{background:#e8b64c;border-color:#e8b64c;color:#1a1405;font-weight:600}
 <h2>Moving your ninjas</h2>
 <div class="cards">
   <div class="card"><h3>Rally flag</h3><p><b>Do:</b> pick who goes, tap the flag, tap a road.</p><p><b>Then:</b> they run there and spread out on their own. They cannot attack while running, and the flag needs a short rest.</p></div>
-  <div class="card"><h3>Who goes</h3><p>All, half, or one element. Send Earth at a Water core. Send half to a new road.</p></div>
+  <div class="card"><h3>Who goes</h3><p>All, half, or one element. Send Fire at a Water core. Send half to a new road.</p></div>
   <div class="card"><h3>Fall back</h3><p>When a stage is lost, one button moves everyone to the next. If nobody taps it, they go after a few seconds anyway.</p></div>
 </div>
 
 <h2>Why it could keep people raiding</h2>
 <div class="cards">
-  <div class="card"><h3>The colour tells you what to bring</h3><p>Frost gives the boss a Water core, so Earth hits hardest. Thaw turns it to Earth (bring Wind). Ember turns it to Fire (bring Water). The world change stops being only decoration.</p></div>
+  <div class="card"><h3>The colour tells you what to bring</h3><p>Frost gives the boss a Water core, so Fire hits hardest. Thaw turns it to Earth (bring Wind). Ember turns it to Fire (bring Water). The world change stops being only decoration.</p></div>
   <div class="card"><h3>Your score is distance</h3><p>Not just win or lose. The board shows how far from the shrine you stopped it, and how fast. Even a failed raid gives a number to beat.</p></div>
   <div class="card"><h3>Weekly rotation</h3><p>Same boss walk for everyone that week. Next week: new theme pair, new events, new boss. Most of it is a data change.</p></div>
 </div>
@@ -130,7 +130,7 @@ const TH=[
  {name:'Ember',g:'#3b2a2b',g2:'#2d1f22',speck:'#5a3a34',road:'#6e4c3c',edge:'#45291f',peb:'#8a6450',water:'#ff6a1f',bank:'#1c1112',lake:'#e2541a',shine:'#ffc45a',leaf:['#171012','#271a1b','#ff8a3a'],rock:'#453438',rock2:'#6b5054',boss:'#49302d',boss2:'#ff7a30'}
 ];
 const EL={fire:'#ff5a3c',water:'#46b4ff',earth:'#d0a257',wind:'#6fdc8c'};
-const PH=[{t:0,label:'Frost: Frozen Pass',core:'water',weak:'Earth'},{t:250,label:'Thaw: River Crossing',core:'earth',weak:'Wind'},{t:430,label:'Ember: Shrine Road',core:'fire',weak:'Water'}];
+const PH=[{t:0,label:'Frost: Frozen Pass',core:'water',weak:'Fire'},{t:250,label:'Thaw: River Crossing',core:'earth',weak:'Wind'},{t:430,label:'Ember: Shrine Road',core:'fire',weak:'Water'}];
 const phaseAt=t=>t>=430?2:t>=250?1:0;
 
 /* terrain, one painted layer per theme, same shapes in each */
@@ -226,7 +226,7 @@ function flagOrder(t,x,y,who,you){const r=nearRoad(x,y,t).r,d=r.near(x,y),at=r.a
 const fallOrder=(t,h,you)=>({t,you,fall:h,dest:SPOTS[h]});
 const pt=(p,f)=>{const q=MAIN.at(p*L+(f||0));return[q.x,q.y]};
 const SCRIPT=[
-  flagOrder(96,...pt(lakeP,40),'Earth'),
+  flagOrder(96,...pt(lakeP,40),'Fire'),
   fallOrder(258,1),
   flagOrder(346,SB2.at(SB2.len*.68).x,SB2.at(SB2.len*.68).y,'Half'),
   fallOrder(438,2),
@@ -244,7 +244,7 @@ function drawFlags(t){for(const o of ORDERS){const a=t-o.t;if(!o.flag||a<0||a>34
   g.strokeStyle='#2a1c12';g.lineWidth=6;g.lineCap='round';g.beginPath();g.moveTo(x,y+4);g.lineTo(x,y-54);g.stroke();
   const w=Math.sin(wall*6)*4;g.fillStyle=c;g.strokeStyle='#14121a';g.lineWidth=2.5;g.beginPath();g.moveTo(x+2,y-54);g.quadraticCurveTo(x+22,y-58+w,x+44,y-50+w);g.lineTo(x+34,y-40+w);g.lineTo(x+44,y-30+w);g.quadraticCurveTo(x+22,y-34+w,x+2,y-28);g.closePath();g.fill();g.stroke();
   txt((o.you?'Your flag: ':'')+o.who,x,y-70,18,c);g.globalAlpha=1}}
-const CAPS=[[0,'The Walking Mountain steps through the gate. About 10 minutes until it reaches the shrine.'],[28,'Normal waves pour down the side road at the same time.'],[58,'First gate. The boss stops to smash it. Every second stopped is free damage.'],[96,'Its core is Water. One rally flag sends every Earth ninja to it.'],[146,'Thin ice. A gate on the far shore holds it on the lake...'],[174,'Crack! The ice gives way and takes 75,000 health with it.'],[250,'Hold 1 is lost and the world thaws. One tap on Fall back moves everyone.'],[280,'Its core is Earth now. Bring Wind.'],[326,'The river is rising. The side bridge will not last.'],[340,'The bridge falls. Half the team rallies to the new ford.'],[430,'Hold 2 falls. Everything catches fire. Fall back again.'],[506,'The ground is shaking...'],[520,'The mountain splits. A second road opens, so half the team turns back.'],[586,'Last stand. All flag: everyone to the core. Triple damage.'],[612,'The last gate holds. Everything you have, now.'],[640,'It falls, '+Math.round((1-.903)*L)+' steps short of the shrine. That is your score to beat.']];
+const CAPS=[[0,'The Walking Mountain steps through the gate. About 10 minutes until it reaches the shrine.'],[28,'Normal waves pour down the side road at the same time.'],[58,'First gate. The boss stops to smash it. Every second stopped is free damage.'],[96,'Its core is Water. One rally flag sends every Fire ninja to it.'],[146,'Thin ice. A gate on the far shore holds it on the lake...'],[174,'Crack! The ice gives way and takes 75,000 health with it.'],[250,'Hold 1 is lost and the world thaws. One tap on Fall back moves everyone.'],[280,'Its core is Earth now. Bring Wind.'],[326,'The river is rising. The side bridge will not last.'],[340,'The bridge falls. Half the team rallies to the new ford.'],[430,'Hold 2 falls. Everything catches fire. Fall back again.'],[506,'The ground is shaking...'],[520,'The mountain splits. A second road opens, so half the team turns back.'],[586,'Last stand. All flag: everyone to the core. Triple damage.'],[612,'The last gate holds. Everything you have, now.'],[640,'It falls, '+Math.round((1-.903)*L)+' steps short of the shrine. That is your score to beat.']];
 const BANNERS=[[250,'HOLD 1 HAS FALLEN'],[430,'HOLD 2 HAS FALLEN'],[588,'LAST STAND'],[642,'RAID WON']];
 const BREAKS=GATES.filter(g=>g.brk<999);
 

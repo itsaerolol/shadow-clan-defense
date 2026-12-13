@@ -36,7 +36,7 @@ About 11 minutes on the page.
 | 3 Shrine Road | about 7:10 | Ember | Fire | Water |
 | Last stand | about 9:50 | Ember | Core exposed, triple damage | Water |
 
-**The page is out of date on hold 1.** It says to bring Earth against the Water core. That was the old element loop. Under EL-1 (opposed pairs) the counter to Water is Fire.
+Under EL-1 (opposed pairs) the counter to Water is Fire. The page was corrected to match on 2026-12-13.
 
 The boss core element, the last stand and the scoring below were added by the side chat. The owner liked the page as a whole.
 
