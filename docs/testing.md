@@ -1136,7 +1136,7 @@ AN3 (win, then claim and train once S5 and S9 are in). Live social path: `joinDa
 `rejoin` on a fresh profile; after a win `mail dump 777` holds one `referral`. Welcome back cannot be reached with
 `clock` then `rejoin` (the leave writes `lastSeen` at the new time): advance the clock between a leave and a join, or
 seed an old `lastSeen`. Merge note: with S14, `Core.Telemetry.start()` must run before the receipt handler is set.
-Capture the results card at 1920 x 1080 and 667 x 375: the INVITE button at top left must clear the stamp and boxes.
+Capture the results card at 1920 x 1080 and 667 x 375: the INVITE button at top right must clear the stamp, the close seal and the boxes, with your crest and title shown.
 
 Gaps: `InboxClaim` is slice S9, so inbox items can only be claimed with `inbox claim`. `CanSendGameInviteAsync` and the
 real referral id need a published place.

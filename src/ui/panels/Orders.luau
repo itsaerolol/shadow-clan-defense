@@ -12,7 +12,7 @@ local Shell = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("She
 local Panel = {}
 
 local JADE = Color3.fromRGB(70, 200, 150)
-local INBOX_NAME = { order = "Unclaimed Order", mail = "From your clan", welcome = "Welcome back" }
+local INBOX_NAME = { order = "Unclaimed Order", mail = "From your clan", welcome = "Welcome", welcome_back = "Welcome back", referral = "Invite reward" }
 -- Orders a lobby screen can move along: GO opens it.
 local GO = { call = "recruit", craft = "forge", temper = "forge", squad_new = "ninjas", train_buy = "training" }
 
