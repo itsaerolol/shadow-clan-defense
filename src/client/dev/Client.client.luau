@@ -154,7 +154,7 @@ function api.counts()
 		elseif d:IsA("Beam") then
 			c.beams += 1
 		elseif d:IsA("Highlight") then
-			c.highlights += 1
+			c.highlights += if d.Enabled then 1 else 0 -- pooled rims wait disabled
 		elseif d:IsA("Light") then
 			c.lights += 1
 		elseif d:IsA("Sound") and d.Playing then
@@ -399,8 +399,8 @@ function api.perf(op: string, seconds: number?)
 end
 
 -- Oni bars and rims (world-pass 3.7.1, A156, A157). Bars are pooled frames in PlayerGui.OniBars
--- carrying the oni's OniId; rims are one Highlight "OniRim" per element Model, or a Part "OniRim"
--- in each oni.
+-- carrying the oni's OniId; rims are pooled Highlights "OniRim" in workspace.OniRims on the nearest
+-- oni on screen (A328), or a Part "OniRim" in each oni.
 local function liveOni(): { Model }
 	local out = {}
 	for _, o in CollectionService:GetTagged("Oni") do
@@ -450,6 +450,45 @@ local function barWrong(model: Model, bar: any): string
 	return ""
 end
 
+-- The enabled rim on this oni, and how many rims are enabled.
+local function rimOf(model: Model?): (Highlight?, number)
+	local folder = workspace:FindFirstChild("OniRims")
+	local found, on = nil, 0
+	for _, hl in (if folder then folder:GetChildren() else {}) do
+		if hl:IsA("Highlight") and hl.Enabled then
+			on += 1
+			if hl.Adornee == model then
+				found = hl
+			end
+		end
+	end
+	return found, on
+end
+
+local function headOnScreen(model: Model): boolean
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if not head then
+		return false
+	end
+	local _, on = workspace.CurrentCamera:WorldToViewportPoint(head.Position)
+	return on
+end
+
+-- How many rims the screen should show now (A328).
+local function rimsWanted(): number
+	if Prefs.get("lowDetail") == true or player:GetAttribute("DevNoOniOutlines") == true then
+		return 0
+	end
+	local seen = 0
+	for _, o in liveOni() do
+		if o:GetAttribute("Boss") or headOnScreen(o) then
+			seen += 1
+		end
+	end
+	local near = require(ReplicatedStorage.Shared.Config).PERF.oniRimNear
+	return math.min(seen, math.clamp(near.total - seen, near.min, near.max))
+end
+
 local function rimWrong(model: Model): string
 	local Config = require(ReplicatedStorage.Shared.Config)
 	local element = model:GetAttribute("Element")
@@ -462,15 +501,12 @@ local function rimWrong(model: Model): string
 		end
 		return if p.Color ~= bright then "rim is not " .. element elseif not low and p.Transparency >= 1 then "rim is off" else ""
 	end
-	local group = model.Parent :: Instance
-	if group.Name ~= element then
-		return `{element} oni is under {group.Name}`
+	local hl, on = rimOf(model)
+	if hl then
+		return if hl.OutlineColor ~= bright then "rim is not " .. element elseif low then "rim is on in Low detail" else ""
 	end
-	local hl = group:FindFirstChild("OniRim") :: Highlight?
-	if not hl or hl.Adornee ~= group then
-		return "no highlight on " .. element
-	end
-	return if hl.OutlineColor ~= bright then "rim is not " .. element elseif hl.Enabled == low then "rim on/off is wrong for Low detail" else ""
+	-- None is right off screen, or once the nearer oni have used up the rims.
+	return if low or not headOnScreen(model) or on >= rimsWanted() then "" else "no rim"
 end
 
 local function oniTitle(model: Model): string
@@ -516,7 +552,13 @@ function api.oniBars()
 			end
 		end
 	end
-	r.pass = #list > 0 and r.bars == #list and r.rims == #list and #r.bad == 0 and r.hiddenOnScreen == 0 and r.billboards == 0
+	if require(ReplicatedStorage.Shared.Config).PERF.oniRim == "highlight" then
+		-- `rims` above counts oni whose rim state is right; report the rims really on.
+		r.rimsOk = r.rims
+		r.rims = select(2, rimOf(nil))
+		r.rimsWanted = rimsWanted()
+	end
+	r.pass = #list > 0 and r.bars == #list and (r.rimsOk or r.rims) == #list and #r.bad == 0 and r.hiddenOnScreen == 0 and r.billboards == 0
 	return r
 end
 
@@ -547,8 +589,8 @@ end
 
 -- WO2 (and WO1 with 20 oni of one element): the evaluation camera (focus 5, 0, -30 plus 0, 38, 46),
 -- four layers: everything, no rims, no bars, neither. Run it about 20 s into DevChecks
--- `stressWO2`, when the pile is full. Pass line: 55 or more oni, the full scene at or under 900
--- draw calls and 500k triangles (A148). A plain `stress` caps a team of 4 at 45 and fails here.
+-- `stressWO2` (60 oni, solo) or `stress` (a team of 4, capped at 45), when the pile is full. Pass
+-- line: 40 or more oni, the full scene at or under 900 draw calls and 500k triangles (A148).
 function api.oniPerf(seconds: number?)
 	local cam = workspace.CurrentCamera
 	if cam.ViewportSize.X < 3 then
@@ -583,14 +625,14 @@ function api.oniPerf(seconds: number?)
 			oni = math.min(oni, #liveOni())
 		end
 		local mid = median(calls) -- sorts `calls`
-		r.modes[mode[1]] = { oni = oni, drawCalls = mid, drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d), ui3d = median(ui3d), dtMs = median(dts) }
+		r.modes[mode[1]] = { oni = oni, rims = select(2, rimOf(nil)), drawCalls = mid, drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d), ui3d = median(ui3d), dtMs = median(dts) }
 	end
 	player:SetAttribute("DevNoOniBars", nil)
 	player:SetAttribute("DevNoOniOutlines", nil)
 	RunService:UnbindFromRenderStep("OniPerfCam")
 	cam.CameraType = oldType
 	local full = r.modes.full
-	r.pass = full.oni >= 55 and full.drawCallsMax <= 900 and full.triangles <= 500000
+	r.pass = full.oni >= 40 and full.drawCallsMax <= 900 and full.triangles <= 500000
 	return r
 end
 

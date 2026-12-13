@@ -4,7 +4,7 @@
 -- glyph, a dark back and a fill in the element colour, red under 30%. Every oni takes one as it
 -- arrives. No stroke, gradient or image: flat frames batch. Nothing is made or destroyed in a wave.
 --
--- Rims: one Highlight per element over the Model the server groups that element under (A157).
+-- Rims: a pool of Highlights, one per oni, lent to the nearest on screen (A328; see Rims below).
 -- Config.PERF.oniRim = "part" uses a Neon Block round each torso in its place (WO1, WO2).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -51,7 +51,8 @@ type Oni = {
 	element: string,
 	bar: Bar?,
 	row: Frame?, -- a status mark row while among the nearest
-	rim: BasePart?,
+	rim: BasePart?, -- "part" mode only
+	hl: Highlight?, -- its rim while among the nearest
 	d: number, -- studs along its lane, for the draw order
 	cam: number, -- studs to the camera, for the mark budget
 	gone: boolean,
@@ -200,12 +201,24 @@ local function takeBar(o: Oni)
 	end
 end
 
+local freeRims: { Highlight } = {}
+local function takeRim(o: Oni)
+	local hl = o.hl
+	if hl then
+		hl.Enabled = false
+		hl.Adornee = nil
+		o.hl = nil
+		table.insert(freeRims, hl)
+	end
+end
+
 local function release(o: Oni)
 	if o.gone then
 		return
 	end
 	o.gone = true
 	takeBar(o)
+	takeRim(o)
 	if o.rim then
 		o.rim:Destroy()
 		o.rim = nil
@@ -215,22 +228,66 @@ end
 ---------------------------------------------------------------------------
 -- Rims
 
-local rims: { Highlight } = {}
-
 local function rimsOn(): boolean
 	return Prefs.get("lowDetail") ~= true and player:GetAttribute("DevNoOniOutlines") ~= true
 end
 
+-- A Highlight draws its oni's meshes a second time, about 4.5k triangles, so 60 rims do not fit
+-- under the 500k budget (WO2). The nearest oni on screen get them: all of them while 24 or fewer
+-- are on screen, fewer as the screen fills (A328). Zoomed in, every oni in view has one.
+local function assignRims()
+	if PERF.oniRim ~= "highlight" then
+		return
+	end
+	local want: { [Oni]: boolean } = {}
+	if rimsOn() then
+		local camera = workspace.CurrentCamera
+		local seen: { Oni } = {}
+		for _, o in list do
+			if not o.gone then
+				local _, on = camera:WorldToViewportPoint(o.head.Position)
+				if on or o.kind == "boss" then
+					o.cam = (o.head.Position - camera.CFrame.Position).Magnitude
+					table.insert(seen, o)
+				end
+			end
+		end
+		-- The boss first. A rimmed oni counts as a little nearer, so two at the edge do not trade.
+		local function rank(o: Oni): number
+			return if o.kind == "boss" then -1 else o.cam * (if o.hl then 0.9 else 1)
+		end
+		table.sort(seen, function(a, b)
+			return rank(a) < rank(b)
+		end)
+		local near = PERF.oniRimNear
+		for i = 1, math.min(#seen, math.clamp(near.total - #seen, near.min, near.max)) do
+			want[seen[i]] = true
+		end
+	end
+	for _, o in list do
+		if o.hl and not want[o] then
+			takeRim(o)
+		end
+	end
+	for o in want do
+		local hl = if o.hl then nil else table.remove(freeRims)
+		if hl then
+			hl.OutlineColor = T.element[o.element].bright
+			hl.Adornee = o.model
+			hl.Enabled = true
+			o.hl = hl
+		end
+	end
+end
+
 local function rimsShow()
 	local on = rimsOn()
-	for _, hl in rims do
-		hl.Enabled = on
-	end
 	for _, o in list do
 		if o.rim then
 			o.rim.Transparency = if on then PERF.oniRimPart.transparency else 1
 		end
 	end
+	assignRims()
 end
 player:GetAttributeChangedSignal("DevNoOniOutlines"):Connect(rimsShow)
 Prefs.onChange(function(key)
@@ -239,20 +296,20 @@ Prefs.onChange(function(key)
 	end
 end)
 
-local function highlightGroups(folder: Instance)
-	for _, element in Elements.LIST do
-		local group = folder:WaitForChild(element)
+local function makeRims()
+	local folder = Instance.new("Folder")
+	folder.Name = "OniRims"
+	for _ = 1, PERF.oniRimNear.max do
 		local hl = Instance.new("Highlight")
 		hl.Name = "OniRim"
-		hl.Adornee = group
 		hl.DepthMode = Enum.HighlightDepthMode.Occluded
 		hl.FillTransparency = 1
-		hl.OutlineColor = T.element[element].bright
 		hl.OutlineTransparency = 0
-		hl.Enabled = rimsOn()
-		hl.Parent = group
-		table.insert(rims, hl)
+		hl.Enabled = false
+		hl.Parent = folder
+		table.insert(freeRims, hl)
 	end
+	folder.Parent = workspace
 end
 
 -- The fallback: a Neon Block a little larger than the torso, welded to it on this client only.
@@ -311,6 +368,7 @@ local function attach(model: Instance)
 		bar = nil,
 		row = nil,
 		rim = nil,
+		hl = nil,
 		d = 0,
 		cam = 0,
 		gone = false,
@@ -320,6 +378,7 @@ local function attach(model: Instance)
 	if PERF.oniRim == "part" then
 		rimPart(o)
 	end
+	assignRims() -- a rim from the first frame, like the bar
 	model.Destroying:Connect(function()
 		release(o)
 	end)
@@ -341,16 +400,14 @@ local function attach(model: Instance)
 	end
 end
 
+if PERF.oniRim == "highlight" then
+	makeRims()
+end
 CollectionService:GetInstanceAddedSignal("Oni"):Connect(function(m)
 	task.spawn(attach, m)
 end)
 for _, m in CollectionService:GetTagged("Oni") do
 	task.spawn(attach, m)
-end
-if PERF.oniRim == "highlight" then
-	task.spawn(function()
-		highlightGroups(workspace:WaitForChild("Match"):WaitForChild("Oni"))
-	end)
 end
 
 ---------------------------------------------------------------------------
@@ -410,6 +467,7 @@ local function budget(dt: number)
 	table.sort(list, function(a, b)
 		return a.cam < b.cam
 	end)
+	assignRims()
 	local near = if Prefs.get("lowDetail") then PERF.oniMarks.low else PERF.oniMarks.full
 	for i, o in list do
 		if i > near then

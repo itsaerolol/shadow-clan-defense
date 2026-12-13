@@ -67,4 +67,5 @@ G1, G2, G4 to G9 (G8 has a check on every map), Q2 to Q12, the M3 touch pass, M4
 | F6 | Lobby, a party of 2. Leader taps the member's flag twice | first tap: `KICK?`. Second: the member is out and reads the toast. One tap then 3 s: back to normal. A member sees no cross |
 | F7 | Settings, Party invites. Set Nobody, rejoin, open Settings | the button reads NOBODY |
 | F9 | Place a ninja, then move the ghost beside it | a red disc under it. Gone when the ghost leaves or placing ends |
+| A328 rims | `stressWO2` then `oniPerf 3` (60 solo), and `stress` then `oniPerf 3` (team of 4, 45). Then `oniBars` and `oniWatch` in a normal wave | full mode at or under 900 calls and 500k triangles (about 3 rims at 60, 17 at 45). Normal wave: every oni rimmed while 24 or fewer. Capture both widths zoomed in and at match zoom: no rim flicker as oni pass each other |
 | All | full suite | no new failures |

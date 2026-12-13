@@ -104,7 +104,10 @@ return {
 		-- Element marks over placed ninjas, nearest the camera first (A320). A team can field 120
 		-- now; 28 is the largest team A148 measured.
 		unitMarks = { full = 28, low = 12 },
-		oniRim = "highlight", -- "highlight": one per element (WO1). "part": the Neon Block fallback
+		oniRim = "highlight", -- "highlight": one per oni, see oniRimNear. "part": the Neon Block fallback
+		-- Highlight rims go to the nearest oni on screen: total - on screen, kept from min to max
+		-- (A328). Each rim is about 4.5k triangles, and WO2's 60 oni leave room for about 5.
+		oniRimNear = { max = 24, min = 3, total = 62 },
 		oniRimPart = { grow = 1.15, transparency = 0.55 },
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
