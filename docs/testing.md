@@ -551,7 +551,10 @@ Feel (by hand): belt tile, hotbar card and any button press down and spring back
 
 ## 3e. v1 panels: motion, art wiring, patterns (branch v1-ui-panels)
 
-Not run in Studio yet. Build check only (all three `rojo build`).
+Run on merge `d2c0c8e` with nothing drawing (no captures, tweens frozen): full suite 383 of 383; Ninjas, Forge, Recruit,
+Mission and Settings opened, closed and reopened with Reduce motion off and on, no errors or warnings; the manage and gate
+panels and a won match ran clean; with `UiTestImage` set, 567 images took the test picture. The captures, the by-hand feel
+pass and what Reduce motion looks like are still owed.
 
 Server (`datamodel_type = "Server"`):
 
@@ -953,3 +956,7 @@ hidden for all of it (viewport 1 x 1): nothing renders and `TweenService` does n
 | UI motion | the six captures of 3d, the feel pass by hand, and whether the gate panel's "cannot afford" button still reads as dimmed |
 
 The dimmed button checked by properties only: `BackgroundTransparency` 0.5 and a red price with no coins.
+
+Second try, 2026-12-12, with the Studio window restored: still no frames (`RenderStepped` never fires in Edit or Play,
+captures time out). `ViewportSize` in Edit still read 791 x 514, so that number alone does not mean Studio is drawing. The PC
+had had no input for hours, so the display was probably asleep. The panels captures (3e) are owed too.
