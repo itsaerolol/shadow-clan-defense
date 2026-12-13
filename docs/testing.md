@@ -1315,7 +1315,7 @@ Gaps: no screen has been looked at. Rows, stamps and cards are sized by hand.
 
 Watch Output for `[checks] V1Far` and `FarUnits` errors first: nothing here has been parsed by Luau.
 
-1. `run farunits` (pure rules: what stays, the cap of 40 / 16, distance slack).
+1. `run farunits` (pure rules: what stays, the cap by crowd, off screen, distance slack).
 2. Map 1, viewport 666 x 353. `DevChecks farfill` (120 ninjas at Tier 2, 45 oni). Then `D:Invoke("farPerf", 3)`.
    Record `farOn`, `farOff` and `farOnAgain`: draw calls, triangles, shadow draw calls, dtMs, oni, `swapped` of
    `towers`, far and full counts, and the `loop` row. It waits for the oni to finish arriving first (up to 30 s).
@@ -1358,6 +1358,16 @@ full ninja costs about 6k triangles and a far one under 1k, so `maxFull` near 25
 ninjas are under the cap of 40, so none swap, and 30 Tier 4 ninjas with 60 oni sit 3k over. Low detail solo: farOn
 had all 30 far (0 full) but farOnAgain had 16 full, so the first reading came before the near ones were picked.
 Visual checks (flicker, sashes, tapping a far ninja, selling) not done yet.
+
+### After those results (A265, branch `v1-far-perf`), not run in Studio
+
+The cap is now 28 on screen (16 in Low detail), one fewer for each 6 past 60, never under 20. Off-screen ninjas take
+no place. Estimates from the rows above, to be measured: 120 at Full detail about 476k triangles and 885 draw calls
+(cap 20), solo 30 about 490k (cap 28, 2 swapped). Rerun `farunits` and all four `farPerf` rows, and record `loop.seen`.
+
+Look at: with a big field, turn and zoom the camera fast. No ninja should visibly turn from blocks to full at the
+screen edge, or flicker when the count on screen hovers. Zoomed in with 28 or fewer on screen, all are full. If full
+ninjas pop in at the edge, raise `FAR_UNITS.viewReach`.
 
 ## Oath rings (branch `v1-m7-rings`), not run in Studio
 
