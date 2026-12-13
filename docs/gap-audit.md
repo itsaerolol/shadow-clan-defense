@@ -69,3 +69,39 @@ G1, G2, G4 to G9 (G8 has a check on every map), Q2 to Q12, the M3 touch pass, M4
 | F9 | Place a ninja, then move the ghost beside it | a red disc under it. Gone when the ghost leaves or placing ends |
 | A328 rims | `stressWO2` then `oniPerf 3` (60 solo), and `stress` then `oniPerf 3` (team of 4, 45). Then `oniBars` and `oniWatch` in a normal wave | full mode at or under 900 calls and 500k triangles (about 3 rims at 60, 17 at 45). Normal wave: every oni rimmed while 24 or fewer. Capture both widths zoomed in and at match zoom: no rim flicker as oni pass each other |
 | All | full suite | no new failures |
+
+## Second pass: m7-spec against v1-integrate (235f259)
+
+Code read only. Every remote in m7-spec 13.1 has a server handler and a client caller, except where noted below. All analytics events and onboarding steps in section 15 are called, `rank_bound` too. All eight team feed kinds are sent. F1 to F9 and the A328 rims are still in the merged tree.
+
+### Fixed on top of v1-integrate
+
+| # | Gap | From | Fix |
+|---|---|---|---|
+| F10 | Results ignored the bonus shares the server sends | 10.6, 12 | A `+N%` tag on the koban and clan XP tiles |
+| F11 | The Mission screen had no boosts row | 10.6, 12 | Seals with minutes beside the WHO title, sent in PartyState |
+| F12 | Settings TEAM did not show the War Banner or who supplied it | 5.4, 12 | One line in a match, shown solo too |
+| F13 | A boost could not be lit in a match. The server took `BoostLight`, no button sent it | 10.4, 10.6 | A LIGHT row per banked boost in Settings TEAM (A329) |
+| F14 | No Patron seal on results or the lobby plate, no Oaths on the plate | 6.1, 10.3 | Both added. Oaths shows on regular screens only |
+| F15 | `RecruitCall` never answered `POLICY` | 10.9, PK2 | A restricted player with bought koban is refused. Dormant while `PAID_KOBAN` is false |
+
+### Open
+
+| # | Gap | From | Sure | Matters | Owner |
+|---|---|---|---|---|---|
+| 11 | M7 has not run in Studio. Sections 16.2 to 16.16 are all owed | 16, testing.md | high | high | tester |
+| 12 | The release capture set (`docs/release/captures/`: 3 icons, T1 to T5) does not exist | 17.2 | high | medium | tester, then owner picks |
+| 13 | Order, Clan Path and boost texts sit in `Orders.luau` and `Boosts.luau`, not in `Strings` | 12 | high | low | M7 panels |
+| 14 | The crest ring per Oath shows on the Clan HALL only, not on overhead plates or results | 6.1 | high | low | looks |
+
+Gaps 1 to 4 and 8 to 10 above after the merge: 2 has a far-ninja build now (`farfill`, `farPerf`), still unmeasured. 3 and 8 have fixes in code, unseen. 9 is an open owner question. The others stand.
+
+### Checks for these fixes (tester)
+
+| Fix | Run | Pass |
+|---|---|---|
+| F10 | `boost give drum 1`, light it, win a match. Capture 667 x 375 and 1920 | XP tile reads `+50%`. Koban tile has no tag without a koban bonus. Nothing clipped |
+| F11 | Lobby party, open Mission, then light a drum from the Market | `DRUM 30m` appears beside WHO without reopening |
+| F12, F13 | Match with `boost give drum 2` and `train set steel 8`. Open Settings | TEAM shows the banner line and `War Banner` names, and `War Drum x2` with LIGHT. Tap: toast, `x1`, the boost chip appears by the wave counter. A lit teammate's drum answers ALREADY_LIT. No row after results |
+| F14 | `market owns patron true`, `rejoin`, then an Oath | seal on the lobby plate and on results. `Oaths 1` on the plate at 1920 |
+| F15 | `paidKoban true`, `policy set ArePaidRandomItemsRestricted true`, `market buy koban_s`, then call a ninja | `POLICY` with the free-path text, koban unchanged |
