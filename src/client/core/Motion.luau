@@ -94,11 +94,12 @@ local ticket = {} :: any -- [root] = the latest open or close
 local leaving = {} :: any -- [root] = the close's scale tween
 local counts = {} :: any -- [label] = { shown, ticket }
 local watched = {} :: any -- [instance] = its Destroying connection
+local fading = {} :: any -- [instance] = its latest fade tween
 
 local function watch(o: Instance)
 	if not watched[o] then
 		watched[o] = o.Destroying:Connect(function()
-			rest[o], ticket[o], leaving[o], counts[o], watched[o] = nil, nil, nil, nil, nil
+			rest[o], ticket[o], leaving[o], counts[o], watched[o], fading[o] = nil, nil, nil, nil, nil, nil
 		end)
 	end
 end
@@ -163,6 +164,7 @@ function Motion.fade(root: Instance, visible: boolean, seconds: number?)
 			continue
 		end
 		local t = tween(o, seconds or M.fade, Enum.EasingStyle.Quad, if visible then Enum.EasingDirection.Out else Enum.EasingDirection.In, goals)
+		fading[o] = t
 		if visible then
 			-- Back at rest: forget, so later changes to a part's transparency are respected.
 			t.Completed:Connect(function(state)
@@ -180,6 +182,11 @@ function Motion.restore(root: Instance)
 	local all = root:GetDescendants()
 	table.insert(all, root)
 	for _, o in all do
+		-- A fade still running would write its last frame over the value put back here.
+		if fading[o] then
+			fading[o]:Cancel()
+			fading[o] = nil
+		end
 		for p, v in rest[o] or {} do
 			(o :: any)[p] = v
 		end
