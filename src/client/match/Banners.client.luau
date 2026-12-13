@@ -343,8 +343,3 @@ for _, a in { "BossName", "BossHP", "BossMax", "BossElement", "BossShield", "Bos
 	workspace:GetAttributeChangedSignal(a):Connect(refreshBoss)
 end
 refreshBoss()
-
--- Server toasts: rewards, team news, info.
-remotes:WaitForChild("Toast").OnClientEvent:Connect(function(kind: string, text: string)
-	Ui.toast(text, kind)
-end)
