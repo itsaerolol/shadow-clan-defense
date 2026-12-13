@@ -88,9 +88,13 @@ end
 plate.Activated:Connect(showTip)
 
 -- ── Koban pill ───────────────────────────────────────────────────────────────
-local pill = Ui.new("Frame", { Name = "KobanPill", Size = UDim2.fromOffset(150, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.2, Parent = hud })
-Ui.corner(pill, 22)
-Ui.stroke(pill, T.LINE, 2, true)
+local pill = Ui.new("Frame", { Name = "KobanPill", Size = UDim2.fromOffset(150, 44), BackgroundTransparency = 1, Parent = hud })
+local band = Ui.new("Frame", { Name = "Band", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.INK, BackgroundTransparency = 0.15, Parent = pill })
+Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.65, 0), NumberSequenceKeypoint.new(1, 1) }), Parent = band })
+for _, side in { 0, 1 } do
+	local line = Ui.new("Frame", { Name = "Edge", AnchorPoint = Vector2.new(0, side), Position = UDim2.fromScale(0, side), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = T.BRASS, Parent = pill })
+	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }), Parent = line })
+end
 local kobanCoin = Ui.koban(pill, 28, UDim2.fromOffset(8, 8))
 local kobanText = Ui.text(pill, { Name = "Amount", Size = UDim2.new(1, -48, 1, 0), Position = UDim2.fromOffset(42, 0), Font = Ui.DISPLAY, TextSize = 20, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
 local function refreshKoban()
@@ -194,8 +198,20 @@ local actions = { ninjas = ninjas.open, recruit = recruit.open, forge = forge.op
 for i, t in Belt.enabled() do
 	local tile = Ui.new("TextButton", { Name = t.label, BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = belt })
 	Ui.corner(tile, 12)
-	Ui.stroke(tile, T.LINE, 2, true)
+	local edge = Ui.stroke(tile, T.LINE, 2, true)
 	Motion.press(tile)
+	-- UI6: a tag frame in the tile's own colour over a faint hemp leaf.
+	local rim = Ui.new("Frame", { Name = "Rim", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, ZIndex = 0, Parent = tile })
+	Ui.corner(rim, 9)
+	Ui.stroke(rim, t.color, 1.5, true).Transparency = 0.3
+	Ui.pattern(tile, "asanoha", t.color, 0.8)
+	local frame = Ui.art(tile, "tile_common", { ImageColor3 = t.color:Lerp(Color3.new(1, 1, 1), 0.3), ZIndex = -1 })
+	if frame then
+		Ui.swap(frame, function(loaded)
+			tile.BackgroundTransparency = if loaded then 1 else 0.1
+			edge.Enabled, rim.Visible = not loaded, not loaded
+		end)
+	end
 	local seal = Ui.new("Frame", { Name = "Seal", AnchorPoint = Vector2.new(0.5, 0), Rotation = 5, BackgroundColor3 = t.color, Parent = tile })
 	Ui.corner(seal, 10)
 	local mark = Ui.mark(seal, t.mark, 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, t.color)

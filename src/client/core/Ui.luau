@@ -264,6 +264,35 @@ function Ui.swap(label: ImageLabel, hide: (boolean) -> ())
 	end)
 end
 
+-- A faint pattern behind a surface's content (UI6). "seigaiha": waves along the foot, for a parent
+-- that clips. "asanoha": the hemp leaf's lines. Drawn with a few frames until there is an image.
+function Ui.pattern(parent: Instance, kind: string, color: Color3, transparency: number, zindex: number?): Frame
+	local holder = Ui.new("Frame", { Name = "Pattern", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = zindex or 0, Parent = parent })
+	if kind == "seigaiha" then
+		for _, p in { { 0, 1.02 }, { 0.5, 1.02 }, { 1, 1.02 }, { 0.25, 0.8 }, { 0.75, 0.8 } } do
+			local ring = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(p[1], p[2]), Size = UDim2.fromScale(0.46, 0.46), BackgroundTransparency = 1, Parent = holder })
+			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = ring })
+			Ui.stroke(ring, color, 1.5, true).Transparency = transparency
+		end
+	else
+		for _, turn in { 0, 60, 120 } do
+			Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.86, 0, 0, 1), Rotation = turn, BackgroundColor3 = color, BackgroundTransparency = transparency, Parent = holder })
+		end
+	end
+	local drawn = holder:GetChildren()
+	local label = Ui.art(holder, `pattern_{kind}`, { ImageColor3 = color, ImageTransparency = transparency, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(48, if kind == "seigaiha" then 48 else 42) })
+	if label then
+		Ui.swap(label, function(loaded)
+			for _, c in drawn do
+				if c:IsA("GuiObject") then
+					c.Visible = not loaded
+				end
+			end
+		end)
+	end
+	return holder
+end
+
 -- A painted icon in place of a coloured seal and its mark.
 function Ui.sealArt(seal: GuiObject, name: string)
 	local shapes = {}

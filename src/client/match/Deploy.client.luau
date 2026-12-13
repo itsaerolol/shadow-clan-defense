@@ -96,6 +96,10 @@ Ui.new("UIListLayout", {
 	Parent = cashRow,
 })
 Ui.coin(cashRow, 20)
+for _, edge in { 0, 1 } do -- brass hairlines on the cash band (UI6)
+	local line = Ui.new("Frame", { Name = "Edge", AnchorPoint = Vector2.new(0, edge), Position = UDim2.fromScale(0, edge), Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Ui.T.color.BRASS, Parent = cashStrip })
+	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.3), NumberSequenceKeypoint.new(1, 1) }), Parent = line })
+end
 local cashText = Ui.text(cashRow, {
 	Font = Ui.DISPLAY,
 	TextSize = 26,
@@ -237,9 +241,21 @@ local function buildCard(i: number, unit: any?)
 	Ui.corner(card, 10)
 	Ui.stroke(card, Color3.fromRGB(150, 150, 160), 2.5, true)
 	if unit then
-		Ui.gradient(card, Color3.fromRGB(96, 96, 108), Color3.fromRGB(34, 34, 40))
-		Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
+		-- UI6: an element tinted wash, waves at the foot, the rarity's tag frame when painted.
 		local tone = Ui.T.element[unit.element]
+		Ui.gradient(card, if tone then tone.dark else Color3.fromRGB(96, 96, 108), Color3.fromRGB(34, 34, 40))
+		Ui.pattern(card, "seigaiha", Ui.WHITE, 0.82)
+		local frame = Ui.art(card, `tile_{string.lower(unit.rarity)}`, { ZIndex = -1 })
+		if frame then
+			Ui.swap(frame, function(loaded)
+				card.BackgroundTransparency = if loaded then 1 else 0
+				local edge = card:FindFirstChildOfClass("UIStroke")
+				if edge then
+					edge.Enabled = not loaded
+				end
+			end)
+		end
+		Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
 		if tone then
 			card:FindFirstChildOfClass("UIStroke").Color = tone.bright
 		end
@@ -262,11 +278,12 @@ local function buildCard(i: number, unit: any?)
 		local tag = Ui.new("Frame", {
 			Size = UDim2.fromOffset(58, 16),
 			Position = UDim2.fromOffset(33, 9),
-			BackgroundColor3 = Ui.INK,
+			BackgroundColor3 = Ui.T.color.BRASS, -- the level tab (UI6)
 			Parent = card,
 		})
-		Ui.corner(tag, 6)
-		Ui.text(tag, { Name = "Level", Size = UDim2.fromScale(1, 1), Text = "Level 1", TextSize = 13, NoStroke = true })
+		Ui.corner(tag, 4)
+		Ui.stroke(tag, Ui.INK, 1.5, true)
+		Ui.text(tag, { Name = "Level", Size = UDim2.fromScale(1, 1), Text = "Level 1", TextSize = 13, TextColor3 = Ui.INK, NoStroke = true })
 		local rarityText = Ui.text(card, {
 			Size = UDim2.new(1, -8, 0, 12),
 			Position = UDim2.new(0, 6, 1, -52),
@@ -338,6 +355,12 @@ local function buildCard(i: number, unit: any?)
 		card.Active = false
 		card.Selectable = false
 		card:FindFirstChildOfClass("UIStroke").Transparency = 0.5
+		local crest = Ui.new("Frame", { Name = "Crest", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.56, 0.56), BackgroundTransparency = 1, Parent = card })
+		Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = crest })
+		Ui.stroke(crest, Ui.WHITE, 2, true).Transparency = 0.75
+		local petal = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), Rotation = 45, BackgroundTransparency = 1, Parent = crest })
+		Ui.stroke(petal, Ui.WHITE, 1.5, true).Transparency = 0.8
+		Ui.text(crest, { Name = "Number", Size = UDim2.fromScale(1, 1), Text = tostring(i), Font = Ui.DISPLAY, TextSize = 18, TextTransparency = 0.55, NoStroke = true })
 	end
 	local key = Ui.text(card, {
 		Name = "Key",
