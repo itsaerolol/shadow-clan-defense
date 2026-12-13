@@ -22,7 +22,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
-Now: the 13 branches are joined and reviewed in `v1-integrate` (82a9b7f), waiting for the tester, who is running balance games.
+Now (10:30 am): all the new features are in `main` (eec541a), full suite 550 of 550, full loop plays clean. `places/play.rbxlx` is the file to play. The tester is redoing the balance games with the fixed test player (about 2 hours), then the two speed limits, rims and far ninjas, then captures.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
