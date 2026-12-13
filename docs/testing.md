@@ -1025,3 +1025,15 @@ panel covers part of the vote card.
 | Cannot afford | reads as dimmed, red price, "Need n more" |
 | Lobby panel motion | full: 0.92 to 1 and a 31 px rise. Reduce motion: no scale, no move |
 | F16 | captured. Not captured: invite list and card, vote card WAITING |
+
+### Fixes for bugs 1 to 4 (branch v1-ui-fixes)
+
+Not run in Studio. Build check only. Bug 5 (triangles) is not touched.
+
+Re-check, 667 x 375 first:
+
+1. Bug 1: open and close Ninjas, Recruit, Forge and Mission six times each, fast and slow. Belt icons, outlines and text all come back. Run your stress test again. In a match, finish one game: the coin and team icons are still on the HUD afterwards.
+2. Bug 2: close and reopen the gate panel many times, and switch gates mid close. Never blank.
+3. Bug 3: switch gates and reopen during the close. The panel ends at 100% (button 50 px on the phone).
+4. Bug 4: Ninjas, Recruit and Forge are inside the safe area, with CALL, CRAFT and the squad row whole. Also the odds sheet, the gear picker and the materials sheet. In each panel nothing overlaps: the featured ninja card (no flavour line when short), the oath box and the "need more koban" line in Recruit; four need rows with the short summary in Forge; the scrolling detail column in Ninjas.
+5. 1920 x 1080: the three panels look as before.
