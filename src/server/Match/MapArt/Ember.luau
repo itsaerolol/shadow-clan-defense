@@ -74,8 +74,33 @@ local function lip(f: Instance, shapes: { any }, own: any, a: Vector3, b: Vector
 	end
 end
 
+-- CrackedLava alone reads as dark cobble from the match camera. Short Neon strips on it show it is
+-- molten (art-direction 2.5: "CrackedLava strips, Neon orange", about 3% of the frame at most).
+local function streak(f: Instance, at: Vector3, yaw: number, len: number)
+	local p = part(f, V(0.35, 0.05, len), CFrame.new(at) * CFrame.Angles(0, yaw, 0), COL.lava, M.Neon, { name = "LavaStreak", shadow = false })
+	ArtMotion.ambient(p, "lava")
+end
+
+local function streaks(f: Instance, sh: any, y: number, rng: Random)
+	if sh.kind == "rect" then
+		local w, l = sh.maxX - sh.minX, sh.maxZ - sh.minZ
+		local alongX = w > l
+		for d = 3, math.max(w, l) - 3, 6 do
+			local across = rng:NextNumber(-0.28, 0.28) * math.min(w, l)
+			local at = if alongX then V(sh.minX + d, y + 0.11, (sh.minZ + sh.maxZ) / 2 + across) else V((sh.minX + sh.maxX) / 2 + across, y + 0.11, sh.minZ + d)
+			streak(f, at, (if alongX then rad(90) else 0) + rad(rng:NextNumber(-35, 35)), rng:NextNumber(2.2, 3.8))
+		end
+	else
+		for k = 0, 2 do
+			local a = k * 2.1 + rng:NextNumber(0, 1)
+			local r = rng:NextNumber(0.2, 0.55) * sh.r
+			streak(f, V(sh.x + math.cos(a) * r, y + 0.13, sh.z + math.sin(a) * r), rng:NextNumber(0, math.pi), rng:NextNumber(1.8, 3))
+		end
+	end
+end
+
 local function lava(f: Instance, data: any, y: number)
-	local rng = Random.new(9)
+	local rng, glow = Random.new(9), Random.new(19)
 	local shapes = {}
 	for _, d in data.ground.deny do
 		if d.code == "LAVA" then
@@ -101,6 +126,7 @@ local function lava(f: Instance, data: any, y: number)
 			end
 		end
 		ArtMotion.ambient(p, "lava")
+		streaks(f, sh, y, glow)
 	end
 end
 

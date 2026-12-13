@@ -97,7 +97,7 @@ def main():
     spots = [(x, z) for x, z in spots if lava_free(x, z, 3) and road_dist(x, z) >= 10.5
              and all(math.hypot(x - rx, z - rz) >= 8 for rx, rz in RIFTS)]
     x, z = min(spots, key=lambda p: math.hypot(p[0] - (-7.44), p[1] - (-82)))
-    d.add("tree", x, z, block=2.5, variant="dead_tree", scale=1)
+    d.add("tree", x, z, block=2.5, variant="dead_tree", scale=1.5)  # the map's landmark: seen over the lava
 
     # Spike barricades: 8 runs on the outside of bends, each blocked by three circles.
     for lane, piece in BARRICADES:
