@@ -1361,6 +1361,10 @@ Visual checks (flicker, sashes, tapping a far ninja, selling) not done yet.
 
 ### After those results (A265, branch `v1-far-perf`), not run in Studio
 
+`farfill` now holds the oni at the number asked (wave 1 came on top before), and `triSplit` has a `FarBlocks` row.
+The rows above were taken with 55 to 60 oni. The estimates below still use them: with fewer oni the rim budget
+(A328) adds rims, so the oni triangles should move little.
+
 The cap is now 28 on screen (16 in Low detail), one fewer for each 6 past 60, never under 20. Off-screen ninjas take
 no place. Estimates from the rows above, to be measured: 120 at Full detail about 476k triangles and 885 draw calls
 (cap 20), solo 30 about 490k (cap 28, 2 swapped). Rerun `farunits` and all four `farPerf` rows, and record `loop.seen`.

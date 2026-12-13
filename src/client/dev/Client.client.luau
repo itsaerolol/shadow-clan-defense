@@ -815,9 +815,13 @@ function api.triSplit(seconds: number?)
 		end
 	end
 	table.insert(layers, { name = "Characters", roots = chars })
+	local farBlocks = workspace:FindFirstChild("FarUnits") -- the far ninjas' stand-in blocks
+	if farBlocks then
+		table.insert(layers, { name = "FarBlocks", roots = { farBlocks } })
+	end
 	local loose = {}
 	for _, c in workspace:GetChildren() do
-		if c ~= match and not c:IsA("Terrain") and not c:IsA("Camera") and not Players:GetPlayerFromCharacter(c) then
+		if c ~= match and c ~= farBlocks and not c:IsA("Terrain") and not c:IsA("Camera") and not Players:GetPlayerFromCharacter(c) then
 			table.insert(loose, c)
 		end
 	end
