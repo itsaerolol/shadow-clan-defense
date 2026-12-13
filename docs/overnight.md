@@ -22,7 +22,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
-Now (12:15 pm): balance is saved (a3baa13; one confirming re-run is still owed). All new features are in `main`. The tester is running the full checks, then the two speed limits, rims, far ninjas and captures.
+Now (12:30 pm): balance saved (main 423cd87; V-B2, V-B3, V-B7 re-run owed). Map 1 motion and triangle limits pass. Next: M6 S15 taps, M7 S23, captures. v1-map-art is checking the far-ninja counters that read 0.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
