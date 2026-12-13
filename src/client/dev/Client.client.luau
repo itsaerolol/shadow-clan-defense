@@ -691,6 +691,32 @@ function api.triSplit(seconds: number?)
 		r.layers[layer.name] = { triangles = cost, shapes = shapes }
 	end
 	r.rest = full - sum
+	-- Shadows: if the shadow pass counts in SceneTriangleCount, rigs cost twice. First the
+	-- whole scene with GlobalShadows off, then rigs alone with CastShadow off (oni pieces are
+	-- off already; their R15 body parts are not).
+	local Lighting = game:GetService("Lighting")
+	local wasShadows = Lighting.GlobalShadows
+	Lighting.GlobalShadows = false
+	r.shadowsOff = full - sample()
+	Lighting.GlobalShadows = wasShadows
+	for _, name in { "Oni", "Towers" } do
+		local root = match and match:FindFirstChild(name)
+		if root then
+			local saved: { [BasePart]: boolean } = {}
+			for _, d in root:GetDescendants() do
+				if d:IsA("BasePart") and d.CastShadow then
+					saved[d] = true
+					d.CastShadow = false
+				end
+			end
+			r["noShadow" .. name] = full - sample()
+			for part in saved do
+				if part.Parent then
+					part.CastShadow = true
+				end
+			end
+		end
+	end
 	RunService:UnbindFromRenderStep("TriSplitCam")
 	cam.CameraType = oldType
 	return r
