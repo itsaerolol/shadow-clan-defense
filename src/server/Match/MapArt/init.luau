@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapArtData = require(ReplicatedStorage.Shared.MapArtData)
 local LightingData = require(ReplicatedStorage.Shared.LightingData)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Common = require(script.Common)
 local Roads = require(script.Roads)
 local Flora = require(script.Flora)
@@ -78,7 +79,7 @@ local BUILD = {
 -- ── Build ──────────────────────────────────────────────────────────────────
 -- Everything except the gates (Map.luau builds those through MapArt.gate).
 -- Returns the hut Part (named "Shrine") and the counts.
-function MapArt.build(parent: Instance, pts: { Vector3 }, y: number)
+function MapArt.build(parent: Instance, pts: { Vector3 }, y: number, data: any?, lanes: { any }?)
 	stats.parts, stats.shadows, stats.lights = 0, 0, 0
 	local art = folder(parent, "Art")
 	ground(folder(art, "Ground"), y)
@@ -93,8 +94,11 @@ function MapArt.build(parent: Instance, pts: { Vector3 }, y: number)
 			fn(df, it, y)
 		end
 	end
-	-- Clan torii across the last leg at (-10, 14).
-	torii(folder(art, "Torii"), CFrame.lookAt(V(-10, y, 14), V(-10, y, 20)), 1, PAL.vermilion, M.SmoothPlastic, false)
+	-- Clan torii across the last straight, 5 studs before the shrine (world-pass 2.7).
+	local lane = (lanes :: { any })[1]
+	local at, along = Road.pose(lane, lane.total - 5)
+	local foot = V(at.X, y, at.Z)
+	torii(folder(art, "Torii"), CFrame.lookAt(foot, foot + along), 1, PAL.vermilion, M.SmoothPlastic, false)
 	local hut = shrine(folder(art, "Shrine"), y)
 	hut.Parent = parent -- workspace.Match.Shrine for the shrine effects
 	portal(folder(art, "Portal"), pts, y)

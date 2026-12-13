@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Match = script.Parent.Parent.Match
 local Enemies = require(Match.Enemies)
 local Towers = require(Match.Towers)
@@ -53,8 +54,8 @@ local function bossRow(wave: number): any
 end
 
 -- A spot inside the lane's second bend, about 12 studs from two lane segments.
--- A plain valid spot used by the economy checks.
-local SPOT = Vector3.new(-20, 0, -40)
+-- A plain valid spot used by the economy checks: lane d, side and offset (world-pass 2.10).
+local SPOT = Road.beside(MapData.lanes[1], 60, 1, 7)
 
 -- Every legal spot on a 4 stud grid, nearest to `near` first.
 local function spots(near: Vector3?): { Vector3 }
@@ -367,17 +368,11 @@ local function lanePoints()
 		return laneSamples
 	end
 	local out = {}
-	local pts = MapData.lane
-	local d = 0
-	for i = 1, #pts - 1 do
-		local a, b = pts[i], pts[i + 1]
-		local len = (b - a).Magnitude
-		for step = 0, len - 0.01, 2 do
-			local dd = d + step
-			local w = if dd >= 60 and dd <= 86 then 3 elseif dd >= 125 and dd <= 151 then 2 else 1
-			table.insert(out, { a + (b - a).Unit * step, w })
-		end
-		d += len
+	local lane = MapData.lanes[1]
+	for d = 0, lane.total - 0.01, 2 do
+		local w = if d >= 60 and d <= 86 then 3 elseif d >= 180 and d <= 206 then 2 else 1
+		local at = Road.pose(lane, d)
+		table.insert(out, { at, w })
 	end
 	laneSamples = out
 	return out
@@ -688,22 +683,22 @@ end
 function checks.onPath()
 	local p = assert(player(), "no player")
 	api.newMatch()
-	local a, b = MapData.lane[3], MapData.lane[4] -- vertical segment at x = 20
-	local mid = a:Lerp(b, 0.5)
+	local lane = MapData.lanes[1] -- d 198 is the straight into the Inner Gate
 	local clear = MapData.laneWidth / 2 + Config.PLACE.laneClearance
 	local before = coins(p)
 	local out = {}
 	for _, case in
 		{
-			{ "centre", mid.X, false },
-			{ "inside clearance", mid.X + clear - 0.5, false },
-			{ "just outside", mid.X + clear + 0.5, true },
+			{ "centre", 0, false },
+			{ "inside clearance", clear - 0.5, false },
+			{ "just outside", clear + 0.5, true },
 		}
 	do
-		local r = api.place(case[2], mid.Z)
+		local pos = Road.beside(lane, 198, 1, case[2])
+		local r = api.place(pos.X, pos.Z)
 		local want = case[3]
 		local ok = if want then r.ok else (not r.ok and r.reason == "Can't place on the path")
-		table.insert(out, line(ok, `onPath/{case[1]}`, `x {case[2]} -> {if r.ok then "placed" else r.reason}`))
+		table.insert(out, line(ok, `onPath/{case[1]}`, `{case[2]} studs off the lane -> {if r.ok then "placed" else r.reason}`))
 	end
 	local cost = unitDef("kaen").cost
 	table.insert(
@@ -792,7 +787,7 @@ function checks.forged()
 	expect("F2 pos string", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", "here", 0) end)
 	expect("F3 pos NaN", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(0 / 0, 0, 0), 0) end)
 	expect("F4 out of bounds", "OUT_OF_BOUNDS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(9999, 0, 0), 0) end)
-	expect("F5 lane centre", "ON_PATH", function() return call(p, "PlaceUnit", "kaen", MapData.lane[3]:Lerp(MapData.lane[4], 0.5), 0) end)
+	expect("F5 lane centre", "ON_PATH", function() return call(p, "PlaceUnit", "kaen", Road.beside(MapData.lanes[1], 198, 1, 0), 0) end)
 	api.coins(0)
 	expect("F7 no coins", "NO_COINS", function() return call(p, "PlaceUnit", "kaen", good, 0) end)
 	expect("F19 extra arg", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", good, 0, string.rep("x", 5000)) end)
@@ -928,8 +923,8 @@ local function watchHits(fn)
 	return hits
 end
 
--- A spot beside the lane's third leg (x = 20, d 100 to 140). Units here reach d about 105 to 135.
-local LANE3 = Vector3.new(27, 0, -30)
+-- A spot outside the Knot: units here reach d about 110 to 130, one pass of the road.
+local LANE3 = Road.beside(MapData.lanes[1], 120, 1, 8)
 
 -- A4 to A8: four units, the wheel, splash, slow, boss slow.
 function checks.units()
@@ -1206,7 +1201,7 @@ function checks.gates()
 			end
 		end
 		return true
-	end, realTime(15))
+	end, realTime(22)) -- the gates are 120 studs of road apart
 	table.insert(out, line(g.broken and moved, "gates/A11 break", `broken {g.broken}, pile at the Inner Gate {moved}`))
 	Debug.killAll()
 
@@ -1232,8 +1227,8 @@ function checks.gates()
 	Debug.damageGate("outer", 1e6)
 	Debug.damageGate("inner", 1e6)
 	local before = workspace:GetAttribute("BaseHP")
-	Debug.spawn("gaki", "Fire", 100, 190)
-	Debug.spawn("dozan", "Fire", 100, 195)
+	Debug.spawn("gaki", "Fire", 100, 230) -- the shrine is at d 245
+	Debug.spawn("dozan", "Fire", 100, 235)
 	waitFor(function()
 		return Enemies.count() == 0
 	end, realTime(8))
@@ -1443,7 +1438,7 @@ function checks.coop()
 
 	-- M8: bot places a Kaen; the player cannot sell it.
 	Debug.setCoins(b7, 1000)
-	local okb = Debug.call(b7, "PlaceUnit", "kaen", Vector3.new(27, 0, -30), 0)
+	local okb = Debug.call(b7, "PlaceUnit", "kaen", LANE3, 0)
 	local bt = Towers.list[#Towers.list]
 	local ok8, code8 = Debug.call(p, "SellUnit", bt.id)
 	table.insert(out, line(okb and not ok8 and code8 == "NOT_OWNER" and bt.model.Parent ~= nil, "coop/M8 ownership", `-> {code8}`))
@@ -1467,8 +1462,8 @@ function checks.coop()
 	-- M10: team of 2, the bot places 2 units, leaves mid wave. Units keep shooting; TeamSize stays 2.
 	local b10 = team(2)[1]
 	Debug.setCoins(b10, 1000)
-	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -30), 0)
-	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -40), 0)
+	Debug.call(b10, "PlaceUnit", "kaen", LANE3, 0)
+	Debug.call(b10, "PlaceUnit", "kaen", Road.beside(MapData.lanes[1], 130, 1, 8), 0)
 	local mine = {}
 	for _, t in Towers.list do
 		if t.ownerId == Roster.userId(b10) then
@@ -2017,7 +2012,7 @@ function Checks.attach(context)
 	end
 	ctx = context
 	for _, m in script.Parent:GetChildren() do
-		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "V1") then
+		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 5) == "World") then
 			local ok, mod = pcall(require, m)
 			if ok then
 				Checks.extend(mod)

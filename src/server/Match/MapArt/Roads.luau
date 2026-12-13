@@ -23,6 +23,13 @@ local function run(f: Instance, a: Vector3, b: Vector3, y: number, width: number
 end
 
 local function path(f: Instance, pts: { Vector3 }, y: number)
+	-- A sampled road: one run per 4 samples and no fillets, until the curved strips of A3.
+	if #pts > 20 then
+		for i = 1, #pts - 1, 4 do
+			run(f, pts[i], pts[math.min(i + 4, #pts)], y + (i % 8) * 0.001)
+		end
+		return
+	end
 	local n = #pts
 	local starts, ends = {}, {}
 	for i = 1, n do
