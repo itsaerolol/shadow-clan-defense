@@ -22,7 +22,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
-Now: v1-forge-sounds is joining the 13 branches into `v1-integrate`; the tester runs balance games.
+Now: the 13 branches are joined and reviewed in `v1-integrate` (82a9b7f), waiting for the tester, who is running balance games.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
