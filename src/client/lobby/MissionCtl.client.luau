@@ -27,9 +27,9 @@ if RunService:IsStudio() then
 				end
 			end
 			local nodes, count = {}, 0
-			for id, n in m.nodes do
+			for id, n in m.missionRows do
 				count += 1
-				nodes[id] = { state = m.stateOf(id), picked = n.ring.Visible, stamp = n.stamp.Visible, new = n.newTag.Visible }
+				nodes[id] = { state = m.stateOf(id), picked = n.picked == true, stamp = n.stamp.Visible, new = n.newTag.Visible }
 			end
 			return { open = m.open, visible = m.sheet.Visible and Ui.panelOpen(m.sheet), reason = m.reason, party = m.state and m.state.state, island = m.state and m.state.island, card = m.card.Visible and Ui.panelOpen(m.card), koban = m.koban.pill.Text, nodes = nodes, nodeCount = count, texts = texts }
 		elseif op == "bounds" or op == "nodes" then
@@ -60,7 +60,7 @@ if RunService:IsStudio() then
 					table.insert(out, d:GetFullName():match("[^.]+%.[^.]+$") or d.Name)
 				end
 			end
-			for id, n in m.nodes do
+			for id, n in m.missionRows do
 				local p, size = n.cell.AbsolutePosition, n.cell.AbsoluteSize
 				rects[id] = { x = p.X, y = p.Y, w = size.X, h = size.Y }
 			end
