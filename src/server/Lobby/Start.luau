@@ -52,6 +52,20 @@ Lobby.Zones = Zones
 Lobby.Remotes = LobbyRemotes
 LobbyRemotes.start()
 require(Core.Policy).start() -- M5 (m5-spec 6.8): cached, not acted on
+-- M7 boosts (m7-spec 10.6): in the lobby the team is the party.
+table.insert(require(Core.Boosts).teamOf, function(e: Instance): { Instance }
+	local party = Party.of(e)
+	local out = {}
+	if party then
+		for _, uid in party.members do
+			local m = Party.entryOf(uid)
+			if m then
+				table.insert(out, m)
+			end
+		end
+	end
+	return out
+end)
 Zones.start()
 
 -- Travel (S12, m4-spec 9): START takes the party to the match; arrivals back are welcomed.

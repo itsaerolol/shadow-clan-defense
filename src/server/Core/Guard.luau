@@ -47,6 +47,8 @@ Guard.FORGED = {
 	BAD_GEAR = true,
 	BAD_SLOT = true,
 	WRONG_ELEMENT = true,
+	-- M7 market (m7-spec 13.2): no button can send these
+	BAD_BOOST = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -104,6 +106,11 @@ Guard.TEXT = {
 	GEAR_CAP = "Your forge is full",
 	NO_MATS = "Short on materials",
 	MAX_TEMPER = "Already at +5",
+	-- M7 boosts (m7-spec 13.1)
+	BAD_BOOST = "Bad request",
+	NO_CHARGE = "No charges left",
+	ALREADY_LIT = "A teammate already lit that one",
+	MAX_TIME = "Lit for two hours already",
 	ERROR = "Something went wrong. Nothing was spent.",
 }
 
