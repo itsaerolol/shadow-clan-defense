@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
@@ -204,7 +205,9 @@ end
 -- info: { matchId, mapId, difficultyId, wavesCleared, waveMax, won, friends, placed = { [uid] = damage },
 --         playtime, kills?, bossKills?, bosses? = { element of each boss killed },
 --         team? = { bell, drum, wind, patron }, userId?, teamSize?, placedElements?, lordsKilled?,
---         slainTeam?, fortifies?, tainted? }
+--         slainTeam?, fortifies?, tainted?, islandId? }
+-- The island (clan-map-spec 7.3) is the progress key and sets the factor, the material and the
+-- first-win reward. mapId stays the arena.
 -- Returns the MatchResult payload, or nil and "duplicate" / "nothing".
 function Rewards.grant(data: any, info: any): (any, string?)
 	local ledger = data.ledger
@@ -218,9 +221,14 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	end
 	local diff = Difficulties.get(info.difficultyId) or Difficulties.byId.normal
 	local mapId = if Maps.get(info.mapId) then info.mapId else Maps.first
+	-- Missing, unknown or on another arena: the arena's main island (1.4).
+	local island = Islands.get(info.islandId)
+	if not island or island.map ~= mapId then
+		island = Islands.of(mapId) :: any
+	end
 	local f = diff.reward
 	local mapRow = Maps.row(mapId)
-	local m = if mapRow then mapRow.factor else 1 -- m6-spec 7.4
+	local m = island.factor -- m6-spec 7.4; a main island carries its map's factor
 	local waves = math.min(info.wavesCleared, if mapRow then mapRow.waves else info.wavesCleared)
 	info.wavesCleared = waves
 	local bonus = Rewards.bonusOf(data, info.team)
@@ -230,9 +238,19 @@ function Rewards.grant(data: any, info: any): (any, string?)
 
 	-- From here to the end: one frame, no yield (7.5 step 4).
 	local maps = data.progress.maps
-	maps[mapId] = maps[mapId] or {}
-	local row = maps[mapId][diff.id] or { wins = 0, losses = 0, bestWave = 0, bestTime = 0, firstWin = 0 }
-	maps[mapId][diff.id] = row
+	maps[island.id] = maps[island.id] or {}
+	local everWon = false
+	for _, x in maps[island.id] do
+		everWon = everWon or (x.wins or 0) > 0
+	end
+	local row = maps[island.id][diff.id] or { wins = 0, losses = 0, bestWave = 0, bestTime = 0, firstWin = 0 }
+	maps[island.id][diff.id] = row
+	local opened = {}
+	if info.won and diff.id == "normal" and (row.wins or 0) == 0 then
+		for _, child in Islands.children(island.id) do
+			table.insert(opened, child.id)
+		end
+	end
 	local firstClear = 0
 	if info.won and (row.wins or 0) == 0 then
 		firstClear = Progress.firstClear(f, m)
@@ -292,19 +310,25 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	-- M6 materials (m6-spec 9.2): fixed amounts, paid in the same step behind the same ledger.
 	-- What does not fit under the stack cap is not added; `mats` shows what was.
 	local mats = {}
-	local drops = Forge.drops(info.wavesCleared, info.won == true, f, m, if mapRow then mapRow.material else "cord", diff.horns, info.bosses or {}, shares)
+	local drops = Forge.drops(info.wavesCleared, info.won == true, f, m, island.material, diff.horns, info.bosses or {}, shares)
 	for id, n in drops do
 		local added = Forge.add(data.items.stacks, id, n, Config.FORGE.stackCap)
 		if added > 0 then
 			mats[id] = added
 		end
 	end
-	if next(mats) then
+	-- The island's own reward, once, on the first win of any difficulty (1.4).
+	local bundle = nil
+	if info.won and island.reward and not everWon then
+		bundle = Rewards.give(data, island.reward, "island")
+	end
+	if next(mats) or (bundle and bundle.mats) then
 		data.flags.forgeNew = true -- the belt badge (9.6), cleared by ForgeGet
 	end
 
 	local result = {
 		matchId = info.matchId, won = info.won == true, mapId = mapId, difficultyId = diff.id,
+		island = { id = island.id, name = island.name }, bundle = bundle,
 		wavesCleared = info.wavesCleared, waveMax = info.waveMax or 0, playtime = math.floor(info.playtime or 0),
 		koban = koban, kobanBase = r.kobanBase, friendBonus = r.friendBonus, firstClear = firstClear,
 		clan = { xp = r.clanXp, levelBefore = cl0, xpBefore = cx0, levelAfter = c.level, xpAfter = c.xp, need = Progress.clanNeed(c.level), stipend = stipend },
@@ -312,7 +336,11 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		units = units,
 		mats = mats,
 	}
-	ledger.last = { matchId = info.matchId, won = result.won, mapId = mapId, difficultyId = diff.id, koban = koban, t = math.floor(info.now or os.time()), shown = false }
+	ledger.last = {
+		matchId = info.matchId, won = result.won, mapId = mapId, difficultyId = diff.id, koban = koban, t = math.floor(info.now or os.time()), shown = false,
+		-- clan-map-spec 1.4: what the map's return payoff shows.
+		islandId = island.id, waves = info.wavesCleared, firstClear = firstClear, bundle = bundle, opened = opened,
+	}
 	local ok, err = pcall(Rewards.afterMatch, data, info, result)
 	if not ok then
 		warn(`[rewards] afterMatch: {err}`)

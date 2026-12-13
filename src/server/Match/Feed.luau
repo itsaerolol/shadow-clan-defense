@@ -114,7 +114,7 @@ function MatchFeed.granted(entry: Instance, result: any)
 	local uid = Save.userIdOf(entry)
 	if result.won and (result.firstClear or 0) > 0 and not clearSaid then
 		clearSaid = true
-		Feed.post("first_clear", uid, { map = result.mapId, difficulty = result.difficultyId })
+		Feed.post("first_clear", uid, { map = result.island and result.island.id or result.mapId, difficulty = result.difficultyId })
 	end
 	if result.clan.levelAfter > result.clan.levelBefore then
 		Feed.post("level", uid, { level = result.clan.levelAfter })
