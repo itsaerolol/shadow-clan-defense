@@ -28,4 +28,4 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-13 | DONE: you chose a new gate system instead (GT-1); current gates stay until it is built | map 1 balance | nothing |
 | 2026-12-13 | DONE: Ember Pass Uzu set to 2,000 (you said fix everything, A373). V-B7 was 3 of 5 at 2,400 with the fixed bot, re-run owed | map 3 balance | nothing, unless you want 2,400 back |
 | 2026-12-13 | DONE: you capped ninjas at 80 (PF-1) | frame rate | nothing |
-| 2026-12-13 | Turn on Asset Privacy, so others cannot use the uploaded character art. The proof upload waits for this | character proof | create.roblox.com, Settings, Advanced |
+| 2026-12-13 | Optional: turn on Asset Privacy, so others cannot use your uploaded art. Uploads no longer wait for it | art | create.roblox.com, Settings, Advanced |
