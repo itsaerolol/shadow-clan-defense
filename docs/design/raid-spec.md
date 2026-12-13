@@ -50,15 +50,13 @@ The boss core element, the last stand and the scoring below were added by the si
 
 Rules: warned 10 seconds ahead. The same all week, so crews can learn it. Never deletes ninjas or coins.
 
-## 5. Moving ninjas (new mechanic)
+## 5. Moving ninjas
 
-Today a ninja can only be sold, one at a time, for 50% after wave 1. Nothing moves them. The owner saw this as the hard part and said "Yes, add them" to the rally flag and Fall back on the map. **The relocation design is not yet final.**
+Now a mechanic in every level, not only raids [MV-1 to MV-3]. In a raid, the rally flag is how you fall back.
 
-- **Rally flag.** Pick All, Half or one element. Tap the flag, tap a road. Ninjas run there along roads and spread out. Levels kept, no coin cost, no attacks while running, short cooldown.
-- **Fall back.** One button when a hold is lost. It goes on its own after a few seconds.
-- **Maybe later: Pack up.** All ninjas back to hand, levels kept, long cooldown.
-- No lasso selection on touch.
-- Raids only at first. It would make normal matches easier.
+- **Rally flag.** Pick All or one element, tap the flag, tap a road. Your picked ninjas throw a smoke bomb and appear around the flag. Levels kept, no coin cost, short cooldown.
+- **Move.** One ninja at a time, from its panel.
+- No Fall back button and no Pack up. The concept page still shows Fall back.
 
 ## 6. Score
 
@@ -66,13 +64,16 @@ Distance from the shrine where the boss dies, plus time. A failed raid still giv
 
 Each week: a new theme pair, events and boss. Mostly a data change.
 
-## 7. Open questions
+## 7. Answers and open questions
 
-1. Gates. The owner said up to five, and the page shows five for the whole team. GT-5 gives 2 per player, up to 4. How do five gates share out over eight players?
-2. Ninjas. The field cap is 80 (PF-1), so 10 each with eight players.
-3. Phones. Eight players is unproven. `maxOniAlive` only covers teams of 1 to 4 (60, 60, 50, 45), and each extra character costs about 3 to 5 oni.
-4. Is the relocation design final?
-5. Rewards for a raid. Not discussed.
+Answered:
+- Gates: 5 standing, shared by the team. Anyone places into a free slot [RD-6].
+- Prizes: raid-only looks and titles, coins and forge materials, a raid-only ninja or gate [RD-7].
+- When: after the first release [RD-5].
+
+Open:
+1. Ninjas. The field cap is 80 (PF-1), so 10 each with eight players.
+2. Phones. Eight players is unproven. `maxOniAlive` only covers teams of 1 to 4 (60, 60, 50, 45), and each extra character costs about 3 to 5 oni.
 
 ## 8. Technical notes
 

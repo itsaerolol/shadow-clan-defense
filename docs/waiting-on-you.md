@@ -37,3 +37,4 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-13 | Create the three game passes (Luck, 2x Koban, 2x Speed), set their prices, and put the ids in `src/shared/Products.luau` (0 today, so none is for sale) | the passes | your prices |
 | 2026-12-13 | Luck is set to Epic x1.25 and Legendary x1.5 (Legendary 3% to 4.5% on a standard call). Change `Recruit.LUCK` if you want another strength | Luck pass | "keep" or your numbers |
 | 2026-12-13 | A restricted player could still buy 2x Koban or Luck from the Roblox web page. Luck then does nothing for them; 2x Koban pays and blocks their koban calls. Keep, or hide the passes from the web page too | restricted players | "keep" or tell me |
+| 2026-12-13 | When you create the Luck and 2x Koban passes, leave sales from the web off (MON-5). Fortune Bell and restricted rolls are answered (MON-3, MON-4) | the passes | a switch on each pass |

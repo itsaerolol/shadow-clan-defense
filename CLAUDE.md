@@ -43,7 +43,7 @@ return game.ServerStorage.DevChecks:Invoke("run", "all")
 
 Each `execute_luau` call has its own `require` cache, so a test cannot set state on a live module directly. Go through `DevChecks`.
 
-**Playtesting is paused** (`docs/decisions.md` TEST-1, 2026-12-13). Build and compile-check only, until the owner asks for testing again.
+**The owner playtests** (`docs/decisions.md` TEST-2). Build, compile-check and look at your own feature once in Studio. No balance runs or stress tests until the owner asks.
 
 ## Architecture
 

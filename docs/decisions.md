@@ -523,3 +523,21 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | RD-2 | Three holds (frost, thaw, ember) and a giant walking boss (the favourite), with waves from side roads | Owner | "I like 3 the most" |
 | 2026-12-13 | RD-3 | World events change the fight. A weekly raid, the same for everyone, with a leaderboard. Not picked: three roads with separate crews, fusing gates | Owner | raid side chat |
 | 2026-12-13 | RD-4 | Rally flag and Fall back are on the concept map. The relocation design is not final | Owner | "Yes, add them" |
+| 2026-12-13 | TEST-2 | The owner plays and the agents fix. Agents still run no balance or stress tests | Owner | grill |
+| 2026-12-13 | TEST-3 | Each builder checks its own new feature once in Studio before handing it over | Auto | owner: do not show unfinished work |
+| 2026-12-13 | PUB-1 | Publishing waits until much later | Owner | grill |
+| 2026-12-13 | RD-5 | Raids are built after the first release | Owner | grill |
+| 2026-12-13 | RD-6 | Raid gates: 5 standing, shared by the whole team | Owner | grill |
+| 2026-12-13 | RD-7 | Raid prizes: raid-only looks and titles, coins and forge materials, a raid-only ninja or gate | Owner | grill |
+| 2026-12-13 | MV-1 | Every level: a Move button on a ninja beside Upgrade and Sell, and a rally flag. Flag only: no Fall back, no Pack up | Owner | "just flag. and thats a mechanic for all levels" |
+| 2026-12-13 | MV-2 | Both move by smoke bomb. The ninja raises the right hand and throws it down (no thrown object, about 0.4 s), vanishes in smoke and appears in smoke at the new spot | Owner | grill |
+| 2026-12-13 | MV-3 | Moving is free with a short wait. The flag moves only your own ninjas: All or one element | Owner | grill |
+| 2026-12-13 | ART-5 | Fix flat cliffs and slab trees now, before the first play | Owner | grill |
+| 2026-12-13 | AU-1 | Find or make the gong, demon roar, loading sting and wind. Do not come back to the owner until they exist | Owner | grill |
+| 2026-12-13 | QL-1 | Build rejoin after disconnect, next wave preview, an auto skip toggle and Endless mode | Owner | grill |
+| 2026-12-13 | EN-1 | Endless has its own gate in the courtyard. Only the deploy gate opens the Clan Map | Owner | grill |
+| 2026-12-13 | EN-2 | Endless gives materials and coins, more materials than coins. Best farm in the game by a small margin, an excellent source of XP, with a leaderboard | Owner | grill |
+| 2026-12-13 | MON-3 | The Fortune Bell stays unsold | Owner | grill |
+| 2026-12-13 | MON-4 | Players where paid random rolls are banned cannot roll at all, with earned koban either. They choose at a fixed price | Owner | grill |
+| 2026-12-13 | MON-5 | Luck and 2x Koban passes are not sold on the web. Luck strength stays | Owner | grill |
+| 2026-12-13 | MON-6 | Claude suggests pack and pass prices, the owner approves and sets them | Owner | grill |
