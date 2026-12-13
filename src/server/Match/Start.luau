@@ -22,19 +22,10 @@ local GateRequests = require(Match.GateRequests)
 local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
-local remotes = require(script.Parent.Parent.Core.Remotes).folder() -- shared with Core and Lobby (M4)
-local function event(name: string): RemoteEvent
-	local r = Instance.new("RemoteEvent")
-	r.Name = name
-	r.Parent = remotes
-	return r
-end
-local function func(name: string): RemoteFunction
-	local r = Instance.new("RemoteFunction")
-	r.Name = name
-	r.Parent = remotes
-	return r
-end
+local Remotes = require(script.Parent.Parent.Core.Remotes) -- shared with Core and Lobby (M4)
+local remotes = Remotes.folder()
+-- Reused by name: in a place with both halves the lobby already made Toast.
+local event, func = Remotes.event, Remotes.func
 local Hits = event("Hits") -- ({ { pos, amount, matchup, attackerElement, oniId } }), at most 10 per second
 local Shot = event("Shot") -- ({ { from, targetModel, element } }), at most FX_BATCH.shotsPerSecond per second
 local BaseHit = event("BaseHit") -- (pos, amount)

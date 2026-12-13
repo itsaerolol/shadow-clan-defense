@@ -56,8 +56,9 @@ function api.koban(n: number, name: string?)
 	return prof.data.wallet.koban
 end
 
--- grant <unitId>: one Collection.grant on the local profile (a recruit result without a roll).
-function api.grant(unitId: string, name: string?)
+-- grantUnit <unitId>: one Collection.grant on the local profile (a recruit result without a roll).
+-- Not `grant`: that name is M4Rewards' match reward, and the two would hide each other.
+function api.grantUnit(unitId: string, name: string?)
 	local _, prof = profileOf(name)
 	if not prof then
 		return "no profile"

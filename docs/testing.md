@@ -640,7 +640,7 @@ Both stay under the 500k cap, so the Epic and Legendary rigs need no cut. The Ra
 
 **Suite: 292 of 292 pass** (`start nil 4`, 236 s real; wait about 200 s in one call, then poll `report` in another). Output clean: only expected refusals, forced-failure lines, mock store retries and repair warnings. M5 adds the groups `m5data`, `m5traits`, `m5traits2`, `m5odds`, `m5collection`, `m5power`, `m5squad`, `m5hotbar`, `m5roundtrip`, `m5recruit` (with `m5recruitsave` lines). Long, outside the suite: `m5solo` (B2, 112 s) and `m5balance` (B3 to B6, 525 s).
 
-**Hooks** (13.1, `ServerStorage.DevChecks`): `koban`, `recruit state|call|seed|force|sim|pity`, `own`, `grant`, `squad [set a,b,c,d,e]`, `partyState`, `dummy`, `unitStats`, `balancePrint`, `buildSpend`, `balanceMode`. Client bridge `DevLobby`: `ninjasDev open|card|slot|action|tab|sort|tier|view WxH|none` and `recruitDev open|call|odds|closeOdds|mini|close|badge|reveal|skip|revealButton|reduce|rawResult`. They call the same functions as the panels' buttons.
+**Hooks** (13.1, `ServerStorage.DevChecks`): `koban`, `recruit state|call|seed|force|sim|pity`, `own`, `grantUnit <unitId>`, `squad [set a,b,c,d,e]`, `partyState`, `dummy`, `unitStats`, `balancePrint`, `buildSpend`, `balanceMode`. Client bridge `DevLobby`: `ninjasDev open|card|slot|action|tab|sort|tier|view WxH|none` and `recruitDev open|call|odds|closeOdds|mini|close|badge|reveal|skip|revealButton|reduce|rawResult`. They call the same functions as the panels' buttons.
 
 | Section | Ids | Result |
 |---|---|---|
