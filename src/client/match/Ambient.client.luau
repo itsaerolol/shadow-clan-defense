@@ -28,6 +28,9 @@ type Group = {
 	pivot: CFrame,
 	parts: { BasePart },
 	base: { CFrame },
+	wrote: { Vector3 }, -- rows with `adopt`: where we last put each part
+	boost: number, -- attribute Boost: a moment of wider swing (a level 5 gate's banners)
+	busy: boolean, -- attribute Busy: another script is moving it, leave it alone
 	amp: number,
 	period: number,
 	phase: number,
@@ -140,6 +143,10 @@ local function add(inst: Instance)
 	if groupOf[inst] or fades[inst] or not inst:IsDescendantOf(workspace) or not (inst:IsA("BasePart") or inst:IsA("Model")) then
 		return
 	end
+	local also = inst:GetAttribute("Fade")
+	if type(also) == "string" and Motion.kinds[also] then
+		addFade(inst, Motion.kinds[also])
+	end
 	local kind = inst:GetAttribute("Kind")
 	local row = if type(kind) == "string" then Motion.kinds[kind] else nil
 	if not row or row.mode == "tail" then
@@ -182,6 +189,9 @@ local function add(inst: Instance)
 		pivot = pivot,
 		parts = parts,
 		base = base,
+		wrote = {},
+		boost = tonumber(inst:GetAttribute("Boost")) or 1,
+		busy = inst:GetAttribute("Busy") == true,
 		amp = tonumber(inst:GetAttribute("Amp")) or row.amp or 0,
 		period = tonumber(inst:GetAttribute("Period")) or row.period or 3,
 		phase = (tonumber(inst:GetAttribute("Phase")) or Motion.phase(pivot.Position)) + (tonumber(inst:GetAttribute("Lag")) or 0),
@@ -203,6 +213,12 @@ local function add(inst: Instance)
 		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0 }
 		units[key] = u
 	end
+	inst:GetAttributeChangedSignal("Boost"):Connect(function()
+		g.boost = tonumber(inst:GetAttribute("Boost")) or 1
+	end)
+	inst:GetAttributeChangedSignal("Busy"):Connect(function()
+		g.busy = inst:GetAttribute("Busy") == true
+	end)
 	table.insert(u.groups, g)
 	groupOf[inst] = g
 	unitOf[inst] = u
@@ -213,11 +229,7 @@ local function add(inst: Instance)
 end
 
 local function remove(inst: Instance)
-	local f = fades[inst]
-	if f then
-		fades[inst] = nil
-		return
-	end
+	fades[inst] = nil
 	local g, u = groupOf[inst], unitOf[inst]
 	if not g or not u then
 		return
@@ -294,13 +306,14 @@ local function motion(g: Group, t: number, w: number): CFrame
 	local row = g.row
 	local at = g.pivot.Position
 	local cycle = t / g.period * TAU + g.phase
-	local amp = w
+	local amp = w * g.boost
 	if row.gust then
 		amp *= Motion.gust(t, at:Dot(windDir), CFG.gustPeriod, CFG.gustSpan)
 	end
 	if row.mode == "swing" then
 		local axis = if row.axis == "x" then g.pivot.XVector elseif row.axis == "y" then g.pivot.YVector elseif row.axis == "z" then g.pivot.ZVector else windAxis
-		return about(at, axis, math.rad(g.amp) * math.sin(cycle) * amp)
+		local swing = if row.out then 0.5 + 0.5 * math.sin(cycle) else math.sin(cycle)
+		return about(at, axis, math.rad(g.amp) * swing * amp)
 	end
 	-- bob and glint: up and down with a little turn.
 	local move = Vector3.new(0, (row.rise or 0) * math.sin(cycle) * amp, 0)
@@ -329,8 +342,18 @@ local function apply(u: Unit, t: number)
 		local parent = g.anc and groupOf[g.anc]
 		local total = if parent then parent.total * own else own
 		g.total = total
+		if g.busy then
+			continue
+		end
 		local clear = g.row.mode == "glint" and g.row.clear
 		for i, p in g.parts do
+			if g.row.adopt then
+				local last = g.wrote[i]
+				if last and (p.Position - last).Magnitude > 0.01 then
+					g.base[i] = p.CFrame
+				end
+				g.wrote[i] = (total * g.base[i]).Position
+			end
 			table.insert(outParts, p)
 			table.insert(outCfs, total * g.base[i])
 			if clear then

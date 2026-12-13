@@ -1,5 +1,6 @@
 -- Shared pieces of the map art: palette, part counts, the part, light and folder helpers, rocks,
 -- the ground and the cliff ring. MapArt (init) builds a map from this, Roads, Flora and Clan.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -123,6 +124,19 @@ end
 
 local DISC = CFrame.Angles(0, 0, rad(90)) -- a Cylinder lying flat (its axis turned to Y)
 
+-- Tags something for the client's Ambient runner (shared/Motion). `pivot` is the hinge, `unit`
+-- moves siblings with the same name as one. Call it once the part is where it belongs.
+local function ambient(p: Instance, kind: string, pivot: CFrame?, unit: string?)
+	p:SetAttribute("Kind", kind)
+	if pivot then
+		p:SetAttribute("Pivot", pivot)
+	end
+	if unit then
+		p:SetAttribute("Unit", unit)
+	end
+	CollectionService:AddTag(p, "Ambient")
+end
+
 -- ── Ground ─────────────────────────────────────────────────────────────────
 local function ground(f: Instance, y: number)
 	part(f, V(200, 4, 220), CFrame.new(-10, y - 2, -30), PAL.grass, M.Grass, { name = "Plateau", collide = true, shadow = false, query = true })
@@ -224,5 +238,5 @@ end
 
 return {
 	PAL = PAL, stats = stats, part = part, light = light, folder = folder, DISC = DISC,
-	ground = ground, cliffs = cliffs, boulder = boulder, ledge = ledge,
+	ground = ground, cliffs = cliffs, boulder = boulder, ledge = ledge, ambient = ambient,
 }

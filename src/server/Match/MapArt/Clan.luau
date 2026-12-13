@@ -10,7 +10,22 @@ local rad = math.rad
 local V = Vector3.new
 
 local Common = require(script.Parent.Common)
-local part, light, folder, DISC, PAL = Common.part, Common.light, Common.folder, Common.DISC, Common.PAL
+local part, light, folder, DISC, PAL, ambient = Common.part, Common.light, Common.folder, Common.DISC, Common.PAL, Common.ambient
+
+local ROPE = C(196, 170, 120)
+
+-- A sagging rope with three paper strips under a clan torii's tie beam (world-pass 3.4).
+local function ropeStrips(f: Instance, cf: CFrame, s: number)
+	for _, sx in { -1, 1 } do
+		local a, b = (cf * CFrame.new(sx * 5.4 * s, 8.0 * s, 0)).Position, (cf * CFrame.new(0, 7.55 * s, 0)).Position
+		part(f, V(0.22 * s, 0.22 * s, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), ROPE, M.Fabric, { name = "Rope", shadow = false })
+	end
+	for _, x in { -3, 0, 3 } do
+		local top = cf * CFrame.new(x * s, (7.55 + 0.45 * math.abs(x) / 5.4) * s, 0)
+		local strip = part(f, V(0.7 * s, 1.8 * s, 0.06), top * CFrame.new(0, -0.9 * s, 0), PAL.paper, M.Fabric, { name = "PaperStrip", shadow = false })
+		ambient(strip, "strip", top)
+	end
+end
 
 local function fence(f: Instance, it, y: number)
 	local rng = Random.new(math.floor(it.x * 5 + it.z * 19))
@@ -95,6 +110,9 @@ local function torii(f: Instance, cf: CFrame, scale: number, color: Color3, mate
 		part(f, V(1.4 * s, 0.6 * s, 1.4 * s), top.CFrame * CFrame.new(sx * 8 * s, 0.4 * s, 0) * CFrame.Angles(0, rad(90 * sx), rad(5 * sx)), top.Color, material, { kind = "Wedge", name = "LintelTip", shadow = false })
 	end
 	part(f, V(0.7 * s, 1.6 * s, 0.7 * s), cf * CFrame.new(0, 9.4 * s, 0), color, material, { name = "Strut", shadow = false })
+	if not broken then
+		ropeStrips(f, cf, s)
+	end
 	if broken then
 		for _, sx in { -1, 1 } do
 			part(f, V(0.8, 2.6, 1.2), top.CFrame * CFrame.new(sx * 4, 1.6, 0) * CFrame.Angles(0, rad(90 * sx), rad(-15 * sx)), PAL.bone, M.SmoothPlastic, { kind = "Wedge", name = "Horn" })
@@ -112,6 +130,8 @@ local function stoneLantern(f: Instance, pos: Vector3, y: number): BasePart
 		part(f, V(1.6, 0.6, 0.8), base * CFrame.new(0, 4.2, 0) * CFrame.Angles(0, rad(90 * k), 0) * CFrame.new(0, 0, -0.4), PAL.roof, M.Slate, { kind = "Wedge", name = "LanternCap", shadow = false })
 	end
 	light(box, PAL.lanternGlow, 8, 0.4)
+	ambient(box, "lantern") -- the light and the glow flicker together: one phase, one place
+	ambient(glow, "lantern")
 	return glow
 end
 
@@ -148,8 +168,15 @@ local function shrine(f: Instance, y: number, basePos: Vector3?): BasePart
 		part(f, V(9.6, 0.12, 0.1), hutCf * CFrame.new(0, k * 2.33, -4.06), PAL.frame, M.Wood, { name = "Lath", shadow = false })
 	end
 	part(f, V(3, 5.5, 0.15), hutCf * CFrame.new(0, 2.75, -4.1), PAL.door, M.WoodPlanks, { name = "HutDoor", shadow = false })
+	-- A split door cloth that sways out from the door.
+	for _, sx in { -1, 1 } do
+		local top = hutCf * CFrame.new(sx * 0.76, 5.6, -4.27)
+		local cloth = part(f, V(1.46, 2.2, 0.06), top * CFrame.new(0, -1.1, 0), PAL.vermilion, M.Fabric, { name = "DoorCloth", shadow = false })
+		ambient(cloth, "cloth", top)
+	end
 	roof(f, hutCf * CFrame.new(0, 7, 0) * CFrame.Angles(0, rad(90), 0), 11, 10.4, PAL.roof, "HutRoof")
 	light(hut, PAL.lanternGlow, 12, 0.5)
+	ambient(hut, "lantern") -- only its light: the paper is not Neon
 	for _, sx in { -9, 9 } do
 		stoneLantern(f, V(yard.X + sx, 0, yard.Z + 9), y)
 	end
@@ -171,7 +198,8 @@ local function portal(f: Instance, pts: { Vector3 }, y: number, ring: string?)
 			local a = rad(k * 30 + rng:NextNumber(-8, 8))
 			local r = rng:NextNumber(5, 6.5)
 			local h = rng:NextNumber(2.2, 3.6)
-			part(f, V(0.2, h, 0.7), CFrame.new(p.X + math.cos(a) * r, y + h / 2 - 0.2, p.Z + math.sin(a) * r) * CFrame.Angles(0, -a, rad(rng:NextNumber(10, 30))), C(96, 86, 70), M.SmoothPlastic, { kind = "Wedge", name = "DeadReed", shadow = false })
+			local reed = part(f, V(0.2, h, 0.7), CFrame.new(p.X + math.cos(a) * r, y + h / 2 - 0.2, p.Z + math.sin(a) * r) * CFrame.Angles(0, -a, rad(rng:NextNumber(10, 30))), C(96, 86, 70), M.SmoothPlastic, { kind = "Wedge", name = "DeadReed", shadow = false })
+			ambient(reed, "reed", reed.CFrame * CFrame.new(0, -h / 2, 0))
 		end
 		local l = light(rift, C(170, 90, 255), 18, 1.2)
 		l.Name = "PortalLight"
@@ -183,7 +211,8 @@ local function portal(f: Instance, pts: { Vector3 }, y: number, ring: string?)
 		local a = rad(k * 51 + rng:NextNumber(-10, 10))
 		local r = rng:NextNumber(5, 6.5)
 		local h = rng:NextNumber(3, 5)
-		part(f, V(1, h, 1), CFrame.new(p.X + math.cos(a) * r, y + h / 2 - 0.5, p.Z + math.sin(a) * r) * CFrame.Angles(0, -a, rad(rng:NextNumber(12, 25))), PAL.shard, M.SmoothPlastic, { kind = "Wedge", name = "Shard" })
+		local shard = part(f, V(1, h, 1), CFrame.new(p.X + math.cos(a) * r, y + h / 2 - 0.5, p.Z + math.sin(a) * r) * CFrame.Angles(0, -a, rad(rng:NextNumber(12, 25))), PAL.shard, M.SmoothPlastic, { kind = "Wedge", name = "Shard", shadow = false })
+		ambient(shard, "shard")
 	end
 	local l = light(rift, C(170, 90, 255), 18, 1.2)
 	l.Name = "PortalLight"
@@ -211,18 +240,22 @@ local function gate(model: Model, look: CFrame, inner: boolean)
 		part(standing, V(2.05, 0.08, 4.65), look * CFrame.new(bx, 1.2, 0), PAL.joint, M.Slate, { name = "Joint", shadow = false })
 		part(standing, V(2.05, 0.08, 4.65), look * CFrame.new(bx, 2.4, 0), PAL.joint, M.Slate, { name = "Joint", shadow = false })
 		part(standing, V(2, towerH, 4), look * CFrame.new(bx, 3.4 + towerH / 2, 0), PAL.plaster, M.Plaster, { name = "Tower", collide = true })
-		-- Banner with a white bar.
+		-- Banner with a white bar. The cloth, its bar and the level 5 gold bar sway as one.
 		local banner = part(standing, V(1.4, 5, 0.1), look * CFrame.new(bx, 3.4 + towerH - 2.3, -2.08), PAL.vermilion, M.Fabric, { name = "Banner", shadow = false })
-		banner:SetAttribute("Sway", true)
-		part(standing, V(1.42, 0.3, 0.12), banner.CFrame * CFrame.new(0, 1.6, 0), C(240, 236, 228), M.Fabric, { name = "BannerBar", shadow = false })
+		local hang = banner.CFrame * CFrame.new(0, 2.5, 0)
+		local side = if sx < 0 then "bannerL" else "bannerR"
+		ambient(banner, "banner", hang, side)
+		ambient(part(standing, V(1.42, 0.3, 0.12), banner.CFrame * CFrame.new(0, 1.6, 0), C(240, 236, 228), M.Fabric, { name = "BannerBar", shadow = false }), "banner", hang, side)
 		-- Level 1: iron corner plates.
 		piece(1, part(standing, V(0.15, 1.2, 1.2), look * CFrame.new(bx + sx * 1.05, 3.4 + towerH - 0.6, -1.4), PAL.iron, M.Metal, { name = "CornerPlate", shadow = false }))
 		piece(1, part(standing, V(0.15, 1.2, 1.2), look * CFrame.new(bx + sx * 1.05, 0.8, -1.4), PAL.iron, M.Metal, { name = "CornerPlate", shadow = false }))
 		-- Level 5: gold bar on each banner.
-		piece(5, part(standing, V(1.44, 0.35, 0.14), banner.CFrame * CFrame.new(0, -1.8, 0), PAL.gold, M.Metal, { name = "GoldBar", shadow = false }))
+		ambient(piece(5, part(standing, V(1.44, 0.35, 0.14), banner.CFrame * CFrame.new(0, -1.8, 0), PAL.gold, M.Metal, { name = "GoldBar", shadow = false })), "banner", hang, side)
 		-- Level 4: two lanterns.
 		local lantern = piece(4, part(standing, V(0.8, 1.1, 0.8), look * CFrame.new(bx + sx * 1.5, 3.4 + towerH - 0.8, -1.6), PAL.lanternGlow, M.Neon, { name = "GateLantern", transparency = 0.2, shadow = false }))
 		light(lantern, C(255, 196, 120), 10, 0.6)
+		lantern:SetAttribute("Fade", "lantern") -- it swings and flickers
+		ambient(lantern, "gateLantern", lantern.CFrame * CFrame.new(0, 0.55, 0))
 	end
 	-- Doors with iron bands; level 2 doubles the bands.
 	local doorTop = 3.4 + towerH - 0.6
