@@ -19,6 +19,7 @@ local Guard = require(script.Parent.Guard)
 local Roster = require(script.Parent.Roster)
 local Towers = require(script.Parent.Towers)
 local Waves = require(script.Parent.Waves)
+local MatchRewards = require(script.Parent.Rewards) -- boosts and the Blessing (M7 S15, S16)
 
 local Progression = {}
 
@@ -140,6 +141,7 @@ function Progression.newMatch()
 	cur.slain = 0
 	cur.tainted = false
 	Debug.tainted = false
+	MatchRewards.reset()
 	for _, e in Roster.list do
 		cur.present[Roster.userId(e)] = true
 	end
@@ -184,9 +186,9 @@ local function tainted(): boolean
 end
 
 -- The team-wide reward bonuses of this match (m7-spec 10.6): { bell, drum, wind, patron }.
--- Boosts and the Clan Patron fill this in (slices S15, S16). Nothing while none are built.
+-- All 0 with nothing lit and no Patron on the team.
 function Progression.teamBonus(): any
-	return {}
+	return MatchRewards.teamBonus()
 end
 
 -- Grants one player's reward from the server's own match state. won: the match result, or
@@ -314,7 +316,9 @@ function Progression.start()
 	local prevWave = Waves.onWaveStart
 	Waves.onWaveStart = function(w)
 		prevWave(w)
+		MatchRewards.refreshPasses()
 		if w == 1 then
+			MatchRewards.waveOne()
 			table.clear(cur.team)
 			for _, e in Roster.list do
 				table.insert(cur.team, Roster.userId(e))

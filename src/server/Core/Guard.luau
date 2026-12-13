@@ -55,6 +55,8 @@ Guard.FORGED = {
 	BAD_TRACK = true,
 	BAD_ART = true,
 	BAD_NAME = true,
+	-- M7 market (m7-spec 13.2): no button can send these
+	BAD_BOOST = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -120,6 +122,15 @@ Guard.TEXT = {
 	MAXED = "Already at the top",
 	LOW_LEVEL = "Clan Level 20 needed",
 	STALE = "That has changed. Look again",
+	-- M7 boosts (m7-spec 13.1)
+	BAD_BOOST = "Bad request",
+	NO_CHARGE = "No charges left",
+	ALREADY_LIT = "A teammate already lit that one",
+	MAX_TIME = "Lit for two hours already",
+	NOT_LIVE = "Not in the market yet",
+	OWNED = "You already have that",
+	BANK_FULL = "Your stores are full",
+	POLICY = "Not available for your account",
 	ERROR = "Something went wrong. Nothing was spent.",
 	-- M7 Gift, Orders, inbox and Ranks (m7-spec 13.2)
 	NOT_YET = "Come back tomorrow",

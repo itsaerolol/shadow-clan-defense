@@ -18,6 +18,10 @@ require(Core.Badges).start()
 require(Core.Settings).start()
 require(Core.Remotes).event("Curtain") -- (on, tip?) server to client (m4-spec 8)
 require(Core.Travel).start() -- CurtainEscape (review M6)
+-- M7 market (m7-spec 10.5 to 10.7): one receipt handler on every place, pass checks, BoostLight.
+require(Core.Market.Receipts).start()
+require(Core.Market.Passes).start()
+require(Core.Boosts).start()
 
 local lobby = script.Parent:FindFirstChild("Lobby")
 if lobby and Place.hasLobby() and lobby:FindFirstChild("Start") then
