@@ -428,6 +428,25 @@ local function rankedSpots(data: any, range: number, lane: any)
 	return out
 end
 
+-- A ninja that targets Strongest is the boss killer: its spot must reach every row where oni
+-- stop at the lane's first gate (Gates.stopAt), or a boss standing there is out of its range (A352).
+local function reachesStopRows(data: any, lane: any, v: Vector3, range: number): boolean
+	local first = nil
+	for _, g in data.gates do
+		if (g.lane == nil or g.lane == lane.id) and (not first or g.d < first) then
+			first = g.d
+		end
+	end
+	local cfg = Config.GATE_STOP
+	for row = 0, cfg.rows - 1 do
+		local at = Road.pose(lane, first - cfg.distance - row * cfg.rowDepth)
+		if Vector2.new(at.X - v.X, at.Z - v.Z).Magnitude > range then
+			return false
+		end
+	end
+	return true
+end
+
 local function unitSpots(): { Vector3 }
 	local o = {}
 	for _, t in Towers.list do
@@ -445,8 +464,10 @@ local function refPlace(r, unitId: string): boolean
 	local data = mapData()
 	local lanes = Maps.lanes(data)
 	local others = unitSpots()
-	for _, c in rankedSpots(data, def.levels[1].range, lanes[r.placed % #lanes + 1]) do
-		if Placement.check(data, c[1], others) then
+	local lane = lanes[r.placed % #lanes + 1]
+	local range = def.levels[1].range
+	for _, c in rankedSpots(data, range, lane) do
+		if (def.target ~= "Strongest" or reachesStopRows(data, lane, c[1], range)) and Placement.check(data, c[1], others) then
 			local ok, code = Debug.call(r.e, "PlaceUnit", unitId, c[1], 0)
 			if ok then
 				r.units[unitId] = r.units[unitId] or {}

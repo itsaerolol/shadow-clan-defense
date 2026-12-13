@@ -34,6 +34,9 @@ local STARTERS = { "kaen", "soyo", "iwao", "shizuku" }
 local SPOTS, FIRST_D, END_GAP = 30, 14, 8
 local WAIT_MIN, WAIT_MAX = 1.5, 4.0
 local VOTE_AT = 20
+-- Where along the road to try a spot: its own d first, then further and further from it, so
+-- that water and dressing do not cost the bot a spot (A353).
+local SHIFTS = { 0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12, 14, -14, 16, -16 }
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
@@ -122,6 +125,7 @@ local function spotsFor(data, seed: number): { Vector3 }
 	end
 	local y = workspace:GetAttribute("GroundY") or 0
 	local lists, side = {}, 1
+	local taken = {} -- every spot made so far: no two closer than ninjas may stand
 	for _, s in parts do
 		local n = math.max(1, math.floor(SPOTS * (s.to - s.from) / total + 0.5))
 		local made = {}
@@ -130,13 +134,13 @@ local function spotsFor(data, seed: number): { Vector3 }
 			local off0 = rng:NextNumber(6, 10)
 			side = -side
 			local found: Vector3? = nil
-			for _, tryd in { 0, 2, -2, 4, -4 } do
+			for _, tryd in SHIFTS do
 				local p, dir = at(s.points, math.clamp(d0 + tryd, s.from, s.to))
 				local right = dir:Cross(Vector3.yAxis)
 				for _, sd in { side, -side } do
 					for _, off in { off0, 8, 6, 10 } do
 						local pos = p + right * sd * off + Vector3.new(0, y, 0)
-						if not found and Placement.check(data, pos, {}) then
+						if not found and Placement.check(data, pos, taken) then
 							found = pos
 						end
 					end
@@ -147,6 +151,7 @@ local function spotsFor(data, seed: number): { Vector3 }
 			end
 			if found then
 				made[i] = found
+				table.insert(taken, found)
 			end
 		end
 		local ordered = {}
@@ -218,30 +223,37 @@ local function runOwner(mapId: string, difficulty: string, opts: any?)
 	local startClock = nil
 	local deadline = os.clock() + 25 * 60 / Checks.timeScale()
 
+	-- The next spot in buying order where a ninja can still stand.
+	local function freeSpot(): (number?, Vector3?)
+		local others = {}
+		for _, t in Towers.list do
+			table.insert(others, t.pos)
+		end
+		for i, pos in spots do
+			if not used[i] and Placement.check(data, pos, others) then
+				return i, pos
+			end
+		end
+		return nil, nil
+	end
 	local function placeOne(): boolean
 		for k = 0, #squad - 1 do
 			local id = squad[(turn + k) % #squad + 1]
 			local def = Units.get(id) :: any
 			if not full[id] and Economy.coins(p) >= def.cost then
-				for i, pos in spots do
-					local others = {}
-					for _, t in Towers.list do
-						table.insert(others, t.pos)
+				local i, pos = freeSpot()
+				if i then
+					local ok, code = Debug.call(p, "PlaceUnit", id, pos, 0)
+					if ok then
+						used[i] = true
+						turn = (turn + k + 1) % #squad
+						spent += def.cost
+						return true
 					end
-					if not used[i] and Placement.check(data, pos, others) then
-						local ok, code = Debug.call(p, "PlaceUnit", id, pos, 0)
-						if ok then
-							used[i] = true
-							turn = (turn + k + 1) % #squad
-							spent += def.cost
-							return true
-						end
-						if code == "UNIT_CAP" or code == "TOTAL_CAP" then
-							full[id] = true
-							break
-						end
+					if code ~= "UNIT_CAP" and code ~= "TOTAL_CAP" then
 						return false
 					end
+					full[id] = true
 				end
 			end
 		end
@@ -271,7 +283,12 @@ local function runOwner(mapId: string, difficulty: string, opts: any?)
 		end
 		return ok
 	end
+	-- At the team limit it only upgrades (v1-balance-spec 3). The bot has as many spots as the
+	-- limit, so no free spot counts too.
 	local function atLimit(): boolean
+		if #mine(p) >= Config.TEAM_LIMIT or freeSpot() == nil then
+			return true
+		end
 		for _, id in squad do
 			if not full[id] then
 				return false
@@ -457,6 +474,10 @@ local function series(out: { string }, name: string, squadName: string, mapId: s
 			opts.seed = seed
 			for k, val in extra do
 				opts[k] = val
+			end
+			-- Every seed is the squad as named: a match's XP does not carry to the next (A354).
+			for _, id in SQUADS[squadName].ids do
+				Checks.api.own(id, SQUADS[squadName].level, SQUADS[squadName].stars)
 			end
 			local res = runOwner(mapId, difficulty, opts)
 			table.insert(results, res)
