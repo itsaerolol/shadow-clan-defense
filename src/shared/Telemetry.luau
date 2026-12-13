@@ -20,7 +20,7 @@ T.FUNNELS = {
 T.CURRENCIES = { "koban", "iron", "marks" }
 
 -- Transaction types: the Roblox enum names we use.
-T.TRANSACTIONS = { "Gameplay", "TimedReward", "Shop", "Onboarding" }
+T.TRANSACTIONS = { "Gameplay", "TimedReward", "Shop", "Onboarding", "IAP" }
 
 -- Fixed SKUs. train_<track>, look_<slot> and art_<id> are built from the data modules.
 T.SKUS = { "match", "gift", "order", "level_up", "path", "welcome", "copy_refund", "oath", "call_1", "call_5", "forge" }

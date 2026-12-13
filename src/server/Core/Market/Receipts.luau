@@ -21,6 +21,7 @@ local Products = require(ReplicatedStorage.Shared.Products)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Core = script.Parent.Parent
 local Services = require(Core.Services)
+local Telemetry = require(Core.Telemetry) -- the one caller of analytics (S21)
 local Save = require(Core.Save)
 local Rewards = require(Core.Rewards)
 local Remotes = require(Core.Remotes)
@@ -128,7 +129,6 @@ function Receipts.process(info: any): Enum.ProductPurchaseDecision
 	local row = key and Products.byKey[key]
 	if not key or not row or row.kind ~= "product" then
 		warn(`[receipt] unknown product {productId} for user {userId} ({purchaseId}): nothing granted`)
-		pcall(Services.Analytics.custom, entryOf(userId), "receipt_unknown", productId, nil)
 		note(purchaseId, nil, "NotProcessedYet", "unknown product")
 		return NOT_YET
 	end
@@ -162,7 +162,7 @@ function Receipts.process(info: any): Enum.ProductPurchaseDecision
 			end
 		end
 		if entry and entry:IsA("Player") and got.koban then
-			pcall(Services.Analytics.economy, entry, "source", "koban", got.koban, prof.data.wallet.koban or 0, "IAP", key)
+			pcall(Telemetry.economy, entry, "koban", got.koban, prof.data.wallet.koban or 0, "IAP", key)
 		end
 	end
 
