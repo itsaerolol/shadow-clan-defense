@@ -75,7 +75,7 @@ return {
 	{ hp = 3.40, timer = nil, bonus = 0, groups = {
 		g("gaki", "Water", 18, 0.9, 0),
 		g("dozan", "Water", 4, 4, 6),
-		{ type = "boss", boss = "uzu", element = "Water", count = 1, gap = 0, delay = 14, hp = 4200, reward = 0, leak = "all", shield = 600, shieldRegenDelay = 4.0 },
+		{ type = "boss", boss = "uzu", element = "Water", count = 1, gap = 0, delay = 14, hp = 3600, reward = 0, leak = "all", shield = 600, shieldRegenDelay = 4.0 },
 		g("tobi", "Water", 10, 1.0, 18),
 		g("kakeri", "Water", 14, 0.7, 22),
 	} },
