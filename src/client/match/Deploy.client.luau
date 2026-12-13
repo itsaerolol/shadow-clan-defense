@@ -227,7 +227,7 @@ local function showTip(unit, card: GuiObject)
 	local l = unit.levels[1]
 	tipTitle.Text = string.upper(unit.name)
 	tipStats.Text = `Damage {l.damage} . Range {reach(unit)} . Cooldown {l.cooldown}s`
-	tipMatch.Text = `strong vs {string.upper(Elements.beats[unit.element])} . weak vs {string.upper(Elements.weakTo[unit.element])}`
+	tipMatch.Text = `strong vs {string.upper(Elements.beats[unit.element])} . weak vs {string.upper(unit.element)}`
 	local s = Ui.scale()
 	local root = tip.Parent :: GuiObject
 	local cx = (card.AbsolutePosition.X + card.AbsoluteSize.X / 2 - root.AbsolutePosition.X) / s
@@ -812,7 +812,7 @@ local function fillMatchups(element: string)
 		order += 1
 		Ui.elementDisc(matchLine, el, 18, { LayoutOrder = order })
 	end
-	local strong, weak = Elements.beats[element], Elements.weakTo[element]
+	local strong, weak = Elements.beats[element], element
 	word("strong vs", Color3.fromRGB(190, 190, 200))
 	mark(strong)
 	word(string.upper(strong), Ui.T.element[strong].bright)

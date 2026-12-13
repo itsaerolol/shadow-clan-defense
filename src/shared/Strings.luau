@@ -59,7 +59,7 @@ return {
 	["curtain.loading"] = "Loading...",
 	["curtain.still"] = "Still travelling...",
 	["curtain.return"] = "RETURN TO HOLD",
-	["tip.1"] = "Fire beats Wind. Wind beats Earth. Earth beats Water. Water beats Fire.",
+	["tip.1"] = "Fire and Water are opposites. So are Wind and Earth. Hit the opposite for more damage.",
 	["tip.2"] = "Fortifying a gate also heals it.",
 	["tip.3"] = "Units never fall. Gates do.",
 	-- v1: the gate panel (Q3) and the team limit (Q2). %d and %s are filled with string.format.
