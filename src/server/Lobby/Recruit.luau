@@ -1,6 +1,8 @@
--- RecruitGet and RecruitCall (m5-spec 6, 11.1, 11.2). The server owns the scroll clock, every
--- roll and both guarantee counters. A call is accepted only for the scroll the player was shown
--- (STALE_SCROLL) and is applied in one frame with no yield: fully or not at all.
+-- RecruitGet, RecruitCall and RecruitChoose (m5-spec 6, 11.1, 11.2). The server owns the scroll
+-- clock, every roll and both guarantee counters. A call is accepted only for the scroll the player
+-- was shown (STALE_SCROLL) and is applied in one frame with no yield: fully or not at all.
+-- A player restricted from paid random items (or whose lookup has not answered) never rolls here,
+-- with earned koban either (MON-4): they choose a named ninja at a fixed price.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Core = script.Parent.Parent.Core
@@ -16,6 +18,7 @@ local Template = require(Core.Profile.Template)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Party = require(script.Parent.Party)
 
@@ -36,17 +39,23 @@ local function pityOf(d: any): { oath: number, legend: number }
 	return { oath = p.oath or 0, legend = p.legend or 0 }
 end
 
+-- Fails closed: true until a real answer says otherwise. The first lookup yields.
+local function restricted(e: Instance): boolean
+	return Policy.paidRandomRestricted(e :: any)
+end
+
 -- The Luck pass changes this player's odds: never for one whose paid random items are
 -- restricted. Yields (the policy lookup, then Roblox's answer on the pass).
 local function luckyFor(e: Instance): boolean
-	if e:IsA("Player") and Policy.paidRandomRestricted(e) then
+	if restricted(e) then
 		return false
 	end
 	return (Passes.check(e, "luck"))
 end
 
 -- The RecruitGet data for a profile at a time. lucky: the odds are the Luck pass's.
-function RecruitServer.state(d: any, now: number?, lucky: boolean?): any
+-- closed: no calls for this player, they choose at the `fixed` prices.
+function RecruitServer.state(d: any, now: number?, lucky: boolean?, closed: boolean?): any
 	local t = now or Services.Clock.now()
 	local scrollId, element, endsAt = Recruit.scrollAt(t)
 	local pity = pityOf(d)
@@ -69,6 +78,8 @@ function RecruitServer.state(d: any, now: number?, lucky: boolean?): any
 		odds = odds,
 		lucky = lucky == true,
 		koban = d.wallet.koban or 0,
+		restricted = closed == true,
+		fixed = table.clone(Config.RECRUIT.choose),
 	}
 end
 
@@ -181,12 +192,13 @@ function RecruitServer.get(e: Instance)
 	if not prof then
 		return false, "NO_PROFILE"
 	end
+	local closed = restricted(e)
 	local lucky = luckyFor(e)
-	prof = Save.of(e) -- the pass check yields
+	prof = Save.of(e) -- the policy and pass checks yield
 	if not prof then
 		return false, "NO_PROFILE"
 	end
-	return true, nil, nil, nil, RecruitServer.state(prof.data, nil, lucky)
+	return true, nil, nil, nil, RecruitServer.state(prof.data, nil, lucky, closed)
 end
 
 function RecruitServer.call(e: Instance, scrollId: string, count: number)
@@ -199,11 +211,10 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	if not Recruit.ELEMENT[scrollId] then
 		return false, "BAD_SCROLL", `scroll {string.sub(scrollId, 1, 24)}`
 	end
-	-- m7-spec 10.9 (PK2): with koban bought for Robux, a call is a paid random item. Checked
-	-- before the in-flight flag, since a first policy lookup yields.
-	local bought = Save.of(e)
-	if bought and e:IsA("Player") and (bought.data.lifetime.paidKoban or 0) > 0 and Policy.paidRandomRestricted(e) then
-		return false, "POLICY", "paid koban", "Calls with bought koban are not available for your account. Every ninja can still be earned by play."
+	-- MON-4: asked on every call, before anything else, since a first policy lookup yields.
+	-- Nothing is rolled or charged.
+	if restricted(e) then
+		return false, "POLICY", "restricted", Strings["gates.restricted"]
 	end
 	local lucky = luckyFor(e) -- yields, so before the checks below and the in-flight flag
 	local t = os.clock()
@@ -248,8 +259,78 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	return ok, a, b, c, data
 end
 
+-- CHOOSE: a named ninja at a fixed price, only for a restricted player. No chance is involved.
+function RecruitServer.choose(e: Instance, unitId: string)
+	if not sceneOk(e) then
+		return false, "BAD_STATE", "scene"
+	end
+	local u = Units.get(unitId)
+	if not u then
+		return false, "BAD_ARGS", "unit id"
+	end
+	if not restricted(e) then -- yields the first time, so before everything below
+		return false, "NOT_RESTRICTED", "policy", Strings["recruit.useCall"]
+	end
+	local t = os.clock()
+	if inFlight[e] or (lastCall[e] and t - lastCall[e] < RecruitServer.FLOOR) then
+		return false, "BUSY"
+	end
+	local party = Party.of(e)
+	if party and LOCKED[party.state] then
+		return false, "BAD_STATE", `party {party.state}`
+	end
+	local prof = Save.of(e)
+	if not prof then
+		return false, "NO_PROFILE"
+	end
+	if prof.releaseQueued or prof.lost or Save.main.closing then
+		return false, "BAD_STATE", "profile releasing"
+	end
+	local d = prof.data
+	local _, owned = Collection.find(d, unitId)
+	if owned and (owned.stars or 0) >= Rarity.MAX_STARS then
+		return false, "MAXED", unitId, Strings["recruit.maxed"]
+	end
+	local price = Config.RECRUIT.choose[u.rarity]
+	if (d.wallet.koban or 0) < price then
+		return false, "NO_KOBAN", `{d.wallet.koban} of {price}`, `Need {price} koban. Win missions to earn more.`
+	end
+	lastCall[e] = t
+	local snap = {
+		wallet = Schema.copy(d.wallet),
+		lifetime = Schema.copy(d.lifetime),
+		units = Schema.copy(d.units),
+		recruit = Schema.copy(d.recruit),
+		stats = Schema.copy(d.progress.stats),
+	}
+	local result
+	local ok, bad = pcall(function()
+		local now = Services.Clock.now()
+		d.wallet.koban -= price
+		local g = Collection.grant(d, unitId, now)
+		result = { unitId = g.unitId, rarity = g.rarity, kind = g.kind, stars = g.stars, copies = g.copies, need = g.need, koban = g.koban }
+		table.insert(d.recruit.log, { t = math.floor(now), id = g.unitId, r = g.rarity, k = g.kind })
+		while #d.recruit.log > Template.CAPS.recruitLog do
+			table.remove(d.recruit.log, 1)
+		end
+	end)
+	if ok then
+		ok, bad = Schema.validate(d)
+	end
+	if not ok then
+		d.wallet, d.lifetime, d.units, d.recruit, d.progress.stats = snap.wallet, snap.lifetime, snap.units, snap.recruit, snap.stats
+		warn(`[recruit] user {Guard.roster.userId(e)} choose rolled back: {bad}`)
+		return false, "ERROR", tostring(bad)
+	end
+	Save.main:touch(prof)
+	Save.main:enqueue(prof, "checkpoint")
+	Quests.bump(e, "call", 1) -- the daily Order counts a chosen ninja too
+	return true, nil, nil, nil, { results = { result }, spent = price, wallet = d.wallet.koban }
+end
+
 RecruitServer.getHandler = Guard.wrap("RecruitGet", { args = {}, member = false, profile = true }, RecruitServer.get)
 RecruitServer.callHandler = Guard.wrap("RecruitCall", { args = { "string", "number" }, member = false, profile = true }, RecruitServer.call)
+RecruitServer.chooseHandler = Guard.wrap("RecruitChoose", { args = { "string" }, member = false, profile = true }, RecruitServer.choose)
 
 -- Studio: clears the per-player floor so checks can call back to back.
 function RecruitServer.resetFloor(e: Instance)

@@ -81,7 +81,7 @@ local function fresh()
 			referrals = 0, -- M7: paid referrals, at most 5
 			partyInvites = "Friends", -- Everyone | Friends | Nobody
 		},
-		settings = {}, -- [key] = value
+		settings = { autoSkip = false }, -- [key] = value; the other keys default in client Prefs
 		flags = {}, -- [flagId] = true or number
 		ledger = {
 			matches = {}, -- match ids already rewarded, newest last, cap 20
@@ -90,6 +90,7 @@ local function fresh()
 			-- last = { ... } the last reward summary, absent until the first match
 		},
 		inbox = {}, -- cap 50, M7: rows { id, kind, payload = bundle, t }
+		rejoin = {}, -- QL-1 (Core/Rejoin): { server, ticket, at } or empty
 	}
 end
 

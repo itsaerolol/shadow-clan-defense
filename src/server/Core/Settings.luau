@@ -7,6 +7,9 @@ local Save = require(Core.Save)
 
 local Settings = {}
 
+-- The match listens (Core never requires Match).
+Settings.onSet = function(_entry: Instance, _key: string) end
+
 -- [key] = check(value) -> boolean
 Settings.KEYS = {
 	music = function(v)
@@ -33,6 +36,9 @@ Settings.KEYS = {
 	title = function(v)
 		return type(v) == "boolean"
 	end,
+	autoSkip = function(v)
+		return type(v) == "boolean"
+	end,
 	partyInvites = function(v)
 		return v == "Everyone" or v == "Friends" or v == "Nobody"
 	end,
@@ -56,6 +62,7 @@ function Settings.set(entry: Instance, key: string, value: any): (boolean, strin
 	if key == "title" then
 		require(Core.Wardrobe).publish(entry)
 	end
+	Settings.onSet(entry, key)
 	return true
 end
 

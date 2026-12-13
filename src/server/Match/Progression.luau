@@ -37,6 +37,7 @@ local cur = {
 	bosses = {} :: { string }, -- element of each boss killed this match (M6 horns)
 	friends = {} :: { [number]: number }, -- [userId] = friends in the team, looked up at wave 1 (7.1)
 	granted = {} :: { [number]: boolean },
+	paid = {} :: { [number]: any }, -- [userId] = the match totals an early leave already paid
 	present = {} :: { [number]: boolean }, -- [userId] = joined this match's roster (review M2)
 	started = os.clock(),
 	slain = 0, -- oni the team killed (Orders, m7-spec 7.6)
@@ -194,6 +195,7 @@ function Progression.newMatch()
 	table.clear(cur.bosses)
 	table.clear(cur.friends)
 	table.clear(cur.granted)
+	table.clear(cur.paid)
 	table.clear(cur.present)
 	table.clear(cur.fortifies)
 	cur.slain = 0
@@ -274,12 +276,19 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	local team = if #cur.team > 0 then cur.team else { uid }
 	local friends = if table.find(team, uid) then (cur.friends[uid] or 0) else 0
 	local placed = placedFor(uid)
+	-- A returner (QL-1) was paid up to where they dropped: this pays only what came after.
+	local paid = cur.paid[uid]
+	local since = paid or { n = 0, waves = 0, bosses = 0, slain = 0, fortifies = 0 }
+	local bosses = table.move(cur.bosses, since.bosses + 1, #cur.bosses, 1, {})
 	local result, why = Rewards.grant(prof.data, {
 		matchId = cur.id,
+		ledgerId = if paid then `{cur.id}+{paid.n}` else nil,
+		resumed = paid ~= nil,
+		wavesBefore = since.waves,
 		mapId = workspace:GetAttribute("MapId"),
 		islandId = workspace:GetAttribute("IslandId"),
 		difficultyId = workspace:GetAttribute("Difficulty"),
-		wavesCleared = Waves.cleared,
+		wavesCleared = Waves.cleared - since.waves,
 		waveMax = workspace:GetAttribute("WaveMax"),
 		won = won,
 		friends = friends,
@@ -287,12 +296,12 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		userId = uid,
 		teamSize = #team,
 		placedElements = elementsOf(prof.data, placed),
-		lordsKilled = #cur.bosses,
-		slainTeam = cur.slain,
-		fortifies = cur.fortifies[uid] or 0,
+		lordsKilled = #bosses,
+		slainTeam = cur.slain - since.slain,
+		fortifies = (cur.fortifies[uid] or 0) - since.fortifies,
 		tainted = tainted(),
-		bosses = table.clone(cur.bosses),
-		bossKills = #cur.bosses,
+		bosses = bosses,
+		bossKills = #bosses,
 		team = Progression.teamBonus(),
 		kobanDouble = MatchRewards.kobanDouble(prof.data),
 		playtime = playtime or workspace:GetAttribute("Playtime") or (os.clock() - cur.started),
@@ -301,6 +310,9 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	cur.granted[uid] = true
 	if not result then
 		return nil, why
+	end
+	if not won then
+		cur.paid[uid] = { n = since.n + 1, waves = Waves.cleared, bosses = #cur.bosses, slain = cur.slain, fortifies = cur.fortifies[uid] or 0 }
 	end
 	task.defer(Progression.onGranted, entry, result) -- the team feed (m7-spec 11)
 	if (result.passKoban or 0) > 0 and entry:IsA("Player") then
@@ -317,6 +329,11 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		end
 	end
 	return result
+end
+
+-- QL-1: back after a disconnect, so the end of the match may pay them again.
+function Progression.rejoined(entry: Instance)
+	cur.granted[Save.userIdOf(entry)] = nil
 end
 
 -- The gate coach line shows once, in a player's first match (world-pass 3.5.1). The client shows

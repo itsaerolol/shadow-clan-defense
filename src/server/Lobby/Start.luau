@@ -126,6 +126,7 @@ Travel.hooks.escape = function(p: Player)
 	end
 end
 Lobby.Welcome = Welcome
+require(script.Parent.Rejoin).start() -- QL-1: Return to mission
 require(script.Parent.Analytics).start() -- m7-spec 15
 local Place = require(Core.Place)
 if Place.role() == "Lobby" then

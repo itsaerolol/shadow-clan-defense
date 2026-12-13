@@ -178,6 +178,31 @@ workspace:GetAttributeChangedSignal("Boosts"):Connect(refreshOmens)
 workspace:GetAttributeChangedSignal("Omens"):Connect(refreshOmens)
 refreshOmens()
 local refreshTop -- forward: rewrites the wave text for the current set
+-- The next wave's element marks, during the break (QL-1). Beside the wave counter; on compact
+-- under the gate bar, since the omens hang below the counter there. The pill grows with its
+-- marks and wraps them onto more lines at its widest, so it holds any number.
+local nextRow = Ui.new("Frame", { Name = "NextWave", Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.35, Visible = false, ZIndex = 6, Parent = top })
+Ui.corner(nextRow, 12)
+local nextMax = Ui.new("UISizeConstraint", { Parent = nextRow })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 2), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = nextRow })
+Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = nextRow })
+Ui.text(nextRow, { Name = "Label", Text = Strings["hud.next"], Font = Ui.DISPLAY, TextSize = 14, TextColor3 = Ui.GOLD, Size = UDim2.fromOffset(40, 20), LayoutOrder = 0 })
+local function refreshNext()
+	for _, c in nextRow:GetChildren() do
+		if c.Name == "ElementDisc" then
+			c:Destroy()
+		end
+	end
+	local list = attr("NextElements", "")
+	nextRow.Visible = list ~= ""
+	if list ~= "" then
+		for i, element in string.split(list, ",") do
+			Ui.elementDisc(nextRow, element, 20, { LayoutOrder = i, ZIndex = 6 })
+		end
+	end
+end
+workspace:GetAttributeChangedSignal("NextElements"):Connect(refreshNext)
+refreshNext()
 local function layoutTop()
 	local compact = Ui.compact()
 	local stripDu = Ui.screen("Topbar").AbsoluteSize.X / Ui.scale()
@@ -205,6 +230,8 @@ local function layoutTop()
 		timerText.TextXAlignment = Enum.TextXAlignment.Center
 		-- Under the wave pill, tap areas hanging below the strip.
 		omenRow.AnchorPoint, omenRow.Position = Vector2.new(0, 0), UDim2.fromOffset(-17, 12)
+		nextRow.AnchorPoint, nextRow.Position = Vector2.new(0.5, 0), UDim2.fromOffset(209, 26)
+		nextMax.MaxSize = Vector2.new(228, math.huge) * Ui.scale() -- clear of the omens on the left
 	else
 		top.Parent = Ui.layer("Hud", "Match")
 		top.Size, top.AnchorPoint, top.Position = UDim2.fromOffset(480, 60), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6)
@@ -218,6 +245,8 @@ local function layoutTop()
 		timerText.TextXAlignment = Enum.TextXAlignment.Right
 		-- Left of the shrine bar and its seal, level with them.
 		omenRow.AnchorPoint, omenRow.Position = Vector2.new(1, 0), UDim2.fromOffset(-18, -15)
+		nextRow.AnchorPoint, nextRow.Position = Vector2.new(0, 0), UDim2.fromOffset(224, 28)
+		nextMax.MaxSize = Vector2.new(184, math.huge) * Ui.scale() -- short of the timer
 	end
 	if refreshTop then
 		refreshTop()

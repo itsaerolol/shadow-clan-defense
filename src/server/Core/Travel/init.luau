@@ -20,6 +20,7 @@ export type Ticket = {
 	members: { number },
 	from: string,
 	t: number,
+	rejoin: boolean?, -- QL-1: a player on their way back into the mission they dropped from
 }
 
 -- What a lobby asks for: the party's choices and the entries (players or lobby bots) that go.
@@ -182,6 +183,13 @@ end
 -- comes off and the caller re-forms the party.
 function Travel.toMatch(trip: Trip): (boolean, string?)
 	return Travel.adapter().toMatch(trip)
+end
+
+-- QL-1: one player back into the reserved server they dropped from, with its ticket.
+function Travel.rejoin(entry: Instance, server: string, ticket: any): (boolean, string?)
+	local back = table.clone(ticket)
+	back.rejoin = true
+	return Travel.adapter().rejoin(entry, server, back)
 end
 
 -- Match (or a refused arrival) to the lobby (9.5). One call for everyone so they land together.

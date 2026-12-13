@@ -23,6 +23,7 @@ local OrdersPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Orders
 local ClanPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Clan")) -- M7
 local MarketPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Market")) -- M7
 local Gear = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gear"))
+local Strings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Strings"))
 local Forge = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Forge"))
 
 local player = Players.LocalPlayer
@@ -177,6 +178,45 @@ local function onDeploy()
 	end
 end
 deploy.Activated:Connect(onDeploy)
+
+-- ── Return to mission (QL-1) ───────────────────────────────────────────────
+-- Shown while the server's RejoinUntil is ahead: this player dropped from a mission that is
+-- still running. The server checks again when it is pressed.
+local rejoin = Ui.button(bottomHud, "", B.go[1], B.go[2], { Name = "Rejoin", AnchorPoint = Vector2.new(0.5, 1), TextSize = 20, Visible = false })
+local returning = false
+local function refreshRejoin()
+	local deadline = player:GetAttribute("RejoinUntil")
+	local left = if deadline then deadline - workspace:GetServerTimeNow() else 0
+	rejoin.Visible = left > 0
+	if left > 0 then
+		rejoin.Text = if returning then Strings["rejoin.going"] else string.format(Strings["rejoin.button"], Shell.left(left))
+	end
+end
+local function onRejoin()
+	if returning then
+		return
+	end
+	returning = true
+	refreshRejoin()
+	task.spawn(function()
+		local sent, ok, text = pcall(function()
+			return remotes:WaitForChild("RejoinMission"):InvokeServer()
+		end)
+		returning = false
+		refreshRejoin()
+		if not (sent and ok) then
+			Ui.toast(sent and text or Strings["rejoin.gone"], "error")
+		end
+	end)
+end
+rejoin.Activated:Connect(onRejoin)
+player:GetAttributeChangedSignal("RejoinUntil"):Connect(refreshRejoin)
+task.spawn(function()
+	while true do
+		refreshRejoin()
+		task.wait(0.5)
+	end
+end)
 
 -- ── Zone prompt ─────────────────────────────────────────────────────────────
 local zone = Ui.new("Frame", { Name = "ZonePrompt", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(230, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.15, Visible = false, Parent = bottomHud })
@@ -451,7 +491,8 @@ refreshBadges = function()
 	for _, t in tiles do
 		local show: boolean? = nil
 		if t.id == "recruit" then
-			show = d ~= nil and not d.flags.firstCall and k >= 100
+			-- A chosen ninja (MON-4) writes the log without a call, so it ends the nudge too.
+			show = d ~= nil and not d.flags.firstCall and k >= 100 and not (d.recruit and #d.recruit.log > 0)
 		elseif t.id == "forge" then
 			-- After a match that paid materials, or before the first visit once something is ready.
 			show = d ~= nil and (d.flags.forgeNew == true or (not d.flags.forgeSeen and forgeReady(d, k)))
@@ -506,6 +547,7 @@ local function layout()
 		deploy.TextSize = 22
 		deployMark.Visible = false
 		zone.Position = UDim2.new(0.5, 0, 1, -66)
+		rejoin.Size, rejoin.Position = UDim2.fromOffset(280, 56), UDim2.new(0.5, 0, 1, -118) -- above the zone prompt
 		-- 56 du is 44.8 px at compact scale 0.8 (R8). Six tiles fit between the thumb reserves.
 		local w, h, gap, groupGap = 56, 56, 5, 10
 		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -6)
@@ -529,6 +571,7 @@ local function layout()
 		deploy.TextSize = 28
 		deployMark.Visible = true
 		zone.Position = UDim2.new(0.5, 0, 1, -112)
+		rejoin.Size, rejoin.Position = UDim2.fromOffset(320, 64), UDim2.new(0.5, 0, 1, -164)
 		local w, h, gap, groupGap = 96, 84, 10, 26
 		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -12)
 		for i, t in tiles do
@@ -587,12 +630,15 @@ if RunService:IsStudio() then
 			end
 			return {
 				clanLevel = crestText.Text, clanXp = xpText.Text, koban = kobanText.Text, deploy = deploy.Visible,
-				zone = zone.Visible, belt = beltTiles, beltCentre = belt.AnchorPoint.X == 0.5 and belt.Position.X.Scale == 0.5,
+				zone = zone.Visible, rejoin = rejoin.Visible and rejoin.Text or nil, belt = beltTiles, beltCentre = belt.AnchorPoint.X == 0.5 and belt.Position.X.Scale == 0.5,
 				enabled = hud.Parent and (hud.Parent :: ScreenGui).Enabled,
 			}
 		elseif op == "deploy" then
 			onDeploy()
 			return inParty
+		elseif op == "rejoin" then
+			onRejoin()
+			return true
 		elseif op == "ninjas" then
 			ninjas.open()
 			local out = {}
@@ -623,6 +669,8 @@ if RunService:IsStudio() then
 				recruit.open()
 			elseif kind == "call" then
 				recruit.call(a)
+			elseif kind == "choose" then
+				recruit.choose()
 			elseif kind == "odds" then
 				recruit.openOdds()
 				return recruit.odds.snapshot()
