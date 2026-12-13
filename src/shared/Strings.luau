@@ -14,6 +14,7 @@ return {
 	["save.failing"] = "Saving is delayed. Your progress is safe on this server.",
 	-- Party refusals (4.4, 5.5)
 	["party.full"] = "Party is full",
+	["party.kicked"] = "The leader removed you from the party",
 	["party.friends"] = "Friends only",
 	["party.leaving"] = "This party is leaving",
 	["party.travelFailed"] = "Couldn't reach the mission. Try again.",

@@ -27,7 +27,7 @@ return {
 
 	GATE_CLEAR = 5, -- placement keeps this far from a gate
 
-	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
+	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, tooCloseClear = 0.55, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
 	GATE_STOP = { distance = 2.5, rowDepth = 2.5, perRow = 3, rows = 4 },
 	SIDE_OFFSET = 2, -- oni walk -2..+2 studs across the lane (visual only)
 	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together

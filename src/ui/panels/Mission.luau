@@ -139,7 +139,8 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local name = Ui.text(f, { Name = "PlayerName", TextSize = 13, Text = "", TextTruncate = Enum.TextTruncate.AtEnd })
 		local status = Ui.text(f, { Name = "Status", Font = Ui.DISPLAY, TextSize = 13, Text = "" })
 		local plus = Ui.text(f, { Name = "Plus", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 40, Text = "+", TextColor3 = T.GREY, Visible = false })
-		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, plus = plus, uid = nil }
+		local cross = Ui.mark(f, "Close", 14, T.PAPER, { Name = "Remove", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 11), Visible = false })
+		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, plus = plus, cross = cross, uid = nil }
 	end
 	local bonusText = Ui.text(who, { Name = "FriendBonus", TextSize = 13, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local privacyBtn = Ui.button(who, "OPEN", B.steel[1], B.steel[2], { Name = "Privacy", TextSize = 15 })
@@ -231,6 +232,27 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			return invoke("PartySetPrivacy", if m.state.privacy == "Open" then "Friends" else "Open")
 		end
 		return false
+	end
+	-- The leader removes a member (m4-spec 5.1): the first tap on their flag asks, the second does it.
+	function actions.kick(uid: number)
+		if not isLeader() then
+			return false
+		end
+		if m.armed ~= uid then
+			m.armed = uid
+			m.render()
+			task.delay(3, function()
+				if m.armed == uid then
+					m.armed = nil
+					if m.state then
+						m.render()
+					end
+				end
+			end)
+			return true
+		end
+		m.armed = nil
+		return invoke("PartyKick", uid)
 	end
 	function actions.start()
 		local s = m.state
@@ -463,12 +485,17 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			f.head.Visible = mem ~= nil
 			f.name.Visible = mem ~= nil
 			f.status.Visible = mem ~= nil
-			f.frame.AutoButtonColor = mem == nil
+			f.removable = leader and s.state == "Forming" and mem ~= nil and mem.userId ~= player.UserId
+			f.cross.Visible = f.removable
+			f.frame.AutoButtonColor = mem == nil or f.removable
 			if mem then
 				f.name.Text = mem.name
 				f.bar.BackgroundColor3 = if mem.leader then T.GOLD else T.STEEL
 				f.status.Text = if mem.leader then "LEADER" elseif mem.ready then "READY" else "..."
 				f.status.TextColor3 = if mem.ready or mem.leader then T.NEXT else T.MUTE
+				if f.removable and m.armed == mem.userId then
+					f.bar.BackgroundColor3, f.status.Text, f.status.TextColor3 = T.RED, "KICK?", T.RED
+				end
 				headshot(f, mem.userId, mem.name)
 				if mem.userId ~= player.UserId and isFriend(mem.userId) then
 					friends += 1
@@ -766,6 +793,8 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		f.frame.Activated:Connect(function()
 			if f.uid == nil then
 				actions.openInvites()
+			elseif f.removable then
+				actions.kick(f.uid)
 			end
 		end)
 	end

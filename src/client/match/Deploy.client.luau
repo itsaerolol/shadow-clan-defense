@@ -535,6 +535,30 @@ Ui.onLayout(function()
 	layoutPlacing()
 end)
 
+-- Too close (Aether teardown 7, feel only): a red disc under each ninja in the way. Its radius is
+-- the spacing rule, so the ghost is too close while its middle is on a disc.
+local nearDiscs: { BasePart } = {}
+local function markTooClose(pos: Vector3?)
+	local n = 0
+	for _, o in if pos then otherPositions() else {} do
+		local at = pos :: Vector3
+		if Vector2.new(at.X - o.X, at.Z - o.Z).Magnitude < Config.PLACE.unitSpacing then
+			n += 1
+			local d = nearDiscs[n]
+			if not d then
+				local wide = 2 * Config.PLACE.unitSpacing
+				d = Ui.new("Part", { Name = "TooClose", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, wide, wide), Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Color = GHOST_BAD, Material = Enum.Material.Neon, Transparency = Config.PLACE.tooCloseClear })
+				nearDiscs[n] = d
+			end
+			d.CFrame = CFrame.new(o.X, at.Y + 0.15, o.Z) * CFrame.Angles(0, 0, math.pi / 2)
+			d.Parent = workspace
+		end
+	end
+	for i = n + 1, #nearDiscs do
+		nearDiscs[i].Parent = nil
+	end
+end
+
 local function setGhost(pos: Vector3)
 	if not placing then
 		return
@@ -548,6 +572,7 @@ local function setGhost(pos: Vector3)
 	Ui.tintRing(placing.ring, if placing.valid then Ui.WHITE else GHOST_BAD)
 	placing.ghost:PivotTo(CFrame.new(pos + Vector3.new(0, placing.standY, 0)) * CFrame.Angles(0, placing.facing, 0))
 	placing.ring:PivotTo(CFrame.new(pos))
+	markTooClose(pos)
 	refreshPlaceBtn()
 end
 
@@ -556,6 +581,7 @@ local function stopPlacing()
 		placing.ghost:Destroy()
 		placing.ring:Destroy()
 		placing = nil
+		markTooClose(nil)
 		Ui.setState("placing", false)
 		layoutPlacing()
 		layoutHotbar()

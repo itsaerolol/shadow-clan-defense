@@ -441,6 +441,7 @@ local diffText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 20), Position = 
 local playText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 92), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
 local gateText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 114), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 local waveText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 136), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+local gatePaidText = Ui.text(mission, { Name = "GatePaid", Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 158), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
 
 -- Spoils: koban and clan XP tiles that count up, bonus lines, a thin clan bar.
 local spoils = box("Spoils")
@@ -495,6 +496,22 @@ local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = 
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 Ui.shine(againBtn)
 
+-- Co-op replay (m2-spec 12, m3-spec 2.7): the vote card hides under this one, so the button
+-- carries the count, and reads WAITING once this player has voted.
+local function refreshAgain()
+	local co = attr("VoteKind", "") == "Replay" and attr("VotePlayers", 1) > 1
+	local voted = co and player:GetAttribute("Voted") == true
+	local word = if voted then "WAITING" else "AGAIN"
+	againBtn.Text = if co then `{word} {attr("VoteYes", 0)}/{attr("VoteNeed", 0)}` else word
+	againBtn.TextSize = (if Ui.compact() then 24 else 28) - (if co then 6 else 0)
+	local fill = if voted then B.steel else B.go
+	Ui.setButtonColors(againBtn, fill[1], fill[2])
+end
+for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers" } do
+	workspace:GetAttributeChangedSignal(a):Connect(refreshAgain)
+end
+player:GetAttributeChangedSignal("Voted"):Connect(refreshAgain)
+
 local rowH = 58
 local closeX: TextButton -- built below
 local function layoutResults()
@@ -530,6 +547,7 @@ local function layoutResults()
 	xpCount.Position = UDim2.fromOffset(112, if c then 104 else 108)
 	bonusText.Position = UDim2.fromOffset(12, if c then 128 else 138)
 	bonusText.Size = UDim2.new(1, -24, 0, if c then 16 else 34)
+	refreshAgain() -- the text size follows the layout
 end
 closeX = Ui.seal(holder, {
 	Position = UDim2.new(1, -8, 0, 8),
@@ -675,6 +693,7 @@ local function fillMission(state: string)
 	playText.Text = `Time {clock(attr("Playtime", 0))}`
 	gateText.Text = `Shrine {attr("BaseHP", 0)} / {attr("BaseMax", 0)}`
 	waveText.Text = `Waves {attr("Wave", 0)} / {attr("WaveMax", 12)}`
+	gatePaidText.Text = `Gate coins paid {player:GetAttribute("GatePaid") or 0}`
 end
 
 local function fillMaterials(mats: any?, token: number)

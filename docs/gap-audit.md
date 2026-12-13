@@ -18,6 +18,11 @@ Sure: **high**, **medium**, **low**. Matters: **high** (hurts play or ship), **m
 | F2 | Nightfall oni did not have red eyes | m6-spec 7.2 | `Difficulties` row carries the eye colour (A322) |
 | F3 | Element marks over ninjas had no budget. A team can now field 120. A84 costed 28 marks at about 97 draw calls | A84, A169 | Only the nearest 28 show (12 in Low detail) (A320) |
 | F4 | Bar pass read 0.35 ms against a 0.3 limit | WO4, testing.md | An unmoved bar is no longer written each frame (A323). Not measured yet |
+| F5 | Co-op replay gave no feedback (was gap 5) | m2-spec 12, m3-spec 2.7 | AGAIN shows the vote count, and WAITING once you voted (A324) |
+| F6 | The leader could not kick (was gap 6) | m4-spec 5.1 | Tap a member's flag, then tap again on KICK? (A325) |
+| F7 | No party invite setting (was gap 7). Saved settings also showed their defaults in the panel | m4-spec 5.2 | A PARTY row steps Everyone, Friends, Nobody. Rows re-read on open (A326) |
+| F8 | Results lost gate coins paid (was gap 11) | m2-spec 12, A14 | A line in the Mission box (A324) |
+| F9 | A too-close spot did not mark who is in the way (was gap 12) | Aether teardown 7 | A red disc under each ninja inside the spacing (A327) |
 
 ## Open gaps
 
@@ -27,16 +32,11 @@ Sure: **high**, **medium**, **low**. Matters: **high** (hurts play or ship), **m
 | 2 | A team of 4 can field 120 ninjas. Render cost was measured with 28. There is no cheaper far-ninja build, which G9 asked for if the caps went. VP1 has not run. `UnitLooks.luau:6` still says field limits keep heavy kits rare, and they are gone | G9, A169, balance spec VP1 | high (unmeasured) | high | tester runs VP1, then world or units |
 | 3 | 60-oni scene is over the triangle cap: 510,654 against 500,000. Same with bars and rims off. Note: the scene is 60 oni with 4 players, and play caps that team at 45 (A82). Measure a 45-oni team and a 60-oni solo before cutting art | WO2, testing.md bug 5 | high | medium | world art |
 | 4 | World motion was over its time budget (0.86 to 1.06 ms mean against 0.5). A fix is merged and not re-measured | world WM1 | medium | medium | tester |
-| 5 | Co-op replay gives no feedback. The vote card hides while the results card is up, and AGAIN never changes. No WAITING, no count, so it looks broken and teammates do not know a vote is open | m2-spec 12, m3-spec 2.7 | high | medium | match HUD (`Hud.client.luau:298`, `:933`) |
-| 6 | The party leader cannot kick. `PartyKick` exists on the server and no screen calls it | m4-spec 5.1, 5.5 | high | medium | lobby panels (`Mission.luau`, the WHO flags) |
-| 7 | No "Party invites: Everyone, Friends, Nobody" setting. The value, save and server check exist. The Settings row does not | m4-spec 5.2 | high | medium | settings (`Settings.client.luau`, after Key hints) |
 | 8 | The gate panel covers part of the vote card at 1920 x 1080 | testing.md | high | medium | gates (already overnight row 11) |
 | 9 | Base expansion is in the first interview's MVP list. No spec ever took it up, and nobody cut it | 02-interview | high (absent) | owner decides | owner |
 | 10 | The painted UI is not showing. The 49 images wait for upload, so icons, frames and patterns are still code drawn | ui-v2 4, U2-2 | high | medium | owner |
-| 11 | Results no longer show "Gate coins paid". The server still sends it | m2-spec 12, A14 | medium | low | match HUD |
-| 12 | When a spot is too close, the ghost turns red but the ninja in the way is not marked | Aether teardown 7 (feel only) | medium | low | match HUD |
 
-Gaps 5, 6 and 7 are each a few lines. They are outside the readability area, so they are listed and not fixed.
+Gaps 5, 6, 7, 11 and 12 are fixed on this branch (F5 to F9).
 
 ## Built but not yet seen
 
@@ -53,7 +53,7 @@ The list is `waiting-on-you.md`. The biggest: publish the places and send ids, u
 
 ## Checked and found done
 
-G1, G2, G4 to G9 (G8 has a check on every map), Q2 to Q12, the M3 touch pass, M4 lobby, party and save (but gaps 6 and 7), M5 roster and recruit, M6 maps, omens and forge (but F1, F2), world pass roads, trees, gate states, unit tiers and lobby, UI v2 motion and surfaces (but gap 10), Aether's loading screen, zone rings, panel motion, toasts, results wipe, wave banner and boss preview.
+G1, G2, G4 to G9 (G8 has a check on every map), Q2 to Q12, the M3 touch pass, M4 lobby, party and save (but F6, F7), M5 roster and recruit, M6 maps, omens and forge (but F1, F2), world pass roads, trees, gate states, unit tiers and lobby, UI v2 motion and surfaces (but gap 10), Aether's loading screen, zone rings, panel motion, toasts, results wipe, wave banner and boss preview.
 
 ## Checks for this branch (tester)
 
@@ -63,4 +63,8 @@ G1, G2, G4 to G9 (G8 has a check on every map), Q2 to Q12, the M3 touch pass, M4
 | F2 | Same scene. Look at an oni's eyes. Then a Normal match | red on Nightfall, yellow on Normal |
 | F3 | `stress 60 40 40 off 3 kaen,soyo,iwao,shizuku` (40 ninjas). Count enabled marks in `PlayerGui.UnitMarks` | 28 enabled, the nearest. 12 in Low detail |
 | F4 | `D:Invoke("oniPool", "start", 60)`, then `"report"` | bar pass 0.3 ms or less |
+| F5, F8 | 2 test clients, finish a match. One presses AGAIN | both read `1/2`, the voter reads `WAITING 1/2` in grey. The other presses it and the match restarts. Gate coins line matches what that player paid. Capture 667 x 375 |
+| F6 | Lobby, a party of 2. Leader taps the member's flag twice | first tap: `KICK?`. Second: the member is out and reads the toast. One tap then 3 s: back to normal. A member sees no cross |
+| F7 | Settings, Party invites. Set Nobody, rejoin, open Settings | the button reads NOBODY |
+| F9 | Place a ninja, then move the ghost beside it | a red disc under it. Gone when the ghost leaves or placing ends |
 | All | full suite | no new failures |
