@@ -885,10 +885,10 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		for i, el in ELEMENTS do
 			coverMarks[el].Position = UDim2.fromOffset(x0 + (i - 1) * (if c then 26 else 30), 2)
 		end
-		-- tabs
+		-- tabs. Compact narrows them so the row ends at 320, clear of the sort button at 330.
 		local tx = 0
 		for _, id in { "ALL", "Fire", "Wind", "Earth", "Water" } do
-			local w = if id == "ALL" then 72 else 60
+			local w = if id == "ALL" then (if c then 64 else 72) else (if c then 56 else 60)
 			tabs[id].button.Size, tabs[id].button.Position = UDim2.fromOffset(w, 56), UDim2.fromOffset(tx, 0)
 			tx += w + 6
 		end
