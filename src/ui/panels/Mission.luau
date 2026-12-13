@@ -11,6 +11,7 @@ local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Omens = require(ReplicatedStorage.Shared.Omens)
+local Elements = require(ReplicatedStorage.Shared.Elements)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Items = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Items"))
@@ -136,6 +137,20 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local startBtn = Ui.button(sheet, "START", B.go[1], B.go[2], { Name = "Start", AnchorPoint = Vector2.new(1, 1), TextSize = 30 })
 	local reasonText = Ui.text(sheet, { Name = "Reason", AnchorPoint = Vector2.new(1, 1), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
 
+	-- Enemy list (playtest G6): who the chosen map sends and what beats each of them. The banner
+	-- button swaps the columns and the bottom row for it, so it has the whole sheet.
+	local foesBtn = Ui.button(sheet, "ENEMIES", B.info[1], B.info[2], { Name = "Enemies", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(150, 56), Position = UDim2.new(1, -146, 0, 2), TextSize = 20, ZIndex = 3 })
+	local foes = Ui.new("Frame", { Name = "Foes", BackgroundColor3 = T.PANEL_LO, Visible = false, Parent = sheet })
+	Ui.corner(foes, 10)
+	local foesTitle = Ui.text(foes, { Name = "Title", Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 6), Font = Ui.DISPLAY, TextSize = 15, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local foesList = Ui.new("ScrollingFrame", {
+		Name = "List", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
+		ScrollBarThickness = 4, ScrollBarImageColor3 = T.PAPER, Parent = foes,
+	})
+	local foesScale = Ui.new("UIScale", { Parent = foesList })
+	local foesOpen = false
+
 	-- Ink slash for the open (T2).
 	local slash = Ui.new("Frame", { Name = "Slash", Size = UDim2.new(0, 160, 2, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 20, BackgroundColor3 = T.INK, Visible = false, Parent = Ui.layer("Overlay", scene) })
 
@@ -243,6 +258,65 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	m.actions = actions
 
+	-- ── Enemy list ──────────────────────────────────────────────────────────
+	-- Two columns: oni types on the left (one chip per element they arrive in), bosses on the right.
+	-- A chip: the oni's element over the element it is weak to (Elements.weakTo).
+	local function chip(parent: Instance, element: string, x: number, y: number)
+		local weak = Elements.weakTo[element]
+		local c = Ui.new("Frame", { Name = `Chip{element}`, Size = UDim2.fromOffset(100, 44), Position = UDim2.fromOffset(x, y), BackgroundColor3 = T.INK, Parent = parent })
+		Ui.corner(c, 6)
+		c:SetAttribute("Element", element)
+		c:SetAttribute("Weak", weak)
+		Ui.elementDisc(c, element, 20, { Position = UDim2.fromOffset(3, 2) })
+		Ui.text(c, { Name = "Element", Size = UDim2.fromOffset(74, 20), Position = UDim2.fromOffset(26, 2), Text = element, TextSize = 14, TextColor3 = Ui.T.element[element].bright, TextXAlignment = Enum.TextXAlignment.Left })
+		Ui.text(c, { Name = "Weak", Size = UDim2.fromOffset(34, 20), Position = UDim2.fromOffset(3, 22), Text = "weak", TextSize = 12, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+		Ui.elementDisc(c, weak, 18, { Name = "WeakDisc", Position = UDim2.fromOffset(38, 23) })
+		Ui.text(c, { Name = "WeakName", Size = UDim2.fromOffset(42, 20), Position = UDim2.fromOffset(58, 22), Text = weak, TextSize = 13, TextColor3 = Ui.T.element[weak].bright, TextXAlignment = Enum.TextXAlignment.Left })
+	end
+
+	local foesFor = ""
+	local function renderFoes(mapId: string, diffName: string)
+		local map = Maps.row(mapId) or Maps.list[1]
+		foesTitle.Text = `ENEMIES: {string.upper(map.name)}, {string.upper(diffName)}. BRING THE "WEAK" ELEMENT.`
+		if foesFor == map.id then
+			return
+		end
+		foesFor = map.id
+		for _, ch in foesList:GetChildren() do
+			ch:Destroy()
+		end
+		local rows = { types = 0, bosses = 0 }
+		for _, foe in Maps.roster(map.id) do
+			local column = if foe.boss then "bosses" else "types"
+			local y = rows[column] * 48
+			rows[column] += 1
+			local row = Ui.new("Frame", { Name = foe.id, BackgroundTransparency = 1, Size = UDim2.fromOffset(if foe.boss then 190 else 500, 44), Position = UDim2.fromOffset(if foe.boss then 514 else 0, y), Parent = foesList })
+			row:SetAttribute("Boss", foe.boss)
+			Ui.text(row, { Name = "Name", Size = UDim2.fromOffset(80, if foe.boss then 24 else 44), Text = foe.name, Font = Ui.DISPLAY, TextSize = 16, TextColor3 = if foe.boss then T.GOLD else T.PAPER, TextXAlignment = Enum.TextXAlignment.Left })
+			if foe.boss then
+				Ui.text(row, { Name = "Tag", Size = UDim2.fromOffset(80, 18), Position = UDim2.fromOffset(0, 24), Text = "BOSS", Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left })
+			end
+			for i, element in foe.elements do
+				chip(row, element, 84 + (i - 1) * 104, 0)
+			end
+		end
+		foesList.CanvasPosition = Vector2.zero
+	end
+
+	-- Shows the list or the columns. The panel and squad-row buttons hide with them.
+	local function showFoes(on: boolean)
+		foesOpen = on
+		foes.Visible = on
+		for _, o in { where, how, who, squadRow, changeBtn, startBtn, reasonText } do
+			o.Visible = not on
+		end
+		foesBtn.Text = if on then "BACK" else "ENEMIES"
+	end
+	function actions.enemies()
+		showFoes(not foesOpen)
+		return foesOpen
+	end
+
 	-- ── Render ──────────────────────────────────────────────────────────────
 	local friendCache: { [number]: boolean } = {}
 	local function isFriend(uid: number): boolean
@@ -337,6 +411,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		end
 		-- HOW HARD
 		local diff = Difficulties.get(s.difficulty) or Difficulties.byId.normal
+		renderFoes(s.map, diff.name)
 		for id, sd in seals do
 			local selected = id == s.difficulty
 			local open = s.unlocked[id] == true
@@ -433,6 +508,11 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		squadCards()
 	end
 	m.render = render
+	-- Studio checks (DevMission foes): draw any map's enemy list; `render` puts the party's back.
+	m.foesList = foesList
+	function m.renderFoes(mapId: string)
+		renderFoes(mapId, "Normal")
+	end
 
 	-- ── Layout ──────────────────────────────────────────────────────────────
 	local function layout()
@@ -451,6 +531,11 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			col.Size, col.Position = UDim2.fromOffset(cw[i], colH), UDim2.fromOffset(x, top)
 			x += cw[i] + gap
 		end
+		-- The enemy list takes the columns and the bottom row. 704 du of rows, larger on big screens.
+		local margin, k = if c then 8 else 12, if c then 1 else 1.4
+		foes.Position, foes.Size = UDim2.fromOffset(margin, top), UDim2.new(1, -2 * margin, 0, sheetH - top - 8)
+		foesScale.Scale = k
+		foesList.Size = UDim2.fromOffset(704, (sheetH - top - 8 - 36) / k)
 		mapPad.Padding = UDim.new(0, if c then 6 else 8)
 		for _, mc in mapCards do
 			if c then
@@ -560,6 +645,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		backdrop.Visible = false
 		sheet.Visible = false
 		inviteSheet.Visible = false
+		showFoes(false)
 	end
 	m.openScreen, m.closeScreen = openScreen, closeScreen
 
@@ -695,6 +781,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		return true
 	end
 	changeBtn.Activated:Connect(actions.change)
+	foesBtn.Activated:Connect(actions.enemies)
 	m.sheet = sheet
 	m.card = card
 	m.inviteSheet = inviteSheet

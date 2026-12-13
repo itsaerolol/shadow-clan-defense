@@ -92,7 +92,16 @@ return {
 	-- 45 (7.4 fix 6, m3 review H1, A82).
 	PERF = {
 		maxOniAlive = { 60, 60, 50, 45 },
-		maxOniBars = 20, -- bars: the nearest 20 to the camera (7.4 fix 4)
+		-- Oni bars and element rims (world-pass 3.7.1). Sizes in px, not du.
+		oniBarPool = 64, -- bar frames made once
+		oniBar = {
+			regular = { small = { icon = 12, w = 40, h = 5 }, large = { icon = 14, w = 60, h = 7 }, boss = { icon = 14, w = 88, h = 10 } },
+			compact = { small = { icon = 10, w = 32, h = 4 }, large = { icon = 12, w = 48, h = 6 }, boss = { icon = 12, w = 88, h = 10 } },
+			lowHp = 0.3, -- under this share the fill turns red
+		},
+		oniMarks = { full = 20, low = 10 }, -- status marks only on the nearest this many
+		oniRim = "highlight", -- "highlight": one per element (WO1). "part": the Neon Block fallback
+		oniRimPart = { grow = 1.15, transparency = 0.55 },
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
 		hitNumbers = { regular = 12, compact = 8 }, -- damage numbers alive at once (spec 7.2)
@@ -104,7 +113,6 @@ return {
 		hitEffects = { full = 12, low = 6 }, -- element hit effects per 0.5 s
 		sfxVoices = 12, -- pooled SFX voices
 		sfxRollOff = 120, -- studs, world sounds
-		oniBarDistance = 120, -- studs, BillboardGui MaxDistance (spec 7.2)
 		swayDistance = 120, -- studs: no cloth sway beyond this
 	},
 	-- Save sessions (m4-spec 6.3, 6.4). Seconds unless named.

@@ -16,6 +16,11 @@
 --   D:Invoke("audio", "play", name)      -- play one row now
 --   D:Invoke("fx", "hit", Vector3, "Fire", "strong") -- fire one effect from FxPool.effects (X1)
 --   D:Invoke("fxScale", 0.2)             -- slow every effect and emitter (X2 timelines)
+--   D:Invoke("oniBars")                  -- every live oni has a bar, an icon and a rim in its element
+--   D:Invoke("oniWatch", 20)             -- yields: every oni that spawns in 20 s has them at once
+--   D:Invoke("oniPerf", 3)               -- WO1, WO2: yields about 20 s, draw calls with each layer off
+--   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
+--   D:Invoke("oniPool", "report")
 --   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -23,6 +28,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Stats = game:GetService("Stats")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 if not RunService:IsStudio() then
 	return
@@ -207,7 +214,6 @@ end
 local samples = {}
 local sampling = false
 -- Sounds (m3-spec 8.6 A2 to A5).
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Audio = Ui.audio
@@ -388,6 +394,236 @@ function api.perf(op: string, seconds: number?)
 	r.dtMax = if n > 0 then sorted[n] else 0
 	r.fps = if r.dtMean > 0 then 1000 / r.dtMean else 0
 	return r
+end
+
+-- Oni bars and rims (world-pass 3.7.1, A156, A157). Bars are pooled frames in PlayerGui.OniBars
+-- carrying the oni's OniId; rims are one Highlight "OniRim" per element Model, or a Part "OniRim"
+-- in each oni.
+local function liveOni(): { Model }
+	local out = {}
+	for _, o in CollectionService:GetTagged("Oni") do
+		if o:IsA("Model") and not o:GetAttribute("Dying") and not o:GetAttribute("Leaked") then
+			table.insert(out, o)
+		end
+	end
+	return out
+end
+
+-- OniId to bar frame, for the bars in use.
+local function barsInUse(): { [number]: any }
+	local out = {}
+	local gui = player.PlayerGui:FindFirstChild("OniBars")
+	for _, f in (if gui then gui:GetChildren() else {}) do
+		local id = f:GetAttribute("OniId")
+		if id and id ~= 0 then
+			out[id] = f
+		end
+	end
+	return out
+end
+
+-- "" when right, else what is wrong with the bar and its icon.
+local function barWrong(model: Model, bar: any): string
+	if not bar then
+		return "no bar"
+	end
+	local Config = require(ReplicatedStorage.Shared.Config)
+	local element = model:GetAttribute("Element")
+	local bright = Ui.T.element[element].bright
+	if bar.Disc.BackgroundColor3 ~= bright then
+		return "icon colour is not " .. element
+	end
+	for _, glyph in bar.Disc:GetChildren() do
+		if glyph:IsA("Frame") and glyph.Visible ~= (glyph.Name == element .. "Mark") then
+			return "icon glyph is not " .. element
+		end
+	end
+	local low = (model:GetAttribute("Hp") or 1) / math.max(model:GetAttribute("MaxHp") or 1, 1) < Config.PERF.oniBar.lowHp
+	if bar.Back.Fill.BackgroundColor3 ~= (if low then Ui.T.health.critical[1] else bright) then
+		return "fill colour"
+	end
+	return ""
+end
+
+local function rimWrong(model: Model): string
+	local Config = require(ReplicatedStorage.Shared.Config)
+	local element = model:GetAttribute("Element")
+	local bright = Ui.T.element[element].bright
+	local low = Prefs.get("lowDetail") == true
+	if Config.PERF.oniRim == "part" then
+		local p = model:FindFirstChild("OniRim") :: BasePart?
+		if not p then
+			return "no rim part"
+		end
+		return if p.Color ~= bright then "rim is not " .. element elseif not low and p.Transparency >= 1 then "rim is off" else ""
+	end
+	local group = model.Parent :: Instance
+	if group.Name ~= element then
+		return `{element} oni is under {group.Name}`
+	end
+	local hl = group:FindFirstChild("OniRim") :: Highlight?
+	if not hl or hl.Adornee ~= group then
+		return "no highlight on " .. element
+	end
+	return if hl.OutlineColor ~= bright then "rim is not " .. element elseif hl.Enabled == low then "rim on/off is wrong for Low detail" else ""
+end
+
+local function oniTitle(model: Model): string
+	return `{model.Name} {model:GetAttribute("OniId")}`
+end
+
+function api.oniBars()
+	local list = liveOni()
+	local bars = barsInUse()
+	local r = { oni = #list, bars = 0, rims = 0, onScreen = 0, hiddenOnScreen = 0, billboards = 0, elements = {}, bad = {} }
+	local cam = workspace.CurrentCamera
+	for _, model in list do
+		local element = model:GetAttribute("Element")
+		r.elements[element] = (r.elements[element] or 0) + 1
+		local bar = bars[model:GetAttribute("OniId")]
+		local why = barWrong(model, bar)
+		if why == "" then
+			r.bars += 1
+		else
+			table.insert(r.bad, `{oniTitle(model)}: {why}`)
+		end
+		local rim = rimWrong(model)
+		if rim == "" then
+			r.rims += 1
+		else
+			table.insert(r.bad, `{oniTitle(model)}: {rim}`)
+		end
+		local head = model:FindFirstChild("Head") :: BasePart?
+		if head and bar then
+			local _, on = cam:WorldToViewportPoint(head.Position)
+			if on then
+				r.onScreen += 1
+				if not bar.Visible then
+					r.hiddenOnScreen += 1
+				end
+			end
+		end
+	end
+	for _, root in { workspace, player.PlayerGui } do
+		for _, d in root:GetDescendants() do
+			if d:IsA("BillboardGui") and d.Name == "OniBar" then
+				r.billboards += 1
+			end
+		end
+	end
+	r.pass = #list > 0 and r.bars == #list and r.rims == #list and #r.bad == 0 and r.hiddenOnScreen == 0 and r.billboards == 0
+	return r
+end
+
+-- Watches new oni: a bar two frames after it appears, the rim within 0.5 s.
+function api.oniWatch(seconds: number?)
+	local r = { added = 0, late = {} :: { string } }
+	local conn = CollectionService:GetInstanceAddedSignal("Oni"):Connect(function(model)
+		r.added += 1
+		RunService.Heartbeat:Wait()
+		RunService.Heartbeat:Wait()
+		local function gone()
+			return not model.Parent or model:GetAttribute("Dying") or model:GetAttribute("Leaked")
+		end
+		if not gone() and not barsInUse()[model:GetAttribute("OniId")] then
+			table.insert(r.late, `{oniTitle(model)}: no bar at spawn`)
+		end
+		task.wait(0.5)
+		local why = if gone() then "" else rimWrong(model)
+		if why ~= "" then
+			table.insert(r.late, `{oniTitle(model)}: {why}`)
+		end
+	end)
+	task.wait(seconds or 20)
+	conn:Disconnect()
+	task.wait(0.6)
+	return { added = r.added, late = r.late, pass = r.added > 0 and #r.late == 0 }
+end
+
+-- WO2 (and WO1 with 20 oni of one element): the evaluation camera (focus 5, 0, -30 plus 0, 38, 46),
+-- four layers: everything, no rims, no bars, neither. Run it about 20 s into DevChecks
+-- `stressWO2`, when the pile is full. Pass line: 55 or more oni, the full scene at or under 900
+-- draw calls and 500k triangles (A148). A plain `stress` caps a team of 4 at 45 and fails here.
+function api.oniPerf(seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("OniPerfCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function median(t: { number }): number
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local r = { modes = {}, viewport = { cam.ViewportSize.X, cam.ViewportSize.Y } }
+	for _, mode in { { "full", false, false }, { "noRims", false, true }, { "noBars", true, false }, { "neither", true, true } } do
+		player:SetAttribute("DevNoOniBars", mode[2])
+		player:SetAttribute("DevNoOniOutlines", mode[3])
+		task.wait(1.5)
+		local calls, tris, ui2d, ui3d, dts = {}, {}, {}, {}, {}
+		local oni = math.huge
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			table.insert(dts, RunService.RenderStepped:Wait() * 1000)
+			table.insert(calls, Stats.SceneDrawcallCount)
+			table.insert(tris, Stats.SceneTriangleCount)
+			table.insert(ui2d, Stats.UI2DDrawcallCount)
+			table.insert(ui3d, Stats.UI3DDrawcallCount)
+			oni = math.min(oni, #liveOni())
+		end
+		local mid = median(calls) -- sorts `calls`
+		r.modes[mode[1]] = { oni = oni, drawCalls = mid, drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d), ui3d = median(ui3d), dtMs = median(dts) }
+	end
+	player:SetAttribute("DevNoOniBars", nil)
+	player:SetAttribute("DevNoOniOutlines", nil)
+	RunService:UnbindFromRenderStep("OniPerfCam")
+	cam.CameraType = oldType
+	local full = r.modes.full
+	r.pass = full.oni >= 55 and full.drawCallsMax <= 900 and full.triangles <= 500000
+	return r
+end
+
+-- WO4: over `seconds`, the 64 frames stay, the OniBars instance count stays flat within 20 and the
+-- bar pass averages 0.3 ms or less.
+local poolRun: any = { running = false }
+function api.oniPool(op: string, seconds: number?)
+	if op == "report" then
+		return poolRun
+	end
+	local gui = player.PlayerGui:FindFirstChild("OniBars")
+	assert(gui, "no OniBars")
+	local function frames(): number
+		local n = 0
+		for _, f in gui:GetChildren() do
+			if f:IsA("Frame") then
+				n += 1
+			end
+		end
+		return n
+	end
+	local run = { running = true, framesBefore = frames(), instancesBefore = #gui:GetDescendants(), passMsSum = 0, samples = 0, maxOni = 0 }
+	poolRun = run
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 60) do
+			task.wait(1)
+			run.passMsSum += gui:GetAttribute("PassMs") or 0
+			run.samples += 1
+			run.maxOni = math.max(run.maxOni, #liveOni())
+		end
+		run.framesAfter = frames()
+		run.instancesAfter = #gui:GetDescendants()
+		run.passMs = run.passMsSum / math.max(run.samples, 1)
+		run.pass = run.framesBefore == 64 and run.framesAfter == 64 and math.abs(run.instancesAfter - run.instancesBefore) <= 20 and run.passMs <= 0.3
+		run.running = false
+	end)
+	return "sampling"
 end
 
 -- D:Invoke("remote", name, ...) calls a lobby RemoteFunction from the real client (m6-spec F6, F7).

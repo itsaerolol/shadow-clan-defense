@@ -2,6 +2,7 @@
 -- flash, unit rings, upgrade, sell, oni death (art-direction 4.2 and 4.3, m3-spec 6.1).
 -- All client-side; the server only says what happened. Pools and timing live in FxPool.
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -857,13 +858,6 @@ local function watchOni(model: Instance)
 end
 
 local function watchMatch(match: Instance)
-	local oni = match:WaitForChild("Oni", 10)
-	if oni then
-		oni.ChildAdded:Connect(watchOni)
-		for _, m in oni:GetChildren() do
-			watchOni(m)
-		end
-	end
 	local units = match:WaitForChild("Towers", 10)
 	if units then
 		units.ChildAdded:Connect(watchUnit)
@@ -871,6 +865,12 @@ local function watchMatch(match: Instance)
 			watchUnit(m)
 		end
 	end
+end
+
+-- Oni by tag: they sit under one Model per element (world-pass 3.7.1).
+CollectionService:GetInstanceAddedSignal("Oni"):Connect(watchOni)
+for _, m in CollectionService:GetTagged("Oni") do
+	task.spawn(watchOni, m)
 end
 
 local match = workspace:FindFirstChild("Match")

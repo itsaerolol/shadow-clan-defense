@@ -50,7 +50,13 @@ local function set(name: string, value: any)
 end
 
 -- Oni alive at once for the current team size (Config.PERF.maxOniAlive, A82).
+-- Studio perf runs only (DevChecks stressWO2): hold this many oni whatever the team size.
+Waves.capOverride = nil :: number?
+
 function Waves.oniCap(): number
+	if Waves.capOverride and game:GetService("RunService"):IsStudio() then
+		return Waves.capOverride
+	end
 	local caps = Config.PERF.maxOniAlive
 	return caps[math.clamp(Roster.count(), 1, #caps)]
 end

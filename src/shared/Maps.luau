@@ -124,6 +124,54 @@ function M.omens(id: string, diffId: string): { string }
 	return m and m.omens[diffId] or {}
 end
 
+-- Who a map sends, for the Mission screen's enemy list (playtest G6): one row per oni type in the
+-- map's `types` order, then one per boss in wave order. `elements`: every element that row arrives
+-- in, in wheel order. Read from the wave table, so a new wave shows up by itself.
+export type Foe = { id: string, name: string, boss: boolean, elements: { string } }
+function M.roster(id: string): { Foe }
+	local map = M.row(id)
+	if not map then
+		return {}
+	end
+	local Oni = require(script.Parent:WaitForChild("Oni") :: ModuleScript)
+	local Elements = require(script.Parent:WaitForChild("Elements") :: ModuleScript)
+	local types: { [string]: { [string]: boolean } } = {}
+	local bosses: { [string]: { [string]: boolean } } = {}
+	local bossOrder = {}
+	for _, wave in M.waves(id) do
+		for _, group in wave.groups do
+			local key, seen = group.type, types
+			if group.type == "boss" then
+				key, seen = group.boss, bosses
+				if not seen[key] then
+					table.insert(bossOrder, key)
+				end
+			end
+			seen[key] = seen[key] or {}
+			seen[key][group.element] = true
+		end
+	end
+	local out: { Foe } = {}
+	local function add(key: string, name: string, boss: boolean, seen: { [string]: boolean })
+		local elements = {}
+		for _, e in Elements.LIST do
+			if seen[e] then
+				table.insert(elements, e)
+			end
+		end
+		table.insert(out, { id = key, name = name, boss = boss, elements = elements })
+	end
+	for _, typeId in map.types do
+		if types[typeId] then
+			add(typeId, Oni.types[typeId].name, false, types[typeId])
+		end
+	end
+	for _, bossId in bossOrder do
+		add(bossId, Oni.bosses[bossId].name, true, bosses[bossId])
+	end
+	return out
+end
+
 -- Oni elements a map shows on the Mission screen (m4-spec 5.3): every element in its wave
 -- table, in wheel order.
 local WHEEL = { "Fire", "Wind", "Earth", "Water" }
