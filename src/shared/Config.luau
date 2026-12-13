@@ -191,5 +191,20 @@ return {
 		crossGateClear = 14, -- studs of road between a crossing and a gate line
 		crossLift = 0.01, -- height step between overlapping strips
 	},
-	MOTION = {},
+	-- World motion (world-pass 3.1): the Ambient runner and the small life pools.
+	MOTION = {
+		hz = { mouse = 30, touch = 20 }, -- moves a second
+		fadeHz = 10, -- colour, light and transparency only
+		maxParts = { mouse = 320, touch = 160 }, -- parts moved a tick, at most
+		cullDistance = 110, -- studs from the camera: beyond this things rest
+		sortEvery = 0.5, -- s between choosing what moves
+		easeSeconds = 0.3, -- into and out of motion
+		gustPeriod = 9, -- s for one gust wave
+		gustSpan = 60, -- studs along the wind for one wave length
+		leaves = { full = 6, touch = 4 },
+		birds = { full = 3, touch = 3 },
+		dragonflies = { full = 4, touch = 2 },
+		edgeClear = 14, -- studs from every lane: life stays this far off the road
+		poses = 12, -- rigs posing at once, nearest first
+	},
 }

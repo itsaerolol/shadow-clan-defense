@@ -68,6 +68,7 @@ function MapArt.applyLighting(name: string?)
 		(clouds :: any)[k] = v
 	end
 	clouds.Parent = workspace.Terrain
+	workspace.GlobalWind = d.wind or Vector3.zero
 end
 
 -- Dressing kinds in MapArtData.
@@ -111,6 +112,7 @@ end
 
 -- The recipes, for the other maps' art modules (m6-spec 4.3, 5.3).
 MapArt.kit = {
+	tree = Flora.tree,
 	part = part, light = light, folder = folder, DISC = DISC, PAL = PAL, BUILD = BUILD, stats = stats,
 	roof = roof, torii = torii, stoneLantern = stoneLantern, cliffs = cliffs, shrine = shrine, portal = portal,
 	ground = ground,
