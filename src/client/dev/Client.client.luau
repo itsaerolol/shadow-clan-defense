@@ -728,7 +728,10 @@ end
 -- is hidden on this client only (Transparency 1, put back after), and the drop in
 -- SceneTriangleCount is its cost. `rest` is what no layer holds (terrain, sky, effects). Also a
 -- count by shape for each layer, so a cut can be priced from the code [world-pass R10]. Run it
--- with the pile full (DevChecks stressWO2, about 20 s in). Yields about 2 s a layer.
+-- with the pile full (DevChecks stressWO2, about 20 s in). Yields about 3 s a layer.
+-- The pile changes while this runs, so each layer gets its own baseline taken just before it
+-- is hidden, Oni goes first, and each layer reports the live oni count at both samples
+-- (`oniBefore`, `oniAfter`). A layer whose counts differ is not a clean read.
 local TRI = { Block = 12, Wedge = 8, CornerWedge = 8, Cylinder = 100, Ball = 430 }
 function api.triSplit(seconds: number?)
 	local cam = workspace.CurrentCamera
@@ -755,8 +758,15 @@ function api.triSplit(seconds: number?)
 	end
 	local layers: { { name: string, roots: { Instance } } } = {}
 	local match = workspace:FindFirstChild("Match")
+	local oniRoot = match and match:FindFirstChild("Oni")
+	if oniRoot then
+		table.insert(layers, { name = "Oni", roots = { oniRoot } })
+	end
 	if match then
 		for _, c in match:GetChildren() do
+			if c == oniRoot then
+				continue
+			end
 			if c.Name == "Art" then
 				for _, a in c:GetChildren() do
 					table.insert(layers, { name = "Art." .. a.Name, roots = { a } })
@@ -785,6 +795,8 @@ function api.triSplit(seconds: number?)
 	local r = { full = full, viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, oni = #liveOni(), layers = {} }
 	local sum = 0
 	for _, layer in layers do
+		local before = sample()
+		local oniBefore = #liveOni()
 		local saved: { [Instance]: number } = {}
 		local shapes = { parts = 0, meshParts = 0, specialMeshes = 0, estimate = 0 }
 		local function walk(i: Instance)
@@ -818,18 +830,22 @@ function api.triSplit(seconds: number?)
 				(i :: any).Transparency = v
 			end
 		end
-		local cost = full - without
+		local cost = before - without
 		sum += cost
-		r.layers[layer.name] = { triangles = cost, shapes = shapes }
+		r.layers[layer.name] = { triangles = cost, baseline = before, oniBefore = oniBefore, oniAfter = #liveOni(), shapes = shapes }
 	end
+	-- `rest` only adds up when the pile held still; compare `fullEnd` with `full`.
+	r.fullEnd = sample()
+	r.oniEnd = #liveOni()
 	r.rest = full - sum
 	-- Shadows: if the shadow pass counts in SceneTriangleCount, rigs cost twice. First the
 	-- whole scene with GlobalShadows off, then rigs alone with CastShadow off (oni pieces are
 	-- off already; their R15 body parts are not).
 	local Lighting = game:GetService("Lighting")
 	local wasShadows = Lighting.GlobalShadows
+	local base = sample()
 	Lighting.GlobalShadows = false
-	r.shadowsOff = full - sample()
+	r.shadowsOff = base - sample()
 	Lighting.GlobalShadows = wasShadows
 	for _, name in { "Oni", "Towers" } do
 		local root = match and match:FindFirstChild(name)
@@ -841,7 +857,7 @@ function api.triSplit(seconds: number?)
 					d.CastShadow = false
 				end
 			end
-			r["noShadow" .. name] = full - sample()
+			r["noShadow" .. name] = base - sample()
 			for part in saved do
 				if part.Parent then
 					part.CastShadow = true
