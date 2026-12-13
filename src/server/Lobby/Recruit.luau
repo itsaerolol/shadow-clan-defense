@@ -9,6 +9,7 @@ local Save = require(Core.Save)
 local Services = require(Core.Services)
 local Collection = require(Core.Collection)
 local Quests = require(Core.Quests)
+local Policy = require(Core.Policy)
 local Schema = require(Core.Profile.Schema)
 local Template = require(Core.Profile.Template)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
@@ -181,6 +182,12 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	end
 	if not Recruit.ELEMENT[scrollId] then
 		return false, "BAD_SCROLL", `scroll {string.sub(scrollId, 1, 24)}`
+	end
+	-- m7-spec 10.9 (PK2): with koban bought for Robux, a call is a paid random item. Checked
+	-- before the in-flight flag, since a first policy lookup yields.
+	local bought = Save.of(e)
+	if bought and e:IsA("Player") and (bought.data.lifetime.paidKoban or 0) > 0 and Policy.paidRandomRestricted(e) then
+		return false, "POLICY", "paid koban", "Calls with bought koban are not available for your account. Every ninja can still be earned by play."
 	end
 	local t = os.clock()
 	if inFlight[e] or (lastCall[e] and t - lastCall[e] < RecruitServer.FLOOR) then
