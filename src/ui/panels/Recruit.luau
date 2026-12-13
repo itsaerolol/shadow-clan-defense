@@ -440,42 +440,49 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local function layout()
 		local c = Ui.compact()
 		if c then
-			sheet.Size = UDim2.fromOffset(730, 396)
+			-- h: 396, or less under a phone's insets. Short: a smaller featured portrait without its
+			-- flavour line, and a tighter pool and oath, so the buttons stay on screen.
+			local h = Ui.panelHeight(sheet.Parent :: GuiObject, 396)
+			local btnY, short, flavour = h - 64, h < 390, h >= 368
+			local portrait = math.min(120, if flavour then h - 268 else h - 226)
+			local oathY = if short then 146 else 160
+			sheet.Size = UDim2.fromOffset(730, h)
 			seal.Size, seal.Position = UDim2.fromOffset(32, 32), UDim2.fromOffset(10, 8)
 			title.Position, title.TextSize = UDim2.fromOffset(50, 4), 24
 			timer.Position = UDim2.new(1, -230, 0, 18)
 			pill.Position = UDim2.new(1, -72, 0, 10)
-			scroll.Position, scroll.Size = UDim2.fromOffset(14, 58), UDim2.fromOffset(222, 262)
-			sPortraitFrame.Position, sPortraitFrame.Size = UDim2.fromOffset(11, 10), UDim2.fromOffset(200, 120)
-			sName.Position, sName.Size, sName.TextSize = UDim2.fromOffset(11, 134), UDim2.fromOffset(200, 26), 22
-			sMeta.Position, sMeta.Size = UDim2.fromOffset(11, 162), UDim2.fromOffset(120, 24)
-			sRarity.Position, sRarity.Size = UDim2.fromOffset(100, 164), UDim2.fromOffset(111, 20)
-			sFlavour.Position, sFlavour.Size = UDim2.fromOffset(11, 190), UDim2.fromOffset(200, 34)
-			sEpic.Position, sEpic.Size = UDim2.fromOffset(11, 232), UDim2.fromOffset(200, 16)
+			scroll.Position, scroll.Size = UDim2.fromOffset(14, 58), UDim2.fromOffset(222, h - 134)
+			sPortraitFrame.Position, sPortraitFrame.Size = UDim2.fromOffset(11, 10), UDim2.fromOffset(200, portrait)
+			sName.Position, sName.Size, sName.TextSize = UDim2.fromOffset(11, portrait + 14), UDim2.fromOffset(200, 26), 22
+			sMeta.Position, sMeta.Size = UDim2.fromOffset(11, portrait + 42), UDim2.fromOffset(120, 24)
+			sRarity.Position, sRarity.Size = UDim2.fromOffset(100, portrait + 44), UDim2.fromOffset(111, 20)
+			sFlavour.Visible = flavour
+			sFlavour.Position, sFlavour.Size = UDim2.fromOffset(11, portrait + 70), UDim2.fromOffset(200, 34)
+			sEpic.Position, sEpic.Size = UDim2.fromOffset(11, portrait + (if flavour then 112 else 70)), UDim2.fromOffset(200, 16)
 			sOwned.Position = UDim2.fromOffset(126, 14)
-			pool.Position, pool.Size = UDim2.fromOffset(246, 56), UDim2.fromOffset(476, 96)
+			pool.Position, pool.Size = UDim2.fromOffset(246, 56), UDim2.fromOffset(476, if short then 86 else 96)
 			poolTitle.Visible = false
-			poolList.Position, poolList.Size = UDim2.fromOffset(6, 6), UDim2.fromOffset(464, 84)
+			poolList.Position, poolList.Size = UDim2.fromOffset(6, if short then 4 else 6), UDim2.fromOffset(464, if short then 80 else 84)
 			poolList.ScrollingDirection = Enum.ScrollingDirection.X
 			poolList.AutomaticCanvasSize = Enum.AutomaticSize.X
 			poolList.CanvasSize = UDim2.new()
 			poolGrid.FillDirection = Enum.FillDirection.Vertical
 			poolGrid.FillDirectionMaxCells = 1
 			poolGrid.CellSize = UDim2.fromOffset(60, 72)
-			oath.Position, oath.Size = UDim2.fromOffset(246, 160), UDim2.fromOffset(476, 124)
-			stampRow.Position, stampRow.Size = UDim2.fromOffset(10, 8), UDim2.fromOffset(10 * 34, 28)
+			oath.Position, oath.Size = UDim2.fromOffset(246, oathY), UDim2.fromOffset(476, if short then btnY - 24 - oathY else 124)
+			stampRow.Position, stampRow.Size = UDim2.fromOffset(10, if short then 6 else 8), UDim2.fromOffset(10 * 34, 28)
 			for i, s in stamps do
 				s.frame.Size, s.frame.Position = UDim2.fromOffset(28, 28), UDim2.fromOffset((i - 1) * 34, 0)
 			end
-			oathCount.Position, oathCount.Size = UDim2.fromOffset(356, 8), UDim2.fromOffset(110, 28)
-			oathText.Position, oathText.Size = UDim2.fromOffset(10, 42), UDim2.fromOffset(456, 18)
-			legendTrack.Position, legendTrack.Size = UDim2.fromOffset(10, 72), UDim2.fromOffset(456, 8)
-			legendText.Position, legendText.Size = UDim2.fromOffset(10, 86), UDim2.fromOffset(456, 18)
-			why.Position, why.Size = UDim2.fromOffset(246, 290), UDim2.fromOffset(476, 30)
+			oathCount.Position, oathCount.Size = UDim2.fromOffset(356, if short then 6 else 8), UDim2.fromOffset(110, 28)
+			oathText.Position, oathText.Size = UDim2.fromOffset(10, if short then 36 else 42), UDim2.fromOffset(456, 18)
+			legendTrack.Position, legendTrack.Size = UDim2.fromOffset(10, if short then 60 else 72), UDim2.fromOffset(456, 8)
+			legendText.Position, legendText.Size = UDim2.fromOffset(10, if short then 70 else 86), UDim2.fromOffset(456, 18)
+			why.Position, why.Size = UDim2.fromOffset(246, btnY - (if short then 24 else 42)), UDim2.fromOffset(476, if short then 22 else 30)
 			why.TextWrapped = true
-			oddsBtn.Size, oddsBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(8, 332)
-			call1.Size, call1.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(350, 332)
-			call5.Size, call5.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(542, 332)
+			oddsBtn.Size, oddsBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(8, btnY)
+			call1.Size, call1.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(350, btnY)
+			call5.Size, call5.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(542, btnY)
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
 			seal.Size, seal.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(14, 10)
@@ -487,6 +494,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			sName.Position, sName.Size, sName.TextSize = UDim2.fromOffset(16, 196), UDim2.fromOffset(268, 32), 26
 			sMeta.Position, sMeta.Size = UDim2.fromOffset(16, 232), UDim2.fromOffset(140, 26)
 			sRarity.Position, sRarity.Size = UDim2.fromOffset(150, 234), UDim2.fromOffset(134, 22)
+			sFlavour.Visible = true
 			sFlavour.Position, sFlavour.Size = UDim2.fromOffset(16, 266), UDim2.fromOffset(268, 40)
 			sEpic.Position, sEpic.Size = UDim2.fromOffset(16, 320), UDim2.fromOffset(268, 18)
 			sOwned.Position = UDim2.fromOffset(206, 22)
@@ -517,6 +525,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	end
 	Ui.onLayout(layout)
 	layout()
+	;(sheet.Parent :: GuiObject):GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 	-- ── Open and close ────────────────────────────────────────────────────────
 	function panel.open()

@@ -919,6 +919,13 @@ function Ui.arrive(items: { GuiObject }, rows: boolean?)
 	Motion.stagger(items, if rows then motionConfig.rowFrom else nil, motionConfig.tileDelay)
 end
 
+-- Height in du for a compact panel on this layer: what the safe area allows, at most `full`. A
+-- 667 x 375 phone leaves about 332 du under its insets, less than the 396 the panels are drawn at.
+function Ui.panelHeight(layer: GuiObject, full: number): number
+	local room = if layer.AbsoluteSize.Y > 1 then math.floor(layer.AbsoluteSize.Y / Ui.scale()) - 4 else full
+	return math.clamp(room, 320, full)
+end
+
 -- AbsoluteSize as it will be once no motion scale is still growing it (Studio checks).
 function Ui.restingSize(obj: GuiObject): Vector2
 	local k = 1

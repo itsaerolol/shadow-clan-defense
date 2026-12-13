@@ -68,13 +68,14 @@ function OddsSheet.build(Ui: any, scene: string)
 
 	local function layout()
 		local c = Ui.compact()
-		local h = if c then 380 else 530
+		local h = if c then Ui.panelHeight(frame.Parent :: GuiObject, 380) else 530
 		frame.Size = UDim2.fromOffset(560, h)
 		list.Position, list.Size = UDim2.fromOffset(12, 124), UDim2.fromOffset(536, h - 124 - 30)
 		footer.Position = UDim2.fromOffset(18, h - 26)
 	end
 	Ui.onLayout(layout)
 	layout()
+	;(frame.Parent :: GuiObject):GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 	function sheet.open(state: any)
 		local was = sheet.isOpen()

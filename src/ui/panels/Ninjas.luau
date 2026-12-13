@@ -848,20 +848,22 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	local function layout()
 		local c = Ui.compact()
 		if c then
-			sheet.Size = UDim2.fromOffset(730, 396)
+			-- h: 396, or less under a phone's insets. The grid and the detail column give way.
+			local h = Ui.panelHeight(sheet.Parent :: GuiObject, 396)
+			sheet.Size = UDim2.fromOffset(730, h)
 			seal.Size, seal.Position = UDim2.fromOffset(32, 32), UDim2.fromOffset(10, 8)
 			title.Position, title.TextSize = UDim2.fromOffset(50, 4), 24
 			countPill.Position = UDim2.new(1, -72, 0, 12)
 			tabRow.Position, tabRow.Size = UDim2.fromOffset(8, 52), UDim2.fromOffset(340, 56)
 			sortBtn.Size, sortBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(330, 52)
-			grid.Position, grid.Size = UDim2.fromOffset(8, 114), UDim2.fromOffset(430, 206)
+			grid.Position, grid.Size = UDim2.fromOffset(8, 114), UDim2.fromOffset(430, h - 190)
 			gridLayout.CellSize = UDim2.fromOffset(96, 112)
-			strip.Position, strip.Size = UDim2.fromOffset(8, 326), UDim2.fromOffset(714, 64)
+			strip.Position, strip.Size = UDim2.fromOffset(8, h - 70), UDim2.fromOffset(714, 64)
 			slotRow.Position, slotRow.Size = UDim2.fromOffset(6, 4), UDim2.fromOffset(5 * 62, 56)
 			covers.Position, covers.Size = UDim2.fromOffset(330, 4), UDim2.fromOffset(110, 24)
 			coversLabel.Visible = false
 			warnText.Position, warnText.Size = UDim2.fromOffset(330, 28), UDim2.fromOffset(380, 32)
-			detail.Position, detail.Size = UDim2.fromOffset(446, 52), UDim2.fromOffset(276, 268)
+			detail.Position, detail.Size = UDim2.fromOffset(446, 52), UDim2.fromOffset(276, h - 128)
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
 			seal.Size, seal.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(14, 10)
@@ -895,13 +897,15 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		body.Position, body.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(dw, dh - 86)
 		action.Size, action.Position = UDim2.fromOffset(dw - 16, 56), UDim2.fromOffset(8, dh - 80)
 		help.Size, help.Position = UDim2.fromOffset(dw - 16, 16), UDim2.fromOffset(8, dh - 22)
-		pFrame.Size = UDim2.new(1, -16, 0, if c then 100 else 130)
+		-- A short detail column shows a smaller portrait, so the name is in view without a scroll.
+		pFrame.Size = UDim2.new(1, -16, 0, if not c then 130 elseif sheet.Size.Y.Offset < 370 then 56 else 100)
 		if sheet.Visible then
 			render()
 		end
 	end
 	Ui.onLayout(layout)
 	layout()
+	;(sheet.Parent :: GuiObject):GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 	-- ── Open and close ────────────────────────────────────────────────────────
 	function panel.open()
