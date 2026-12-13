@@ -1107,4 +1107,13 @@ By hand:
 - FB1: the manage panel shows 22 (`Deploy.client`).
 - FB7: set a `Banner*` attribute on the client and check the server value does not move.
 
-Not here: CL4 (`OrderClaim`, slice S9), OA6's "next day has 4 Orders" (S8), FB8 and OA8 (panel and Ranks).
+CL4 runs only where `OrderClaim` exists (after `v1-m7-orders` merges). OA8 reads the Renown board value
+there, and `totalXp` before. FB8 checks the row's data in `PartyState`, not the screen.
+
+By hand, FB7 from the real client:
+
+1. `workspace:SetAttribute("BannerSteel", 99)` on the Client, then `DevChecks banner` on the Server still reads the old value.
+2. `D:Invoke("remote", "TrainBuy", "steel", 99)` answers `BAD_ARGS`.
+
+FB8 by hand: the Mission screen does not draw the War Banner row yet.
+OA6's "next day has 4 Orders" is slice S8's check.

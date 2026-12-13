@@ -398,3 +398,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A347 | `BannerFrom` is JSON by track id. `BannerCeiling` is absent on Nightfall. `PartyState` carries `banner` for the Mission screen | Auto | m7-spec 5.4 |
 | 2026-12-13 | A348 | `OathRenew` is refused in any party. 6.1 says a departing party, 13.1 and OA7 say any party | Auto | the stricter rule, and it has a test |
 | 2026-12-13 | A349 | Fourth Order and Open Hand can be bought now. S8 reads `Oath.extraOrders`, S9 reads `Oath.openHand` | Auto | their Orders and Gift code is not on this branch |
+| 2026-12-13 | A350 | A look that comes with a Clan Level is written to `shop.cosmetics.owned` by `Clan.sync`, not only to `clan.unlocks` | Auto | m7-spec 6.1 says granted once. `LooksEquip` reads `owned` |

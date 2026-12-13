@@ -26,6 +26,8 @@ local Match = Server:FindFirstChild("Match")
 local ClanServer = Lobby and require(Lobby.Clan)
 local Party = Lobby and require(Lobby.Party)
 local Banner = Match and require(Match.Banner)
+local LobbyRemotes = Lobby and require(Lobby.Remotes)
+local Ranks = Core:FindFirstChild("Ranks") and require(Core.Ranks) -- S12, not on every branch
 
 local line = Checks.line
 local api, checks = {}, {}
@@ -205,6 +207,13 @@ function checks.m7clan()
 		add(d2.clan.level == 20 and #missing == 0 and d2.clan.unlocks.oath and d2.wallet.koban == 200 + 6080,
 			"CL2 level 20", `level {d2.clan.level}, koban {d2.wallet.koban}, missing {table.concat(missing, ",")}`)
 
+		-- A level's looks are owned, so LooksEquip accepts them; a renewal keeps them.
+		local d9 = Template.new()
+		Rewards.clanXp(d9, Clan.total(10))
+		local owned = d9.shop.cosmetics.owned
+		add(owned.crest_pines == true and owned.dye_indigo == true and owned.title_gatekeeper == true and owned.mark_inkring == nil,
+			"level looks owned", `{count(owned)} at level 10`)
+
 		local d3 = Template.new()
 		d3.clan.level, d3.clan.unlocks, d3.flags.m7Sync = 9, {}, nil
 		local loaded, why = Schema.load(HttpService:JSONDecode(json(d3)), 1)
@@ -224,6 +233,17 @@ function checks.m7clan()
 		local n1 = call(ClanServer.nameHandler, b6, "crow", "pine")
 		local n2 = call(ClanServer.nameHandler, b6, "crow", "<script>")
 		add(n1.ok and d6.clan.name == "crow|pine" and not n2.ok and n2.code == "BAD_NAME", "SO6 clan name", `{d6.clan.name}, {n2.code}`)
+
+		-- CL4: a locked tab has no button, so the call is forged. OrderClaim comes with slice S9.
+		local claim = LobbyRemotes.handlers.OrderClaim
+		if claim then
+			local b4 = fresh()
+			local before = b4:GetAttribute("Forged") or 0
+			local r = call(claim, b4, "daily", "d_win")
+			add(r.code == "LOCKED" and b4:GetAttribute("Forged") == before + 1, "CL4 locked Orders", `{r.code}, forged {b4:GetAttribute("Forged")}`)
+		else
+			add(true, "CL4 skipped, no OrderClaim in this build", "")
+		end
 
 		-- 16.4 Training
 		local t, _, dt = fresh(3)
@@ -273,6 +293,16 @@ function checks.m7clan()
 		Rewards.deliver(p2, { clanXp = 150 }, "check")
 		add(p2.data.wallet.koban == 5140, "stipend paid again", `koban {p2.data.wallet.koban}`)
 
+		-- OA8: Renown is all clan XP ever earned, so a renewal does not move it.
+		local o8, p8 = fresh(20)
+		local function renown(data: any): number
+			return if Ranks then Ranks.value(data, "renown", Ranks.week()) else data.clan.totalXp
+		end
+		local was = renown(p8.data)
+		local x8 = call(ClanServer.oathHandler, o8, 20)
+		add(x8.ok and was == Clan.total(20) and renown(p8.data) == was, "OA8 Renown",
+			`{was} then {renown(p8.data)} ({if Ranks then "board value" else "totalXp, no Ranks in this build"})`)
+
 		local o4, p4 = fresh(20)
 		p4.data.upgrades = { steel = 18, art_memory = 3 }
 		local x4 = call(ClanServer.oathHandler, o4, 20)
@@ -294,6 +324,36 @@ function checks.m7clan()
 		add(no.code == "LOCKED" and short.code == "NO_MARKS" and bought.ok and da.clan.marks == 0 and Oath.extraOrders(da.upgrades) == 1
 			and maxed.code == "MAXED" and bad.code == "BAD_ART",
 			"OA6 Arts", `{no.code}, {short.code}, {bought.ok}, {maxed.code}, {bad.code}`)
+
+		-- FB7: no remote takes a rank. An extra argument is forged and changes nothing.
+		local f, fp = fresh(23)
+		fp.data.upgrades = { steel = 3 }
+		fp.data.wallet.koban = 100000
+		local codes = {
+			call(ClanServer.trainHandler, f, "steel", 30).code,
+			call(ClanServer.artHandler, f, "art_thrift", 5).code,
+			call(ClanServer.getHandler, f, 30).code,
+			call(ClanServer.oathHandler, f, 23, 30).code,
+			call(ClanServer.nameHandler, f, "crow", "pine", 30).code,
+		}
+		local allBad = true
+		for _, code in codes do
+			allBad = allBad and code == "BAD_ARGS"
+		end
+		add(allBad and fp.data.upgrades.steel == 3 and fp.data.upgrades.art_thrift == nil and fp.data.wallet.koban == 100000 and fp.data.clan.level == 23,
+			"FB7 forged ranks", table.concat(codes, ","))
+
+		-- FB8, the data behind the Mission screen row: the team of FB3 (steel 8 and steel 0).
+		local m8, mp = fresh()
+		local m0 = fresh()
+		mp.data.upgrades = { steel = 8 }
+		Party.create(m8, nil)
+		local joined = Party.join(Party.of(m8), m0, true)
+		local row = Party.view(Party.of(m8))
+		add(joined and row.difficulty == "normal" and row.banner.steel == 8 and row.banner.ceiling == 10, "FB8 banner data",
+			`steel {row.banner.steel}, ceiling {row.banner.ceiling} on {row.difficulty}`)
+		Party.forget(m0)
+		Party.forget(m8)
 
 		local o7, p7 = fresh(20)
 		Party.create(o7, nil)
@@ -411,6 +471,22 @@ function checks.m7banner()
 		drop(v2)
 		bot("Late", { steel = 0, chest = 40 })
 		add(attr("BannerSteel") == 10 and attr("BannerChest") == 10, "FB6 fixed at wave 1", `steel {attr("BannerSteel")}, chest {attr("BannerChest")}`)
+		while #bots > 0 do
+			drop(bots[1])
+		end
+
+		-- FB1, solo, with a real shot: a tier 1 Kaen at Level 1 on a neutral dummy.
+		mine.upgrades.steel = 30
+		new("normal")
+		Debug.noDamage = false
+		local dummy = Checks.api.dummy("gaki", "Earth", 1000, -40, -90)
+		local tower = Towers.devPlace(me.UserId, "kaen", Vector3.new(-50, 0, -90), 1)
+		local H = Checks.helpers
+		H.waitFor(function()
+			return tower.hits > 0
+		end, H.realTime(3) + 2)
+		add(tower.hits > 0 and tower.damage == 22 * tower.hits and 1000 - dummy.hp == tower.damage, "FB1 real hit",
+			`{tower.hits} hit(s), {tower.damage} damage, dummy at {dummy.hp}`)
 	end)
 	if not ok then
 		add(false, "error", tostring(err))

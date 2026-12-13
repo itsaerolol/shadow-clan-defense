@@ -63,10 +63,14 @@ function C.upTo(level: number): { any }
 end
 
 -- Writes every unlock at or below the level into a profile table (3.3). Stored, never removed,
--- safe to repeat. Pays nothing. An M4 to M6 save gets its unlocks here on load.
+-- safe to repeat. Pays no koban. An M4 to M6 save gets its unlocks here on load. A look that
+-- comes with a level is owned from then on, so it can be worn and a renewal keeps it (6.1).
 function C.sync(data: any)
 	for _, u in C.upTo(data.clan.level) do
 		data.clan.unlocks[u.id] = true
+		if u.look then
+			data.shop.cosmetics.owned[u.look] = true
+		end
 	end
 	data.flags.m7Sync = true
 end
