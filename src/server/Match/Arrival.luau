@@ -451,7 +451,31 @@ function Arrival.start()
 	Scene.changed:Connect(function(e)
 		returning[e] = nil
 	end)
-	Arrival.handlers = { ReturnToLobby = handler } -- checks call it as the remote would
+	-- LEAVE MISSION in Settings (ui-system 4.12): that player alone, mid-match. Nothing extra is
+	-- settled here: leaving releases the profile, and that grants the loss rate for the waves cleared
+	-- (m4-spec 7.1, Progression). Their ninjas stay and their bank is kept (m2-spec, A22).
+	local leave = Guard.wrap("LeaveMission", { args = {}, states = { Vote = true, Wave = true, Break = true } }, function(p: Instance)
+		if returning[p] then
+			return false, "BAD_STATE", "already returning"
+		end
+		returning[p] = true
+		task.spawn(function()
+			local n = Arrival.toLobby({ p })
+			if n == 0 then
+				returning[p] = nil
+			else
+				task.delay(15, function() -- a teleport can still fail after it was accepted
+					returning[p] = nil
+				end)
+			end
+		end)
+		return true
+	end)
+	Arrival.handlers = { ReturnToLobby = handler, LeaveMission = leave } -- checks call these as the remotes would
+	Remotes.func("LeaveMission").OnServerInvoke = function(p, ...)
+		local ok, _, text = leave(p, ...)
+		return ok, text
+	end
 	Remotes.func("ReturnToLobby").OnServerInvoke = function(p, ...)
 		local ok, _, text = handler(p, ...)
 		return ok, text

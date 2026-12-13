@@ -788,9 +788,17 @@ local function fillMatchups(element: string)
 	word("strong vs", Color3.fromRGB(190, 190, 200))
 	mark(strong)
 	word(string.upper(strong), Ui.T.element[strong].bright)
+	local from = order
 	word(" .  weak vs", Color3.fromRGB(190, 190, 200))
 	mark(weak)
 	word(string.upper(weak), Ui.T.element[weak].bright)
+	-- Phones show "strong" only (ui-system 4.3).
+	for _, c in matchLine:GetChildren() do
+		if c:IsA("GuiObject") and c.LayoutOrder > from then
+			c:SetAttribute("Weak", true)
+			c.Visible = not Ui.compact()
+		end
+	end
 end
 
 local upLabel = Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 122), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
@@ -814,7 +822,12 @@ local function layoutPanel()
 	portraitHolder.Visible = not compact
 	countChip.Visible = not compact
 	pRarity.Visible = not compact
-	matchLine.Visible = not compact
+	matchLine.Position = UDim2.fromOffset(2, if compact then 84 else 120)
+	for _, c in matchLine:GetChildren() do
+		if c:IsA("GuiObject") and c:GetAttribute("Weak") then
+			c.Visible = not compact
+		end
+	end
 	upLabel.Visible = not compact
 	vTotal.Visible = not compact
 	if compact then
@@ -822,7 +835,7 @@ local function layoutPanel()
 		pName.TextSize, pName.Position = 22, UDim2.fromOffset(40, 6)
 		right.Size, right.Position = UDim2.fromOffset(296, 164), UDim2.fromOffset(12, 36)
 		for i, r in statRows do
-			r.Size, r.Position = UDim2.fromOffset(296, 22), UDim2.fromOffset(0, (i - 1) * 24)
+			r.Size, r.Position = UDim2.fromOffset(296, 20), UDim2.fromOffset(0, (i - 1) * 21) -- room for the matchup line
 		end
 		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(0, 104), 15
 		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(100, 104), 14

@@ -59,6 +59,16 @@ function Settings.set(entry: Instance, key: string, value: any): (boolean, strin
 	return true
 end
 
+-- The first match tutorial ended, finished or skipped (TU-1): never again.
+function Settings.tutorialDone(entry: Instance): boolean
+	local profile = Save.of(entry)
+	if not profile.data.flags.tutorial then
+		profile.data.flags.tutorial = true
+		Save.main:touch(profile)
+	end
+	return true
+end
+
 function Settings.start()
 	local rf = Remotes.func("SettingsSet")
 	local handler = Guard.wrap("SettingsSet", { args = { "string", "boolean|number|string" }, member = false, profile = true }, Settings.set)
@@ -67,6 +77,12 @@ function Settings.start()
 		return ok, code
 	end
 	Settings.handler = handler
+	local done = Guard.wrap("TutorialDone", { args = {}, member = false, profile = true }, Settings.tutorialDone)
+	Remotes.func("TutorialDone").OnServerInvoke = function(player)
+		local ok, code = done(player)
+		return ok, code
+	end
+	Settings.tutorialHandler = done
 end
 
 return Settings
