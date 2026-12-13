@@ -1474,3 +1474,19 @@ boxes below). 0 Oaths looks as before. 6 Oaths draws 5 rings. Another player's r
 ## Header plaques (A374)
 
 At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market, Orders, Clan and Settings. Each has one plaque at the top left with its title whole, clear of the tabs, timer, omens and pills. UiAudit on each: no new `clipped`, `overlap`, `small` or `tinyText`. With `UiTestImage` set before Play, the plaques and the two paper surfaces take the painted path with nothing covered.
+
+## Audit gaps: Settings, HUD and outlines (branch `v1-hud-gaps`), not run in Studio
+
+Nothing here has run. `rojo build` does not parse Luau, so read the output window for errors first.
+Run each at 666 x 353 and at 1920 wide.
+
+| # | Do | Pass |
+|---|---|---|
+| H1 | Join a match and watch the curtain lift | the world shows first, then the top bar, bank list and hotbar grow in. Nothing is left small or missing |
+| H2 | Open and close Settings, twice fast | it rises and fades like other panels, rows grow in one after another, closing fades. Reduce motion: fades only |
+| H3 | In a wave, Settings, LEAVE MISSION, STAY, then LEAVE | a confirm first. LEAVE shows the curtain and the lobby. Koban and clan XP rise by the loss rate for waves cleared (m4 T13 numbers). The button is absent in the lobby and on results |
+| H4 | Two players, one leaves | the other sees "left. Their ninjas stay", the ninjas keep shooting, the match goes on. The leaver can open a new party |
+| H5 | Lose shrine HP past 50% and 25% | fill turns yellow then red, a pale ghost waits then shrinks, ticks at quarters, the gate seal covers no text. Omen seals are clear of the seal |
+| H6 | Tap a ninja on a phone, then on PC | phone: "strong vs" and one element, no overlap with the rows or buttons. PC: both halves |
+| H7 | `boost give drum 1`, `boost give wind 1`, light both, win | a `+%` tag on unit rows, both tiles, Iron Sand and the map material. Horns have no tag. No tag covers a name |
+| H8 | Phone view, `stressWO2`, `oniPerf 3` | 8 outlines on the nearest oni, `oniBars` passes. Under 500k triangles and 900 draw calls. Record both, and again with `farfill` in Low detail |
