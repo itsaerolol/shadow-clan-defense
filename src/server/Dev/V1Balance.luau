@@ -475,6 +475,10 @@ local function series(out: { string }, name: string, squadName: string, mapId: s
 			for k, val in extra do
 				opts[k] = val
 			end
+			-- Every seed is the squad as named: a match's XP does not carry to the next (A354).
+			for _, id in SQUADS[squadName].ids do
+				Checks.api.own(id, SQUADS[squadName].level, SQUADS[squadName].stars)
+			end
 			local res = runOwner(mapId, difficulty, opts)
 			table.insert(results, res)
 			table.insert(out, line(res.gates > 0 and (not every or every(res)), `{name}/seed {seed}`, summary(res)))
