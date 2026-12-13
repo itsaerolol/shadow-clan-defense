@@ -8,6 +8,7 @@
 local Looks = require(script.Parent.Looks)
 local Units = require(script.Parent.Units)
 local Rarity = require(script.Parent.Rarity)
+local CharacterArt = require(script.Parent.CharacterArt)
 
 local UnitLooks = {}
 
@@ -170,6 +171,7 @@ end
 function UnitLooks.get(unitId: string): Looks.Look
 	local u = assert(Units.get(unitId), `UnitLooks.get: unknown unit {unitId}`)
 	local base = Looks.ninja(u.name, u.element)
+	base.art = (CharacterArt.units :: any)[unitId]
 	local kit = UnitLooks.kit(unitId)
 	if not kit then
 		return base -- M2's Commons keep M3's look
