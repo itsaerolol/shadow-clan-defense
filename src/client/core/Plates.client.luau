@@ -7,7 +7,7 @@ local Ui = require(script.Parent.Ui)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 
 local me = Players.LocalPlayer
-local WATCH = { "ClanLevel", "LookCrest", "LookTitle", "Patron", "Scene" }
+local WATCH = { "ClanLevel", "LookCrest", "LookTitle", "Patron", "Oaths", "Scene" }
 
 local plates: { [Player]: BillboardGui } = {}
 
@@ -25,17 +25,21 @@ local function draw(p: Player)
 	local crest = Cosmetics.byId[p:GetAttribute("LookCrest") or ""]
 	local seal = Ui.new("Frame", { Name = "Crest", Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(4, 6), BackgroundColor3 = Ui.INK, Parent = gui })
 	Ui.corner(seal, 16)
+	-- Oath rings push the seal in and the text right, so the plate grows with them.
+	local pad = Ui.oathRings(seal, p:GetAttribute("Oaths") or 0)
+	gui.Size = UDim2.fromOffset(190 + 2 * pad, 44 + 2 * pad)
+	seal.Position = UDim2.fromOffset(4 + pad, 6 + pad)
 	Ui.stroke(seal, if crest then crest.color else Ui.LINE, 2, true)
 	if crest and crest.shape then
 		Ui.mark(seal, "Crest_" .. crest.shape, 24, crest.color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	end
 	local level = `Clan Lv {p:GetAttribute("ClanLevel")}`
-	Ui.text(gui, { Name = "Level", Text = level, TextSize = 16, Position = UDim2.fromOffset(44, 4), Size = UDim2.fromOffset(146, 18), TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(gui, { Name = "Level", Text = level, TextSize = 16, Position = UDim2.fromOffset(44 + 2 * pad, 4 + pad), Size = UDim2.fromOffset(146, 18), TextXAlignment = Enum.TextXAlignment.Left })
 	local title = Cosmetics.byId[p:GetAttribute("LookTitle") or ""]
-	Ui.text(gui, { Name = "Title", Text = if title then title.name else "", TextSize = 14, TextColor3 = Ui.GOLD, Position = UDim2.fromOffset(44, 22), Size = UDim2.fromOffset(146, 18), TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(gui, { Name = "Title", Text = if title then title.name else "", TextSize = 14, TextColor3 = Ui.GOLD, Position = UDim2.fromOffset(44 + 2 * pad, 22 + pad), Size = UDim2.fromOffset(146, 18), TextXAlignment = Enum.TextXAlignment.Left })
 	if p:GetAttribute("Patron") then
 		local patron = Ui.hanko(gui, 18, "Star")
-		patron.Position = UDim2.fromOffset(24, 24)
+		patron.Position = UDim2.fromOffset(24 + pad, 24 + pad)
 	end
 	plates[p] = gui
 end

@@ -11,6 +11,7 @@ local Layout = require(UIFolder:WaitForChild("Layout"))
 local Audio = require(script.Parent.Audio)
 local Motion = require(script.Parent.Motion)
 local UiAssets = require(game:GetService("ReplicatedStorage").Shared.UiAssets)
+local Oath = require(game:GetService("ReplicatedStorage").Shared.Oath)
 Ui.assets = UiAssets
 Ui.T = Tokens
 Ui.motion = Motion
@@ -222,6 +223,25 @@ function Ui.stroke(parent: Instance, color: Color3, thickness: number, border: b
 		LineJoinMode = Enum.LineJoinMode.Round,
 		Parent = parent,
 	})
+end
+
+-- One thin brass ring per Oath round a crest, up to Oath.MAX_RINGS (m7-spec 6.1). Round seals
+-- grow outward and this returns how far past the seal's edge they reach. A square plate crest
+-- passes its `corner` and gets them inside, returning 0.
+function Ui.oathRings(crest: GuiObject, oaths: number, corner: number?): number
+	for _, c in crest:GetChildren() do
+		if c.Name == "OathRing" then
+			c:Destroy()
+		end
+	end
+	local n = math.clamp(oaths, 0, Oath.MAX_RINGS)
+	for i = 1, n do
+		local grow = if corner then -4 * i else 2 + 4 * i
+		local ring = Ui.new("Frame", { Name = "OathRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, grow, 1, grow), BackgroundTransparency = 1, Parent = crest })
+		Ui.new("UICorner", { CornerRadius = if corner then UDim.new(0, math.max(3, corner - i)) else UDim.new(1, 0), Parent = ring })
+		Ui.stroke(ring, Tokens.color.BRASS, 1, true)
+	end
+	return if corner or n == 0 then 0 else 2 + 2 * n
 end
 
 function Ui.gradient(parent: Instance, a: Color3, b: Color3, rotation: number?)
