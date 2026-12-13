@@ -10,7 +10,7 @@ local Units = {}
 Units.list = {
 	{
 		id = "kaen", name = "Kaen", element = "Fire", role = "Striker", rarity = "Common",
-		cost = 250,
+		cost = 200,
 		levels = {
 			{ damage = 20, range = 16, cooldown = 0.90 },
 			{ damage = 30, range = 18, cooldown = 0.80, cost = 200 },
@@ -50,7 +50,7 @@ Units.list = {
 	},
 	{
 		id = "soyo", name = "Soyo", element = "Wind", role = "Rapid", rarity = "Common",
-		cost = 300,
+		cost = 200,
 		levels = {
 			{ damage = 8, range = 14, cooldown = 0.30 },
 			{ damage = 11, range = 15, cooldown = 0.27, cost = 250 },
@@ -90,7 +90,7 @@ Units.list = {
 	},
 	{
 		id = "iwao", name = "Iwao", element = "Earth", role = "Splash", rarity = "Common",
-		cost = 400,
+		cost = 200,
 		levels = {
 			{ damage = 26, range = 15, cooldown = 1.60, splash = 7.00 },
 			{ damage = 38, range = 16, cooldown = 1.50, splash = 7.50, cost = 300 },
@@ -130,7 +130,7 @@ Units.list = {
 	},
 	{
 		id = "shizuku", name = "Shizuku", element = "Water", role = "Slow", rarity = "Common",
-		cost = 350, prefer = "unslowed",
+		cost = 200, prefer = "unslowed",
 		levels = {
 			{ damage = 12, range = 18, cooldown = 1.00, slow = 0.35, slowTime = 3.00 },
 			{ damage = 17, range = 19, cooldown = 0.95, slow = 0.40, slowTime = 3.00, cost = 250 },

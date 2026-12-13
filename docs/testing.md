@@ -943,6 +943,41 @@ V2: `m6gates` passed 2 of 2 in the same Play session, and every run printed `gat
 
 So the gate bug did not hide a failure in M5: the scripted builds pass with gates proven. The careless build loses map 1 even with gates.
 
+### Step 2 and 3: numbers applied (branch `claude/v1-balance-2831b3`), runs owed
+
+Group A (A240) and group B's map 1 timers (A241) are in. Nothing has been run in Studio: `rojo build` passes for all
+three projects, but it does not compile Luau. Map 1 results are provisional until `v1-roads` is merged.
+
+**Before any run** (in one Play session): the Output has no `[checks] ...` warning, and `start m6gates 4` passes (V2).
+Each long run is `start <name> 4`, then poll `report`. Read the `/rule` lines.
+
+| Order | Command | Rule | Pass when |
+|---|---|---|---|
+| 1 | `start nil 4` | suite, with `v1income` (V-B12) | 0 failed |
+| 2 | `start v1owner 4` | V-B1, V-B3 | 5 of 5 won with shrine 16 or more. No shrine HP lost in waves 1 to 5, no gate break in waves 1 to 3 |
+| 3 | `start v1owner70 4` | V-B2 | 4 of 5 won or more |
+| 4 | `start v1careless 4` | V-B4 | 5 of 5 lost on wave 8 or later |
+| 5 | `start v1turned 4` (same session as `v1owner`, else it runs that first) | V-B10 | damage per coin, Tier 1: Kaen, Soyo, Iwao within 1.3 times; Shizuku at half of the best or more |
+| 6 | `start m5balance5 4` | V-B11, B5 | reference, Hinowa-led, Rare-led each 5 of 5 (won, full shrine, no break before 12); Kaen-led kills Homura sooner. Check `steps n/n` |
+| 7 | `start m5balance 4` | B6 | Commons Level 25 win Hard |
+| 8 | `start m5solo 4` | B2 | 12 of 12 leak |
+| 9 | `start v1bamboo 4` | V-B5 | 3 wins or more, a gate breaks in 3 runs or more, no loss before wave 10 |
+| 10 | `start v1ember 4` | V-B6 | 3 wins or fewer, no loss before wave 8 |
+| 11 | `start v1ember1 4` | V-B7 | 4 wins or more |
+| 12 | `start v1hard 4` | V-B8 | 3 wins or fewer, or no win without a gate break |
+| 13 | `start v1hard2 4` | V-B9 | 4 wins or more |
+
+Then V-B1 once more at `timeScale` 1 for the pace record (`start v1owner 1`, about an hour for the five seeds).
+Not built here: the reference build on maps 2 and 3 (M6 B2, B3, B5 and on) and VP1's render scene.
+
+**Dials** (only after the road is merged, one at a time, then run that rule again, old and new value noted here).
+Map 1 too hard (V-B1 or V-B2): `START_COINS` 800; map 1 Homura 3,200; map 1 Gan 1,400; map 1 HP scale waves 1 to 4
+0.85, 0.95, 1.05, 1.15; Normal shrine 25 (that last one also needs `boot/A1`, `gates/A10` and `A14` to read 25).
+Other rules: V-B4 wins, map 1 HP scale waves 9 to 12 to 2.10, 2.40, 2.75, 3.10. V-B8 wins 5 of 5 clean, Hard HP 1.5
+then 1.6 (Nightfall 2.0 with it; `m6data/D5` holds the old factors). V-B5 under 2 wins, Uzu 4,200 to 3,600. V-B6 lost
+before wave 8, map 3 Gan 1,400 to 1,200, then its waves 1 and 2 scale to 0.90 and 0.95. V-B10, that starter's Tier 1
+damage by 10% steps. Never: the 200 price, the +30%, the limit of 30.
+
 ## v1 merges: what passed and what needs a visible window
 
 All four v1 branches are merged (head `435d33b`). Full suite 379 of 379 after the last merge. Studio's window was
