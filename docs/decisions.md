@@ -488,3 +488,8 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | ART-1 | Every current character model is a placeholder and gets replaced; agents may research and use what works, asking the owner for anything needed | Owner | grill, owner's words |
 | 2026-12-13 | MON-1 | Sell rolls too, because Aether does (Robux coin packs, coins pay summons). Odds shown, hidden where restricted. Replaces FP4 / M7-19 | Owner | grill |
 | 2026-12-13 | GH-1 | Back up to the private repo itsaerolol/shadow-clan-defense; only the orchestrator pushes | Owner | grill |
+| 2026-12-13 | MON-2 | Add Luck, 2x coins (2x koban) and 2x speed passes; no VIP. Overrides FP1, FP4, FP5 where they clash | Owner | grill |
+| 2026-12-13 | CM-5 | The lobby DEPLOY button also opens the Clan Map | Owner | grill |
+| 2026-12-13 | CM-6 | One-word names: Crow Pine, Bamboo, Ember; Mossback, Old Pine, Reedbreak, Stillwater, Cinder, Ashfall; region Homeland | Owner | grill |
+| 2026-12-13 | ART-2 | Character proof first (one ninja, one oni): blocky R15 body, painted clothing and face, Roblox-generated head and weapon pieces | Owner | grill |
+| 2026-12-13 | ART-3 | Claude may upload these character images and models to the owner's account, one batch at a time | Owner | grill |

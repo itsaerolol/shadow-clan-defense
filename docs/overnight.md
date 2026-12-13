@@ -22,7 +22,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
-Now (1:20 pm): wiring audit done. Gaps are with: readability (leave match, shrine bar, phone outline), forge-sounds (sounds), world (curtain, glints, leaves, braziers), gates-limit (panel and HUD gaps), map-art (finish 3 maps), a design agent (clan-map-spec.md). Tester merges and tests.
+Now (1:40 pm): owner grilled. New work: gate system spec (design agent), character model research, Clan Map build (v1-roads), paid rolls and three passes (forge-sounds), 80-ninja cap (gates-limit), tutorial (readability). Audit gaps in progress. Tester merges and tests. Private GitHub backup is live.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
