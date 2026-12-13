@@ -388,6 +388,7 @@ function GatePanel.open(model: Model)
 			GatePanel.close()
 		end
 	end))
+	Motion.restore(holder) -- still closing: draw on resting values, or the fade keeps the old ones
 	refresh(false)
 	local wasVisible = holder.Visible -- still closing: pick up from the scale it has
 	follow()
