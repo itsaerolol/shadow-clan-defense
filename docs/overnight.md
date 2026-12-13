@@ -22,7 +22,7 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
-Now (12:30 pm): balance saved (main 423cd87; V-B2, V-B3, V-B7 re-run owed). Map 1 motion and triangle limits pass. Next: M6 S15 taps, M7 S23, captures. v1-map-art is checking the far-ninja counters that read 0.
+Now (1:10 pm): UI art ids are in (b795b32). 8 of the 49 paint nowhere (5 title bars, panel_paper, trait_splash, jade); v1-gates-limit is wiring them. The tester is auditing layouts and re-checking far ninjas.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
