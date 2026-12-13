@@ -250,7 +250,7 @@ local function runOwner(mapId: string, difficulty: string, opts: any?)
 						spent += def.cost
 						return true
 					end
-					if code ~= "UNIT_CAP" and code ~= "TOTAL_CAP" then
+					if code ~= "UNIT_CAP" and code ~= "TOTAL_CAP" and code ~= "FIELD_CAP" then
 						return false
 					end
 					full[id] = true
@@ -286,7 +286,7 @@ local function runOwner(mapId: string, difficulty: string, opts: any?)
 	-- At the team limit it only upgrades (v1-balance-spec 3). The bot has as many spots as the
 	-- limit, so no free spot counts too.
 	local function atLimit(): boolean
-		if #mine(p) >= Config.TEAM_LIMIT or freeSpot() == nil then
+		if #mine(p) >= Config.TEAM_LIMIT or #Towers.list >= Config.FIELD_LIMIT or freeSpot() == nil then
 			return true
 		end
 		for _, id in squad do

@@ -1502,3 +1502,7 @@ At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market,
 ## UI gaps (A375)
 
 At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new `tinyText`, `clipped` or `inReserve`. In a match, the manage panel's close seal presses in. `LookCrest` set to `crest_star` (and `crest_crow`): the plate shows the shape with the level under it, and clears back to the level alone. In a party with Mission open, light a boost: the line and THANKS sit in the WHO column, not under the backdrop, and fade after 6 s. Flags and the privacy button still take taps.
+
+## Field cap (A376, PF-1)
+
+`D:Invoke("run", "v1team")` now ends with `v1team/field cap`: `FIELD_CAP`, the player at 29, the field at 80, coins unchanged. On screen: fill the field (team of 3 or 4, or stress units plus your own) and check at 667 x 375 that the counter is red under 30, the FIELD FULL tag sits above it clear of the hotbar cards, PLACE reads FIELD FULL, and a sale by anyone clears all three.

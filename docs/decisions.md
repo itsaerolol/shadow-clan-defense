@@ -485,3 +485,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | GT-3 | Each gate has an element and a power; rarer gates have stronger powers | Owner | grill |
 | 2026-12-13 | GT-4 | Gates are obtained like ninjas: same scrolls, koban, rarities and odds screen, on a gate tab; everyone starts with one plain gate | Owner | grill |
 | 2026-12-13 | GT-5 | 2 gates standing per player, up to 4 through upgrades; a broken gate can be rebuilt for coins | Owner | grill |
+| 2026-12-13 | A376 | The field cap (PF-1) is `Config.FIELD_LIMIT` = 80, checked on the server after the per-player 30 and counting every ninja on the field, departed players' too. The server publishes `FieldCount`; a full field turns the team counter red with a "FIELD FULL 80 / 80" tag, and PLACE reads FIELD FULL | Auto | PF-1 |
