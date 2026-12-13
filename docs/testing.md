@@ -1439,6 +1439,30 @@ listed off-safe because the audit ignores a clipping parent; with the image load
 Draw calls with the painted path (fallbacks drawn): farfill 120 T2 Full farOn 877 (max **897**), 461,126 tris, PASS
 with 3 calls to spare (889 before). stress 45 team, oniPerf full 594 (max 602), 483,674 tris, ui2d 357, PASS.
 
+Correction: the painted art does show in a local file. PreloadAsync reports Failure, but after about 20 s the belt
+icons, koban, element icons and close seal render. Captures need the device simulator in ActualResolution mode when
+Studio is minimized; FitToWindow or ScaleToPhysicalSize gives 225 x 126 captures.
+
+### Header plaques (A374) and the Ninjas fixes, main e72544c (v1-tab-stroke c5e93ee, v1-ui-headers 2834433, v1-ninja-tabs cc07931)
+
+667 x 355 (touch, scale 0.893) and 1920 x 1080 (scale 1.5), each menu captured after 3 s open:
+
+| Menu | Plaque | 667 | 1920 |
+|---|---|---|---|
+| Ninjas | purple, loaded, title whole | plaque 3 px above the top (offSafe, y -3) | clean |
+| Recruit | teal, loaded | plaque y -3 | clean |
+| Forge | orange, loaded | plaque y -3; Paper Charm and Ember Charm still clipped | clean |
+| Mission | red, loaded | plaque y -3 | clean; HUD clan plate and koban show behind the plaque and the top buttons |
+| Market | gold, loaded | plaque y -3 | clean |
+| Orders, Clan | slate, loaded | plaque y -3 | clean |
+| Settings | slate, loaded, inside the safe area (y 2) | clean; its seal is an empty red square (no mark) | not checked |
+
+Ninjas: Water and Sort no longer overlap. ALL and the T1 to T3 labels have no stroke; selected T2 is INK on PAPER,
+unselected are steel on the dark chip. Panel frames take the painted lacquer border (thin brass line with corner
+studs at 1920). The ninja grid cards are element cards by design; the rarity tiles paint only on gear tiles, the match
+hotbar and the belt. In compact Ninjas detail the rarity line and the level bar sit under the BENCH button (scroll
+edge). Mission map cards are plain green squares (no map pictures).
+
 ### After those results (A265, branch `v1-far-perf`), not run in Studio
 
 `farfill` now holds the oni at the number asked (wave 1 came on top before), and `triSplit` has a `FarBlocks` row.
