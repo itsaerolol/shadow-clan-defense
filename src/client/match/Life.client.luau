@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Ui = require(script.Parent.Parent.Core.Ui)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
+local Leaves = require(script.Parent.Parent.Core.Leaves)
 
 local CFG = Config.MOTION
 local TAU = math.pi * 2
@@ -21,7 +22,6 @@ local LEAF = {
 	ember_pass = { C(214, 84, 48), C(232, 170, 60) },
 }
 local BIRD = { crow_pine_pass = C(44, 46, 58), bamboo_marsh = C(236, 236, 228), ember_pass = C(30, 28, 32) }
-local SOURCES = { canopy = true, pad = true, stalk = true }
 
 local folder = Instance.new("Folder")
 folder.Name = "Life"
@@ -83,76 +83,23 @@ local function laneDistance(x: number, z: number): number
 	return best
 end
 
-local function wind(): Vector3
-	local w = workspace.GlobalWind
-	local flat = Vector3.new(w.X, 0, w.Z)
-	return if flat.Magnitude > 1e-3 then flat.Unit else Vector3.xAxis
-end
-
 ---------------------------------------------------------------------------
--- Falling leaves: one every 2.5 s from a canopy well away from the road.
-
-type Leaf = { part: BasePart, t0: number, from: CFrame, spin: number }
-local leaves: { Leaf } = {}
-local leafPool: { BasePart } = {}
-local nextLeaf = 0
-
-local function sources(): { Vector3 }
-	local out = {}
-	for _, m in CollectionService:GetTagged("Ambient") do
-		if m:IsA("Model") and SOURCES[m:GetAttribute("Kind") or ""] and m:IsDescendantOf(workspace) then
-			local p = m:GetPivot().Position
-			if laneDistance(p.X, p.Z) >= CFG.edgeClear then
-				table.insert(out, p)
-			end
-		end
-	end
-	return out
-end
+-- Falling leaves (core/Leaves): one every 2.5 s from a canopy well away from the road.
 
 local rng = Random.new()
-local function dropLeaf(now: number)
-	local max = if touch() then CFG.leaves.touch else CFG.leaves.full
-	if #leaves >= max then
-		return
-	end
-	local from = sources()
-	if #from == 0 then
-		return
-	end
-	local p = from[rng:NextInteger(1, #from)] + Vector3.new(rng:NextNumber(-1.5, 1.5), rng:NextNumber(-0.5, 1), rng:NextNumber(-1.5, 1.5))
-	local colours = LEAF[map.id] or LEAF.crow_pine_pass
-	local part = table.remove(leafPool) or block(Vector3.new(0.5, 0.05, 0.3), colours[1], true)
-	part.Color = colours[rng:NextInteger(1, #colours)]
-	part.Transparency = 0
-	table.insert(leaves, { part = part, t0 = now, from = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, TAU), 0), spin = rng:NextNumber(2, 4) })
-end
-
-local function stepLeaves(now: number)
-	local drift = wind() * 3
-	for i = #leaves, 1, -1 do
-		local l = leaves[i]
-		local k = (now - l.t0) / 3
-		if k >= 1 then
-			l.part.CFrame = HIDE
-			table.insert(leafPool, l.part)
-			table.remove(leaves, i)
-		else
-			local sway = math.sin(k * TAU * 1.5) * 0.8
-			local pos = l.from.Position + drift * k + Vector3.new(sway, -8 * k, 0)
-			l.part.CFrame = CFrame.new(pos) * l.from.Rotation * CFrame.Angles(math.sin(k * TAU * l.spin) * 0.9, k * l.spin * 2, math.cos(k * TAU) * 0.5)
-			l.part.Transparency = math.clamp((k - 5 / 6) * 6, 0, 1) -- fades in the last 0.5 s
-		end
-	end
-end
-
-local function clearLeaves()
-	for _, l in leaves do
-		l.part.CFrame = HIDE
-		table.insert(leafPool, l.part)
-	end
-	table.clear(leaves)
-end
+local leafRun = Leaves.new({
+	folder = folder,
+	root = function()
+		return workspace:FindFirstChild("Match") -- not the Dev build's lobby trees
+	end,
+	colours = function()
+		return LEAF[map.id] or LEAF.crow_pine_pass
+	end,
+	keep = function(p: Vector3)
+		return laneDistance(p.X, p.Z) >= CFG.edgeClear
+	end,
+})
+local nextLeaf = 0
 
 ---------------------------------------------------------------------------
 -- The flock: 3 birds on a slow oval 40 studs up, outside the cliff ring. Wings flap 35 degrees.
@@ -282,7 +229,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local live = on() and workspace:FindFirstChild("Match") ~= nil
 	if not live then
 		if was then
-			clearLeaves()
+			leafRun:clear()
 			hideBirds()
 			clearFlies()
 		end
@@ -292,9 +239,9 @@ RunService.Heartbeat:Connect(function(dt)
 	was = true
 	if now >= nextLeaf then
 		nextLeaf = now + 2.5
-		dropLeaf(now)
+		leafRun:drop(now, touch())
 	end
-	stepLeaves(now)
+	leafRun:step(now)
 	stepBirds(now)
 	if map.id == "bamboo_marsh" then
 		stepFlies(now)
@@ -304,7 +251,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 workspace:GetAttributeChangedSignal("MapId"):Connect(function()
-	clearLeaves()
+	leafRun:clear()
 	clearFlies()
 	for _, b in birds do
 		b.body:Destroy()

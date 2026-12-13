@@ -255,7 +255,7 @@ local function buildCard(i: number, unit: any?)
 				end
 			end)
 		end
-		Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
+		local portrait = Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
 		if tone then
 			card:FindFirstChildOfClass("UIStroke").Color = tone.bright
 		end
@@ -270,6 +270,7 @@ local function buildCard(i: number, unit: any?)
 			Transparency = NumberSequence.new(1, 0.15),
 			Parent = shade,
 		})
+		Ui.glint(card, unit.rarity, 1) -- made before the labels, so it passes under them
 		-- Element mark (20 in a 26 disc), top left.
 		local disc = Ui.elementDisc(card, unit.element, 26, { Name = "Element", Position = UDim2.fromOffset(4, 4), ZIndex = 3 })
 		local discScale = Ui.new("UIScale", { Parent = disc })
@@ -307,7 +308,7 @@ local function buildCard(i: number, unit: any?)
 			TextSize = 17,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		cards[i] = { unit = unit, cost = cost, tag = tag, rarity = rarityText, name = nameText, coin = coinIcon, discScale = discScale }
+		cards[i] = { unit = unit, cost = cost, tag = tag, rarity = rarityText, name = nameText, coin = coinIcon, discScale = discScale, portrait = portrait }
 		local held = false
 		Ui.motion.press(card)
 		card.Activated:Connect(function()
@@ -653,6 +654,11 @@ function startPlacing(unit)
 		return
 	end
 	Ui.audio.play("hotbarSelect")
+	for _, d in cards do
+		if d.unit == unit then
+			Ui.hop(d.portrait)
+		end
+	end
 	stopPlacing()
 	closePanel()
 	hidePreview()

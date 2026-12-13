@@ -290,6 +290,75 @@ function Motion.target(label: TextLabel): string
 	return label:GetAttribute("CountTo") or label.Text
 end
 
+-- Low detail sweeps glints half as often. Ui sets this to the Prefs probe.
+Motion.lowDetail = function(): boolean
+	return false
+end
+
+-- A portrait reacting (the `hop` preset, ui-v2 5): up M.hopRise du, then springs home. Its home
+-- is the Position it had the first time. Nothing under Reduce motion.
+function Motion.hop(obj: GuiObject)
+	if Motion.reduced() then
+		return
+	end
+	local home = obj:GetAttribute("HopHome")
+	if typeof(home) ~= "UDim2" then
+		home = obj.Position
+		obj:SetAttribute("HopHome", home)
+	end
+	Spring.stop(obj, "Position")
+	obj.Position = home - UDim2.fromOffset(0, M.hopRise)
+	Spring.target(obj, M.presets.hop.ratio, M.presets.hop.freq, { Position = home })
+end
+
+-- An idle glint on an Epic or Legendary card: a tinted band sweeps across it every
+-- M.glint[rarity].every seconds (jittered so a row of cards never sweeps as one). Skipped while
+-- the card is hidden or off screen, and under Reduce motion. `z` puts the band under the labels.
+function Motion.glint(card: GuiObject, rarity: string, tint: Color3, z: number?)
+	local spec = M.glint[rarity]
+	if not spec then
+		return
+	end
+	local band = Instance.new("Frame")
+	band.Name = "Glint"
+	band.Size = UDim2.fromScale(1, 1)
+	band.BackgroundColor3 = tint
+	band.BorderSizePixel = 0
+	band.ZIndex = z or 2
+	band.Visible = false
+	local corner = card:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner:Clone().Parent = band
+	end
+	local g = Instance.new("UIGradient")
+	g.Rotation = 25
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(0.5, spec.peak),
+		NumberSequenceKeypoint.new(0.6, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Parent = band
+	band.Parent = card
+	task.spawn(function()
+		task.wait(math.random() * spec.every)
+		while band.Parent do
+			if not Motion.reduced() and card.Visible and card.AbsoluteSize.X > 0 then
+				local gui = card:FindFirstAncestorWhichIsA("LayerCollector")
+				if gui and gui.Enabled then
+					g.Offset = Vector2.new(-1, 0)
+					band.Visible = true
+					tween(g, spec.sweep, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, { Offset = Vector2.new(1, 0) })
+					task.wait(spec.sweep)
+					band.Visible = false
+				end
+			end
+			task.wait(spec.every * (if Motion.lowDetail() then 2 else 1) * (0.85 + math.random() * 0.3))
+		end
+	end)
+end
+
 -- A light sweep across a primary button every M.shineEvery seconds (UIGradient on a white band).
 function Motion.shine(button: GuiObject)
 	local band = Instance.new("Frame")

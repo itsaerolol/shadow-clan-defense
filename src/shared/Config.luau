@@ -158,6 +158,14 @@ return {
 		stagger = 0.03, staggerCap = 12, staggerFrom = 0.2,
 		count = 0.2,
 		shine = 0.55, shineEvery = 4,
+		-- Idle glints on Epic and Legendary unit cards (ui-system 3, Legendary sheen 2.4 loop):
+		-- seconds between sweeps, sweep time, and the band's brightest transparency. Off under
+		-- Reduce motion; Low detail sweeps half as often.
+		glint = {
+			Legendary = { every = 2.4, sweep = 0.8, peak = 0.45 },
+			Epic = { every = 5.2, sweep = 0.7, peak = 0.62 },
+		},
+		hopRise = 8, -- du a portrait jumps before it springs back on `hop`
 		-- Modal panels: du they rise from, the blur behind them, and when their tiles start.
 		panelRise = 32, blur = 12, blurTime = 0.2, tileDelay = 0.07, rowFrom = 0.85,
 	},
