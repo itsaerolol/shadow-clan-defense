@@ -485,3 +485,6 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | GT-3 | Each gate has an element and a power; rarer gates have stronger powers | Owner | grill |
 | 2026-12-13 | GT-4 | Gates are obtained like ninjas: same scrolls, koban, rarities and odds screen, on a gate tab; everyone starts with one plain gate | Owner | grill |
 | 2026-12-13 | GT-5 | 2 gates standing per player, up to 4 through upgrades; a broken gate can be rebuilt for coins | Owner | grill |
+| 2026-12-13 | ART-1 | Every current character model is a placeholder and gets replaced; agents may research and use what works, asking the owner for anything needed | Owner | grill, owner's words |
+| 2026-12-13 | MON-1 | Sell rolls too, because Aether does (Robux coin packs, coins pay summons). Odds shown, hidden where restricted. Replaces FP4 / M7-19 | Owner | grill |
+| 2026-12-13 | GH-1 | Back up to the private repo itsaerolol/shadow-clan-defense; only the orchestrator pushes | Owner | grill |
