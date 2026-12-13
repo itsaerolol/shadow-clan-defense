@@ -42,7 +42,7 @@ button.Activated:Connect(function()
 		return
 	end
 	busy = true
-	local ok, text = remote:InvokeServer(speed() <= 1)
+	local ok, _, text = remote:InvokeServer(speed() <= 1) -- ok, code, text
 	busy = false
 	if not ok then
 		Ui.toast(text or "Not right now", "error")
