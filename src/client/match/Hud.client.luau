@@ -1171,26 +1171,28 @@ do
 		return out
 	end
 	task.spawn(function()
-		local held: { GuiObject }? = nil
+		local held = false
 		while true do
-			local up = Ui.curtain.isUp() and player:GetAttribute("Scene") == "Match"
-			if up and not held then
-				held = parts()
-				for _, item in held :: { GuiObject } do
-					Ui.motion.scaleOf(item).Scale = 0
+			if Ui.curtain.isUp() and player:GetAttribute("Scene") == "Match" then
+				held = true
+				for _, item in parts() do
+					Ui.motion.scaleOf(item).Scale = 0.001 -- again each pass: parts can arrive late
 				end
 			elseif held and not Ui.curtain.isUp() then
-				local items = held
-				held = nil
+				held = false
 				task.wait(0.25)
-				if Ui.reducedMotion() then
+				local items = parts()
+				local reduced = Ui.reducedMotion()
+				if reduced then
 					for _, item in items do
 						Ui.motion.scaleOf(item).Scale = 1
 					end
 				end
-				Ui.motion.stagger(items, 0.7)
-				for _, item in items do
-					Ui.motion.fade(item, true)
+				Ui.motion.stagger(items, 0.7) -- Reduce motion: the fade alone
+				if not reduced then
+					for _, item in items do
+						Ui.motion.fade(item, true)
+					end
 				end
 			end
 			task.wait(0.1)
