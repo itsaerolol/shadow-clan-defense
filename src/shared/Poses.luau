@@ -56,6 +56,18 @@ M.poses = {
 		{ "LeftShoulder", "X", -85, 0.17, 0.32 },
 		{ "Waist", "X", -12, 0.17, 0.32 },
 	},
+	-- The smoke bomb (MV-2): the right hand goes up, then throws down. The ninja leaves at 0.4 s,
+	-- so it straightens up at the new spot.
+	smokeBomb = {
+		{ "RightShoulder", "X", 175, 0, 0.2 },
+		{ "RightElbow", "X", 45, 0, 0.2 },
+		{ "Waist", "X", -10, 0, 0.2 },
+		{ "RightShoulder", "X", -150, 0.24, 0.34 },
+		{ "RightElbow", "X", -45, 0.24, 0.34 },
+		{ "Waist", "X", 30, 0.24, 0.34 },
+		{ "RightShoulder", "X", -25, 0.42, 0.6 },
+		{ "Waist", "X", -20, 0.42, 0.6 },
+	},
 	-- Oni at a gate: a two-arm overhead swing, 300 ms.
 	gateSwing = {
 		{ "RightShoulder", "X", 165, 0, 0.1 },

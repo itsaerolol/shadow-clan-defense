@@ -4,6 +4,7 @@
 -- Upgrade). Only the cloth pieces' own SwayWeld has its C0 set, as Rig does.
 --
 -- What plays: a ninja's throw for its element on each Shot, its waist turned toward the target;
+-- its smoke bomb when it moves (MV-2);
 -- an oni's overhead swing while it stands at a gate (AtGate); Tobi's tuck while Leaping; a flinch
 -- on a hit. At most Config.MOTION.poses rigs pose at once, nearest the camera first.
 -- Reduce motion keeps throws, aim, swings and the tuck (they show what a body does, W33) and drops
@@ -503,6 +504,20 @@ local function watchUnit(model: Instance)
 		local now = model:GetAttribute("Level") or 1
 		dressTier(model :: Model, now > level)
 		level = now
+	end)
+	-- The smoke bomb (MV-2). Reduce motion fades only (Fx.client). Deferred: a far ninja gets its
+	-- full build back first (FarUnits).
+	model:GetAttributeChangedSignal("Moving"):Connect(function()
+		if model:GetAttribute("Moving") and not Ui.reducedMotion() then
+			task.defer(function()
+				local r = rigs[model :: Model]
+				if r then
+					r.aim = nil
+					table.clear(r.plays)
+				end
+				play(model :: Model, Poses.poses.smokeBomb)
+			end)
+		end
 	end)
 end
 

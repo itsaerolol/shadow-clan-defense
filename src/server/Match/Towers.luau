@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Units = require(ReplicatedStorage.Shared.Units)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Rig = require(script.Parent.Parent.Core.Rig)
@@ -23,7 +24,7 @@ local Map = require(script.Parent.Map)
 local Towers = {}
 -- owner: the roster entry now playing it; ownerId: its UserId, which owns the unit for the
 -- whole match (a player who leaves and rejoins keeps their units and their team count).
-Towers.list = {} -- { model, id, unit, level, owner, ownerId, pos, cd, target, spent, damage }
+Towers.list = {} -- { model, id, unit, level, owner, ownerId, pos, cd, target, spent, damage, moving, moveAt }
 Towers.onShot = function(_from: Vector3, _target: Model, _element: string) end
 Towers.onPlaced = function(_pos: Vector3) end
 
@@ -31,6 +32,7 @@ local folder: Instance
 local ground = 0
 local nextId = 0
 local templates: Folder
+local flagAt: { [number]: number } = {} -- [userId] = server time that player's rally flag is ready
 
 -- Builds (or finds) the unit templates and remembers the tower folder and ground height.
 function Towers.setup(towerFolder: Instance, groundY: number)
@@ -39,10 +41,13 @@ function Towers.setup(towerFolder: Instance, groundY: number)
 	templates = UnitTemplates.build()
 end
 
-local function positions(): { Vector3 }
+-- Where every ninja stands, or is on its way to. `except`: one ninja left out (it is moving).
+local function positions(except: any?): { Vector3 }
 	local out = {}
 	for _, t in Towers.list do
-		table.insert(out, t.pos)
+		if t ~= except then
+			table.insert(out, t.pos)
+		end
 	end
 	return out
 end
@@ -81,9 +86,11 @@ local function tally()
 	workspace:SetAttribute("FieldCount", #Towers.list)
 end
 
--- A player rejoined: their units are keyed on UserId (ownerId), so only the count needs setting.
+-- A player rejoined: their units are keyed on UserId (ownerId), so only the count needs setting,
+-- and the flag's wait if one is still running.
 function Towers.rebind(e: Instance)
 	e:SetAttribute("UnitCount", owned(e))
+	e:SetAttribute("FlagAt", flagAt[Roster.userId(e)])
 end
 
 local function inHotbar(id: string): boolean
@@ -307,6 +314,116 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- ── Moving (MV-1 to MV-3) ──────────────────────────────────────────────────
+-- The smoke bomb: the new spot is taken at once, the ninja leaves when the throw ends and attacks
+-- nothing till then. Level, spend and counters stay on the record. Clients read `Moving` (the spot
+-- it is going to) to draw the throw and the smoke.
+local function send(t, pos: Vector3, facing: number)
+	local model = t.model
+	local token = {}
+	t.moving = token
+	t.pos = pos
+	model:SetAttribute("Moving", pos)
+	task.delay(Config.MOVE.seconds, function()
+		-- Sold or cleared during the throw: it goes where it stood.
+		if t.moving ~= token or not model.Parent or model:GetAttribute("Sold") then
+			return
+		end
+		t.moving = nil
+		t.cd = math.max(t.cd, Config.FIRST_SHOT)
+		model:PivotTo(CFrame.new(pos + Vector3.new(0, model:GetAttribute("StandY"), 0)) * CFrame.Angles(0, facing, 0))
+		model:SetAttribute("Moving", nil)
+		Towers.recomputeRally()
+	end)
+end
+
+-- The Move button: one of your own ninjas to a spot the placing rules allow.
+function Towers.move(p: Instance, id: number, pos: Vector3, facing: number)
+	local t, code, detail = mine(p, id)
+	if not t then
+		return false, code, detail
+	end
+	if t.moving then
+		return false, "MOVING", `tower {id}`
+	end
+	local now = workspace:GetServerTimeNow()
+	local left = (t.moveAt or 0) - now
+	if left > 0 then
+		return false, "MOVE_WAIT", `tower {id}`, Strings["move.wait"]:format(math.ceil(left))
+	end
+	pos = Vector3.new(pos.X, ground, pos.Z)
+	local ok, why, text = Placement.check(Map.data, pos, positions(t))
+	if not ok then
+		return false, why, `at {math.floor(pos.X)},{math.floor(pos.Z)}`, text
+	end
+	t.moveAt = now + Config.MOVE.wait
+	t.model:SetAttribute("MoveAt", t.moveAt)
+	send(t, pos, facing % (2 * math.pi))
+	return true
+end
+
+-- The rally flag: your ninjas, all or one element, to legal spots around a point on a road. It
+-- has its own wait per player and leaves the ninjas' Move waits alone.
+function Towers.rally(p: Instance, element: string, pos: Vector3)
+	if element ~= "All" and not table.find(Elements.LIST, element) then
+		return false, "BAD_KIND", `element {element}`
+	end
+	local uid = Roster.userId(p)
+	local now = workspace:GetServerTimeNow()
+	local left = (flagAt[uid] or 0) - now
+	if left > 0 then
+		return false, "FLAG_WAIT", `{math.ceil(left)} s left`, Strings["move.wait"]:format(math.ceil(left))
+	end
+	pos = Vector3.new(pos.X, ground, pos.Z)
+	if not Placement.onRoad(Map.data, pos) then
+		return false, "OFF_ROAD", `at {math.floor(pos.X)},{math.floor(pos.Z)}`
+	end
+	local movers, still = {}, {}
+	for _, t in Towers.list do
+		if t.ownerId == uid and not t.moving and (element == "All" or t.unit.element == element) then
+			table.insert(movers, t)
+		else
+			table.insert(still, t.pos)
+		end
+	end
+	if #movers == 0 then
+		return false, "NO_NINJAS", element
+	end
+	-- Farthest from the flag first: if the spots run short, the ones already near it stay put.
+	table.sort(movers, function(a, b)
+		local da, db = (a.pos - pos).Magnitude, (b.pos - pos).Magnitude
+		return if da == db then a.id < b.id else da > db
+	end)
+	local spots
+	while true do
+		spots = Placement.around(Map.data, pos, still, #movers)
+		if #spots == #movers then
+			break
+		end
+		for _ = 1, #movers - #spots do
+			table.insert(still, (table.remove(movers) :: any).pos)
+		end
+	end
+	if #movers == 0 then
+		return false, "NO_ROOM", element
+	end
+	-- Spots come nearest first: the shortest reach takes the closest.
+	local function reach(t): number
+		return t.unit.levels[t.level].range + t.gearRange
+	end
+	table.sort(movers, function(a, b)
+		local ra, rb = reach(a), reach(b)
+		return if ra == rb then a.id < b.id else ra < rb
+	end)
+	flagAt[uid] = now + Config.MOVE.flagWait
+	p:SetAttribute("FlagAt", flagAt[uid])
+	for i, t in movers do
+		local to = pos - spots[i]
+		send(t, spots[i], math.atan2(-to.X, -to.Z)) -- they face the flag
+	end
+	return true
+end
+
 local function inRange(t, e, range: number): boolean
 	return (flat(Enemies.position(e)) - flat(t.pos)).Magnitude <= range
 end
@@ -452,6 +569,9 @@ function Towers.update(dt: number)
 			t.damageDirty = false
 			t.model:SetAttribute("Damage", t.damage)
 		end
+		if t.moving then
+			continue -- mid smoke bomb: no shots
+		end
 		t.cd -= dt
 		local shots = 0
 		while t.cd <= 0 and shots < Config.MAX_SHOTS_PER_FRAME do
@@ -484,6 +604,7 @@ end
 
 function Towers.clear()
 	table.clear(pending)
+	table.clear(flagAt)
 	for _, t in Towers.list do
 		t.model:Destroy()
 	end

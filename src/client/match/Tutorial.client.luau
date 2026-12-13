@@ -167,7 +167,7 @@ task.spawn(function()
 		local live = player:GetAttribute("Scene") == "Match" and (state == "Vote" or state == "Wave" or state == "Break")
 		if seen and (state == "Won" or state == "Lost") then
 			finish(false) -- the first match is over, whatever was left
-		elseif not live or not first or Ui.curtain.isUp() then
+		elseif not live or not first or Ui.curtain.isUp() or Ui.state.flagging then -- the flag picker takes its place
 			hide()
 		else
 			watch()

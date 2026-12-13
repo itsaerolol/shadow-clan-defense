@@ -172,6 +172,16 @@ local function watch(model: Instance)
 			makeNear(model, s) -- the sell puff fades the real rig
 		end
 	end)
+	-- A moving ninja throws with the real rig, and the anchored blocks of the old spot are no use.
+	model:GetAttributeChangedSignal("Moving"):Connect(function()
+		if s.far then
+			makeNear(model, s)
+		end
+		for _, b in s.blocks or {} do
+			b:Destroy()
+		end
+		s.blocks = nil
+	end)
 end
 
 local function bind(match: Instance)
@@ -218,7 +228,7 @@ local function step()
 			table.insert(items, {
 				dist = (at - cam.CFrame.Position).Magnitude,
 				far = s.far,
-				picked = model:GetAttribute("Picked") == true,
+				picked = model:GetAttribute("Picked") == true or model:GetAttribute("Moving") ~= nil,
 				seen = seen,
 			})
 		end

@@ -83,6 +83,13 @@ Guard.TEXT = {
 	TOTAL_CAP = Strings["code.TOTAL_CAP"],
 	FIELD_CAP = Strings["code.FIELD_CAP"],
 	NO_COINS = "Short on coins",
+	-- Moving ninjas (MV-1). The waits send their own text with the seconds left.
+	MOVING = Strings["code.MOVING"],
+	MOVE_WAIT = Strings["move.wait"]:format(1),
+	FLAG_WAIT = Strings["move.wait"]:format(1),
+	OFF_ROAD = Strings["code.OFF_ROAD"],
+	NO_NINJAS = Strings["code.NO_NINJAS"],
+	NO_ROOM = Strings["code.NO_ROOM"],
 	MAX_LEVEL = "Max level",
 	BAD_KIND = "Bad request",
 	VOTE_CLOSED = "No vote open",

@@ -541,3 +541,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | MON-4 | Players where paid random rolls are banned cannot roll at all, with earned koban either. They choose at a fixed price | Owner | grill |
 | 2026-12-13 | MON-5 | Luck and 2x Koban passes are not sold on the web. Luck strength stays | Owner | grill |
 | 2026-12-13 | MON-6 | Claude suggests pack and pass prices, the owner approves and sets them | Owner | grill |
+| 2026-12-13 | MV-4 | Waits are real seconds: 6 s per ninja after its Move button, 15 s per player after a flag (`Config.MOVE`). The flag has only its own wait: it moves ninjas still on their Move wait, and gives them none. A flag takes a road tap within 10 studs of a lane, finds spots within 30 studs, and leaves a ninja where it is if there is no room. On touch the Move ghost has no confirm button: one tap on a legal spot moves | Auto | MV-1 to MV-3 |
