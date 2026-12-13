@@ -1,13 +1,15 @@
--- Back in the lobby (m4-spec 9.5): the welcome toast from the profile's `ledger.last` (never the
--- teleport data), and the party re-form when two or more of an old party land here within
--- reformWindow seconds. A re-formed party does not open the Mission screen; DEPLOY does.
+-- Back in the lobby (m4-spec 9.5, clan-map-spec 7.2). A valid return hint puts the player in a
+-- party with no gate and opens the Clan Map with the payoff, read from the profile's
+-- `ledger.last` (never the teleport data). Old party members land in one party again. Without a
+-- valid hint the player stands in the courtyard and gets the welcome toast.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Maps = require(ReplicatedStorage.Shared.Maps)
+local Islands = require(ReplicatedStorage.Shared.Islands)
+local Progress = require(ReplicatedStorage.Shared.Progress)
+local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Core = script.Parent.Parent.Core
-local Services = require(Core.Services)
 local Remotes = require(Core.Remotes)
 local Save = require(Core.Save)
 local Scene = require(Core.Scene)
@@ -18,7 +20,6 @@ Welcome.shown = {} :: { [number]: string } -- [userId] = last toast text (checks
 Welcome.reformed = {} :: { [string]: string } -- [old party id] = new party id
 
 local Toast = Remotes.event("Toast")
-local recent: { [string]: { { entry: Instance, at: number } } } = {}
 
 local function uidOf(e: Instance): number
 	return Save.userIdOf(e)
@@ -37,8 +38,8 @@ local function greet(e: Instance)
 	if not last or last.shown then
 		return
 	end
-	local map = Maps.get(last.mapId)
-	local name = map and map.name or "Mission"
+	local island = Islands.get(last.islandId) or Islands.of(last.mapId)
+	local name = island and island.name or "Mission"
 	local text = if last.won then string.format(Strings["welcome.cleared"], name, last.koban) else string.format(Strings["welcome.lost"], name, last.koban)
 	last.shown = true
 	Save.main:touch(prof)
@@ -46,52 +47,68 @@ local function greet(e: Instance)
 	toast(e, "reward", text)
 end
 
-local function free(e: Instance): boolean
-	return e.Parent ~= nil and Scene.get(e) == "Lobby" and Party.of(e) == nil and Save.of(e) ~= nil
+-- The island and difficulty the map opens on (7.2 step 3). `unseen`: the match not yet shown.
+local function pickFor(data: any, unseen: any, hint: any): (string, string)
+	local maps = data.progress.maps
+	local pick: string? = nil
+	if unseen then
+		for _, id in unseen.opened or {} do
+			local x = Islands.get(id)
+			if x and x.kind == "main" then
+				pick = id
+				break
+			end
+		end
+		if not pick and Progress.mapOpen(maps, unseen.islandId) then
+			pick = unseen.islandId
+		end
+	end
+	if not pick and Progress.mapOpen(maps, hint.island) then
+		pick = hint.island
+	end
+	local id = pick or Party.furthest(maps)
+	local played = unseen and unseen.difficultyId or hint.diff
+	local row = Difficulties.byId[played]
+	return id, if row and Progress.unlocked(maps, id, row) then played else "normal"
 end
 
-local function reform(e: Instance, hint: any)
+local function back(e: Instance, hint: any)
+	local prof = Save.of(e)
+	if not prof or e.Parent == nil or Scene.get(e) ~= "Lobby" then
+		return
+	end
+	local uid = uidOf(e)
+	local last = prof.data.ledger.last
+	local unseen = if last and not last.shown then last else nil
+	local islandId, diffId = pickFor(prof.data, unseen, hint)
+	if unseen then
+		local played = Islands.get(unseen.islandId) or Islands.of(unseen.mapId)
+		Party.arrivals[uid] = {
+			island = played and played.id or islandId, difficulty = unseen.difficultyId, won = unseen.won,
+			waves = unseen.waves or 0, koban = unseen.koban, firstClear = unseen.firstClear or 0,
+			bundle = unseen.bundle, opened = unseen.opened or {},
+		}
+		unseen.shown = true
+		Save.main:touch(prof)
+	end
+	local party = Party.of(e)
+	if party then
+		Party.send(party, e)
+		return
+	end
 	local old = hint.party
-	if type(old) ~= "string" or old == "" then
-		return
-	end
-	local now = Services.Clock.now()
-	local list = recent[old] or {}
-	recent[old] = list
-	for i = #list, 1, -1 do
-		if now - list[i].at > Config.TRAVEL.reformWindow or not free(list[i].entry) then
-			table.remove(list, i)
-		end
-	end
-	-- Already re-formed from an earlier arrival: join it.
-	local id = Welcome.reformed[old]
-	local party = id and Party.list[id]
-	if party and party.state == "Forming" and free(e) then
-		if Party.join(party, e) then
-			toast(e, "info", Strings["party.together"])
+	local id = old ~= "" and Welcome.reformed[old]
+	local found = id and Party.list[id]
+	-- viaInvite: old members need not be friends of whoever landed first.
+	if found and found.state == "Forming" and Party.join(found, e, true) then
+		if hint.leader == uid and found.leader ~= uid then
+			Party.lead(found, uid, islandId, diffId)
 		end
 		return
 	end
-	if #list == 0 then
-		table.insert(list, { entry = e, at = now })
-		return
-	end
-	if not free(e) then
-		return
-	end
-	local first = table.remove(list, 1) :: any
-	party = Party.create(first.entry, nil)
-	party.reformed = true
-	party.privacy = "Open" -- no gate, so only the old members (and invites) can reach it
-	if Maps.get(hint.map) then
-		Party.setMap(party, hint.map)
-	end
-	Party.setDifficulty(party, hint.diff)
-	Party.join(party, e)
-	Welcome.reformed[old] = party.id
-	Party.send(party)
-	for _, m in { first.entry, e } do
-		toast(m, "info", Strings["party.together"])
+	party = Party.create(e, nil, { island = islandId, difficulty = diffId })
+	if old ~= "" then
+		Welcome.reformed[old] = party.id
 	end
 end
 
@@ -111,6 +128,12 @@ function Welcome.validHint(hint: any, uid: number): boolean
 	if type(m) ~= "table" or #m < 1 or #m > 4 then
 		return false
 	end
+	if hint.island ~= nil and not short(hint.island) then
+		return false
+	end
+	if hint.leader ~= nil and not (type(hint.leader) == "number" and table.find(m, hint.leader)) then
+		return false
+	end
 	return table.find(m, uid) ~= nil
 end
 
@@ -124,13 +147,25 @@ end
 
 -- Travel.hooks.arriveLobby: runs after the profile load started for this arrival.
 function Welcome.arrive(e: Instance, hint: any)
-	if not waitProfile(e) or type(hint) ~= "table" or hint.kind ~= "return" then
+	if type(hint) ~= "table" or hint.kind ~= "return" then
 		return
 	end
-	greet(e)
-	if Welcome.validHint(hint, uidOf(e)) then
-		reform(e, hint)
+	local mine = Welcome.validHint(hint, uidOf(e))
+	if mine then
+		-- The client holds the map open under the curtain while this is set (7.2 step 1).
+		e:SetAttribute("MapPending", true)
+		task.delay(5, function()
+			e:SetAttribute("MapPending", nil)
+		end)
 	end
+	if waitProfile(e) then
+		if mine then
+			back(e, hint)
+		else
+			greet(e)
+		end
+	end
+	e:SetAttribute("MapPending", nil)
 end
 
 -- INVITE FRIENDS (5.2, review M10): the Roblox prompt carries "party:<id>" as LaunchData. On
@@ -161,7 +196,8 @@ function Welcome.launch(e: Instance, launchData: any): (boolean, string?)
 end
 
 function Welcome.reset()
-	table.clear(recent)
+	table.clear(Party.arrivals)
+	table.clear(Party.lastArrival)
 	table.clear(Welcome.reformed)
 	table.clear(Welcome.shown)
 end

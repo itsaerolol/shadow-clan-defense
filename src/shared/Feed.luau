@@ -2,7 +2,7 @@
 -- { seq, kind, userId, args } and each client writes the line with its own display names.
 local Strings = require(script.Parent.Strings)
 local Boosts = require(script.Parent.Boosts)
-local Maps = require(script.Parent.Maps)
+local Islands = require(script.Parent.Islands)
 local Difficulties = require(script.Parent.Difficulties)
 
 local Feed = {}
@@ -20,7 +20,7 @@ Feed.KEEP = 20 -- lines the checks can read back
 local EFFECT = { drum = "feed.effect.drum", wind = "feed.effect.wind", bell = "feed.effect.bell" }
 
 local function mapName(id: string): string
-	local row = Maps.get(id)
+	local row = Islands.get(id) -- a map id is its main island's id
 	return if row then row.name else id
 end
 

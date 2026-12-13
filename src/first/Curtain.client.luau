@@ -148,7 +148,20 @@ tip.TextWrapped = true
 -- Arriving by teleport the same picture was just on screen (SetTeleportGui): no beat, all shown.
 local arriving = false
 pcall(function()
-	arriving = game:GetService("TeleportService"):GetArrivingTeleportGui() ~= nil
+	local old = game:GetService("TeleportService"):GetArrivingTeleportGui()
+	arriving = old ~= nil
+	-- The node row (clan-map-spec 4) was drawn by the kit; keep that picture until the curtain hides.
+	local row = old and old:FindFirstChild("NodeRow", true)
+	if row then
+		row:Clone().Parent = stage
+		for _, name in { "Enso", "Tip" } do
+			local was = old:FindFirstChild(name, true)
+			local mine = stage:FindFirstChild(name)
+			if was and mine then
+				(mine :: GuiObject).Position = (was :: GuiObject).Position
+			end
+		end
+	end
 end)
 gui:SetAttribute("Arriving", arriving)
 

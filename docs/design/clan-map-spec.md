@@ -75,7 +75,7 @@ API (pure, shared):
 | `Islands.first` | id of the first island |
 | `Islands.children(id)` | islands whose `unlock` is `id` |
 | `Islands.omens(id, diffId)` | `twist`, then the arena's `Maps.omens(map, diffId)`, no repeats |
-| `Islands.provinces` | `{ { id = 1, name = "The Home Passes" } }` |
+| `Islands.provinces` | `{ { id = 1, name = "Homeland" } }` |
 | `Islands.tagOf(island)` | mark name for the reward tag: first of `Horn`, `Lantern`, `Tag`, `Koban`, the material's mark. nil with no reward |
 
 ### 1.3 The rows that ship [CM-3]
@@ -84,15 +84,15 @@ API (pure, shared):
 
 | Id | Name | Kind | Arena | Twist | Unlock | Factor | Material | `at` | First-win reward |
 |---|---|---|---|---|---|---|---|---|---|
-| `crow_pine_pass` | Crow Pine Pass | main | itself | none | open | 1.00 | cord | 0.22, 0.50 | none (first-clear koban as today) |
-| `crow_mossback` | Mossback Trail | side | crow_pine_pass | ironhide | crow_pine_pass | 1.10 | cord | 0.30, 0.16 | 2 Stone Horn |
-| `crow_hollow` | Old Pine Hollow | side | crow_pine_pass | mending | crow_pine_pass | 1.10 | cord | 0.34, 0.84 | 2 rerolls |
-| `bamboo_marsh` | Bamboo Marsh | main | itself | none | crow_pine_pass | 1.15 | reed | 0.52, 0.48 | none |
-| `marsh_ford` | Reedbreak Ford | side | bamboo_marsh | siege | bamboo_marsh | 1.25 | reed | 0.60, 0.12 | 1 Drum charge |
-| `marsh_still` | Stillwater Bend | side | bamboo_marsh | ironhide | bamboo_marsh | 1.25 | reed | 0.62, 0.80 | 2 Tide Horn, 8 Marsh Reed |
-| `ember_pass` | Ember Pass | main | itself | none | bamboo_marsh | 1.30 | coal | 0.84, 0.52 | none |
-| `ember_run` | Cinder Run | side | ember_pass | swift | ember_pass | 1.40 | coal | 0.90, 0.16 | 1,000 koban |
-| `ember_ash` | Ashfall Rest | side | ember_pass | mending | ember_pass | 1.40 | coal | 0.88, 0.86 | 2 Cinder Horn, 8 Ember Coal |
+| `crow_pine_pass` | Crow Pine | main | itself | none | open | 1.00 | cord | 0.22, 0.50 | none (first-clear koban as today) |
+| `crow_mossback` | Mossback | side | crow_pine_pass | ironhide | crow_pine_pass | 1.10 | cord | 0.30, 0.16 | 2 Stone Horn |
+| `crow_hollow` | Old Pine | side | crow_pine_pass | mending | crow_pine_pass | 1.10 | cord | 0.34, 0.84 | 2 rerolls |
+| `bamboo_marsh` | Bamboo | main | itself | none | crow_pine_pass | 1.15 | reed | 0.52, 0.48 | none |
+| `marsh_ford` | Reedbreak | side | bamboo_marsh | siege | bamboo_marsh | 1.25 | reed | 0.60, 0.12 | 1 Drum charge |
+| `marsh_still` | Stillwater | side | bamboo_marsh | ironhide | bamboo_marsh | 1.25 | reed | 0.62, 0.80 | 2 Tide Horn, 8 Marsh Reed |
+| `ember_pass` | Ember | main | itself | none | bamboo_marsh | 1.30 | coal | 0.84, 0.52 | none |
+| `ember_run` | Cinder | side | ember_pass | swift | ember_pass | 1.40 | coal | 0.90, 0.16 | 1,000 koban |
+| `ember_ash` | Ashfall | side | ember_pass | mending | ember_pass | 1.40 | coal | 0.88, 0.86 | 2 Cinder Horn, 8 Ember Coal |
 
 Rules behind the table:
 
@@ -134,7 +134,7 @@ Why side islands sit behind their own main island: the reward tag is then a reas
 | Key | Text |
 |---|---|
 | `clanmap.title` | CLAN MAP |
-| `clanmap.province.1` | The Home Passes |
+| `clanmap.province.1` | Homeland |
 | `clanmap.home` | Crow Pine Hold |
 | `clanmap.locked` | Win %s on Normal to open |
 | `clanmap.leaderMap` | %s's map |
@@ -179,7 +179,7 @@ flowchart LR
 | F2 | Map opens | Ink slash 0.3 s (the existing T2 wipe), then the map. The party's island is already picked: the leader's last played island if it is open, else the furthest open main island. START is live for a solo player at once | T 5.3, T 5.4 "one button is yellow" |
 | F3 | Pick | Leader taps an open node: `PartySetIsland`. Ready flags clear, as with `PartySetMap` today | T 5.5 |
 | F4 | START | Unchanged rules (`m4-spec.md` 5.4): Departing 3 s, then Traveling | |
-| F5 | Curtain | `Curtain(true, tip, { kind = "island", id })`. The curtain shows the node plate and "Preparing Mossback Trail". The same picture is the teleport gui | T 5.1, T 7.2, bn_09 |
+| F5 | Curtain | `Curtain(true, tip, { kind = "island", id })`. The curtain shows the node plate and "Preparing Mossback". The same picture is the teleport gui | T 5.1, T 7.2, bn_09 |
 | F6 | Arrival | Ticket checks (section 7.3). The map is built, members gather (up to 20 s, as today). The curtain lifts onto the pre-battle screen, not the HUD | T 5.1 |
 | F7 | Pre-battle | Orbit, name, oni, squad banners. The wave 1 timer is held. EXIT TO MAP or DEPLOY | bn_09, bn_10, owner_4 |
 | F8 | DEPLOY | Panels fade, camera eases to the player, HUD rises. The 30 s start vote runs as today: place at full refund, vote to start | bn_10 |
@@ -202,10 +202,10 @@ One screen replaces the Mission sheet. It renders from `PartyState` and the view
 
 ```
 Regular
-(seal) CLAN MAP  The Home Passes      [flag][flag][flag][ + ]   [ENEMIES] [LEAVE]
+(seal) CLAN MAP  Homeland      [flag][flag][flag][ + ]   [ENEMIES] [LEAVE]
 +-- node field 852 x 536 ------------------------------+ +-- strip 380 x 536 --+
-|        Mossback          Reedbreak          Cinder   | | MOSSBACK TRAIL      |
-|          (o)                (o)               (o)    | | On Crow Pine Pass   |
+|        Mossback          Reedbreak          Cinder   | | MOSSBACK      |
+|          (o)                (o)               (o)    | | On Crow Pine   |
 |  hold -- (CROW) --------- (MARSH) --------- (EMBER)  | | (seal) Ironhide ... |
 |          (o)                (o)               (o)    | | oni heads, elements |
 |        Old Pine          Stillwater         Ashfall  | | (NORMAL)(HARD)(NIGHT)|
@@ -262,24 +262,24 @@ States. The **leader's** profile decides open, near and fog for everyone in the 
 | State | Look | Tap |
 |---|---|---|
 | Fog | an ink blot covers the node. No name, no glyph. Its parent island is not open yet | plate for 3 s: "???" and the parent's rule |
-| Near | visible at 0.5 transparency, slate plate, `Lock` mark on it. Its parent is open but not yet won on Normal | shake, then a plate with "Win Crow Pine Pass on Normal to open" |
+| Near | visible at 0.5 transparency, slate plate, `Lock` mark on it. Its parent is open but not yet won on Normal | shake, then a plate with "Win Crow Pine on Normal to open" |
 | Open, not won | slate plate (`MAP_SLATE`), paper road | leader: picks it. Member: peek plate |
 | Won on Normal | paper plate (`MAP_PAPER`), ink road, clan stamp | same |
 | Picked | plate scale 1.12, gold ring 3 du, leader chip | no change |
 | Departing | picked ring pulses gold, every other node dims to 0.5 | none |
 | Last main island of the province | plate 1.25x, gold stroke, crimson outer ring | as its state. Derived from `order`, no data |
 
-Unvisited dark and visited paper white is Bad North's own read [owner_2, owner_5]. The big ringed final node is "Your Last Stand" [owner_5, T 7.1]; today that is Ember Pass.
+Unvisited dark and visited paper white is Bad North's own read [owner_2, owner_5]. The big ringed final node is "Your Last Stand" [owner_5, T 7.1]; today that is Ember.
 
-**Peek plate** (replaces hover [bn_05, bn_08: the glyph grows into a white plate]): 220 x 96 (compact 200 x 80) paper plate above the node, or below it in the top third. Name, "On Crow Pine Pass. 12 waves", the twist's one line, the reward. Closes after `peekSeconds`, on any other tap, or when the party state changes. Tap only, no long press needed.
+**Peek plate** (replaces hover [bn_05, bn_08: the glyph grows into a white plate]): 220 x 96 (compact 200 x 80) paper plate above the node, or below it in the top third. Name, "On Crow Pine. 12 waves", the twist's one line, the reward. Closes after `peekSeconds`, on any other tap, or when the party state changes. Tap only, no long press needed.
 
 ### 3.4 Strip (the picked island)
 
 | Row | Regular (y, size) | Compact (y, size) |
 |---|---|---|
 | Island name | y 12, 30 du display | y 4, 18 du |
-| Arena line | y 50, 15 du `MUTE`: "12 waves" on a main island, "On Crow Pine Pass. 12 waves" on a side island | folded into the twist line |
-| Twist | y 76, h 40: seal 28, name, one line. Side islands and rethemes only | y 26, h 16: seal 16, "Ironhide. Crow Pine Pass" |
+| Arena line | y 50, 15 du `MUTE`: "12 waves" on a main island, "On Crow Pine. 12 waves" on a side island | folded into the twist line |
+| Twist | y 76, h 40: seal 28, name, one line. Side islands and rethemes only | y 26, h 16: seal 16, "Ironhide. Crow Pine" |
 | Oni | y 122: head tokens 36 (from the arena's `types`). y 162: element discs 28 | none (ENEMIES has it) |
 | Difficulty seals | y 200, 3 x (96 x 96), gap 12. States as today | y 46, 3 x (70 x 50), gap 6 (63 x 45 px) |
 | Omens of the difficulty | y 304, rows of 36: seal, name, line | y 100, h 28: seals 24 with names |
@@ -297,7 +297,7 @@ The existing enemy list (`Mission.luau` `renderFoes`, `Maps.roster(arena)`), unc
 
 ### 3.6 Invite sheet and invite card
 
-Moved as they are into `src/ui/panels/PartyInvite.luau`. The card text names the island: "Aki invites you. Mossback Trail, Hard".
+Moved as they are into `src/ui/panels/PartyInvite.luau`. The card text names the island: "Aki invites you. Mossback, Hard".
 
 ---
 
@@ -307,7 +307,7 @@ Moved as they are into `src/ui/panels/PartyInvite.luau`. The card text names the
 
 | Element | Regular | Compact |
 |---|---|---|
-| Node row | centred at `{0.5, 0, 0.57, 0}`: plate 64 with the glyph and twist seal, then "Preparing Mossback Trail" 24 du display | plate 48, text 18 du |
+| Node row | centred at `{0.5, 0, 0.57, 0}`: plate 64 with the glyph and twist seal, then "Preparing Mossback" 24 du display | plate 48, text 18 du |
 | Title, subtitle, seal | unchanged (0.38, 0.47) | unchanged |
 | Enso | unchanged at 0.68 | moves to 0.70 |
 | Tip | unchanged at 0.82 | 0.84 |
@@ -324,7 +324,7 @@ Moved as they are into `src/ui/panels/PartyInvite.luau`. The card text names the
 Shown from the moment the curtain lifts until the player presses DEPLOY or wave 1 starts. No panel chrome: text and banners sit on the world with ink strokes and a soft dark vignette on the top and left edges, as Bad North sets its panels on fog [bn_09].
 
 ```
-Regular                         MOSSBACK TRAIL
+Regular                         MOSSBACK
                           (gaki)(kakeri)(dozan)(boss) (Ironhide)        [Aki][Bo][+][+]
 YOUR SQUAD
 [portrait]=[fire] Lv 12 **  (kunai)(charm)(burn)=>
@@ -487,7 +487,7 @@ New module `Match/Muster.luau`. Attributes: workspace `Muster` (boolean), `Muste
 | Picked node | gold ring | gold ring with the leader's headshot chip |
 | Strip | seals and privacy are buttons | same content, seals and privacy not pressable |
 | Bottom right | START, live when everyone is ready. CANCEL while departing | READY, then WAITING |
-| A new pick | | their READY clears, with a toast "Aki picked Mossback Trail" |
+| A new pick | | their READY clears, with a toast "Aki picked Mossback" |
 | Leader leaves | | the longest waiting member leads. The map redraws from the new leader's profile. If the pick is locked for them, the server moves it to their furthest open main island |
 | Pre-battle | own squad banners, own DEPLOY | same. Team chips show who is still mustering |
 | EXIT TO MAP | leaves alone. The others play on | same |
@@ -596,10 +596,10 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 
 | # | Test | Pass |
 |---|---|---|
-| T7 | Main island unchanged | `grant` for Crow Pine Pass Normal win, fresh profile: 600 koban plus 300 first clear, 100 clan XP, same materials as before the change |
+| T7 | Main island unchanged | `grant` for Crow Pine Normal win, fresh profile: 600 koban plus 300 first clear, 100 clan XP, same materials as before the change |
 | T8 | Side island | `crow_mossback` Normal win, 12 waves: koban `round(600 x 1.10)` = 660 plus first clear 330. `progress.maps.crow_mossback.normal.wins == 1`. `progress.maps.crow_pine_pass` untouched. 2 Stone Horn added. `ledger.last.bundle.mats.horn_earth == 2` |
 | T9 | Bundle once | a second win on any difficulty of the same island pays no bundle. A loss pays none |
-| T10 | Opened | first Normal win on Crow Pine Pass: `ledger.last.opened` holds `crow_mossback`, `crow_hollow`, `bamboo_marsh`. A second win: empty |
+| T10 | Opened | first Normal win on Crow Pine: `ledger.last.opened` holds `crow_mossback`, `crow_hollow`, `bamboo_marsh`. A second win: empty |
 | T11 | Bad island | `info.islandId = "nope"` or a number: the grant uses the arena's main island and does not error |
 
 ### 11.3 Lobby and party (S3, `run cmparty`)
@@ -621,8 +621,8 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 
 | # | Test | Pass |
 |---|---|---|
-| T22 | Attributes | `scene Match` with a `marsh_ford` Normal ticket: `IslandId == "marsh_ford"`, `MapId == "bamboo_marsh"`, `MapName == "Reedbreak Ford"`, `Omens == "siege"` |
-| T23 | Twist in play | on that match a gate hit deals 1.5x the Normal Bamboo Marsh value |
+| T22 | Attributes | `scene Match` with a `marsh_ford` Normal ticket: `IslandId == "marsh_ford"`, `MapId == "bamboo_marsh"`, `MapName == "Reedbreak"`, `Omens == "siege"` |
+| T23 | Twist in play | on that match a gate hit deals 1.5x the Normal Bamboo value |
 | T24 | Forged ticket | `joinData` with `island = "crow_mossback"` and `map = "ember_pass"`: island becomes `ember_pass`, Guard logs `BAD_TICKET`. `island = 5`: refused |
 | T25 | Locked island | leader profile without Crow won, ticket for `crow_mossback`: falls back to `crow_pine_pass`, team toast |
 | T26 | Hold | after the gather: `Muster == true`, the wave timer does not move for 5 clock seconds. `MusterDeploy`: `Mustering` false, the timer runs, state still `Vote` |
@@ -636,7 +636,7 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 
 | # | Test | Pass |
 |---|---|---|
-| T32 | Glyph fit | `Glyph.fit` for each arena at 60 and 34 du boxes: every segment end inside the box, at most 24 segments a lane, Ember Pass has two lanes that share their tail, aspect kept within 1% |
+| T32 | Glyph fit | `Glyph.fit` for each arena at 60 and 34 du boxes: every segment end inside the box, at most 24 segments a lane, Ember has two lanes that share their tail, aspect kept within 1% |
 | T33 | Node states | a gallery of one node in each state of 3.3 at both sizes, captured. Fog shows no name. Near shows the Lock mark |
 | T34 | Fallback art | with every `map_*` and `head_*` id at 0 the gallery draws with no missing image. With `UiTestImage` set, the image paths draw |
 
@@ -648,8 +648,8 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 | T36 | Fits 1920x1080 | `bounds`: every visible object inside the safe area. Capture `clanmap-regular.jpg` |
 | T37 | Fits 667x375 | `bounds` at 667x375 touch: same. Nothing overlaps (`nodes` returns each cell's rectangle). Capture `clanmap-compact.jpg` |
 | T38 | Touch targets | `pixels 667x375`: the smallest button side on the map, the invite sheet and the card is 44 px or more |
-| T39 | Leader pick | `press node crow_mossback`: the server's party island changes, the ring moves, the strip shows "Mossback Trail", "On Crow Pine Pass", the Ironhide seal, "First clear: 2 Stone Horn" |
-| T40 | Locked tap | `press node ember_pass` on a fresh profile: no remote sent (Guard count unchanged), a plate with "Win Bamboo Marsh on Normal to open" |
+| T39 | Leader pick | `press node crow_mossback`: the server's party island changes, the ring moves, the strip shows "Mossback", "On Crow Pine", the Ironhide seal, "First clear: 2 Stone Horn" |
+| T40 | Locked tap | `press node ember_pass` on a fresh profile: no remote sent (Guard count unchanged), a plate with "Win Bamboo on Normal to open" |
 | T41 | Member view | as a member (bot leads): title "<bot>'s map", `press node` sends nothing and shows the peek plate, the seals are not pressable, the button reads READY |
 | T42 | Viewer's record | leader has Crow won, the viewing member has not: the node is open for both, the member's node has no stamp and hollow pips |
 | T43 | Spoils | strip koban for `crow_mossback` Normal on a fresh profile reads 990 (660 plus 330). After a win it reads 660 |
@@ -670,7 +670,7 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 
 | # | Test | Pass |
 |---|---|---|
-| T51 | Card | on T18's start the curtain has a row with the glyph and the text "Preparing Mossback Trail" at both sizes, clear of the title, enso and tip (rectangles do not overlap) |
+| T51 | Card | on T18's start the curtain has a row with the glyph and the text "Preparing Mossback" at both sizes, clear of the title, enso and tip (rectangles do not overlap) |
 | T52 | No card | `DevCurtain show` with no card: no row, layout as before |
 | T53 | Teleport gui | the instance passed to `SetTeleportGui` (read through a Studio hook on the pcall) contains the row |
 | T54 | Lands on the map | on return the curtain hides only after the map reports open: no frame of the courtyard HUD between them (`DevCurtain log` hide time is after the map's open time) |
@@ -688,7 +688,7 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 | T61 | EXIT arming | first `press exit`: text "RELOADS. TAP AGAIN", no remote. After 3 s it resets. Two presses inside 3 s: the player is back on the Clan Map with no payoff |
 | T62 | Team chips | with a bot that has deployed and one that has not: chips read IN THE FIELD and MUSTERING |
 | T63 | Results | results RETURN reads "CLAN MAP". After a first win on `crow_mossback` the Spoils box shows "Island reward: 2 Stone Horn" |
-| T64 | Full loop | gate, map, pick `crow_mossback`, START, DEPLOY, `endMatch won`, CLAN MAP: the map shows the stamp on Mossback Trail and the tag checked. Three taps from results to the next DEPLOY |
+| T64 | Full loop | gate, map, pick `crow_mossback`, START, DEPLOY, `endMatch won`, CLAN MAP: the map shows the stamp on Mossback and the tag checked. Three taps from results to the next DEPLOY |
 | T65 | Swap sheet | tap banner 2, tap an owned ninja: banner 2 changes, the hotbar after DEPLOY has it |
 | T66 | Swap limits | a ninja already in the squad is shown dimmed and cannot be picked. The sheet cannot open after DEPLOY |
 | T67 | Swap fits | sheet buttons 44 px or more at 667x375 |
@@ -729,4 +729,4 @@ Run through the Studio MCP on the Dev build with mocks. Server checks: `return g
 1. **DEPLOY on the lobby HUD.** CM-1 says the map opens from the Mission Gates. The HUD's DEPLOY button also opens it today without walking. Keep it, or gates only?
 2. **Squad swaps on the pre-battle screen** (teardown question 4, not yet answered). Build slice S10, swap on that screen only, or leave the squad fixed in the lobby?
 3. **Side island rewards.** The first-win rewards include one free Drum charge and two rerolls, which the Market also sells. Fine as a taste, or materials and koban only?
-4. **Names.** Mossback Trail, Old Pine Hollow, Reedbreak Ford, Stillwater Bend, Cinder Run, Ashfall Rest, and the province name "The Home Passes". Approve or rename?
+4. **Names.** Mossback, Old Pine, Reedbreak, Stillwater, Cinder, Ashfall, and the province name "Homeland". Approve or rename?

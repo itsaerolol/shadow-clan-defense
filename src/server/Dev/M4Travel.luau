@@ -85,6 +85,7 @@ local function home()
 		Arrival.toLobby({ p })
 	end
 	waitIn(p, "Lobby")
+	task.wait(0.5) -- the return party (clan-map-spec 7.2) forms once the profile is in
 	if Party.of(p) then
 		Party.leave(p, "check")
 	end
@@ -169,14 +170,15 @@ function checks.travel()
 	local shown = res ~= nil and res.matchId == workspace:GetAttribute("MatchId") and res.won
 	local okR = Arrival.handlers.ReturnToLobby(p)
 	waitIn(p, "Lobby")
-	task.wait(0.3)
+	task.wait(0.5)
 	local d = Difficulties.byId.normal
 	local want = 200 + Progress.reward(Maps.get(Maps.first).waves, true, d.reward, 0).koban + Progress.firstClear(d.reward)
 	prof = Save.of(p)
 	local koban = prof and prof.data.wallet.koban
 	local welcome = Welcome.shown[uid]
-	table.insert(out, line(shown and okR and scene(p) == "Lobby" and koban == want and welcome ~= nil and string.find(welcome, "cleared") ~= nil,
-		"travel/T1 return", `results {shown}, RETURN {okR}, scene {scene(p)}, koban {koban} want {want}, welcome "{welcome}"`))
+	table.insert(out, line(shown and okR and scene(p) == "Lobby" and koban == want and welcome == nil and Party.of(p) ~= nil and prof ~= nil and prof.data.ledger.last.shown == true,
+		"travel/T1 return", `results {shown}, RETURN {okR}, scene {scene(p)}, koban {koban} want {want}, party {Party.of(p) ~= nil}, welcome "{welcome}"`))
+	Party.leave(p, "check")
 
 	-- T3 party of 2 with a bot, then T12 auto return and the re-form.
 	local benId = Checks.api.bot("add", "Ben", "friend")
@@ -209,8 +211,8 @@ function checks.travel()
 		return Party.of(p) ~= nil
 	end, 3)
 	local re = Party.of(p)
-	table.insert(out, line(re ~= nil and re.reformed == true and table.find(re.members, ben:GetAttribute("UserId")) ~= nil and re.map == Maps.first,
-		"travel/re-form", `party {re ~= nil}, reformed {re and re.reformed}, with Ben {re ~= nil and table.find(re.members, ben:GetAttribute("UserId")) ~= nil}`))
+	table.insert(out, line(re ~= nil and re.reformed ~= true and table.find(re.members, ben:GetAttribute("UserId")) ~= nil,
+		"travel/re-form", `party {re ~= nil}, island {re and re.island}, with Ben {re ~= nil and table.find(re.members, ben:GetAttribute("UserId")) ~= nil}`))
 	if re then
 		Party.leave(ben, "check")
 	end

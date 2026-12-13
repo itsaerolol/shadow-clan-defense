@@ -219,6 +219,7 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	local result, why = Rewards.grant(prof.data, {
 		matchId = cur.id,
 		mapId = workspace:GetAttribute("MapId"),
+		islandId = workspace:GetAttribute("IslandId"),
 		difficultyId = workspace:GetAttribute("Difficulty"),
 		wavesCleared = Waves.cleared,
 		waveMax = workspace:GetAttribute("WaveMax"),

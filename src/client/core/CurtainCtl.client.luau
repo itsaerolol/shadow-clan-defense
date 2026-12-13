@@ -8,6 +8,10 @@ local RunService = game:GetService("RunService")
 
 local Ui = require(script.Parent.Ui)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Islands = require(ReplicatedStorage.Shared.Islands)
+local kit = script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("kit")
+local Glyph = require(kit:WaitForChild("Glyph"))
+local MapNode = require(kit:WaitForChild("MapNode"))
 
 local player = Players.LocalPlayer
 local Curtain = Ui.curtain
@@ -29,6 +33,42 @@ Curtain.strings.escape = Strings["curtain.return"] or Curtain.strings.escape
 Curtain.adopt()
 Curtain.setTip(tip())
 
+-- The node row (clan-map-spec 4): the island's road plate and "Preparing Mossback", or the home
+-- mark on the way back to the Clan Map. nil for any other curtain.
+local function nodeRow(card: any): Frame?
+	if type(card) ~= "table" then
+		return nil
+	end
+	local island = if card.kind == "island" then Islands.get(card.id) else nil
+	if not island and card.kind ~= "map" then
+		return nil
+	end
+	local T = Ui.T.color
+	local compact = Ui.compact()
+	local size = if compact then 48 else 64
+	local row = Ui.new("Frame", { Name = "NodeRow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), Size = UDim2.fromOffset(900, size), BackgroundTransparency = 1 })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = row })
+	local holder = Ui.new("Frame", { Name = "Holder", Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, LayoutOrder = 1, Parent = row })
+	local plate = Ui.new("Frame", { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.MAP_SLATE, Parent = holder })
+	Ui.corner(plate, if compact then 10 else 14)
+	Ui.stroke(plate, T.BRASS, 2, true)
+	Ui.new("UIScale", { Parent = plate })
+	if island then
+		local glyph = Glyph.draw(plate, island.map, size - 12, 3, T.MAP_PAPER)
+		glyph.AnchorPoint, glyph.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+		if island.twist[1] then
+			local seal = MapNode.omenSeal(Ui, plate, island.twist[1], if compact then 18 else 24)
+			if seal then
+				seal.AnchorPoint, seal.Position, seal.ZIndex = Vector2.new(0.5, 0.5), UDim2.fromScale(1, 0), 4
+			end
+		end
+	else
+		Ui.mark(plate, "Gate", math.floor(size * 0.62), T.MAP_PAPER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, T.MAP_SLATE)
+	end
+	Ui.text(row, { Name = "Text", AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, size), LayoutOrder = 2, Font = Ui.DISPLAY, TextSize = if compact then 18 else 24, Text = if island then string.format(Strings["curtain.preparing"], island.name) else Strings["curtain.toMap"] })
+	return row
+end
+
 local fromScene: string? = nil -- set while a travel curtain waits for the scene to change
 
 local function sceneReady(): boolean
@@ -41,6 +81,10 @@ local function sceneReady(): boolean
 	end
 	local pg = player:FindFirstChild("PlayerGui")
 	if scene == "Lobby" then
+		-- A return to the Clan Map: the curtain stays until the server has sent the map (7.2).
+		if player:GetAttribute("MapPending") == true then
+			return false
+		end
 		local hud = pg and pg:FindFirstChild("HudLobby")
 		return hud ~= nil and hud:FindFirstChild("ClanPlate", true) ~= nil
 	elseif scene == "Match" then
@@ -59,10 +103,14 @@ task.spawn(function()
 	end
 end)
 
-remotes:WaitForChild("Curtain").OnClientEvent:Connect(function(on: boolean, t: string?)
+remotes:WaitForChild("Curtain").OnClientEvent:Connect(function(on: boolean, t: string?, card: any?)
 	if on then
 		fromScene = player:GetAttribute("Scene")
 		Curtain.show(t or tip())
+		local row = nodeRow(card)
+		if row then
+			Curtain.setRow(row, Ui.compact())
+		end
 		-- A real teleport shows this picture instead of Roblox's grey card (R12). Scripts inside
 		-- a teleport gui do not run, so it is a still frame of the curtain.
 		local still = Curtain.still()

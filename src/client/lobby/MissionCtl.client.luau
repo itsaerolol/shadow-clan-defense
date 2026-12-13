@@ -1,5 +1,5 @@
--- Mission screen controller (m4-spec 4.4, 5; ui-system 4.13). Builds the screen on the Lobby
--- scene layers; it opens on PartyState and closes when the party is gone.
+-- Clan Map controller (clan-map-spec 3; m4-spec 5). Builds the map on the Lobby scene layers; it
+-- opens on PartyState and closes when the party is gone.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -7,12 +7,12 @@ local Core = script.Parent.Parent.Core
 local Ui = require(Core.Ui)
 local ProfileView = require(Core.ProfileView)
 local UIFolder = script.Parent.Parent.Parent:WaitForChild("UI")
-local Mission = require(UIFolder:WaitForChild("panels"):WaitForChild("Mission"))
+local ClanMap = require(UIFolder:WaitForChild("panels"):WaitForChild("ClanMap"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
-local m = Mission.build(Ui, ProfileView, remotes, "Lobby")
+local m = ClanMap.build(Ui, ProfileView, remotes, "Lobby")
 Ui.panels = Ui.panels or {}
-Ui.panels.mission = m -- DEPLOY opens a re-formed party's screen (m4-spec 9.5)
+Ui.panels.mission = m -- DEPLOY shows the map again (CM-5)
 
 -- Studio only: press the screen's buttons through the same handlers, and read it back.
 if RunService:IsStudio() then
@@ -26,7 +26,52 @@ if RunService:IsStudio() then
 					table.insert(texts, d.Name .. "=" .. d.Text)
 				end
 			end
-			return { open = m.open, visible = m.sheet.Visible and Ui.panelOpen(m.sheet), reason = m.reason, party = m.state and m.state.state, card = m.card.Visible and Ui.panelOpen(m.card), texts = texts }
+			local nodes, count = {}, 0
+			for id, n in m.nodes do
+				count += 1
+				nodes[id] = { state = m.stateOf(id), picked = n.ring.Visible, stamp = n.stamp.Visible, new = n.newTag.Visible }
+			end
+			return { open = m.open, visible = m.sheet.Visible and Ui.panelOpen(m.sheet), reason = m.reason, party = m.state and m.state.state, island = m.state and m.state.island, card = m.card.Visible and Ui.panelOpen(m.card), koban = m.koban.pill.Text, nodes = nodes, nodeCount = count, texts = texts }
+		elseif op == "bounds" or op == "nodes" then
+			-- Laid out for a ("WxH") under touch when given: what lies outside the screen, and each
+			-- node cell's rectangle in pixels.
+			local Layout = require(UIFolder:WaitForChild("Layout"))
+			local w, h = string.match(a or "", "(%d+)x(%d+)")
+			if w then
+				Layout.forceInput("Touch")
+				Layout.forceViewport(Vector2.new(tonumber(w) :: number, tonumber(h) :: number))
+				task.wait(0.4)
+			end
+			local root = m.sheet.Parent :: GuiObject
+			local lo, hi = root.AbsolutePosition, root.AbsolutePosition + root.AbsoluteSize
+			local out, rects = {}, {}
+			for _, d in m.sheet:GetDescendants() do
+				if not d:IsA("GuiObject") or not d.Visible then
+					continue
+				end
+				local shown, clipped, o = true, false, d.Parent
+				while o and o ~= m.sheet and o:IsA("GuiObject") do
+					shown = shown and o.Visible
+					clipped = clipped or o.ClipsDescendants or o:IsA("ScrollingFrame") or o:IsA("CanvasGroup")
+					o = o.Parent
+				end
+				local p, size = d.AbsolutePosition, d.AbsoluteSize
+				if shown and not clipped and size.X > 0 and size.Y > 0 and (p.X < lo.X - 1 or p.Y < lo.Y - 1 or p.X + size.X > hi.X + 1 or p.Y + size.Y > hi.Y + 1) then
+					table.insert(out, d:GetFullName():match("[^.]+%.[^.]+$") or d.Name)
+				end
+			end
+			for id, n in m.nodes do
+				local p, size = n.cell.AbsolutePosition, n.cell.AbsoluteSize
+				rects[id] = { x = p.X, y = p.Y, w = size.X, h = size.Y }
+			end
+			local compact = Ui.compact()
+			if w then
+				Layout.forceViewport(nil)
+				Layout.forceInput(nil)
+			end
+			return { outside = out, nodes = rects, compact = compact }
+		elseif op == "arrivalLog" then
+			return m.arrivalLog and m.arrivalLog() or {}
 		elseif op == "pixels" then
 			-- Smallest side in px of every button on the screen, the invite sheet and card, with
 			-- the panels laid out for a ("WxH") under touch (review M8, R5).

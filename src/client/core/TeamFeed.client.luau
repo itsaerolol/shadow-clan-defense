@@ -30,17 +30,18 @@ for _, p in Players:GetPlayers() do
 	remember(p)
 end
 
--- The Mission screen's party column, while it is on screen (Mission.luau makes `Who.Feed`).
+-- The Clan Map's feed corner, while it is on screen (ClanMap.luau makes `Page.Feed`).
 local function partyHost(): GuiObject?
 	if player:GetAttribute("Scene") ~= "Lobby" then
 		return nil
 	end
-	local sheet = Ui.layer("Panels", "Lobby"):FindFirstChild("Mission") :: GuiObject?
+	local sheet = Ui.layer("Panels", "Lobby"):FindFirstChild("ClanMap") :: GuiObject?
 	if not sheet or not sheet.Visible or sheet:GetAttribute("Open") ~= true then
 		return nil
 	end
-	local who = sheet:FindFirstChild("Who") :: GuiObject?
-	return if who and who.Visible then who:FindFirstChild("Feed") :: GuiObject? else nil
+	local page = sheet:FindFirstChild("Page")
+	local feed = page and page:FindFirstChild("Feed") :: GuiObject?
+	return if feed and feed.Visible then feed else nil
 end
 
 -- Match: under the Roblox bar. Lobby: under the clan plate, or the party column (`narrow`).

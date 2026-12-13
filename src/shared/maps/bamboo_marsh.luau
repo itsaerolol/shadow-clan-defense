@@ -5,7 +5,7 @@ local V = Vector3.new
 
 return {
 	id = "bamboo_marsh",
-	name = "Bamboo Marsh",
+	name = "Bamboo",
 	road = {
 		start = V(-47.70, 0, -85.16), -- portal
 		heading = 90,
