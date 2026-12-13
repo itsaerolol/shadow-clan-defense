@@ -97,6 +97,10 @@ function Boosts.light(entry: Instance, id: string): (boolean, string?, string?)
 	if not prof then
 		return false, "NO_PROFILE"
 	end
+	-- A leaving or lost profile: its last write may already be on its way without this (A300).
+	if prof.lost or prof.releaseQueued or prof.leaving or Save.main.closing then
+		return false, "BAD_STATE", "profile leaving"
+	end
 	local data = prof.data
 	local row = data.shop.boosts[id]
 	if not row or (row.charges or 0) < 1 then
