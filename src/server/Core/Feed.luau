@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = require(ReplicatedStorage.Shared.Feed)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Boosts = require(script.Parent.Boosts)
+local Receipts = require(script.Parent.Market.Receipts)
 local Guard = require(script.Parent.Guard)
 local Remotes = require(script.Parent.Remotes)
 local Save = require(script.Parent.Save)
@@ -173,8 +175,17 @@ function Feed.start()
 	end
 	started = true
 	remote = Remotes.event("TeamFeed")
-	Remotes.func("FeedThanks").OnServerInvoke = function(player, n)
-		local ok, code, text = Feed.handler(player, n)
+	-- A boost lit (BoostLight), and one bought while in a party or match (a receipt).
+	table.insert(Boosts.onLit, function(profile: any, id: string, _entry: Instance)
+		Feed.post("boost", profile.userId, { boost = id, minutes = math.ceil(Boosts.left(profile.data, id) / 60) })
+	end)
+	table.insert(Receipts.onGranted, function(profile: any, _key: string, got: any, _entry: Instance?)
+		for id, n in (got and got.boosts) or {} do
+			Feed.post("bought", profile.userId, { boost = id, n = n })
+		end
+	end)
+	Remotes.func("FeedThanks").OnServerInvoke = function(player, ...)
+		local ok, code, text = Feed.handler(player, ...) -- all of them: extras are BAD_ARGS (FG1)
 		return ok, code, text
 	end
 end

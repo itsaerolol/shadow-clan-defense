@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Save = require(script.Parent.Save)
-local Services = require(script.Parent.Services)
+local Passes = require(script.Parent.Market.Passes)
 
 local Wardrobe = {}
 
@@ -77,19 +77,6 @@ function Wardrobe.equip(data: any, slot: string, id: string): (boolean, string?,
 	end
 	data.shop.cosmetics.equipped[slot] = if id == "" then nil else id
 	return true
-end
-
--- Asks Roblox about one pass and keeps the answer (10.7). Yields. A failed call keeps the last
--- known answer; a successful false clears it.
-function Wardrobe.checkPass(profile: any, key: string): boolean
-	local ok, owns = pcall(function()
-		return Services.Market.ownsPass(profile.userId, Services.Market.idOf(key))
-	end)
-	local data = profile.data
-	if ok then
-		data.shop.passes[key] = if owns == true then true else nil
-	end
-	return data.shop.passes[key] == true
 end
 
 -- Writes the attributes. Call after anything that changes what shows: equip, a pass, the title
@@ -164,6 +151,12 @@ function Wardrobe.start()
 		return
 	end
 	started = true
+	-- A pass bought, refunded or ended while playing changes what shows at once (PS3).
+	table.insert(Passes.onChanged, function(profile: any, _key: string, _owned: boolean)
+		if profile.entry then
+			Wardrobe.publish(profile.entry)
+		end
+	end)
 	local function watch(p: Player)
 		p:GetAttributeChangedSignal("ProfileReady"):Connect(function()
 			if p:GetAttribute("ProfileReady") then

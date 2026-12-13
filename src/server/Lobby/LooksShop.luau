@@ -7,6 +7,7 @@ local Guard = require(Core.Guard)
 local Save = require(Core.Save)
 local Scene = require(Core.Scene)
 local Wardrobe = require(Core.Wardrobe)
+local Passes = require(Core.Market.Passes)
 
 local LooksShop = {}
 
@@ -51,7 +52,7 @@ function LooksShop.equip(e: Instance, slot: string, id: string)
 	-- A pass look asks Roblox again (10.7). The call yields, so the profile is read again after.
 	local row = Cosmetics.byId[id]
 	if row and row.source == "pass" then
-		Wardrobe.checkPass(prof, row.pass)
+		Passes.check(e, row.pass)
 		prof, code = profileOf(e)
 		if not prof then
 			return false, code

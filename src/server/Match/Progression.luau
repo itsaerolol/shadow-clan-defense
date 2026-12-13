@@ -15,6 +15,7 @@ local Guard = require(script.Parent.Guard)
 local Roster = require(script.Parent.Roster)
 local Towers = require(script.Parent.Towers)
 local Waves = require(script.Parent.Waves)
+local MatchRewards = require(script.Parent.Rewards) -- boosts and the Blessing (M7 S15, S16)
 
 local Progression = {}
 
@@ -129,6 +130,7 @@ function Progression.newMatch()
 	table.clear(cur.friends)
 	table.clear(cur.granted)
 	table.clear(cur.present)
+	MatchRewards.reset()
 	for _, e in Roster.list do
 		cur.present[Roster.userId(e)] = true
 	end
@@ -154,9 +156,9 @@ local function placedFor(userId: number): { [string]: number }
 end
 
 -- The team-wide reward bonuses of this match (m7-spec 10.6): { bell, drum, wind, patron }.
--- Boosts and the Clan Patron fill this in (slices S15, S16). Nothing while none are built.
+-- All 0 with nothing lit and no Patron on the team.
 function Progression.teamBonus(): any
-	return {}
+	return MatchRewards.teamBonus()
 end
 
 -- After a grant: the team feed says first clears and level ups.
@@ -270,7 +272,9 @@ function Progression.start()
 	local prevWave = Waves.onWaveStart
 	Waves.onWaveStart = function(w)
 		prevWave(w)
+		MatchRewards.refreshPasses()
 		if w == 1 then
+			MatchRewards.waveOne()
 			table.clear(cur.team)
 			for _, e in Roster.list do
 				table.insert(cur.team, Roster.userId(e))
