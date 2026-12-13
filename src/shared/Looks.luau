@@ -284,8 +284,12 @@ local function grunt(label: string, element: string): Look
 	table.insert(p, { name = "Sash", on = "UpperTorso", fit = true, size = V(0.16, 1.25, 1.08), at = A(0, 0, rad(40)), color = Looks.Element[element], mat = "Fabric" })
 	-- Club held low in the right hand: shaft and a thicker head at the bottom end.
 	-- Club raised in the right hand, head up (held low, it sank into the ground).
-	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(2.0, 0.26, 0.26), at = CFrame.new(0, 2.4, -0.6) * A(rad(-25), 0, 0) * VERTICAL, color = WOOD, mat = "Wood" })
-	table.insert(p, { name = "ClubHead", on = "Shaft", shape = "Cylinder", size = V(1.0, 0.6, 0.6), at = CFrame.new(0.6, 0, 0), color = WOOD, mat = "Wood" })
+	table.insert(p, { name = "Shaft", on = "RightHand", shape = "Cylinder", size = V(3.2, 0.24, 0.24), at = CFrame.new(0, 1.8, -0.55) * A(rad(-12), 0, 0) * VERTICAL, color = WOOD, mat = "Wood" })
+	table.insert(p, { name = "ClubHead", on = "Shaft", shape = "Cylinder", size = V(1.2, 0.68, 0.68), at = CFrame.new(0.55, 0, 0), color = C(58, 42, 34), mat = "Wood" })
+	for i = 0, 5 do
+		local a = math.pi * 2 * i / 6
+		table.insert(p, { name = "ClubStud" .. i, on = "ClubHead", shape = "Ball", size = V(0.18, 0.18, 0.18), at = CFrame.new(0, math.cos(a) * 0.34, math.sin(a) * 0.34), color = IRON, mat = "Metal" })
+	end
 	return look({
 		name = "OniGrunt",
 		label = label,
