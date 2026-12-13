@@ -14,7 +14,10 @@ local Omens = require(ReplicatedStorage.Shared.Omens)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Forge = require(ReplicatedStorage.Shared.Forge)
+local Config = require(ReplicatedStorage.Shared.Config)
+local GateRoster = require(ReplicatedStorage.Shared.GateRoster)
 local Items = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Items"))
+local GatePortrait = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("GatePortrait"))
 
 local Mission = {}
 
@@ -144,7 +147,10 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local status = Ui.text(f, { Name = "Status", Font = Ui.DISPLAY, TextSize = 13, Text = "" })
 		local plus = Ui.text(f, { Name = "Plus", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 40, Text = "+", TextColor3 = T.GREY, Visible = false })
 		local cross = Ui.mark(f, "Close", 14, T.PAPER, { Name = "Remove", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 11), Visible = false })
-		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, plus = plus, cross = cross, uid = nil }
+		-- The member's gate rack and posts (gate-system-spec 10.7), read only.
+		local rack = Ui.new("Frame", { Name = "Rack", BackgroundTransparency = 1, Visible = false, Parent = f })
+		local posts = Ui.text(f, { Name = "Posts", TextSize = 12, TextColor3 = T.MUTE, Text = "", Visible = false })
+		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, plus = plus, cross = cross, rack = rack, posts = posts, rackKey = "", uid = nil }
 	end
 	local bonusText = Ui.text(who, { Name = "FriendBonus", TextSize = 13, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local privacyBtn = Ui.button(who, "OPEN", B.steel[1], B.steel[2], { Name = "Privacy", TextSize = 15 })
@@ -394,6 +400,42 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 
 	-- ── Render ──────────────────────────────────────────────────────────────
+	-- Three small cells: the gate's picture on a big screen, its element's mark on a phone.
+	local function drawRack(f: any, mem: any)
+		local list = mem and mem.rack
+		local shown = Config.GATES.mode == "placed" and list ~= nil
+		local c = Ui.compact()
+		f.rack.Visible = shown
+		f.posts.Visible = shown and not c
+		if not shown then
+			return
+		end
+		f.posts.Text = `posts {mem.posts or 2}`
+		local ids = {}
+		for i = 1, Config.GATES.rackSlots do
+			ids[i] = list[i] and list[i].gateId or ""
+		end
+		local key = `{table.concat(ids, ",")}:{c}`
+		if f.rackKey == key then
+			return
+		end
+		f.rackKey = key
+		f.rack:ClearAllChildren()
+		local w, h = if c then 16 else 26, if c then 14 else 34
+		for i, id in ids do
+			local row = id ~= "" and GateRoster.get(id) or nil
+			local tone = row and Ui.T.element[row.element]
+			local cell = Ui.new("Frame", { Name = `Gate{i}`, Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset((i - 1) * (w + 2), 0), BackgroundColor3 = if tone then tone.dark else T.PANEL_HI, Parent = f.rack })
+			Ui.corner(cell, 4)
+			Ui.stroke(cell, if tone then tone.bright else T.LINE, 1, true)
+			if row and not c then
+				GatePortrait.new(cell, row.id)
+			elseif row then
+				Ui.mark(cell, if tone then row.element else "Gate", 12, if tone then tone.bright else T.PAPER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+			end
+		end
+	end
+
 	local friendCache: { [number]: boolean } = {}
 	local function isFriend(uid: number): boolean
 		if uid <= 0 then
@@ -530,6 +572,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			f.removable = leader and s.state == "Forming" and mem ~= nil and mem.userId ~= player.UserId
 			f.cross.Visible = f.removable
 			f.frame.AutoButtonColor = mem == nil or f.removable
+			drawRack(f, mem)
 			if mem then
 				f.name.Text = mem.name
 				f.bar.BackgroundColor3 = if mem.leader then T.GOLD else T.STEEL
@@ -677,10 +720,15 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		flagRow.Size = UDim2.fromOffset(4 * fw + 3 * fg, fh)
 		for i, f in flags do
 			f.frame.Size, f.frame.Position = UDim2.fromOffset(fw, fh), UDim2.fromOffset((i - 1) * (fw + fg), 0)
-			local hs = if c then 36 else 64
+			local placed = Config.GATES.mode == "placed"
+			local hs = if c then (if placed then 28 else 36) else 64
+			local step = if c and placed then 16 else 20
 			f.head.Size, f.head.Position = UDim2.fromOffset(hs, hs), UDim2.new(0.5, -hs / 2, 0, 14)
-			f.name.Size, f.name.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 6)
-			f.status.Size, f.status.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 26)
+			f.name.Size, f.name.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 4)
+			f.status.Size, f.status.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 4 + step)
+			local rw = if c then 52 else 82
+			f.rack.Size, f.rack.Position = UDim2.fromOffset(rw, if c then 14 else 34), UDim2.new(0.5, -rw // 2, 0, if c then 78 else 128)
+			f.posts.Size, f.posts.Position = UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 0, 166)
 		end
 		bonusText.Position, bonusText.Size = UDim2.fromOffset(10, 32 + fh + 6), UDim2.fromOffset(cw[3] - 20, 16)
 		feedHost.Size = UDim2.fromOffset(cw[3] - 12, colH - 66)

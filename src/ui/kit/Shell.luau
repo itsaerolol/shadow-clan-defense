@@ -222,7 +222,7 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 
 	-- One request at a time; an answer after the timeout is ignored (the sync still arrives).
 	-- done(data) runs on ok. Refusal texts come from the server.
-	function s.request(name: string, args: { any }, done: (any) -> ())
+	function s.request(name: string, args: { any }, done: (any) -> (), failed: ((string?) -> ())?)
 		if s.busy then
 			return
 		end
@@ -252,6 +252,9 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 			else
 				s.toast(text or code or "Not right now", "error")
 				Ui.audio.play("invalid")
+				if failed then
+					failed(code)
+				end
 			end
 			s.render()
 		end)
