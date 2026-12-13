@@ -15,6 +15,8 @@ local Progress = require(ReplicatedStorage.Shared.Progress)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Omens = require(ReplicatedStorage.Shared.Omens)
 local Forge = require(ReplicatedStorage.Shared.Forge)
+local Islands = require(ReplicatedStorage.Shared.Islands)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 local Items = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("kit"):WaitForChild("Items"))
 
 local player = Players.LocalPlayer
@@ -640,6 +642,7 @@ local matRow = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1,
 -- Buttons, bottom right: leaving is neutral steel, playing again is go (ui-system 4.4).
 local B = Ui.T.button
 local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
+returnBtn.Text = Strings["results.toMap"]
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 Ui.shine(againBtn)
 -- INVITE (m7-spec 9.5): top right, between the stamp and the close seal (your crest has the top
@@ -894,6 +897,10 @@ local function fillSpoils(r: any?, token: number)
 	end
 	if r and r.firstClear and r.firstClear > 0 then
 		table.insert(lines, `First clear +{r.firstClear}`)
+	end
+	local reward = Islands.rewardText(r and r.bundle)
+	if reward ~= "" then
+		table.insert(lines, string.format(Strings["results.island"], reward))
 	end
 	bonusText.Text = table.concat(lines, "\n")
 	local b = (r and r.bonus) or {}
