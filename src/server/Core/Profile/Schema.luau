@@ -11,6 +11,8 @@ local Oath = require(ReplicatedStorage.Shared.Oath)
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local FORGE = require(ReplicatedStorage.Shared.Config).FORGE
 
+local Clan = require(ReplicatedStorage.Shared.Clan)
+
 local Schema = {}
 
 local function deepCopy(v: any): any
@@ -508,6 +510,7 @@ function Schema.load(data: any, v: number?): (any, string?)
 	if not ok then
 		return nil, bad
 	end
+	Clan.sync(migrated) -- M7 (3.3): a save from before the unlock table gets its unlocks, unpaid
 	return migrated, nil
 end
 

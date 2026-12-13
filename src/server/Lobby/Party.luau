@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local L = require(ReplicatedStorage.Shared.LobbyData)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
+local Training = require(ReplicatedStorage.Shared.Training)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Core = script.Parent.Parent.Core
@@ -169,9 +170,13 @@ end
 -- The plain table the Mission screen renders from (5.5 PartyState).
 function Party.view(party: any): any
 	local members = {}
+	local team = {} -- for the War Banner row (m7-spec 5.4)
 	for _, uid in party.members do
 		local e = entryOf(uid)
 		local data = profileOf(uid)
+		if data then
+			table.insert(team, { name = if e then nameOf(e) else "?", upgrades = data.upgrades })
+		end
 		local squad = {}
 		if data then
 			for i, slot in data.loadout.slots do
@@ -197,6 +202,7 @@ function Party.view(party: any): any
 	end
 	return {
 		id = party.id, gate = party.gate, leader = party.leader, members = members,
+		banner = Training.banner(team, diff.id), -- { steel, gates, chest, from, ceiling? }
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
 		difficulty = diff.id, difficultyName = diff.name, privacy = party.privacy, state = party.state,
 		reformed = party.reformed == true,

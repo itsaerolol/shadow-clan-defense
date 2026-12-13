@@ -14,6 +14,7 @@ local Maps = require(ReplicatedStorage.Shared.Maps)
 local Forge = require(ReplicatedStorage.Shared.Forge)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
+local Clan = require(ReplicatedStorage.Shared.Clan)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Oath = require(ReplicatedStorage.Shared.Oath)
 local Training = require(ReplicatedStorage.Shared.Training)
@@ -38,10 +39,22 @@ function Rewards.countFriends(userId: number, team: { number }): number
 	return n
 end
 
--- Clan Level hook (slice S4): called in the same frame when the level rises from `from` to `to`.
--- It writes the unlocks and pays the stipend, and returns the koban it paid.
-function Rewards.onClanLevel(_data: any, _from: number, _to: number): number
-	return 0
+local function addKoban(data: any, n: number)
+	data.wallet.koban = (data.wallet.koban or 0) + n
+	data.lifetime.koban = (data.lifetime.koban or 0) + n
+end
+
+-- Called in the same frame when the level rises from `from` to `to` (m7-spec 3.2, 3.3): writes
+-- the unlocks, pays every level's stipend and returns the koban paid. A renewed clan is paid
+-- again on the way back up.
+function Rewards.onClanLevel(data: any, from: number, to: number): number
+	Clan.sync(data)
+	local paid = 0
+	for level = from + 1, to do
+		paid += Clan.stipend(level)
+	end
+	addKoban(data, paid)
+	return paid
 end
 
 -- Adds clan XP. Returns level before, XP before and the stipend koban paid.
@@ -55,11 +68,6 @@ function Rewards.clanXp(data: any, xp: number): (number, number, number)
 		stipend = Rewards.onClanLevel(data, level0, c.level)
 	end
 	return level0, xp0, stipend
-end
-
-local function addKoban(data: any, n: number)
-	data.wallet.koban = (data.wallet.koban or 0) + n
-	data.lifetime.koban = (data.lifetime.koban or 0) + n
 end
 
 local function amount(v: any): number

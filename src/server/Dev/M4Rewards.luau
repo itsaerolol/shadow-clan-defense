@@ -60,7 +60,7 @@ function checks.rewards()
 	local r1b = run(d, 12, true, "normal")
 	local again, why = Rewards.grant(d, { matchId = "chk-" .. seq, mapId = "crow_pine_pass", difficultyId = "normal", wavesCleared = 12, won = true, placed = allPlaced(d) })
 	table.insert(out, line(r1b.firstClear == 0 and r1b.koban == 600, "rewards/R6 first clear once", `second win first clear {r1b.firstClear}`))
-	table.insert(out, line(again == nil and why == "duplicate" and d.wallet.koban == 200 + 900 + 600, "rewards/R11 same match twice", `{why}, koban {d.wallet.koban}`))
+	table.insert(out, line(again == nil and why == "duplicate" and d.wallet.koban == 200 + 900 + 600 + 140, "rewards/R11 same match twice", `{why}, koban {d.wallet.koban}`))
 	-- R2 loss after 5.
 	local d2 = Template.new()
 	local r2 = run(d2, 5, false, "normal")

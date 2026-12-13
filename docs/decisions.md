@@ -401,3 +401,10 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A283 | Join data and mail live in `Core/Mail`, numbers in `Shared/Referral`. Welcome back compares `meta.prevSeen`, the visit before this one, since loading overwrites `lastSeen` | Auto | m7-spec 9.3, 9.5 |
 | 2026-12-13 | A284 | The inviter's mail is sent on the new member's first win; a failed send tries again on the next win (the mail id stops a double). The cap of 5 is applied when the inviter reads it | Auto | m7-spec 9.3 |
 | 2026-12-13 | A285 | Results INVITE sits at the card's top left, not beside AGAIN: the button row has no room next to the material tiles | Auto | m7-spec 9.5 |
+| 2026-12-13 | A344 | `Clan.sync` writes every unlock at or below the level on each load and level up, and pays nothing. A new profile starts with the level 1 unlocks | Auto | m7-spec 3.3, CL3 |
+| 2026-12-13 | A345 | NEXT UNLOCKS lists the next three rows not already open, so a renewed clan sees only new ones | Auto | m7-spec 3.3 after 6.1 |
+| 2026-12-13 | A346 | The War Banner gathers from the roster until wave 1 starts, then it is fixed. It never drops when a player leaves. If it settles after banks are open, each bank moves by the difference | Auto | m7-spec F3. A veteran who loads after the gather timeout still counts |
+| 2026-12-13 | A347 | `BannerFrom` is JSON by track id. `BannerCeiling` is absent on Nightfall. `PartyState` carries `banner` for the Mission screen | Auto | m7-spec 5.4 |
+| 2026-12-13 | A348 | `OathRenew` is refused in any party. 6.1 says a departing party, 13.1 and OA7 say any party | Auto | the stricter rule, and it has a test |
+| 2026-12-13 | A349 | Fourth Order and Open Hand can be bought now. S8 reads `Oath.extraOrders`, S9 reads `Oath.openHand` | Auto | their Orders and Gift code is not on this branch |
+| 2026-12-13 | A350 | A look that comes with a Clan Level is written to `shop.cosmetics.owned` by `Clan.sync`, not only to `clan.unlocks` | Auto | m7-spec 6.1 says granted once. `LooksEquip` reads `owned` |

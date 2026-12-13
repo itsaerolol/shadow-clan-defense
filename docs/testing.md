@@ -1104,3 +1104,33 @@ Capture the results card at 1920 x 1080 and 667 x 375: the INVITE button at top 
 Gaps: `InboxClaim` is slice S9, so inbox items can only be claimed with `inbox claim`. `CanSendGameInviteAsync` and the
 real referral id need a published place.
 
+## M7 slices S4 to S7: Clan Level, Training, War Banner, Oath (branch `v1-m7-clan`), not run in Studio
+
+Watch Output for `[checks] M7Clan` first: nothing here has been parsed by Luau.
+
+| Check | Where | Covers |
+|---|---|---|
+| `m7clan` | any scene, lobby build or Dev | CL1, CL2, CL3, CL5, SO6, TR1 to TR3, OA1 to OA7, thrift, rollback, the party banner row |
+| `m7banner` | the match scene | RG1, FB1 to FB6 |
+| `run all` | | R11 in `rewards` now counts the level 2 stipend (+140) |
+
+Hooks on `DevChecks`: `clan state|xp <n>|level <L>|name <a> <b>`, `train buy <track> [n]`,
+`train set <track> <rank> [player or bot]`, `oath renew`, `art buy <id>`, `marks <n>`, `banner [retake]`.
+
+`train set` leaves ranks on the mock profile. Set them back to 0 (or restart Play) before `run all`.
+
+By hand:
+- FB1 also asks for a real hit: a tier 1 Kaen deals 22 to a dummy. `m7banner` checks the power formula only.
+- FB1: the manage panel shows 22 (`Deploy.client`).
+- FB7: set a `Banner*` attribute on the client and check the server value does not move.
+
+CL4 runs only where `OrderClaim` exists (after `v1-m7-orders` merges). OA8 reads the Renown board value
+there, and `totalXp` before. FB8 checks the row's data in `PartyState`, not the screen.
+
+By hand, FB7 from the real client:
+
+1. `workspace:SetAttribute("BannerSteel", 99)` on the Client, then `DevChecks banner` on the Server still reads the old value.
+2. `D:Invoke("remote", "TrainBuy", "steel", 99)` answers `BAD_ARGS`.
+
+FB8 by hand: with `v1-m7-panels` merged, the Mission screen shows the WAR BANNER row between CHANGE and START.
+OA6's "next day has 4 Orders" is slice S8's check.

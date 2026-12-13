@@ -62,11 +62,25 @@ function C.upTo(level: number): { any }
 	return out
 end
 
--- The next `n` rows above `level` (HALL's NEXT UNLOCKS).
-function C.next(level: number, n: number): { any }
+-- Writes every unlock at or below the level into a profile table (3.3). Stored, never removed,
+-- safe to repeat. Pays no koban. An M4 to M6 save gets its unlocks here on load. A look that
+-- comes with a level is owned from then on, so it can be worn and a renewal keeps it (6.1).
+function C.sync(data: any)
+	for _, u in C.upTo(data.clan.level) do
+		data.clan.unlocks[u.id] = true
+		if u.look then
+			data.shop.cosmetics.owned[u.look] = true
+		end
+	end
+	data.flags.m7Sync = true
+end
+
+-- The next `n` rows above `level` (HALL's NEXT UNLOCKS). `open`: unlocks already held, left out
+-- (after Renew the Oath the level is low and most rows are open).
+function C.next(level: number, n: number, open: { [string]: boolean }?): { any }
 	local out = {}
 	for _, u in C.UNLOCKS do
-		if u.level > level and #out < n then
+		if u.level > level and not (open and open[u.id]) and #out < n then
 			table.insert(out, u)
 		end
 	end

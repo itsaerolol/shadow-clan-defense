@@ -52,6 +52,11 @@ function O.openHand(upgrades: any): number
 	return O.byId.art_gift.per * rankOf(upgrades, "art_gift")
 end
 
+-- Daily Order slots on top of the usual count (Fourth Order).
+function O.extraOrders(upgrades: any): number
+	return rankOf(upgrades, "art_order")
+end
+
 function O.kobanBonus(prestige: number): number
 	return math.min(O.KOBAN_CAP, O.KOBAN_PER_OATH * math.max(0, prestige))
 end

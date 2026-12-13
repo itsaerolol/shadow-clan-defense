@@ -863,7 +863,9 @@ local function refreshPanel()
 
 	-- In-match upgrade is a Tier; the saved Level scales damage (m4-spec 7.4, 7.6).
 	vLevel.Text = if nxt then `{level} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{level + 1}</font>` else `{level} (max)`
+	-- The War Banner's Sharper Steel adds to every ninja (m7-spec 4.1).
 	local lf = Progress.power(selected:GetAttribute("OwnerLevel"), selected:GetAttribute("OwnerStars"), selected:GetAttribute("OwnerGearDamage"))
+		+ 0.01 * (workspace:GetAttribute("BannerSteel") or 0)
 	local charm = selected:GetAttribute("OwnerGearRange") or 0
 	local range = cur.range + charm
 	vDamage.Text = stat(Progress.round(cur.damage * lf), nxt and Progress.round(nxt.damage * lf))

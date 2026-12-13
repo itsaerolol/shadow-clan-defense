@@ -18,6 +18,7 @@ Gates.onBroken = function(_g) end
 Gates.onRebuilt = function(_g, _by: Instance) end
 Gates.onFortified = function(_g, _by: Instance) end
 Gates.factor = 1 -- oni count factor, set from the team size
+Gates.banner = 1 -- the War Banner's Stout Gates (m7-spec 5.4), on top of the team scale
 
 local LEVELS = 5 -- set from the map in play (Gates.setup)
 local GATE -- the map's `gate` row: levels and growth
@@ -36,7 +37,7 @@ local function prices(first: number, growth: number, n: number): { number }
 end
 
 local function maxFor(g): number
-	return math.floor((g.data.startHp + g.level * g.data.fortifyAdd) * Gates.factor + 0.5)
+	return math.floor((g.data.startHp + g.level * g.data.fortifyAdd) * Gates.factor * Gates.banner + 0.5)
 end
 
 local function sync(g)
@@ -48,7 +49,7 @@ local function sync(g)
 	m:SetAttribute("Repair", g.level >= LEVELS)
 	m:SetAttribute("Price", g.fortify.cost)
 	m:SetAttribute("RebuildPrice", g.rebuild.cost)
-	m:SetAttribute("NextMax", math.floor((g.data.startHp + math.min(g.level + 1, LEVELS) * g.data.fortifyAdd) * Gates.factor + 0.5))
+	m:SetAttribute("NextMax", math.floor((g.data.startHp + math.min(g.level + 1, LEVELS) * g.data.fortifyAdd) * Gates.factor * Gates.banner + 0.5))
 	g.view.show(g)
 end
 
@@ -109,6 +110,14 @@ function Gates.applyFactor(factor: number)
 		g.max = maxFor(g)
 		g.hp = g.max
 		sync(g)
+	end
+end
+
+-- The War Banner settles before wave 1: rescale and heal, like a team size change.
+function Gates.applyBanner(mult: number)
+	if Gates.banner ~= mult then
+		Gates.banner = mult
+		Gates.applyFactor(Gates.factor)
 	end
 end
 
