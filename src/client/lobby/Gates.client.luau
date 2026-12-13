@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Ui = require(script.Parent.Parent.Core.Ui)
 local Scene = require(script.Parent.Parent.Core.Scene)
+local Strings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Strings"))
 
 local T = Ui.T.color
 local JADE = Color3.fromRGB(70, 200, 150)
@@ -25,7 +26,7 @@ local function line2(m: Model): string
 	local count, max = m:GetAttribute("Count") or 0, m:GetAttribute("Max") or 4
 	local leader = m:GetAttribute("LeaderName") or ""
 	if state == "Empty" then
-		return "Step in to lead a mission"
+		return if m:GetAttribute("Endless") then Strings["endless.gateHint"] else "Step in to lead a mission"
 	elseif state == "Full" then
 		return `Full  {count}/{max}`
 	elseif state == "Departing" then
@@ -89,7 +90,7 @@ local function start()
 	if not f then
 		return
 	end
-	for _, id in { "A", "B", "C" } do
+	for _, id in { "A", "B", "C", "E" } do
 		local m = f:WaitForChild("Gate" .. id, 10)
 		if m and not table.find(gates, m) then
 			hook(m :: Model)
@@ -121,5 +122,3 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 end)
-
-local _ = ReplicatedStorage

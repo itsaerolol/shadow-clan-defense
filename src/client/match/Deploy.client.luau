@@ -549,7 +549,7 @@ function refreshPlaceBtn()
 	if good then
 		Ui.setButtonColors(placeBtn, Ui.LIME, Color3.fromRGB(60, 160, 20))
 	else
-		Ui.setButtonColors(placeBtn, Color3.fromRGB(120, 124, 136), Color3.fromRGB(72, 76, 88))
+		Ui.setButtonColors(placeBtn, Ui.T.button.inkOff[1], Ui.T.button.inkOff[2])
 	end
 end
 
@@ -1049,11 +1049,11 @@ local function refreshPanel()
 		if coins() >= nxt.cost then
 			Ui.setButtonColors(upgradeBtn, Ui.LIME, Color3.fromRGB(60, 160, 20))
 		else
-			Ui.setButtonColors(upgradeBtn, Color3.fromRGB(150, 150, 156), Color3.fromRGB(96, 96, 104))
+			Ui.setButtonColors(upgradeBtn, Ui.T.button.inkOff[1], Ui.T.button.inkOff[2])
 		end
 	else
 		upgradeBtn.Text = "MAX LEVEL"
-		Ui.setButtonColors(upgradeBtn, Color3.fromRGB(150, 150, 156), Color3.fromRGB(96, 96, 104))
+		Ui.setButtonColors(upgradeBtn, Ui.T.button.inkOff[1], Ui.T.button.inkOff[2])
 	end
 	targetBtn.Text = `TARGET\n{string.upper(selected:GetAttribute("Target") or "First")}`
 	local share = if workspace:GetAttribute("MatchState") == "Vote" then Config.SELL_REFUND_PREWAVE else Config.SELL_REFUND

@@ -61,13 +61,19 @@ Names, creators and lengths below were read from the Creator Store (Studio `sear
 | musicMatch | 114866759876150 | Taiko Drum Pulse | DistrokidOfficial | not listed | Taiko pulse, kept. Check loop length by ear. |
 | musicBoss | 74553068502659 | Taiko Battle March | DistrokidOfficial | not listed | Taiko march, kept. Check loop length by ear. |
 | ambience | 9112748005 | Birds Distant 1 | ProSoundEffects | 35.4 s | Morning birds, marked Loop by the library, light and bright. New. Alt: 9112832288 Mountain Birds 1 (31.5 s). |
-| loading | 0 | not found | n/a | n/a | Not needed for v1. Left silent. |
+| gong | 9125585925 | Gong Chinese Style Single Hits Various Versi | ProSoundEffects | 6 s | AU-1. Small gong layered on fortify, cut at 1.4 s with a 0.5 s fade. New, not yet heard. Alts: 9125585534, 9125585550 (same set, brighter). |
+| gongDeep | 9125585925 | Same file | ProSoundEffects | 6 s | AU-1. Layered on boss death at pitch 0.62 so it reads as a large gong, cut at 2.6 s. |
+| demonRoar | 9116299987 | Lion Roar Gargle Low Inhale Beast 2 | ProSoundEffects | 6 s | AU-1. Low gargling roar at pitch 0.8, layered on boss arrival, cut at 3.2 s. Most of it sits under 500 Hz. Alts: 9126100301 (deeper, thunder under it, weak on a phone speaker), 9116300504. |
+| loading | 9047072745 | Japanese Tradition Sting 2 | APMOfficial | 8 s | AU-1. Plays once as the seal lands on the loading curtain; it dies away at about 4.5 s. Alts: 9047072748 (bells), 9047073049 (flute). |
+| wind | 9113286969 | Barstow Wind Light Blustery Low Howl 2 | ProSoundEffects | 37 s | AU-1. Light wind loop, lobby and match. The file is very quiet, so volume 0.7; loops seconds 3 to 31. Alts: 9113287001, 9113286782. |
 
 ## Cues still at 0
 
-- loading (tier 3, left silent)
+None.
 
 Searches tried: "sword hit", "fire whoosh ignite", "wind whoosh swish", "rock impact stone hit", "water splash drip", "blacksmith hammer anvil strike", "victory fanfare short", "magic chime sparkle", "Daily Sounds UI tick", "Daily Sounds", "paper scroll unroll", "wood stamp slam table hit", "armor equip metal clink sword sheath", "daytime meadow ambience birds wind loop", "wood hammer construction build rebuild", "APM Music japanese ninja instrumental loop". Searches with a duration filter returned nothing, so lengths came from the store descriptions.
+
+AU-1 search (gong, roar, sting, wind): the public toolbox search, with names, creators and lengths from the asset details. Words tried: "gong", "temple gong", "small gong", "gong hit", "chinese gong", "japanese gong", "tam tam", "monster roar", "beast roar", "creature roar low", "monster growl deep", "low roar", "giant monster vocal", "wind ambience", "light wind", "soft wind loop", "countryside wind", "logo sting", "japanese sting", "koto sting", "asian sting", "Japanese Tradition Sting". The library had all four, so nothing was made or uploaded. Picks were compared by their waveforms (level, decay, low end), not by ear.
 
 Anime and game rips seen in results (FFPS, Lobotomy Corporation, Sonic) were skipped.
 

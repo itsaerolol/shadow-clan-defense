@@ -6,6 +6,7 @@ R.BOARDS = {
 	{ id = "honor", name = "Honor", weekly = true, text = "Honor earned this week" },
 	{ id = "renown", name = "Renown", weekly = false, text = "All-time clan XP" },
 	{ id = "nightwatch", name = "Night Watch", weekly = false, text = "Nightfall wins" },
+	{ id = "endless", name = "Endless", weekly = false, text = "Best Endless wave" },
 }
 R.byId = {} :: { [string]: any }
 for _, b in R.BOARDS do
@@ -23,6 +24,7 @@ R.ASK_EVERY = 2 -- RanksGet floor, per player
 
 R.HONOR_MATCH_MAX = 5
 R.HONOR_WEEK_MAX = 10000
+R.ENDLESS_WAVE_MAX = 500 -- far past any run: oni HP is x1.15 a wave
 
 local DIFFICULTY = { normal = 1, hard = 2, nightfall = 3 }
 local MAP = { crow_pine_pass = 0, bamboo_marsh = 1, ember_pass = 2 }
@@ -55,6 +57,8 @@ function R.inBounds(boardId: string, value: number, stats: any, totalXp: number)
 		return value <= ((stats and stats.wins) or 0)
 	elseif boardId == "renown" then
 		return value == totalXp
+	elseif boardId == "endless" then
+		return value <= R.ENDLESS_WAVE_MAX
 	end
 	return false
 end

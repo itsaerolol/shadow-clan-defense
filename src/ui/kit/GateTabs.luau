@@ -9,12 +9,12 @@ local GateTabs = {}
 
 -- onGates() switches to the gate side. Returns place(x, y, w) for the panel's layout.
 function GateTabs.build(Ui: any, sheet: GuiObject, onGates: () -> ())
-	local T = Ui.T.color
 	local out = {}
+	local track = Ui.tabTrack(sheet)
+	track.Visible = Config.GATES.mode == "placed"
 	for i, id in { "ninjas", "title" } do
-		local b = Ui.new("TextButton", { Name = `Side{i}`, Text = Strings["gates." .. id], Font = Ui.DISPLAY, TextSize = 17, AutoButtonColor = true, BackgroundColor3 = if i == 1 then T.PAPER else T.PANEL_HI, TextColor3 = if i == 1 then T.INK else T.STEEL, ZIndex = 4, Parent = sheet })
-		Ui.corner(b, 8)
-		Ui.motion.press(b)
+		local b = Ui.tabButton(sheet, `Side{i}`, Strings["gates." .. id])
+		Ui.tabStyle(b, i == 1)
 		b.Visible = Config.GATES.mode == "placed" -- the preset rows have nothing to collect
 		out[i] = b
 	end
@@ -22,9 +22,11 @@ function GateTabs.build(Ui: any, sheet: GuiObject, onGates: () -> ())
 		Ui.audio.play("click")
 		onGates()
 	end)
-	return function(x: number, y: number, w: number)
+	return function(sheetW: number, w: number)
+		local x = math.floor((sheetW - (2 * w + 4)) / 2)
+		Ui.fitTrack(track, x, 2 * w + 4)
 		for i, b in out do
-			b.Position = UDim2.fromOffset(x + (i - 1) * (w + 4), y)
+			b.Position = UDim2.fromOffset(x + (i - 1) * (w + 4), Ui.TAB_HIT_Y)
 			b.Size = UDim2.fromOffset(w, 56)
 		end
 	end

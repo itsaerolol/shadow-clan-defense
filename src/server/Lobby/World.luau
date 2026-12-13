@@ -7,6 +7,7 @@ local L = require(ReplicatedStorage.Shared.LobbyData)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Trees = require(ReplicatedStorage.Shared.Trees)
 local Looks = require(ReplicatedStorage.Shared.Looks)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local World = {}
 World.folder = nil :: Folder?
@@ -18,6 +19,8 @@ local STONE_DK = C(44, 42, 42)
 local LACQUER = C(150, 30, 26)
 local INK = C(18, 18, 22)
 local PAPER = C(244, 236, 220)
+local VIOLET = C(92, 58, 148) -- the Endless gate's lacquer
+local BRASS = C(214, 172, 80)
 
 local function part(parent: Instance, props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -185,15 +188,21 @@ local function buildGate(f: Folder, g: any): Model
 	local back = c - gap * L.TORII_BACK
 	local side = Vector3.new(-gap.Z, 0, gap.X)
 	local face = CFrame.lookAt(back, back + gap)
-	for _, s in { -1, 1 } do
-		part(m, { Name = "Post", Shape = Enum.PartType.Cylinder, Size = Vector3.new(11, 1.3, 1.3), CFrame = CFrame.new(back + side * 5.5 * s + Vector3.new(0, 5.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), Material = Enum.Material.Wood, Color = LACQUER })
+	local post, beam = if g.endless then VIOLET else LACQUER, if g.endless then BRASS else INK
+	-- The Endless gate is three torii, one behind the other, each smaller: a road with no end.
+	for i, k in (if g.endless then { 1, 0.86, 0.72 } else { 1 }) do
+		local foot = back - gap * ((i - 1) * 4)
+		local at_ = CFrame.lookAt(foot, foot + gap)
+		for _, s in { -1, 1 } do
+			part(m, { Name = "Post", Shape = Enum.PartType.Cylinder, Size = Vector3.new(11 * k, 1.3 * k, 1.3 * k), CFrame = CFrame.new(foot + side * 5.5 * k * s + Vector3.new(0, 5.5 * k, 0)) * CFrame.Angles(0, 0, math.pi / 2), Material = Enum.Material.Wood, Color = post })
+		end
+		part(m, { Name = "Kasagi", Size = Vector3.new(15, 1, 1.6) * k, CFrame = at_ * CFrame.new(0, 11.3 * k, 0), Material = Enum.Material.Wood, Color = beam })
+		part(m, { Name = "Nuki", Size = Vector3.new(12.5, 0.7, 0.9) * k, CFrame = at_ * CFrame.new(0, 9 * k, 0), Material = Enum.Material.Wood, Color = post })
 	end
-	part(m, { Name = "Kasagi", Size = Vector3.new(15, 1, 1.6), CFrame = face * CFrame.new(0, 11.3, 0), Material = Enum.Material.Wood, Color = INK })
-	part(m, { Name = "Nuki", Size = Vector3.new(12.5, 0.7, 0.9), CFrame = face * CFrame.new(0, 9, 0), Material = Enum.Material.Wood, Color = LACQUER })
 	-- Two cloth strips hang from the tie beam and sway (world-pass 3.8).
 	for _, s in { -1, 1 } do
 		local top = face * CFrame.new(s * L.GATE_STRIPS, 8.65, 0)
-		local strip = part(m, { Name = "GateStrip", Size = Vector3.new(0.9, 2.4, 0.06), CFrame = top * CFrame.new(0, -1.2, 0), Material = Enum.Material.Fabric, Color = PAPER, CanCollide = false, CastShadow = false })
+		local strip = part(m, { Name = "GateStrip", Size = Vector3.new(0.9, 2.4, 0.06), CFrame = top * CFrame.new(0, -1.2, 0), Material = Enum.Material.Fabric, Color = if g.endless then VIOLET else PAPER, CanCollide = false, CastShadow = false })
 		ambient(strip, "partyStrip", top)
 	end
 	-- Banner anchor: a BillboardGui 12 studs up; clients write line 2 from attributes.
@@ -223,15 +232,16 @@ local function buildGate(f: Folder, g: any): Model
 		t.Text = text
 		t.Parent = bb
 	end
-	label("Line1", 0, 30, "MISSION GATE", 28)
-	label("Line2", 32, 26, "Step in to lead a mission", 18)
+	label("Line1", 0, 30, if g.endless then Strings["endless.gate"] else "MISSION GATE", 28)
+	label("Line2", 32, 26, if g.endless then Strings["endless.gateHint"] else "Step in to lead a mission", 18)
 
 	m:SetAttribute("Id", g.id)
+	m:SetAttribute("Endless", g.endless == true)
 	m:SetAttribute("State", "Empty")
 	m:SetAttribute("Count", 0)
 	m:SetAttribute("Max", 4)
 	m:SetAttribute("MapName", Maps.list[1].name)
-	m:SetAttribute("Difficulty", "Normal")
+	m:SetAttribute("Difficulty", if g.endless then Strings["endless.name"] else "Normal")
 	m:SetAttribute("Privacy", "Open")
 	m:SetAttribute("LeaderName", "")
 	m.Parent = f

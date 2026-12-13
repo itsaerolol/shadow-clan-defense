@@ -24,7 +24,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 	local T = Ui.T.color
 	local panel = {}
 	local s = Shell.build(Ui, ProfileView, scene, {
-		name = "GatesRoster", title = Strings["gates.title"], mark = "Gate", header = "ninjas",
+		name = "GatesRoster", board = true, title = Strings["board.ninjas"], mark = "Gate", header = "ninjas",
 		tabs = { { id = "NINJAS", text = Strings["gates.ninjas"] }, { id = "GATES", text = Strings["gates.title"] } },
 	})
 	s.tab = "GATES"
@@ -69,7 +69,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		return f
 	end
 	local function button(name: string, parent: Instance, text: string): TextButton
-		local b = Ui.button(parent, text, Ui.T.button.steel[1], Ui.T.button.steel[2], { Name = name, TextSize = 17 })
+		local b = Ui.button(parent, text, Ui.T.button.indigo[1], Ui.T.button.indigo[2], { Name = name, TextSize = 17 })
 		return b
 	end
 
@@ -408,7 +408,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 			end
 			if at then
 				act.Text = Strings["gates.bench"]
-				s.enable(act, others > 0 and not s.busy, "steel")
+				s.enable(act, others > 0 and not s.busy, "indigo")
 			elseif table.find(g.rack, "") then
 				act.Text = Strings["gates.add"]
 				s.enable(act, not s.busy, "go")
