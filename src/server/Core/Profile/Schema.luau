@@ -5,6 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Template = require(script.Parent.Template)
 local Migrations = require(script.Parent.Migrations)
 local Units = require(ReplicatedStorage.Shared.Units)
+local GateRoster = require(ReplicatedStorage.Shared.GateRoster)
+local GateSquad = require(ReplicatedStorage.Shared.GateSquad)
+local GATES = require(ReplicatedStorage.Shared.Config).GATES
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Oath = require(ReplicatedStorage.Shared.Oath)
@@ -49,7 +52,7 @@ end
 -- overwrites, never removes unknown keys (R24). Arrays are not merged element by element.
 -- Collections the player owns: filled once when missing, never topped up from the template
 -- (a released starter unit must not come back).
-local COLLECTIONS = { ["units.owned"] = true, ["units.seen"] = true, ["loadout.slots"] = true }
+local COLLECTIONS = { ["units.owned"] = true, ["units.seen"] = true, ["loadout.slots"] = true, ["gates.owned"] = true, ["gates.seen"] = true, ["gates.rack"] = true }
 
 local function fill(data: any, t: any, path: string)
 	for k, tv in t do
@@ -144,6 +147,23 @@ function Schema.validate(d: any): (boolean, string?)
 		need(type(r) == "table" and isInt(r.pulls or 0, 0) and type(r.pity) == "table", "recruit")
 		need(isInt(r.pity.oath or 0, 0) and isInt(r.pity.legend or 0, 0), "recruit.pity")
 		need(r.log == nil or (type(r.log) == "table" and #r.log <= Template.CAPS.recruitLog), "recruit.log")
+		local gs = d.gates
+		need(type(gs) == "table" and isInt(gs.nextUid, 1) and type(gs.seen) == "table", "gates")
+		local gateIds = {}
+		need(isMapOf(gs.owned, function(_, x)
+			return type(x) == "table" and GateRoster.get(x.id) ~= nil and isInt(x.grade, 1) and x.grade <= GATES.grade.max
+		end), "gates.owned")
+		for uid, x in gs.owned do
+			need(not gateIds[x.id], `gates.owned holds {x.id} twice`)
+			gateIds[x.id] = true
+			need(isInt(x.stars, 0) and x.stars <= Rarity.MAX_STARS, `gates.owned.{uid}.stars`)
+			local cap = Rarity.need(GateRoster.get(x.id).rarity, x.stars) or 1
+			need(isInt(x.copies, 0) and x.copies < cap, `gates.owned.{uid}.copies`)
+		end
+		need(GateSquad.shape(gs.rack) and GateSquad.validate(gs.rack, gs.owned), "gates.rack")
+		need(isInt(gs.posts, GATES.posts) and gs.posts <= GATES.postsMax, "gates.posts")
+		need(isInt(gs.pulls, 0) and type(gs.pity) == "table" and isInt(gs.pity.oath or 0, 0) and isInt(gs.pity.legend or 0, 0), "gates.pity")
+		need(type(gs.log) == "table" and #gs.log <= Template.CAPS.gateLog, "gates.log")
 		local inv = d.social and d.social.partyInvites
 		need(inv == "Everyone" or inv == "Friends" or inv == "Nobody", "social.partyInvites")
 		-- M6 forge (m6-spec 9.5): stacks 0 to the cap, pieces with a temper 0 to 5, at most
@@ -321,6 +341,7 @@ function Schema.repair(d: any, key: string?): number
 		warn(`[profile] {key or "?"} repaired: {what}`)
 	end
 	Schema.repairMeta(d, note) -- `fixes` is counted in note
+	Schema.repairGates(d, note)
 	local u = d.units
 	if type(u) ~= "table" or type(u.owned) ~= "table" then
 		return fixes
@@ -397,6 +418,108 @@ function Schema.repair(d: any, key: string?): number
 	end
 	fixes += Schema.repairGear(d, note)
 	return fixes
+end
+
+-- Gates (gate-system-spec 8): the smallest fix for each bad value, each with a note. An unknown
+-- gate id is dropped, two instances of one id fold into one, the Clan Gate is always owned.
+function Schema.repairGates(d: any, note: (string) -> ())
+	local gs = d.gates
+	if type(gs) ~= "table" then
+		d.gates = Template.new().gates
+		note("gates was not a table")
+		return
+	end
+	for _, k in { "owned", "seen", "rack", "pity", "log" } do
+		if type(gs[k]) ~= "table" then
+			gs[k] = {}
+			note(`gates.{k} was not a table`)
+		end
+	end
+	local function int(t: any, k: string, min: number, max: number, path: string)
+		local v = t[k]
+		if isInt(v, min) and v <= max then
+			return
+		end
+		local c = if type(v) == "number" and v == v then math.clamp(math.floor(v), min, max) else min
+		t[k] = c
+		note(`{path} {tostring(v)} -> {c}`)
+	end
+	int(gs, "posts", GATES.posts, GATES.postsMax, "gates.posts")
+	int(gs, "pulls", 0, 2 ^ 52, "gates.pulls")
+	int(gs.pity, "oath", 0, 2 ^ 52, "gates.pity.oath")
+	int(gs.pity, "legend", 0, 2 ^ 52, "gates.pity.legend")
+
+	local uids = {}
+	for uid in gs.owned do
+		table.insert(uids, uid)
+	end
+	table.sort(uids)
+	local byId, top = {}, 1
+	for _, uid in uids do
+		local x = gs.owned[uid]
+		if type(uid) ~= "string" or type(x) ~= "table" or not GateRoster.get(x.id) then
+			gs.owned[uid] = nil
+			note(`dropped gate {tostring(uid)} (unknown gate)`)
+			continue
+		end
+		top = math.max(top, tonumber(string.match(uid, "^g(%d+)$")) or 0)
+		int(x, "grade", 1, GATES.grade.max, `gates.owned.{uid}.grade`)
+		int(x, "stars", 0, Rarity.MAX_STARS, `gates.owned.{uid}.stars`)
+		int(x, "copies", 0, 1000, `gates.owned.{uid}.copies`)
+		local keep = byId[x.id]
+		if keep then
+			local a = gs.owned[keep]
+			local winner, loser, wuid, luid = a, x, keep, uid
+			if x.grade > a.grade then
+				winner, loser, wuid, luid = x, a, uid, keep
+			end
+			winner.copies += loser.copies
+			winner.stars = math.max(winner.stars, loser.stars)
+			gs.owned[luid] = nil
+			for i, s in gs.rack do
+				if s == luid then
+					gs.rack[i] = wuid
+				end
+			end
+			byId[x.id] = wuid
+			note(`folded gate {luid} into {wuid} ({x.id})`)
+		else
+			byId[x.id] = uid
+		end
+	end
+	if not isInt(gs.nextUid, top + 1) then
+		gs.nextUid = top + 1
+		note("gates.nextUid moved past the last gate")
+	end
+	if not byId[GateRoster.STARTER] then
+		local uid = `g{gs.nextUid}`
+		gs.nextUid += 1
+		gs.owned[uid] = { id = GateRoster.STARTER, grade = 1, got = 0, src = "starter", stars = 0, copies = 0 }
+		byId[GateRoster.STARTER] = uid
+		note("gave the Clan Gate")
+	end
+	for _, x in gs.owned do
+		local rarity = GateRoster.get(x.id).rarity
+		while x.stars < Rarity.MAX_STARS and x.copies >= (Rarity.need(rarity, x.stars) :: number) do
+			x.copies -= Rarity.need(rarity, x.stars) :: number
+			x.stars += 1
+			note(`{x.id} copies folded into a star`)
+		end
+		if x.stars >= Rarity.MAX_STARS and x.copies > 0 then
+			x.copies = 0
+			note(`{x.id} copies past the last star`)
+		end
+		gs.seen[x.id] = true
+	end
+	local rack, rackFixes = GateSquad.repair(gs.rack, gs.owned)
+	for _, f in rackFixes do
+		note(`gate rack: {f}`)
+	end
+	gs.rack = rack
+	while #gs.log > Template.CAPS.gateLog do
+		table.remove(gs.log, 1)
+		note("gates.log over the cap")
+	end
 end
 
 -- M6 forge (m6-spec 9.5): a bad worn reference is removed with a warn; a piece is never deleted.
@@ -495,6 +618,7 @@ function Schema.view(d: any): any
 		social = { partyInvites = d.social and d.social.partyInvites, referredBy = d.social and d.social.referredBy, referrals = d.social and d.social.referrals },
 		items = d.items and deepCopy(d.items) or nil, -- M6 forge (10.1 step 6)
 		recruit = d.recruit and { pulls = d.recruit.pulls, pity = deepCopy(d.recruit.pity), log = deepCopy(d.recruit.log) } or nil, -- M5 (11.2)
+		gates = deepCopy(d.gates),
 	}
 end
 
