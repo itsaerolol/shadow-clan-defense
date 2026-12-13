@@ -1,16 +1,20 @@
--- Bamboo Marsh art (world-pass-spec 6.1 C1, m6-spec 4.3): banks and isles over shallow water,
--- mud rims, teal-grey rocks and stepping stones, reeds, lily pads, plank jetties, water glints,
--- a teal cliff ring, gate wings, and map 1's torii, shrine and portal (dead reeds in place of the
--- scorch). Parts only. Ground and water follow the map data. Dressing positions come from
+-- Bamboo Marsh art (world-pass-spec 2.9 and 6.1 C1, m6-spec 4.3): banks and isles over shallow
+-- water, a plank walkway on the road with rope posts, bamboo groves and fences, marsh pines,
+-- teal-grey rocks and stepping stones, reeds, lily pads, jetties, water glints, a teal cliff ring,
+-- gate wings, and map 1's torii, shrine and portal (dead reeds in place of the scorch). Parts only.
+-- Ground, water and walkway follow the map data. Dressing positions come from
 -- shared/mapart/bamboo_marsh (art/studio-world/gen_marsh_art.py).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Dressing = require(ReplicatedStorage.Shared.mapart.bamboo_marsh)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Common = require(script.Parent.Common)
 local Flora = require(script.Parent.Flora)
 local Clan = require(script.Parent.Clan)
-local ArtLane = require(script.Parent.ArtLane)
+local Roads = require(script.Parent.Roads)
+local ArtMotion = require(script.Parent.ArtMotion)
 
 local part, folder, DISC, PAL = Common.part, Common.folder, Common.DISC, Common.PAL
 local C = Color3.fromRGB
@@ -42,6 +46,14 @@ local COL = {
 local WATER_TOP, BED_TOP, RIM_TOP = -0.4, -1.5, -0.15
 local TORII_BACK = 5 -- studs before the shrine, along the lane
 local BANK_OVER = 10 -- banks run past the bounds to the cliffs
+
+-- The walkway (world-pass-spec 2.9). WIDTH, ENDS and END_STUDS match Roads.
+local WIDTH, ENDS, END_STUDS = Config.ROAD.width, 10, 8
+local SEAM_EVERY = 4
+local POST_EVERY, POST_OFF = 8, 3.8
+local GATE_CLEAR = 4 -- studs of road either side of a gate with no posts
+local ROPE_Y = 1.25
+local RIPPLE_EVERY = 6 -- one post in six
 
 local Marsh = {}
 
@@ -101,32 +113,114 @@ local function ground(f: Instance, data: any, y: number)
 	end
 end
 
+-- ── Walkway ────────────────────────────────────────────────────────────────
+-- A dark border under the planks where the road is on land.
+local function landEdge(f: Instance, data: any, lane: any, y: number)
+	local count = 0
+	local function run(a: number, b: number, turn: number)
+		local p0, dir = Road.pose(lane, a)
+		local p1 = Road.pose(lane, b)
+		local chord = p1 - p0
+		local along = if chord.Magnitude > 0.01 then chord.Unit else dir
+		local width = (if b <= END_STUDS or a >= lane.total - END_STUDS then ENDS else WIDTH) + 1
+		local len = chord.Magnitude + (if turn == 0 then 0.2 else width * math.tan(turn / 2))
+		local mid = (p0 + p1) / 2
+		count += 1
+		local c = V(mid.X, y + 0.06 - 0.15 + (count % 2) * 0.004, mid.Z)
+		part(f, V(width, 0.3, len), CFrame.lookAt(c, c + along), COL.mud, M.Mud, { name = "PathEdge", shadow = false })
+	end
+	for _, s in lane.segs do
+		local n = math.max(1, math.ceil(s.len / 2))
+		local step = s.len / n
+		local from: number? = nil
+		for k = 0, n - 1 do
+			local a = s.d + k * step
+			local p = Road.pose(lane, a + step / 2)
+			local land = overLand(data, p.X, p.Z)
+			if land and s.turn ~= 0 then
+				run(a, a + step, math.abs(s.turn) / n)
+			elseif land then
+				from = from or a
+			elseif from then
+				run(from, a, 0)
+				from = nil
+			end
+		end
+		if from then
+			run(from, s.d + s.len, 0)
+		end
+	end
+end
+
+-- Dark gaps between the plank runs, on the straights only.
+local function seams(f: Instance, lane: any, y: number)
+	for _, s in lane.segs do
+		if s.turn ~= 0 then
+			continue
+		end
+		for d = s.d + SEAM_EVERY / 2, s.d + s.len - 0.5, SEAM_EVERY do
+			local width = if d < END_STUDS or d > lane.total - END_STUDS then ENDS else WIDTH
+			local pos, dir = Road.pose(lane, d)
+			local c = V(pos.X, y + 0.125, pos.Z)
+			part(f, V(width, 0.04, 0.15), CFrame.lookAt(c, c + dir), COL.seam, M.Wood, { name = "Seam", shadow = false })
+		end
+	end
+end
+
+-- Posts both sides with a rope from each to the next, and ripples round some of them. The gates
+-- stand where posts would, so both leave a gap there.
+local function rails(f: Instance, data: any, lane: any, y: number)
+	local count = 0
+	for _, side in { -1, 1 } do
+		local last: Vector3? = nil
+		for d = 4, lane.total - 2, POST_EVERY do
+			local blocked = false
+			for _, g in data.gates do
+				blocked = blocked or math.abs(d - g.d) < GATE_CLEAR
+			end
+			if blocked then
+				last = nil
+				continue
+			end
+			local off = if d < END_STUDS or d > lane.total - END_STUDS then ENDS / 2 + 0.3 else POST_OFF
+			local at = Road.beside(lane, d, side, off)
+			part(f, V(0.6, 2.4, 0.6), CFrame.new(at.X, y + 0.3, at.Z), COL.plank, M.Wood, { name = "Post", shadow = false })
+			local top = V(at.X, y + ROPE_Y, at.Z)
+			if last then
+				local mid = (last + top) / 2
+				local rope = part(f, V(0.12, 0.12, (top - last).Magnitude), CFrame.lookAt(mid, top), PAL.tie, M.Fabric, { name = "Rope", shadow = false })
+				ArtMotion.ambient(rope, "rope")
+			end
+			last = top
+			count += 1
+			if count % RIPPLE_EVERY == 0 and not overLand(data, at.X, at.Z) then
+				-- unseen until the client grows it
+				local ring = part(f, V(0.02, 1, 1), CFrame.new(at.X, y + WATER_TOP + 0.03, at.Z) * DISC, COL.glint, M.SmoothPlastic, { shape = "Cylinder", name = "Ripple", transparency = 1, shadow = false })
+				ArtMotion.ambient(ring, "ripple")
+			end
+		end
+	end
+end
+
+local function walkway(f: Instance, data: any, lanes: { any }, y: number)
+	Roads.lay(f, lanes, y, { color = COL.plank, material = M.WoodPlanks, thickness = 0.4, collide = true })
+	for _, lane in lanes do
+		landEdge(f, data, lane, y)
+		seams(f, lane, y)
+		rails(f, data, lane, y)
+	end
+end
+
 -- ── Dressing ───────────────────────────────────────────────────────────────
-local function group(f: Instance, name: string, pivot: Vector3): Model
-	local m = Instance.new("Model")
-	m.Name = name
-	m.WorldPivot = CFrame.new(pivot)
-	m.Parent = f
-	return m
-end
-
-local function reed(f: Instance, data: any, it: any, y: number)
-	local root = if overLand(data, it.x, it.z) then y else y - 0.5
-	local m = group(f, "Reed", V(it.x, root, it.z))
-	it.color = COL.reed
-	Flora.tuft(m, it, root)
-	ArtLane.ambient(m, "reed")
-end
-
 local function lily(f: Instance, it: any, y: number)
 	local s = it.scale
 	local top = y + WATER_TOP + 0.07
-	local m = group(f, "Lily", V(it.x, top, it.z))
+	local m = ArtMotion.model(f, "Lily", CFrame.new(it.x, top, it.z))
 	local pad = part(m, V(0.1, s, s), CFrame.new(it.x, top, it.z) * CFrame.Angles(0, rad(it.rot), 0) * DISC, COL.lily, M.SmoothPlastic, { shape = "Cylinder", name = "Pad", shadow = false })
 	if it.flower then
 		part(m, V(0.8, 0.8, 0.8), pad.CFrame * CFrame.new(0.3, 0, 0), COL.flower, M.SmoothPlastic, { shape = "Ball", name = "Flower", shadow = false })
 	end
-	ArtLane.ambient(m, "lily")
+	ArtMotion.ambient(m, "lily")
 end
 
 -- A plank jetty from a bank edge out over the water, `len` studs along `rot` (degrees, 0 = +X).
@@ -159,7 +253,18 @@ local function dressing(f: Instance, data: any, y: number)
 			it.colors = { COL.rock1, COL.rock2 }
 			Flora.pebble(f, it, y)
 		elseif it.kind == "tuft" then
-			reed(f, data, it, y)
+			it.color, it.motion = COL.reed, "reed"
+			Flora.tuft(f, it, if overLand(data, it.x, it.z) then y else y - 0.5)
+		elseif it.kind == "tree" then
+			if it.water then
+				-- a grove in the shallows stands on a mud mound
+				part(f, V(1.35, 5, 5), CFrame.new(it.x, y + RIM_TOP - 0.675, it.z) * DISC, COL.mud, M.Mud, { shape = "Cylinder", name = "Mound", shadow = false })
+				it.y = y + RIM_TOP
+			end
+			Flora.tree(f, it, y, data.id)
+		elseif it.kind == "fence" then
+			-- over water the canes stand in it
+			Clan.fence(f, it, if overLand(data, it.x, it.z) then y else y - 0.6)
 		elseif it.kind == "lily" then
 			lily(f, it, y)
 		elseif it.kind == "patch" then
@@ -168,16 +273,15 @@ local function dressing(f: Instance, data: any, y: number)
 			dock(f, it, y)
 		elseif it.kind == "glint" then
 			local p = part(f, V(6, 0.02, 0.5), CFrame.new(it.x, y + WATER_TOP + 0.02, it.z) * CFrame.Angles(0, rad(it.rot), 0), COL.glint, M.SmoothPlastic, { name = "Glint", transparency = 0.8, shadow = false })
-			ArtLane.ambient(p, "glint")
+			ArtMotion.ambient(p, "glint")
 		end
 	end
 end
 
 -- A short bamboo wing each side of a gate, over the water only (the isles are build ground).
-local function wings(f: Instance, data: any, lanes: { any }, y: number)
+local function wings(f: Instance, data: any, lane: any, y: number)
 	for _, g in data.gates do
-		local points = lanes[1].points
-		local dir = ArtLane.dirAt(points, g.pos)
+		local _, dir = Road.pose(lane, g.d)
 		local side = V(-dir.Z, 0, dir.X)
 		local rng = Random.new(math.floor(g.d))
 		for _, sgn in { -1, 1 } do
@@ -208,16 +312,17 @@ end
 function Marsh.build(parent: Instance, data: any, lanes: { any }, y: number): BasePart
 	local art = folder(parent, "Art")
 	ground(folder(art, "Ground"), data, y)
-	local pts = lanes[1].points
-	ArtLane.strip(folder(art, "Walkway"), pts, y + 0.12, 7, COL.plank, M.WoodPlanks, true)
+	walkway(folder(art, "Walkway"), data, lanes, y)
+	Roads.chevrons(folder(art, "Chevrons"), lanes, data.chevrons, y, PAL.chevron)
 	Common.cliffs(folder(art, "Cliffs"), y, data.bounds, { COL.cliffA, COL.cliffB, COL.cliffTop })
 	dressing(folder(art, "Dressing"), data, y)
-	wings(folder(art, "GateDressing"), data, lanes, y)
-	local at, dir = ArtLane.pose(pts, ArtLane.length(pts) - TORII_BACK)
+	local lane = lanes[1]
+	wings(folder(art, "GateDressing"), data, lane, y)
+	local at, dir = Road.pose(lane, lane.total - TORII_BACK)
 	local foot = V(at.X, y, at.Z)
 	Clan.torii(folder(art, "Torii"), CFrame.lookAt(foot, foot + dir), 1, PAL.vermilion, M.SmoothPlastic, false)
 	local hut = Clan.shrine(folder(art, "Shrine"), y, data.base.pos)
-	Clan.portal(folder(art, "Portal"), pts, y, "reeds")
+	Clan.portal(folder(art, "Portal"), lane.points, y, "reeds")
 	return hut
 end
 
