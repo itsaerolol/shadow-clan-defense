@@ -961,9 +961,6 @@ function closePanel()
 	end
 	selRange = 0
 	if selected then
-		Ui.audio.play("panelClose")
-	end
-	if selected then
 		selected:SetAttribute("Picked", nil)
 	end
 	selected = nil
@@ -982,7 +979,6 @@ local function openPanel(model: Model)
 	model:SetAttribute("Picked", true) -- full build while its panel is open (FarUnits)
 	Ui.setState("panel", true)
 	Ui.setState("manage", true)
-	Ui.audio.play("panelOpen")
 	for _, c in portraitHolder:GetChildren() do
 		c:Destroy() -- kept until now, so the closing panel does not lose it first
 	end

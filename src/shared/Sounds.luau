@@ -54,6 +54,8 @@ return {
 	fortify = s(9119072660, 0.60, { key = true, tier = 1, stop = 0.8 }),
 	rebuild = s(9114756916, 0.60, { key = true, tier = 1, stop = 0.8 }),
 	gateHit = s(9113647302, 0.60, { tier = 1, voices = 2, pitch = { 0.92, 1.04 }, stop = 0.45, layer = "gateHitCrack" }),
+	-- An oni reached the shrine (BaseHit). One voice, so a crowd of hits rings once per 1.4 s.
+	shrineHit = s(9114630556, 0.55, { tier = 2, voices = 1, pitch = { 0.9, 0.95 }, stop = 1.4 }),
 	gateHitCrack = s(9120964098, 0.60, { tier = 1, voices = 2, stop = 0.4 }),
 	gateLow = s(132163421525060, 0.25, { tier = 2, voices = 1, loop = true }),
 	gateBreak = s(9120963881, 0.90, { key = true, tier = 1, voices = 1, stop = 1.2 }),

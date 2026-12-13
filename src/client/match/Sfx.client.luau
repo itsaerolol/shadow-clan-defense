@@ -50,6 +50,10 @@ match.ChildAdded:Connect(function(c)
 end)
 watchGates(match:WaitForChild("Gates"))
 
+remotes:WaitForChild("BaseHit").OnClientEvent:Connect(function()
+	Audio.play("shrineHit")
+end)
+
 remotes:WaitForChild("Shot").OnClientEvent:Connect(function(batch)
 	for _, shot in batch do
 		local name = ATTACK[shot[3]]
