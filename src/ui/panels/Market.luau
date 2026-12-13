@@ -157,7 +157,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 
 	-- ODDS on a card: the player's real odds, or with `lucky` the ones the Luck pass would give.
 	local function oddsButton(parent: GuiObject, lucky: boolean, props: { [string]: any })
-		local see = Ui.button(parent, "ODDS", B.steel[1], B.steel[2], props)
+		local see = Ui.button(parent, "ODDS", B.indigo[1], B.indigo[2], props)
 		see.Name = "Odds"
 		see.Activated:Connect(function()
 			s.request("RecruitGet", {}, function(state)
@@ -355,10 +355,10 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 			end
 			swatch(f, look)
 			Ui.text(f, { Name = "Name", Size = UDim2.new(1, -8, 0, 34), Position = UDim2.fromOffset(4, 64), Text = look.name, TextSize = 14, TextWrapped = true })
-			local label, kind, tap = "", "steel", nil :: (() -> ())?
+			local label, kind, tap = "", "indigo", nil :: (() -> ())?
 			local off = false
 			if on then
-				label, kind = "EQUIPPED", "steel"
+				label, kind = "EQUIPPED", "ink"
 				tap = function()
 					s.request("LooksEquip", { slot, "" }, function()
 						cos.equipped[look.slot] = nil

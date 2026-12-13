@@ -164,9 +164,10 @@ local function start(name: string, row, pos: Vector3?)
 	Audio.onPlay(name)
 	local length = if row.stop then row.stop else (if sound.TimeLength > 0 then sound.TimeLength / pitch else 2)
 	if row.stop then
-		task.delay(math.max(0, row.stop - 0.06), function()
+		local fade = row.fade or 0.06
+		task.delay(math.max(0, row.stop - fade), function()
 			if v.token == token then
-				TweenService:Create(sound, TweenInfo.new(0.06), { Volume = 0 }):Play()
+				TweenService:Create(sound, TweenInfo.new(fade), { Volume = 0 }):Play()
 			end
 		end)
 	end
@@ -211,6 +212,10 @@ function Audio.loop(name: string, on: boolean)
 			sound.Looped = true
 			sound.Volume = row.volume
 			sound.SoundGroup = groups[row.group] or groups.SFX
+			if row.region then
+				sound.PlaybackRegionsEnabled = true
+				sound.LoopRegion = NumberRange.new(row.region[1], row.region[2])
+			end
 			sound.Parent = SoundService
 			loops[name] = sound
 		end

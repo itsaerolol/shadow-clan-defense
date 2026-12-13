@@ -195,7 +195,8 @@ local function get(e: Instance, boardId: string, scope: string)
 	if not prof then
 		return false, "NO_PROFILE"
 	end
-	if not Quests.unlocked(prof.data, "ranks") then
+	-- The Endless sheet shows its own board to anyone who can walk into the gate.
+	if boardId ~= "endless" and not Quests.unlocked(prof.data, "ranks") then
 		return false, "LOCKED", "ranks"
 	end
 	if not Boards.byId[boardId] then

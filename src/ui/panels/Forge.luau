@@ -64,7 +64,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 
 	-- ── Materials ─────────────────────────────────────────────────────────────
 	local strip = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1, Parent = sheet })
-	local matBtn = Ui.button(sheet, "MATERIALS", B.steel[1], B.steel[2], { Name = "MaterialsButton", TextSize = 17 })
+	local matBtn = Ui.button(sheet, "MATERIALS", B.indigo[1], B.indigo[2], { Name = "MaterialsButton", TextSize = 17 })
 	local matShade = Ui.new("TextButton", { Name = "MaterialShade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10, Parent = sheet })
 	Ui.corner(matShade, 14)
 	local matSheet = Ui.new("TextButton", { Text = "", AutoButtonColor = false, Name = "MaterialSheet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(440, 250), BackgroundColor3 = T.PANEL, Active = true, ZIndex = 11, Parent = matShade })
@@ -474,7 +474,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		action.Text = if st.busy then "..." elseif j and j.why then j.why else label
 		action.TextSize = if j and j.why then 18 else 22
 		local on = why == nil and not st.busy
-		Ui.setButtonColors(action, if on then B.gold[1] else B.steel[1], if on then B.gold[2] else B.steel[2])
+		Ui.setButtonColors(action, if on then B.gold[1] else B.inkOff[1], if on then B.gold[2] else B.inkOff[2])
 	end
 
 	-- ── Render ────────────────────────────────────────────────────────────────

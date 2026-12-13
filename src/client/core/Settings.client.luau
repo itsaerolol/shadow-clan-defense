@@ -123,7 +123,7 @@ end
 -- 10 step level: [-] ten pips [+]. Buttons 56 du keep 44 px at the lowest compact s (0.8).
 local function level(r: Frame, key: string)
 	local holder = Ui.new("Frame", { Name = "Level", Size = UDim2.fromOffset(262, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), BackgroundTransparency = 1, Parent = r })
-	local minus = Ui.button(holder, "-", T.button.steel and T.button.steel[1] or Ui.GREY, T.button.steel and T.button.steel[2] or Ui.GREY, { Name = "Minus", Size = UDim2.fromOffset(56, 56), TextSize = 28 })
+	local minus = Ui.button(holder, "-", T.button.ink[1], T.button.ink[2], { Name = "Minus", Size = UDim2.fromOffset(56, 56), TextSize = 28 })
 	local plus = Ui.button(holder, "+", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Plus", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), TextSize = 28 })
 	local pips = {}
 	for i = 1, 10 do
@@ -162,7 +162,7 @@ local function toggle(r: Frame, key: string, read: (() -> boolean)?)
 		if on then
 			Ui.setButtonColors(b, Ui.LIME, Color3.fromRGB(60, 160, 20))
 		else
-			Ui.setButtonColors(b, Color3.fromRGB(120, 124, 136), Color3.fromRGB(72, 76, 88))
+			Ui.setButtonColors(b, T.button.inkOff[1], T.button.inkOff[2])
 		end
 	end
 	b.Activated:Connect(function()
@@ -191,7 +191,7 @@ toggle(keyRow, "keyHints")
 header("PARTY")
 do
 	local NEXT = { Everyone = "Friends", Friends = "Nobody", Nobody = "Everyone" }
-	local b = Ui.button(row("Party invites"), "", T.button.steel[1], T.button.steel[2], { Name = "Invites", Size = UDim2.fromOffset(150, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 18 })
+	local b = Ui.button(row("Party invites"), "", T.button.indigo[1], T.button.indigo[2], { Name = "Invites", Size = UDim2.fromOffset(150, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), TextSize = 18 })
 	local function show()
 		b.Text = string.upper(Prefs.get("partyInvites"))
 	end
@@ -298,7 +298,7 @@ local card = Ui.new("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5
 Ui.plate(card)
 Ui.text(card, { Name = "Title", Text = Strings["leave.title"], Font = Ui.DISPLAY, TextSize = 24, TextColor3 = T.color.GOLD, Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 14) })
 local askBody = Ui.text(card, { Name = "Body", Text = "", TextSize = 16, TextWrapped = true, Size = UDim2.new(1, -32, 0, 56), Position = UDim2.fromOffset(16, 52) })
-local stay = Ui.button(card, Strings["leave.no"], T.button.steel[1], T.button.steel[2], { Name = "Stay", Size = UDim2.new(0.5, -18, 0, 56), Position = UDim2.new(0, 12, 1, -68), TextSize = 22 })
+local stay = Ui.button(card, Strings["leave.no"], T.button.paper[1], T.button.paper[2], { Name = "Stay", Size = UDim2.new(0.5, -18, 0, 56), Position = UDim2.new(0, 12, 1, -68), TextSize = 22 })
 local yes = Ui.button(card, Strings["leave.yes"], D[1], D[2], { Name = "Yes", Size = UDim2.new(0.5, -18, 0, 56), Position = UDim2.new(0.5, 6, 1, -68), TextSize = 22 })
 
 local function inMission(): boolean

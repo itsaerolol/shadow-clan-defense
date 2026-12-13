@@ -1212,6 +1212,13 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			closeScreen()
 			return
 		end
+		-- The Endless gate has its own sheet (lobby/EndlessCtl): the map stays shut for its party.
+		if state.mode == "endless" then
+			if m.open then
+				closeScreen()
+			end
+			return
+		end
 		closePeek()
 		if arrival then
 			held = arrival

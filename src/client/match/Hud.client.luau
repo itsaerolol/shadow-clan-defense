@@ -418,7 +418,7 @@ local function refreshVote()
 	local voted = player:GetAttribute("Voted") == true
 	local gathering = k == "Start" and attr("Gathering", false) == true
 	voteBtn.Text = if voted or gathering then "WAITING" else text.button
-	local fillKind = if voted or gathering then T.button.steel else T.button.go
+	local fillKind = if voted or gathering then T.button.ink else T.button.go
 	Ui.setButtonColors(voteBtn, fillKind[1], fillKind[2])
 	local players, yes = attr("VotePlayers", 1), attr("VoteYes", 0)
 	for _, c in pipRow:GetChildren() do
@@ -460,12 +460,13 @@ function refreshTop()
 	hpText.Text = `{hp} / {max}`
 	local wave, total = attr("Wave", 0), attr("WaveMax", 12)
 	local state = attr("MatchState", "Vote")
+	local of = if total > 0 then `/{total}` else "" -- an Endless run has no last wave
 	if Ui.compact() then
-		waveText.Text = `W {if state == "Vote" then 0 else wave}/{total}`
+		waveText.Text = `W {if state == "Vote" then 0 else wave}{of}`
 	elseif state == "Vote" then
-		waveText.Text = `WAVE 0/{total}`
+		waveText.Text = `WAVE 0{of}`
 	else
-		waveText.Text = `WAVE {wave}/{total} . {attr("EnemiesLeft", 0)} oni`
+		waveText.Text = `WAVE {wave}{of} . {attr("EnemiesLeft", 0)} oni`
 	end
 end
 for _, a in { "BaseHP", "BaseMax", "MatchState", "Wave", "WaveMax", "EnemiesLeft" } do
@@ -642,7 +643,7 @@ local matRow = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1,
 
 -- Buttons, bottom right: leaving is neutral steel, playing again is go (ui-system 4.4).
 local B = Ui.T.button
-local returnBtn = Ui.button(content, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
+local returnBtn = Ui.button(content, "RETURN", B.paper[1], B.paper[2], { Name = "Return", Size = UDim2.fromOffset(160, 48), TextSize = 24 })
 returnBtn.Text = Strings["results.toMap"]
 local againBtn = Ui.button(content, "AGAIN", B.go[1], B.go[2], { Name = "Again", Size = UDim2.fromOffset(200, 56), TextSize = 28 })
 Ui.shine(againBtn)
@@ -668,7 +669,7 @@ local function refreshAgain()
 	local word = if voted then "WAITING" else "AGAIN"
 	againBtn.Text = if co then `{word} {attr("VoteYes", 0)}/{attr("VoteNeed", 0)}` else word
 	againBtn.TextSize = (if Ui.compact() then 24 else 28) - (if co then 6 else 0)
-	local fill = if voted then B.steel else B.go
+	local fill = if voted then B.ink else B.go
 	Ui.setButtonColors(againBtn, fill[1], fill[2])
 end
 for _, a in { "VoteKind", "VoteYes", "VoteNeed", "VotePlayers" } do
@@ -855,14 +856,16 @@ end
 
 local function fillMission(state: string)
 	local won = state == "Won"
+	local endless = attr("Mode", "") == "endless"
 	mapText.Text = attr("MapName", "Crow Pine")
 	local diff = Difficulties.get(attr("Difficulty", "normal")) or Difficulties.byId.normal
-	diffText.Text = diff.name
-	stampText.Text = if won then "VICTORY" else "DEFEAT"
+	diffText.Text = if endless then Strings["endless.name"] else diff.name
+	stampText.Text = if endless then Strings["endless.run"] elseif won then "VICTORY" else "DEFEAT"
+	returnBtn.Text = Strings[if endless then "results.toLobby" else "results.toMap"]
 	stamp.BackgroundColor3 = if won then Color3.fromRGB(40, 110, 20) else T.SEAL
 	playText.Text = `Time {clock(attr("Playtime", 0))}`
 	gateText.Text = `Shrine {attr("BaseHP", 0)} / {attr("BaseMax", 0)}`
-	waveText.Text = `Waves {attr("Wave", 0)} / {attr("WaveMax", 12)}`
+	waveText.Text = if endless then string.format(Strings["endless.cleared"], attr("Cleared", 0)) else `Waves {attr("Wave", 0)} / {attr("WaveMax", 12)}`
 	gatePaidText.Text = `Gate coins paid {player:GetAttribute("GatePaid") or 0}`
 end
 
@@ -902,6 +905,9 @@ local function fillSpoils(r: any?, token: number)
 	local reward = Islands.rewardText(r and r.bundle)
 	if reward ~= "" then
 		table.insert(lines, string.format(Strings["results.island"], reward))
+	end
+	if r and r.mode == "endless" and r.best and r.best > 0 then
+		table.insert(lines, 1, string.format(Strings[if r.newBest then "endless.newBest" else "endless.bestLine"], r.best))
 	end
 	bonusText.Text = table.concat(lines, "\n")
 	local b = (r and r.bonus) or {}

@@ -11,6 +11,7 @@
 --   name    unique name, later pieces can sit on it
 --   on      body part name (Head, UpperTorso, RightHand, ...) or an earlier piece name
 --   shape   "Block" (default), "Wedge", "Cylinder" or "Ball"
+--   mesh    a SpecialMesh type on a Block: "Sphere" (an ellipsoid of the piece's size) or "Head"
 --   fit     true: size is a multiple of the parent's size. false: size is in studs
 --   size    Vector3
 --   at      CFrame. Its position is in multiples of the parent's size, its rotation is used as is
@@ -29,6 +30,7 @@ export type Piece = {
 	name: string,
 	on: string,
 	shape: string?,
+	mesh: string?,
 	fit: boolean?,
 	size: Vector3,
 	at: CFrame?,
@@ -447,8 +449,16 @@ function Looks.oni(typeId: string, label: string, element: string): Look
 	assert(make, `Looks.oni: unknown type {typeId}`)
 	assert(Looks.OniSkin[element], `Looks.oni: unknown element {element}`)
 	local l = make(label, element)
-	l.art = (CharacterArt.oni :: any)[typeId]
+	Looks.dress(l, (CharacterArt.oni :: any)[typeId])
 	return l
+end
+
+-- Gives a look its CharacterArt. A painted face may bring its own head colour (a hood).
+function Looks.dress(l: Look, art: CharacterArt.Art?)
+	l.art = art
+	if art and art.face ~= 0 and art.head then
+		l.body.head = art.head
+	end
 end
 
 -- Is this wear slot still empty (so its `unless` fallback pieces build)?
@@ -462,7 +472,7 @@ function Looks.slotEmpty(l: Look, slot: string): boolean
 end
 
 -- The pieces Rig builds for a look (fallbacks drop out once their slot has an id, and pieces
--- that live CharacterArt stands in for drop out too).
+-- that live CharacterArt stands in for drop out too), then the pieces only the art look wears.
 function Looks.built(l: Look): { Piece }
 	local out = {}
 	local art = CharacterArt.dropped(l.art)
@@ -470,6 +480,9 @@ function Looks.built(l: Look): { Piece }
 		if (p.unless == nil or Looks.slotEmpty(l, p.unless)) and not art[p.name] then
 			table.insert(out, p)
 		end
+	end
+	for _, p in CharacterArt.added(l.art) do
+		table.insert(out, p)
 	end
 	return out
 end

@@ -41,6 +41,8 @@ function Ranks.value(data: any, boardId: string, week: number): number
 		return if w.week == week then w.honor else 0
 	elseif boardId == "renown" then
 		return data.clan.totalXp or 0
+	elseif boardId == "endless" then
+		return data.progress.endless.best
 	end
 	local n = 0
 	for _, map in data.progress.maps do
