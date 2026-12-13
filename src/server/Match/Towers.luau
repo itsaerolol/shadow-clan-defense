@@ -122,6 +122,7 @@ function Towers.devPlace(ownerId: number, unitId: string, pos: Vector3, tier: nu
 	local unit = assert(Units.get(unitId), unitId)
 	local template = assert(templates:FindFirstChild(unitId), "no template " .. unitId)
 	local model = template:Clone()
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- whole, or the client dresses half a ninja
 	nextId += 1
 	pos = Vector3.new(pos.X, ground, pos.Z)
 	model:PivotTo(CFrame.new(pos + Vector3.new(0, model:GetAttribute("StandY"), 0)))
@@ -188,6 +189,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 		return false, "NO_COINS", `need {unit.cost} have {Economy.coins(p)}`
 	end
 	local model = template:Clone()
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- whole, or the client dresses half a ninja
 	nextId += 1
 	local standY = model:GetAttribute("StandY")
 	model:PivotTo(CFrame.new(pos + Vector3.new(0, standY, 0)) * CFrame.Angles(0, facing, 0))
