@@ -1551,3 +1551,26 @@ finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
 ## Field cap (A376, PF-1)
 
 `D:Invoke("run", "v1team")` now ends with `v1team/field cap`: `FIELD_CAP`, the player at 29, the field at 80, coins unchanged. On screen: fill the field (team of 3 or 4, or stress units plus your own) and check at 667 x 375 that the counter is red under 30, the FIELD FULL tag sits above it clear of the hotbar cards, PLACE reads FIELD FULL, and a sale by anyone clears all three.
+## Placed gates, slice S1 (branch `v1-gate-system`), not run in Studio
+
+- `D:Invoke("run", "gt_core")`: GT-1 to GT-16. It loads all three maps and puts `gates` A10 to A14 back through the preset mode.
+- `D:Invoke("gate", "spot"|"place"|"act"|"list"|"legal", ...)` and `D:Invoke("gatemode", "preset"|"placed")`.
+- Before `refrun`, `stress`, `vp1` or the balance runs: `D:Invoke("gatemode", "preset")` (A466).
+- Client: `DevClient` `gatePlace` `start`, `back`, `on`, `place`, `cancel`, `state`. `tapWorld` moves the ghost while it is out.
+- By hand at 667 x 375 touch: GATE sits beside the hotbar, 44 px or more, clear of the jump button. The ghost opens on the road where ninjas reach it. PLACE, the two nudges and X are on the right. The panel shows RECALL with its refund.
+- GT-16 by hand: fire `PlaceGate` from the client with slot 9, a string and a far point. GT-27: play each map once with placed Clan Gates.
+
+## Placed gates, slices S2 to S7 (branch `v1-gate-system`), not run in Studio
+
+Nothing here has been run or compile-checked. Compile-check all three places first.
+
+| Check | How | Pass |
+|---|---|---|
+| GS1 screens | Lobby: NINJAS, then GATES. RECRUIT, then GATES. Both at 1920 x 1080 and 667 x 375 | both open and switch back. The belt tile returns to the last side. No overlap in the headers |
+| GS2 rack | ADD TO RACK, BENCH, tap a rack slot with the rack full, REINFORCE, post buy | each change shows at once and survives a rejoin. Refusals say why |
+| GS3 calls | CALL 1, CALL 5, ODDS, CALL AGAIN, ADD TO RACK on the end card | reveal plays with gate pictures, koban and the oath card move, odds rows sum to 100.00 per table |
+| GS4 restricted | A player the platform restricts | no CALL buttons, CHOOSE with a fixed price, ODDS greyed |
+| GS5 party | Two players on the Clan Map | each flag shows that player's rack |
+| GS6 match | Vote and Wave with a full rack | three gate cards, place, fortify, recall. Fire, Water, Earth and Wind gates show their kit and power |
+| GS7 pre-battle | The Mustering screen | no gate cards, ghost or coach line over it |
+| GS8 fallback | `Config.GATES.mode = "preset"` | preset rows as before, no GATES tabs, no rack tiles |

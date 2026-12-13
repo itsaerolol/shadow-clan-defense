@@ -21,15 +21,91 @@ local RARE_BLUE = Color3.fromRGB(60, 130, 230)
 local ONE = require(ReplicatedStorage.Shared.Config).REVEAL
 local LEGEND_EXTRA = ONE.legendExtra
 
-function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
+-- What a ninja call shows and does. GateCallTab passes its own kit with the same fields.
+local function ninjaKit(Ui: any, ProfileView: any, panel: any, remotes: Instance): any
+	local kit = { name = "RecruitReveal", price = Recruit.PRICE, addText = "ADD TO SQUAD", viewText = "NINJAS" }
+	function kit.idOf(r: any): string
+		return r.unitId
+	end
+	function kit.nameOf(id: string): string
+		local u = Units.get(id)
+		return u and u.name or id
+	end
+	function kit.element(id: string): string?
+		local u = Units.get(id)
+		return u and u.element
+	end
+	function kit.portrait(parent: Instance, id: string, props: any): ViewportFrame
+		return Ui.portrait(parent, id, props)
+	end
+	function kit.canAdd(): boolean
+		local d = ProfileView.data
+		if not d then
+			return false
+		end
+		for i = 1, 5 do
+			if (d.loadout.slots[i] or "") == "" then
+				return true
+			end
+		end
+		return false
+	end
+	-- ADD TO SQUAD: one LoadoutSet with the new ninja in the first empty slot, then close.
+	function kit.add(unitId: string, _results: { any }, hide: () -> (), close: () -> ())
+		local d = ProfileView.data
+		if not d then
+			return
+		end
+		local uid
+		for k, x in d.units.owned do
+			if x.id == unitId then
+				uid = k
+			end
+		end
+		if not uid then
+			Ui.toast(Strings["code.NO_ANSWER"], "error")
+			return
+		end
+		local slots = table.clone(d.loadout.slots)
+		for i = 1, 5 do
+			if (slots[i] or "") == "" then
+				slots[i] = uid
+				break
+			end
+		end
+		hide()
+		task.spawn(function()
+			local ok, code, text = (remotes:WaitForChild("LoadoutSet") :: RemoteFunction):InvokeServer(slots)
+			if ok then
+				Ui.audio.play("squad.add")
+				Ui.toast(`{kit.nameOf(unitId)} joined the squad`, "info")
+				close()
+			else
+				Ui.toast(text or Strings[`code.{code}`] or "Not right now", "error")
+			end
+		end)
+	end
+	function kit.view(id: string)
+		local nin = Ui.panels and Ui.panels.ninjas
+		if nin then
+			panel.close()
+			nin.open()
+			nin.tapCard(id)
+		end
+	end
+	return kit
+end
+
+function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any, custom: any?)
 	local T = Ui.T.color
 	local B = Ui.T.button
 	local Audio = Ui.audio
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local reveal = {}
+	local kit = custom or ninjaKit(Ui, ProfileView, panel, remotes)
 
 	local layer = Ui.layer("Overlay", scene)
-	local stage = Ui.new("TextButton", { Name = "RecruitReveal", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 40, Parent = layer })
+	local stage = Ui.new("TextButton", { Name = kit.name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 40, Parent = layer })
 	local row = Ui.new("Frame", { Name = "Strips", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), BackgroundTransparency = 1, ZIndex = 41, Parent = stage })
 	local endCard = Ui.new("Frame", { Name = "EndCard", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -24, 0, 96), BackgroundTransparency = 1, Visible = false, ZIndex = 41, Parent = stage })
 	local endGroup = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 41, Parent = endCard })
@@ -37,8 +113,8 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 	local btnRow = Ui.new("Frame", { Name = "Buttons", Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 34), BackgroundTransparency = 1, ZIndex = 42, Parent = endGroup })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = btnRow })
 	local bReturn = Ui.button(btnRow, "RETURN", B.steel[1], B.steel[2], { Name = "Return", Size = UDim2.fromOffset(170, 56), LayoutOrder = 1, TextSize = 20, ZIndex = 43 })
-	local bAdd = Ui.button(btnRow, "ADD TO SQUAD", B.go[1], B.go[2], { Name = "AddToSquad", Size = UDim2.fromOffset(200, 56), LayoutOrder = 2, TextSize = 19, ZIndex = 43 })
-	local bNinjas = Ui.button(btnRow, "NINJAS", B.info[1], B.info[2], { Name = "Ninjas", Size = UDim2.fromOffset(170, 56), LayoutOrder = 3, TextSize = 20, ZIndex = 43 })
+	local bAdd = Ui.button(btnRow, kit.addText, B.go[1], B.go[2], { Name = "AddToSquad", Size = UDim2.fromOffset(200, 56), LayoutOrder = 2, TextSize = 19, ZIndex = 43 })
+	local bNinjas = Ui.button(btnRow, kit.viewText, B.info[1], B.info[2], { Name = "Ninjas", Size = UDim2.fromOffset(170, 56), LayoutOrder = 3, TextSize = 20, ZIndex = 43 })
 	-- A call is a paid random item (koban can be bought): the odds are one tap away from CALL AGAIN too.
 	local bOdds = Ui.button(btnRow, "ODDS", B.steel[1], B.steel[2], { Name = "Odds", Size = UDim2.fromOffset(80, 56), LayoutOrder = 4, TextSize = 18, ZIndex = 43 })
 	local bAgain = Ui.button(btnRow, "CALL AGAIN", B.gold[1], B.gold[2], { Name = "CallAgain", Size = UDim2.fromOffset(210, 56), LayoutOrder = 5, TextSize = 19, ZIndex = 43 })
@@ -62,7 +138,8 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 
 	-- ── One strip ─────────────────────────────────────────────────────────────
 	local function makeStrip(r: any, i: number, w: number, h: number)
-		local u = Units.get(r.unitId)
+		local id = kit.idOf(r)
+		local element = kit.element(id)
 		local rc = Ui.RARITY[r.rarity] or T.PAPER
 		local holder = Ui.new("Frame", { Name = `Strip{i}`, Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 41, Parent = row })
 		local group = Ui.new("CanvasGroup", { Name = "Group", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 41, Parent = holder })
@@ -85,18 +162,18 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		local rodBottom = Ui.new("Frame", { Name = "RodBottom", Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 0), BackgroundColor3 = ROD, ZIndex = 44, Parent = group })
 		Ui.corner(rodBottom, 5)
 		local ph = math.floor(h * 0.5)
-		local vp = Ui.portrait(inner, r.unitId, { Name = "Portrait", Size = UDim2.fromOffset(w - 32, ph), Position = UDim2.fromOffset(10, 12), ZIndex = 43 })
+		local vp = kit.portrait(inner, id, { Name = "Portrait", Size = UDim2.fromOffset(w - 32, ph), Position = UDim2.fromOffset(10, 12), ZIndex = 43 })
 		vp.BackgroundTransparency = 1
 		vp.ImageColor3 = T.INK
 		vp.ImageTransparency = 1
 		-- Text block: name, element, pips, rarity word.
 		local info = Ui.new("CanvasGroup", { Name = "Info", Size = UDim2.fromOffset(w - 24, 56), Position = UDim2.fromOffset(6, ph + 16), BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 43, Parent = inner })
 		local small = w < 200
-		Ui.text(info, { Name = "Name", Size = UDim2.new(1, 0, 0, if small then 20 else 28), Text = u and u.name or r.unitId, Font = Ui.DISPLAY, TextSize = if small then 18 else 26, TextColor3 = T.INK, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44 })
+		Ui.text(info, { Name = "Name", Size = UDim2.new(1, 0, 0, if small then 20 else 28), Text = kit.nameOf(id), Font = Ui.DISPLAY, TextSize = if small then 18 else 26, TextColor3 = T.INK, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44 })
 		local meta = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, if small then 22 else 30), BackgroundTransparency = 1, ZIndex = 44, Parent = info })
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 2), VerticalAlignment = Enum.VerticalAlignment.Center, Parent = meta })
-		if u then
-			Ui.elementDisc(meta, u.element, 18, { LayoutOrder = 0, ZIndex = 44 })
+		if element and Ui.T.element[element] then
+			Ui.elementDisc(meta, element, 18, { LayoutOrder = 0, ZIndex = 44 })
 		end
 		for p = 1, Rarity.rank[r.rarity] or 1 do
 			Ui.mark(meta, "Pip", 10, rc, { LayoutOrder = p, ZIndex = 44 })
@@ -208,19 +285,6 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		return table.concat(parts, " ")
 	end
 
-	local function emptySlot(): boolean
-		local d = ProfileView.data
-		if not d then
-			return false
-		end
-		for i = 1, 5 do
-			if (d.loadout.slots[i] or "") == "" then
-				return true
-			end
-		end
-		return false
-	end
-
 	local function showEnd()
 		if run.ended then
 			return
@@ -237,9 +301,9 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		local results = run.data.results
 		totals.Text = if #results > 1 then totalsText(results) else ""
 		local news = run.newIds
-		bAdd.Visible = #news == 1 and emptySlot()
+		bAdd.Visible = #news == 1 and kit.canAdd()
 		bNinjas.Visible = #news > 0 and not bAdd.Visible
-		local price = Recruit.PRICE[run.count]
+		local price = kit.price[run.count]
 		local koban = (run.data.state and run.data.state.koban) or 0
 		bAgain.Visible = koban >= price
 		bAgain.Text = `CALL AGAIN  {price}`
@@ -279,7 +343,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		run.newIds = {}
 		for _, r in data.results do
 			if r.kind == "new" then
-				table.insert(run.newIds, r.unitId)
+				table.insert(run.newIds, kit.idOf(r))
 			end
 		end
 		reveal.endedAt = nil
@@ -427,11 +491,8 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 	bNinjas.Activated:Connect(function()
 		local id = run.newIds[1]
 		reveal.close()
-		local nin = Ui.panels and Ui.panels.ninjas
-		if nin and id then
-			panel.close()
-			nin.open()
-			nin.tapCard(id)
+		if id then
+			kit.view(id)
 		end
 	end)
 	bAdd.Activated:Connect(function()
@@ -443,41 +504,15 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		panel.call(count)
 	end)
 
-	-- ADD TO SQUAD: one LoadoutSet with the new ninja in the first empty slot, then close.
+	-- The kit's add button (ADD TO SQUAD, or ADD TO RACK for a gate).
 	function reveal.addToSquad()
-		local unitId = run.newIds[1]
-		local d = ProfileView.data
-		if not unitId or not d then
+		local id = run.newIds[1]
+		if not id then
 			return
 		end
-		local uid
-		for k, x in d.units.owned do
-			if x.id == unitId then
-				uid = k
-			end
-		end
-		if not uid then
-			Ui.toast(Strings["code.NO_ANSWER"], "error")
-			return
-		end
-		local slots = table.clone(d.loadout.slots)
-		for i = 1, 5 do
-			if (slots[i] or "") == "" then
-				slots[i] = uid
-				break
-			end
-		end
-		bAdd.Visible = false
-		task.spawn(function()
-			local ok, code, text = remotes:WaitForChild("LoadoutSet"):InvokeServer(slots)
-			if ok then
-				Audio.play("squad.add")
-				Ui.toast(`{(Units.get(unitId) :: any).name} joined the squad`, "info")
-				reveal.close()
-			else
-				Ui.toast(text or Strings[`code.{code}`] or "Not right now", "error")
-			end
-		end)
+		kit.add(id, run.data.results, function()
+			bAdd.Visible = false
+		end, reveal.close)
 	end
 
 	function reveal.isOpen(): boolean
@@ -489,7 +524,7 @@ function Reveal.build(Ui: any, ProfileView: any, scene: string, panel: any)
 		local strips = {}
 		for _, s in run.strips do
 			table.insert(strips, {
-				unitId = s.r.unitId,
+				unitId = kit.idOf(s.r),
 				rarity = s.r.rarity,
 				kind = s.r.kind,
 				seal = s.seal.Visible,

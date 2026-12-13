@@ -136,6 +136,9 @@ Guard.TEXT = {
 	OWNED = "You already have that",
 	BANK_FULL = "Your stores are full",
 	POLICY = "Not available for your account",
+	RESTRICTED = "Calls are not open for your account",
+	NOT_RESTRICTED = "Use CALL for gates",
+	EMPTY_RACK = "Your rack needs at least one gate.",
 	ERROR = "Something went wrong. Nothing was spent.",
 	-- M7 Gift, Orders, inbox and Ranks (m7-spec 13.2)
 	NOT_YET = "Come back tomorrow",

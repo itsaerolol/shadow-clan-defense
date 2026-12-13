@@ -11,6 +11,7 @@ local Units = require(ReplicatedStorage.Shared.Units)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local GateTabs = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("GateTabs"))
 
 local RecruitPanel = {}
 
@@ -39,6 +40,13 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	Ui.stroke(sheet, T.LINE, 2, true)
 	Ui.panelArt(sheet, "panel_lacquer")
 	local header = Ui.header(sheet, Strings["recruit.title"], Ui.T.header.recruit, "Pip", "belt_recruit")
+	local placeSides = GateTabs.build(Ui, sheet, function()
+		local gates = Ui.panels and Ui.panels.gateCalls
+		if gates then
+			panel.close()
+			gates.open()
+		end
+	end)
 	local timer = Ui.text(sheet, { Name = "Timer", Text = "", TextSize = 15, TextColor3 = T.MUTE, Size = UDim2.fromOffset(220, 20), AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(140, 34), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 17)
@@ -445,7 +453,10 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			local oathY = if short then 146 else 160
 			sheet.Size = UDim2.fromOffset(730, h)
 			Ui.headerFit(header, 200, true)
-			timer.Position = UDim2.new(1, -230, 0, 18)
+			placeSides(200, 0, 104)
+			-- Two short lines: the side tabs take the room the one-line timer had.
+			timer.Position, timer.Size, timer.TextSize = UDim2.new(1, -216, 0, 10), UDim2.fromOffset(100, 34), 13
+			timer.TextWrapped = true
 			pill.Position = UDim2.new(1, -72, 0, 10)
 			scroll.Position, scroll.Size = UDim2.fromOffset(14, 58), UDim2.fromOffset(222, h - 134)
 			sPortraitFrame.Position, sPortraitFrame.Size = UDim2.fromOffset(11, 10), UDim2.fromOffset(200, portrait)
@@ -482,7 +493,9 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
 			Ui.headerFit(header, 250, false)
-			timer.Position = UDim2.new(1, -230, 0, 22)
+			placeSides(256, 4, 110)
+			timer.Position, timer.Size, timer.TextSize = UDim2.new(1, -230, 0, 22), UDim2.fromOffset(220, 20), 15
+			timer.TextWrapped = false
 			pill.Position = UDim2.new(1, -76, 0, 14)
 			scroll.Position, scroll.Size = UDim2.fromOffset(24, 76), UDim2.fromOffset(300, 360)
 			sPortraitFrame.Position, sPortraitFrame.Size = UDim2.fromOffset(50, 18), UDim2.fromOffset(200, 170)

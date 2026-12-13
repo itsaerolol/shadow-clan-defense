@@ -137,36 +137,65 @@ local sheet = Ui.new("Frame", { Name = "Sheet", Size = UDim2.fromScale(1, 1), Ba
 Ui.corner(sheet, 12)
 Ui.stroke(sheet, Ui.LINE, 2, true)
 
-local title = Ui.text(sheet, { Name = "Title", Font = Ui.DISPLAY, TextSize = 16, Position = UDim2.fromOffset(10, 5), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
-local levelText = Ui.text(sheet, { Name = "Level", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 3), Size = UDim2.fromOffset(80, 14), TextXAlignment = Enum.TextXAlignment.Right })
-local pipRow = Ui.new("Frame", { Name = "Pips", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 19), Size = UDim2.fromOffset(80, 6), BackgroundTransparency = 1, Parent = sheet })
+local title = Ui.text(sheet, { Name = "Title", Font = Ui.DISPLAY, TextSize = 18, Position = UDim2.fromOffset(12, 8), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+local levelText = Ui.text(sheet, { Name = "Level", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(80, 14), TextXAlignment = Enum.TextXAlignment.Right })
+local pipRow = Ui.new("Frame", { Name = "Pips", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 28), Size = UDim2.fromOffset(80, 6), BackgroundTransparency = 1, Parent = sheet })
+-- A teammate's gate says whose it is.
+local ownerText = Ui.text(sheet, { Name = "Owner", TextSize = 13, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(160, 14), TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Visible = false })
 Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 5), Parent = pipRow })
 
-local track = Ui.new("Frame", { Name = "HpBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(P.button[1], 10), BackgroundColor3 = T.color.INK, Parent = sheet })
+local track = Ui.new("Frame", { Name = "HpBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), BackgroundColor3 = T.color.INK, Parent = sheet })
 Ui.corner(track, 4)
 local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), Parent = track })
 Ui.corner(fill, 4)
 local flash = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.color.WHITE, Visible = false, ZIndex = 2, Parent = track })
 Ui.corner(flash, 4)
-local hpText = Ui.text(sheet, { Name = "Hp", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 35), Size = UDim2.fromOffset(P.button[1], 14), ZIndex = 3 })
-local info = Ui.text(sheet, { Name = "Next", TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 43), Size = UDim2.new(1, -10, 0, 16), TextColor3 = MUTED })
-Ui.new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 10, Parent = info })
+local hpText = Ui.text(sheet, { Name = "Hp", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(200, 14), ZIndex = 3 })
+local function textLine(name: string, y: number, color: Color3): TextLabel
+	local t = Ui.text(sheet, { Name = name, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(1, -20, 0, 17), TextColor3 = color })
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 12, Parent = t })
+	return t
+end
+local power = textLine("Power", 72, Ui.WHITE) -- what a placed gate does at this level
+local info = textLine("Next", 94, MUTED)
 
-local buy = Ui.button(sheet, "", GREEN[1], GREEN[2], { Name = "Buy", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(P.button[1], P.button[2]) })
+local buy = Ui.button(sheet, "", GREEN[1], GREEN[2], { Name = "Buy", AnchorPoint = Vector2.new(0, 1) })
 local row = Ui.new("Frame", { Name = "Price", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4, Parent = buy })
-Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = row })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5), Parent = row })
 local function word(name: string, order: number): TextLabel
-	return Ui.text(row, { Name = name, Font = Ui.DISPLAY, TextSize = 22, LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26) })
+	return Ui.text(row, { Name = name, Font = Ui.DISPLAY, TextSize = 19, LayoutOrder = order, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26) })
 end
 local verb = word("Verb", 1)
 local coin = Ui.coin(row, 20)
 coin.LayoutOrder = 2
 local price = word("Amount", 3)
 
+-- RECALL: take your own placed gate back for the refund shown.
+local recall = Ui.button(sheet, "", T.button.danger[1], T.button.danger[2], { Name = "Recall", AnchorPoint = Vector2.new(1, 1), Visible = false })
+local recallWord = Ui.text(recall, { Name = "Word", Font = Ui.DISPLAY, Text = Strings["gate.recall"], TextSize = 16, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 18), ZIndex = 4 })
+local recallBack = Ui.text(recall, { Name = "Back", Font = Ui.DISPLAY, TextSize = 15, Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 16), TextColor3 = Ui.GOLD, ZIndex = 4 })
+Ui.stroke(recallWord, Ui.INK, 2)
+Ui.stroke(recallBack, Ui.INK, 2)
+
+local function mineToRecall(): boolean
+	return current ~= nil and current:GetAttribute("Owner") == player.UserId
+end
+
+-- The sheet and its buttons for this screen size. Without RECALL the main button takes the row.
 local function place()
-	local s = if Ui.compact() then P.compact else P.regular
+	local compact = Ui.compact()
+	local s = if compact then P.compact else P.regular
+	local main, back = if compact then P.main.compact else P.main.regular, if compact then P.recall.compact else P.recall.regular
+	local rowW = main[1] + 8 + back[1]
+	local edge = (s[1] - rowW) / 2
 	holder.Size = UDim2.fromOffset(s[1], s[2])
-	title.Size = UDim2.fromOffset(s[1] - 96, 18)
+	title.Size = UDim2.fromOffset(s[1] - 104, 22)
+	track.Size = UDim2.fromOffset(s[1] - 24, if compact then 10 else 12)
+	buy.Size = UDim2.fromOffset(if mineToRecall() then main[1] else rowW, main[2])
+	buy.Position = UDim2.new(0, edge, 1, -12)
+	recall.Size = UDim2.fromOffset(back[1], back[2])
+	recall.Position = UDim2.new(1, -edge, 1, -12)
+	recall.Visible = mineToRecall()
 end
 place()
 Ui.onLayout(place)
@@ -206,6 +235,16 @@ local function refresh(animate: boolean?)
 	local level, top = model:GetAttribute("Level") or 0, levels()
 	title.Text = model:GetAttribute("GateName") or "Gate"
 	levelText.Text = Strings["gate.level"]:format(level, top)
+	local owner = model:GetAttribute("Owner")
+	ownerText.Visible = owner ~= nil and owner ~= player.UserId
+	ownerText.Text = Strings["gate.owner"]:format(model:GetAttribute("OwnerName") or "")
+	local said = model:GetAttribute("Power")
+	power.Visible = owner ~= nil -- preset gates have no powers to tell
+	power.Text = if type(said) == "string" and said ~= "" then said else Strings["gate.noPower"]
+	local raising = model:GetAttribute("Raising") == true
+	place()
+	recallBack.Text = Strings["gate.recallBack"]:format(model:GetAttribute("Refund") or 0)
+	recall:SetAttribute("Sfx", if raising then "invalid" else "click")
 	for _, c in pipRow:GetChildren() do
 		if c:IsA("Frame") then
 			c.BackgroundColor3 = if c.LayoutOrder <= level then T.color.GOLD else T.color.STEEL_DK
@@ -218,6 +257,19 @@ local function refresh(animate: boolean?)
 	end
 
 	local frac = if broken then 0 else math.clamp(hp / max, 0, 1)
+	if raising then -- the bar counts the raise up from where the panel first saw it
+		fill.BackgroundColor3 = T.color.GOLD
+		fill.Size = UDim2.fromScale(0, 1)
+		TweenService:Create(fill, TweenInfo.new(Config.GATES.raiseSeconds, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) }):Play()
+		hpText.Text, hpText.TextColor3 = Strings["gate.raising"], Ui.WHITE
+		verb.Text, info.Text = Strings["gate.raising"], ""
+		price.Visible, coin.Visible = false, false
+		verb.TextTransparency = 0
+		Ui.dimButton(buy, true)
+		Ui.dimButton(recall, true)
+		shown.price, shown.level, shown.hp = 0, level, hp
+		return
+	end
 	local health = if frac > 0.5 then T.health.healthy elseif frac > 0.25 then T.health.hurt else T.health.critical
 	fill.BackgroundColor3 = health[1]
 	if still then
@@ -234,6 +286,7 @@ local function refresh(animate: boolean?)
 	hpText.Text = if broken then Strings["gate.broken"] else Strings["gate.hp"]:format(math.ceil(hp), max)
 	hpText.TextColor3 = if broken then Ui.RED else Ui.WHITE
 
+	Ui.dimButton(recall, false)
 	local _, cost, label, gives, maxed = GatePanel.next(model)
 	verb.Text = label
 	price.Visible, coin.Visible = not maxed, not maxed
@@ -479,9 +532,39 @@ function GatePanel.covers(screen: Vector2): boolean
 end
 
 local busy = false -- one request at a time (a double tap sends one)
+local function refuse(text: string?)
+	noteToken += 1
+	local token = noteToken
+	note = text
+	refresh()
+	task.delay(2, function()
+		if token == noteToken then
+			note = nil
+			refresh()
+		end
+	end)
+end
+
+function GatePanel.recall()
+	local model = current
+	if not model or busy or not mineToRecall() or model:GetAttribute("Raising") then
+		return
+	end
+	busy = true
+	local reply = remotes:WaitForChild("GateAction"):InvokeServer(model:GetAttribute("GateId"), "recall")
+	busy = false
+	if type(reply) == "table" and reply.ok then
+		if current == model then
+			GatePanel.close()
+		end
+	elseif type(reply) == "table" then
+		refuse(reply.text)
+	end
+end
+
 function GatePanel.buy()
 	local model = current
-	if not model or busy then
+	if not model or busy or model:GetAttribute("Raising") then
 		return
 	end
 	local action, cost, _, _, maxed = GatePanel.next(model)
@@ -508,20 +591,12 @@ function GatePanel.buy()
 	if reply.ok then
 		GatePanel.onPaid(model, from, action)
 	else
-		noteToken += 1
-		local token = noteToken
-		note = reply.text
-		refresh()
-		task.delay(2, function()
-			if token == noteToken then
-				note = nil
-				refresh()
-			end
-		end)
+		refuse(reply.text)
 	end
 end
 
 buy.Activated:Connect(GatePanel.buy)
+recall.Activated:Connect(GatePanel.recall)
 player:GetAttributeChangedSignal("Coins"):Connect(function()
 	refresh()
 end)
@@ -545,6 +620,9 @@ function GatePanel.debug(): any
 		out.button = if price.Visible then `{verb.Text} {price.Text}` else verb.Text
 		out.panel = { holder.AbsolutePosition.X, holder.AbsolutePosition.Y, holder.AbsoluteSize.X, holder.AbsoluteSize.Y }
 		out.buttonPx = { buy.AbsoluteSize.X, buy.AbsoluteSize.Y }
+		out.recall = if recall.Visible then { recallBack.Text, recall.AbsoluteSize.X, recall.AbsoluteSize.Y } else nil
+		out.owner = if ownerText.Visible then ownerText.Text else nil
+		out.power = if power.Visible then power.Text else nil
 		out.avoid = {}
 		local k = Ui.scale()
 		local at = (holder.Parent :: GuiObject).AbsolutePosition

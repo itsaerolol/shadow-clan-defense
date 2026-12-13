@@ -154,6 +154,14 @@ h.LoadoutSet = require(script.Parent.Loadout).handler -- M5 (m5-spec 7.3)
 local RecruitServer = require(script.Parent.Recruit) -- M5 (m5-spec 6, 11)
 h.RecruitGet = RecruitServer.getHandler
 h.RecruitCall = RecruitServer.callHandler
+local GateCalls = require(script.Parent.GateCalls) -- gate-system-spec 7.2
+h.GateCallGet = GateCalls.getHandler
+h.GateCall = GateCalls.callHandler
+h.GateChoose = GateCalls.chooseHandler
+local GateRack = require(script.Parent.GateRack)
+h.GateRackSet = GateRack.setHandler
+h.GateReinforce = GateRack.reinforceHandler
+h.GatePostBuy = GateRack.postHandler
 local ForgeServer = require(script.Parent.Forge) -- M6 (m6-spec 10.1)
 h.ForgeGet = ForgeServer.getHandler
 h.ForgeCraft = ForgeServer.craftHandler
@@ -200,6 +208,7 @@ local FULL = {
 	ForgeTemper = true, GearEquip = true, ClanGet = true, ClanNameSet = true, TrainBuy = true, ArtBuy = true,
 	OathRenew = true, OrdersGet = true, GiftClaim = true, OrderClaim = true, OrderClaimAll = true,
 	OrderReroll = true, InboxClaim = true, RanksGet = true, LooksBuy = true, LooksEquip = true,
+	GateCallGet = true, GateCall = true, GateChoose = true, GateRackSet = true, GateReinforce = true, GatePostBuy = true,
 }
 
 function LobbyRemotes.start()

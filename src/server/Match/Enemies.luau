@@ -37,6 +37,14 @@ Enemies.gatesOnLane = function(_e): { number }
 	return {}
 end
 local LEAP = { before = 2.5, after = 4, height = 3.5 }
+Enemies.LEAP_BEFORE = LEAP.before -- a Net Gate holds a Tobi here, where its arc would start
+-- Set by GatePowers: (e, step) -> stop d, seconds, gate id; and whether that gate still holds.
+Enemies.netAt = function(_e, _step: number): (number?, number?, string?)
+	return nil, nil, nil
+end
+Enemies.netHolds = function(_gateId: string): boolean
+	return false
+end
 
 local total = 0 -- the first lane's length
 local lanes = {} -- [id] = { points, step, total }
@@ -469,6 +477,18 @@ function Enemies.applySlow(e, strength: number, seconds: number)
 	e.model:SetAttribute("Slowed", true)
 end
 
+-- Gust: an oni at a gate is thrown back along the road, never behind `floor`. Bosses a quarter.
+function Enemies.push(e, studs: number, floor: number)
+	if not e.alive then
+		return
+	end
+	if e.boss then
+		studs *= Config.BOSS.pushFactor
+	end
+	e.d = math.max(e.d - studs, math.min(e.d, floor))
+	e.stopped = nil
+end
+
 function Enemies.slowed(e): boolean
 	return e.slowUntil > Enemies.time
 end
@@ -573,7 +593,25 @@ function Enemies.update(dt: number)
 		end
 		local step = if Enemies.frozen or e.fixedPos then 0 else Enemies.speed(e) * dt
 		local stop, arrive = nil, nil
-		if not e.def.leapsGates then
+		if e.def.leapsGates then
+			if e.netUntil then
+				if Enemies.time < e.netUntil and Enemies.netHolds(e.netGate) then
+					continue
+				end
+				e.netUntil = nil
+				e.model:SetAttribute("Netted", false)
+			else
+				local at, seconds, gateId = Enemies.netAt(e, step)
+				if at then
+					e.d = at
+					e.netted = e.netted or {}
+					e.netted[gateId] = true
+					e.netGate, e.netUntil = gateId, Enemies.time + seconds
+					e.model:SetAttribute("Netted", true)
+					continue
+				end
+			end
+		else
 			stop, arrive = Enemies.stopAt(e, step)
 		end
 		if stop and e.d + step >= stop then

@@ -14,6 +14,8 @@ local Belt = require(UIFolder:WaitForChild("Belt"))
 local Ninjas = require(UIFolder:WaitForChild("panels"):WaitForChild("Ninjas"))
 local RecruitPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Recruit"))
 local OddsSheet = require(UIFolder:WaitForChild("panels"):WaitForChild("OddsSheet"))
+local GatesRoster = require(UIFolder:WaitForChild("panels"):WaitForChild("GatesRoster"))
+local GateCallTab = require(UIFolder:WaitForChild("panels"):WaitForChild("GateCallTab"))
 local RecruitReveal = require(UIFolder:WaitForChild("panels"):WaitForChild("RecruitReveal"))
 local ForgePanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Forge")) -- M6
 local Shell = require(UIFolder:WaitForChild("kit"):WaitForChild("Shell")) -- M7: the server's clock
@@ -238,6 +240,31 @@ Ui.panels = Ui.panels or {}
 Ui.panels.ninjas = ninjas -- the Mission screen's CHANGE opens it too
 local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet, RecruitReveal)
 Ui.panels.recruit = recruit -- the Ninjas panel's RECRUIT opens it
+-- The GATES side of NINJAS and RECRUIT.
+Ui.gateSide = Ui.gateSide or {}
+local gatesRoster, gateCalls
+gatesRoster = GatesRoster.build(Ui, ProfileView, SCENE, {
+	ninjas = function(back)
+		ninjas.open()
+		ninjas.onClose = back
+	end,
+	calls = function()
+		gateCalls.open()
+	end,
+})
+gateCalls = GateCallTab.build(Ui, ProfileView, SCENE, OddsSheet, RecruitReveal, {
+	ninjas = function()
+		recruit.open()
+	end,
+	gates = function(gateId)
+		gatesRoster.open()
+		if gateId then
+			gatesRoster.tapCard(gateId)
+		end
+	end,
+})
+Ui.panels.gates = gatesRoster
+Ui.panels.gateCalls = gateCalls
 local forge = ForgePanel.build(Ui, ProfileView, SCENE)
 Ui.panels.forge = forge -- the Ninjas detail's gear slots open it
 local clan = ClanPanel.build(Ui, ProfileView, SCENE)
@@ -270,7 +297,21 @@ end)
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = bottomHud })
 local tiles = {}
 local actions = {
-	ninjas = ninjas.open, recruit = recruit.open, forge = forge.open, market = market.open,
+	ninjas = function()
+		if Ui.gateSide.ninjas then
+			gatesRoster.open()
+		else
+			ninjas.open()
+		end
+	end,
+	recruit = function()
+		if Ui.gateSide.recruit then
+			gateCalls.open()
+		else
+			recruit.open()
+		end
+	end,
+	forge = forge.open, market = market.open,
 	orders = function()
 		orders.open()
 	end,

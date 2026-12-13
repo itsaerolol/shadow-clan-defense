@@ -234,7 +234,13 @@ function Party.view(party: any): any
 			table.insert(team, { name = if e then nameOf(e) else "?", upgrades = data.upgrades })
 		end
 		local squad = {}
+		-- The gates each member brings (gate-system-spec 10.7).
+		local rack = {}
 		if data then
+			for i, slot in data.gates.rack do
+				local g = slot ~= "" and data.gates.owned[slot]
+				rack[i] = if g then { gateId = g.id, grade = g.grade, stars = g.stars } else { gateId = "", grade = 0, stars = 0 }
+			end
 			for i, slot in data.loadout.slots do
 				local u = slot ~= "" and data.units.owned[slot]
 				squad[i] = if u then { unitId = u.id, level = u.level, stars = u.stars or 0 } else { unitId = "", level = 0, stars = 0 }
@@ -246,6 +252,8 @@ function Party.view(party: any): any
 			ready = uid == party.leader or party.ready[uid] == true,
 			leader = uid == party.leader,
 			squad = squad,
+			rack = rack,
+			posts = if data then data.gates.posts else 0,
 			bot = e ~= nil and not e:IsA("Player"),
 		})
 	end

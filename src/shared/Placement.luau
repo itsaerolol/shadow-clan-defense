@@ -141,9 +141,12 @@ function Placement.check(a: any, b: any, c: any?): (boolean, string?, string?)
 			return false, "BLOCKED", Placement.TEXT.BLOCKED
 		end
 	end
-	for _, g in map.gates do
-		if (p - xz(g.pos)).Magnitude < Config.GATE_CLEAR then
-			return false, "ON_PATH", Placement.TEXT.ON_PATH
+	-- Preset gates only. A placed gate fits inside the strip no ninja can stand on.
+	if Config.GATES.mode == "preset" then
+		for _, g in map.gates do
+			if (p - xz(g.pos)).Magnitude < Config.GATE_CLEAR then
+				return false, "ON_PATH", Placement.TEXT.ON_PATH
+			end
 		end
 	end
 	for _, o in others do

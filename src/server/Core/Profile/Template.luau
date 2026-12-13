@@ -48,6 +48,18 @@ local function fresh()
 			lb = {}, -- M7: [boardId] = last value sent
 		},
 		items = { stacks = {}, gear = {}, nextUid = 1 }, -- M6
+		-- Gates (gate-system-spec 8): one instance per gate id, copies fold into stars. log as
+		-- recruit.log. Gate calls count their own guarantees.
+		gates = {
+			nextUid = 2,
+			owned = { g1 = { id = "clan_gate", grade = 1, got = 0, src = "starter", stars = 0, copies = 0 } },
+			seen = { clan_gate = true },
+			rack = { "g1", "", "" },
+			posts = 2,
+			pulls = 0,
+			pity = { oath = 0, legend = 0 },
+			log = {},
+		},
 		upgrades = {}, -- M7
 		quests = { -- M7
 			daily = { day = 0, list = {}, rerolls = 0, bonus = false }, -- cap 10, rows { id, n, done, claimed }
@@ -88,6 +100,6 @@ function Template.new(): any
 end
 
 -- Caps written next to lists that could grow forever (rule 11).
-Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10, recruitLog = 20, mail = 50 }
+Template.CAPS = { presets = 5, receipts = 100, inbox = 50, dailyList = 10, recruitLog = 20, mail = 50, gateLog = 20 }
 
 return Template

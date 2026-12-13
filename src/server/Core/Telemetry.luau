@@ -141,6 +141,12 @@ local function sink(remote: string, args: { any }): string?
 	elseif remote == "LooksBuy" then
 		local row = Cosmetics.byId[args[1]]
 		return if row then `look_{row.slot}` else nil
+	elseif remote == "GateReinforce" then
+		return "gate_reinforce"
+	elseif remote == "GatePostBuy" then
+		return "gate_post"
+	elseif remote == "GateChoose" then
+		return "gate_choose"
 	end
 	return nil
 end
@@ -156,10 +162,10 @@ local function money(e: Instance, remote: string, args: { any }, before: any, da
 			Telemetry.economy(e, currency, amount, balance, transaction, sku)
 		end
 	end
-	if remote == "RecruitCall" and result and result.spent then
+	if (remote == "RecruitCall" or remote == "GateCall") and result and result.spent then
 		-- The price goes out, then the refund for extra copies comes back.
 		running -= result.spent
-		log("koban", -result.spent, running, "Shop", `call_{args[2]}`)
+		log("koban", -result.spent, running, "Shop", `{if remote == "GateCall" then "gate_call" else "call"}_{args[2]}`)
 		log("koban", koban + result.spent, running + koban + result.spent, "Gameplay", "copy_refund")
 	elseif koban < 0 then
 		log("koban", koban, running + koban, "Shop", sink(remote, args))
@@ -216,6 +222,7 @@ local WATCHED = {
 	RecruitCall = true, LoadoutSet = true, PlaceUnit = true, GiftClaim = true, OrderClaim = true, OrderClaimAll = true,
 	InboxClaim = true, TrainBuy = true, ArtBuy = true, OathRenew = true, OrderReroll = true, BoostLight = true,
 	ForgeCraft = true, ForgeTemper = true, LooksBuy = true, MarketGet = true, ShopIntent = true,
+	GateCall = true, GateChoose = true, GateReinforce = true, GatePostBuy = true,
 }
 
 local function watch(e: Instance, remote: string, args: { any }): ((boolean, any) -> ())?

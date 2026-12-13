@@ -7,6 +7,7 @@
 --   D:Invoke("input", "Touch")           -- force Ui.input(): "Touch" | "Mouse" | "auto"
 --   D:Invoke("tapWorld", x, z)           -- same handler TouchTapInWorld calls
 --   D:Invoke("tapScreen", x, y)          -- a world tap at a screen point
+--   D:Invoke("gatePlace", "start")       -- GATE button, then "back", "on", "place", "cancel", "state"
 --   D:Invoke("counts")                   -- instance and effect counts (performance)
 --   D:Invoke("touch")                    -- probe facts: TouchEnabled, PreferredInput, TouchGui rects
 --   D:Invoke("audio", "load")            -- A2: every non-zero id loads; TimeLength per row
@@ -109,6 +110,15 @@ function api.tapScreen(x: number, y: number)
 		return "no tapScreen hook yet"
 	end
 	return fn(Vector2.new(x, y))
+end
+
+-- The gate ghost (GatePlace): its spot, reason and button sizes after the step.
+function api.gatePlace(op: string?)
+	local fn = Ui.hooks.gatePlace
+	if not fn then
+		return "no gatePlace hook yet"
+	end
+	return fn(op or "state")
 end
 
 function api.touch()

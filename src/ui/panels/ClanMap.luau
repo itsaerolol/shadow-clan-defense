@@ -16,6 +16,7 @@ local Islands = require(ReplicatedStorage.Shared.Islands)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local Units = require(ReplicatedStorage.Shared.Units)
+local GateRoster = require(ReplicatedStorage.Shared.GateRoster)
 local Omens = require(ReplicatedStorage.Shared.Omens)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Strings = require(ReplicatedStorage.Shared.Strings)
@@ -104,7 +105,10 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		Ui.stroke(dot, T.INK, 2, true)
 		local plus = Ui.text(f, { Name = "Plus", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 34, Text = "+", TextColor3 = T.GREY, Visible = false })
 		local cross = Ui.mark(f, "Close", 12, T.PAPER, { Name = "Remove", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 8), Visible = false })
-		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, dot = dot, plus = plus, cross = cross, uid = nil }
+		-- The member's gate rack and posts (gate-system-spec 10.7), read only.
+		local rack = Ui.new("Frame", { Name = "Rack", BackgroundTransparency = 1, Visible = false, Parent = f })
+		local posts = Ui.text(f, { Name = "Posts", TextSize = 11, TextColor3 = T.MUTE, Text = "", TextXAlignment = Enum.TextXAlignment.Left, Visible = false })
+		flags[i] = { frame = f, bar = bar, head = head, initial = initial, name = name, status = status, dot = dot, plus = plus, cross = cross, rack = rack, posts = posts, rackKey = "", uid = nil }
 	end
 
 	-- ── Node field ─────────────────────────────────────────────────────────
@@ -582,6 +586,39 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 
 	local heads: { [number]: string } = {}
+	-- Three small tiles: each racked gate's element colour and mark.
+	local function drawRack(f: any, mem: any)
+		local list = mem and mem.rack
+		local shown = Config.GATES.mode == "placed" and list ~= nil
+		f.rack.Visible = shown
+		f.posts.Visible = shown and not compact
+		if not shown then
+			return
+		end
+		f.posts.Text = `posts {mem.posts or 2}`
+		local ids = {}
+		for i = 1, Config.GATES.rackSlots do
+			ids[i] = list[i] and list[i].gateId or ""
+		end
+		local key = `{table.concat(ids, ",")}:{compact}`
+		if f.rackKey == key then
+			return
+		end
+		f.rackKey = key
+		f.rack:ClearAllChildren()
+		local w, h = if compact then 14 else 16, if compact then 11 else 14
+		for i, id in ids do
+			local row = id ~= "" and GateRoster.get(id) or nil
+			local tone = row and Ui.T.element[row.element]
+			local cell = Ui.new("Frame", { Name = `Gate{i}`, Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset((i - 1) * (w + 2), 0), BackgroundColor3 = if tone then tone.dark else T.PANEL, Parent = f.rack })
+			Ui.corner(cell, 3)
+			Ui.stroke(cell, if tone then tone.bright else T.LINE, 1, true)
+			if row then
+				Ui.mark(cell, if tone then row.element else "Gate", h - 2, if tone then tone.bright else T.PAPER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+			end
+		end
+	end
+
 	local function headshot(f: any, uid: number, name: string)
 		f.initial.Text = string.upper(string.sub(name, 1, 1))
 		f.head.Image = heads[uid] or ""
@@ -767,6 +804,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			f.cross.Visible = f.removable
 			f.dot.Visible = compact and mem ~= nil and (mem.ready or mem.leader)
 			f.frame.AutoButtonColor = mem == nil or f.removable
+			drawRack(f, mem)
 			if mem then
 				f.name.Text = mem.name
 				f.bar.BackgroundColor3 = if mem.leader then T.GOLD else T.STEEL
@@ -898,13 +936,18 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local fw, fh, fg, fx = if compact then 52 else 150, if compact then 50 else 52, if compact then 6 else 8, if compact then 130 else 328
 		for i, f in flags do
 			place(f.frame, fx + (i - 1) * (fw + fg), if compact then 1 else 6, fw, fh)
+			local placed = Config.GATES.mode == "placed"
 			if compact then
-				place(f.head, 8, 8, 36, 36)
-				f.dot.Position = UDim2.fromOffset(38, 36)
+				local hs = if placed then 30 else 36
+				place(f.head, (fw - hs) / 2, if placed then 6 else 8, hs, hs)
+				f.dot.Position = UDim2.fromOffset(38, if placed then 26 else 36)
+				place(f.rack, 3, 38, 46, 11)
 			else
 				place(f.head, 6, 7, 40, 40)
-				place(f.name, 52, 9, fw - 58, 18)
-				place(f.status, 52, 28, fw - 58, 18)
+				place(f.name, 52, if placed then 6 else 9, fw - 58, if placed then 15 else 18)
+				place(f.status, 52, if placed then 20 else 28, fw - 58, if placed then 15 else 18)
+				place(f.rack, 52, 36, 52, 14)
+				place(f.posts, 108, 36, 40, 14)
 			end
 		end
 		if compact then

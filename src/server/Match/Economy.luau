@@ -64,6 +64,19 @@ function Economy.refund(e: Instance, amount: number)
 	e:SetAttribute("Coins", Economy.coins(e) + amount)
 end
 
+-- A refund owed to a user, in the match or gone from it (a recall during the vote).
+function Economy.refundId(userId: number, amount: number)
+	for _, e in Roster.list do
+		if Roster.userId(e) == userId then
+			Economy.refund(e, amount)
+			return
+		end
+	end
+	if kept[userId] then
+		kept[userId].coins += amount
+	end
+end
+
 -- round5(START_COINS x (1 + 0.01 x chest)), the same for every player.
 function Economy.startCoins(): number
 	return math.floor(Config.START_COINS * (1 + Training.PER_RANK * Economy.chest) / 5 + 0.5) * 5

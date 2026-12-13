@@ -61,6 +61,7 @@ local function sync(t)
 	t.model:SetAttribute("Target", Config.TARGET_MODES[t.target])
 	t.model:SetAttribute("Spent", t.spent)
 	t.model:SetAttribute("Damage", t.damage)
+	t.model:SetAttribute("Range", t.unit.levels[t.level].range + t.gearRange) -- the gate ghost counts reach
 end
 
 local function owned(e: Instance): number
@@ -149,11 +150,16 @@ function Towers.devPlace(ownerId: number, unitId: string, pos: Vector3, tier: nu
 	return t
 end
 
+-- A Storm Torii's Rally, set by GatePowers.
+Towers.gateRally = function(_t): number
+	return 0
+end
+
 -- Rally (m5-spec 3.3): every other unit within a rally unit's aura radius, any owner, deals
 -- x (1 + aura). Only the strongest counts. Worked out when a unit is placed, upgraded or sold.
 function Towers.recomputeRally()
 	for _, t in Towers.list do
-		local best = 0
+		local best = Towers.gateRally(t)
 		for _, u in Towers.list do
 			local s = u.unit.levels[u.level]
 			if u ~= t and s.aura and (Vector3.new(u.pos.X, 0, u.pos.Z) - Vector3.new(t.pos.X, 0, t.pos.Z)).Magnitude <= s.auraRadius then
