@@ -74,7 +74,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		rs.Color, rs.Thickness = T.INK, 1.6
 	end
 	local sFlavour = Ui.text(scroll, { Name = "Flavour", Text = "", TextSize = 14, TextColor3 = T.INK, NoStroke = true, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
-	local sEpic = Ui.text(scroll, { Name = "Epic", Text = "", TextSize = 13, TextColor3 = Color3.fromRGB(90, 70, 110), NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left })
+	local sEpic = Ui.fitName(Ui.text(scroll, { Name = "Epic", Text = "", TextSize = 13, TextColor3 = Color3.fromRGB(90, 70, 110), NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left }), 10)
 	local sOwned = Ui.new("Frame", { Name = "Owned", Size = UDim2.fromOffset(84, 26), BackgroundColor3 = T.PAPER, Visible = false, ZIndex = 3, Parent = scroll })
 	Ui.corner(sOwned, 6)
 	Ui.stroke(sOwned, T.SEAL, 2, true)

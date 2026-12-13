@@ -229,7 +229,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 				Ui.stroke(t, T.PAPER, 3, true)
 			end
 			Ui.text(t, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 4), Font = Ui.DISPLAY, TextSize = 15, Text = if isToday then "TODAY" else `DAY {i}` })
-			local chips = Ui.new("Frame", { Size = UDim2.new(1, -4, 0, 44), Position = UDim2.new(0, 2, 0, 24), BackgroundTransparency = 1, Parent = t })
+			local chips = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1, Parent = t }) -- the full tile: two rewards just fit
 			Shell.chips(Ui, chips, giftReward(d, i), if last then 44 else 40, Enum.HorizontalAlignment.Center)
 			if done then
 				local mark = Ui.new("Frame", { Size = UDim2.fromOffset(26, 26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Rotation = 6, BackgroundColor3 = T.SEAL, Parent = t })
