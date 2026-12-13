@@ -1393,7 +1393,7 @@ function checks.coop()
 	local out = {}
 	local W = ctx.waves
 	-- M1: team size, wave 1 oni count, gates and shrine.
-	local wantGates = { { 480, 640, 32 }, { 660, 880, 44 }, { 840, 1120, 56 } }
+	local wantGates = { { 480, 640, 40 }, { 660, 880, 55 }, { 840, 1120, 70 } } -- shrine 25 solo (A373)
 	local wantCount = { 16, 22, 28 }
 	for n = 2, 4 do
 		team(n)
