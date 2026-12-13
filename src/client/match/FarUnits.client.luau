@@ -202,7 +202,9 @@ local function step()
 	end
 	local off = not CFG.enabled or player:GetAttribute("DevNoFar") == true
 	local models, items = {}, {}
+	local watched = 0
 	for model, s in units do
+		watched += 1
 		-- Wait until the whole rig is here, and leave a unit that is being sold.
 		if model:FindFirstChild("UpperTorso") and not model:GetAttribute("Sold") then
 			table.insert(models, model)
@@ -213,6 +215,9 @@ local function step()
 			})
 		end
 	end
+	-- For farPerf: how many the loop sees and how many are ready, set before anything can fail.
+	script:SetAttribute("Watched", watched)
+	script:SetAttribute("Ready", #models)
 	local far = if off then {} else FarBuild.choose(items, Prefs.get("lowDetail") == true)
 	local swaps, count = 0, 0
 	for i, model in models do
@@ -237,9 +242,16 @@ local function step()
 	script:SetAttribute("Full", #models - count)
 end
 
+-- An error must not end the loop for good: keep it where farPerf can read it, and go on.
+local lastError: string? = nil
 task.spawn(function()
 	while true do
-		step()
+		local ok, err = xpcall(step, debug.traceback)
+		if not ok and err ~= lastError then
+			lastError = err
+			script:SetAttribute("Error", err)
+			warn(`[far] {err}`)
+		end
 		task.wait(CFG.checkEvery)
 	end
 end)
