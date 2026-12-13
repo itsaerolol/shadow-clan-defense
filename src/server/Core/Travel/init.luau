@@ -20,6 +20,7 @@ export type Ticket = {
 	members: { number },
 	from: string,
 	t: number,
+	mode: string?, -- "endless" (EN-1); nil is a mission
 }
 
 -- What a lobby asks for: the party's choices and the entries (players or lobby bots) that go.
@@ -28,6 +29,7 @@ export type Trip = {
 	map: string,
 	island: string?,
 	diff: string,
+	mode: string?,
 	leader: number,
 	entries: { Instance },
 	onDepart: (() -> ())?, -- runs once the teleport is accepted, before anyone moves
@@ -67,6 +69,7 @@ function Travel.ticket(trip: Trip): Ticket
 		map = trip.map,
 		island = trip.island,
 		diff = trip.diff,
+		mode = trip.mode,
 		leader = trip.leader,
 		members = members,
 		from = game.JobId,

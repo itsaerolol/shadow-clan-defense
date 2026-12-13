@@ -506,7 +506,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		-- The destructive choice on the left, the safe one on the right (ui-system 2.15).
 		doRenew.Position, notNow.Position = UDim2.fromOffset(20, oh - 64), UDim2.fromOffset(230, oh - 64)
 
-		local boardW, scopeW = if c then 126 else 150, if c then 94 else 110
+		local boardW, scopeW = if c then 108 else 134, if c then 74 else 100
 		for i, r in Ranks.BOARDS do
 			local b = boardButtons[r.id]
 			b.Size, b.Position = UDim2.fromOffset(boardW, 56), UDim2.fromOffset((i - 1) * (boardW + 6), 0)

@@ -16,6 +16,7 @@ L.GATES = {
 	{ id = "A", pos = Vector3.new(-28, 0, -30) },
 	{ id = "B", pos = Vector3.new(0, 0, -38) },
 	{ id = "C", pos = Vector3.new(28, 0, -30) },
+	{ id = "E", pos = Vector3.new(-40, 0, -2), endless = true }, -- the Endless gate (EN-1)
 }
 L.RING_RADIUS = 9
 L.RING_ARCS = 24
