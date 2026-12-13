@@ -25,6 +25,18 @@ local T = Ui.T.color
 local Motion = Ui.motion
 local SCENE = "Lobby"
 local hud = Ui.layer("Hud", SCENE)
+-- DEPLOY, the zone prompt and the belt: they step aside while a panel covers the lobby.
+local bottomHud = Ui.new("Frame", { Name = "BottomHud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = hud })
+Ui.onState(function(key: string, value: any)
+	if key ~= "modal" then
+		return
+	end
+	if value then
+		Motion.close(bottomHud, nil, nil, true)
+	else
+		Motion.open(bottomHud, "rise", 1)
+	end
+end)
 
 local function fmt(n: number): string
 	local s = tostring(math.floor(n))
@@ -89,7 +101,7 @@ refreshKoban()
 
 -- ── DEPLOY ───────────────────────────────────────────────────────────────────
 local B = Ui.T.button
-local deploy = Ui.button(hud, "DEPLOY", B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 28 })
+local deploy = Ui.button(bottomHud, "DEPLOY", B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 28 })
 Ui.shine(deploy)
 local deployMark = Ui.mark(deploy, "Gate", 28, T.WHITE, { Position = UDim2.new(0, 12, 0.5, -14) })
 local inParty = false
@@ -113,7 +125,7 @@ end
 deploy.Activated:Connect(onDeploy)
 
 -- ── Zone prompt ─────────────────────────────────────────────────────────────
-local zone = Ui.new("Frame", { Name = "ZonePrompt", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(230, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.15, Visible = false, Parent = hud })
+local zone = Ui.new("Frame", { Name = "ZonePrompt", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(230, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.15, Visible = false, Parent = bottomHud })
 Ui.corner(zone, 22)
 Ui.stroke(zone, T.PAPER, 2, true)
 Ui.text(zone, { Size = UDim2.new(1, -52, 1, 0), Position = UDim2.fromOffset(46, 0), Font = Ui.DISPLAY, TextSize = 15, Text = "MISSION GATE", TextXAlignment = Enum.TextXAlignment.Left })
@@ -176,7 +188,7 @@ local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet, RecruitRev
 Ui.panels.recruit = recruit -- the Ninjas panel's RECRUIT opens it
 local forge = ForgePanel.build(Ui, ProfileView, SCENE)
 Ui.panels.forge = forge -- the Ninjas detail's gear slots open it
-local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = hud })
+local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = bottomHud })
 local tiles = {}
 local actions = { ninjas = ninjas.open, recruit = recruit.open, forge = forge.open }
 for i, t in Belt.enabled() do

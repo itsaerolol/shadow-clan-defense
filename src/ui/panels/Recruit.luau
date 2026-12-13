@@ -149,6 +149,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		local stars = Ui.text(c, { Name = "Stars", Text = "", TextSize = 13, TextColor3 = T.GOLD, Size = UDim2.fromOffset(30, 14), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 		local feat = Ui.new("Frame", { Name = "Featured", Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 3, Parent = c })
 		Ui.corner(feat, 6)
+		Ui.motion.press(c)
 		c.Activated:Connect(function()
 			panel.tapMini(u.id)
 		end)
@@ -352,7 +353,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 					if st.token == token then
 						setState(data.state)
 					end
-					if sheet.Visible and not reveal.isOpen() and not st.busy then
+					if panel.isOpen() and not reveal.isOpen() and not st.busy then
 						panel.reveal(data, count)
 					else
 						local names = {}
@@ -518,19 +519,24 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 
 	-- ── Open and close ────────────────────────────────────────────────────────
 	function panel.open()
-		render()
+		local was = panel.isOpen()
+		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = render })
 		panel.refresh()
-		backdrop.Visible = true
-		sheet.Visible = true
+		if not was then
+			local tiles: { GuiObject } = {}
+			for _, m in minis do
+				table.insert(tiles, m.button)
+			end
+			Ui.arrive(tiles)
+		end
 	end
 	function panel.close()
-		backdrop.Visible = false
-		sheet.Visible = false
+		Ui.hidePanel(sheet)
 		reveal.close()
 		odds.close()
 	end
 	function panel.isOpen(): boolean
-		return sheet.Visible
+		return sheet.Visible and Ui.panelOpen(sheet)
 	end
 	close.Activated:Connect(panel.close)
 	backdrop.Activated:Connect(panel.close)

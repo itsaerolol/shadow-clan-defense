@@ -57,6 +57,17 @@ local bottom = Ui.new("Frame", {
 	Parent = Ui.layer("Hud", "Match"),
 })
 GatePanel.avoid(bottom) -- the gate panel slides off the hotbar
+-- The results card covers the match: the hotbar steps aside (ui-v2 section 2.9).
+Ui.onState(function(key: string, value: any)
+	if key ~= "modal" then
+		return
+	end
+	if value then
+		Ui.motion.close(bottom, nil, nil, true)
+	else
+		Ui.motion.open(bottom, "rise", 1)
+	end
+end)
 
 local cashStrip = Ui.new("Frame", {
 	Name = "Cash",
@@ -779,8 +790,13 @@ local function layoutPanel()
 		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(272, 50), UDim2.fromOffset(0, 142)
 	end
 end
-Ui.onLayout(layoutPanel)
+local panelHome = panel.Position
+Ui.onLayout(function()
+	layoutPanel()
+	panelHome = panel.Position
+end)
 layoutPanel()
+panelHome = panel.Position
 
 local selRing: Model? = nil
 local selConns = {}
@@ -894,12 +910,9 @@ function closePanel()
 		Ui.audio.play("panelClose")
 	end
 	selected = nil
-	panel.Visible = false
+	Ui.hidePanel(panel)
 	closeBtn.Visible = false
 	Ui.setState("panel", false)
-	for _, c in portraitHolder:GetChildren() do
-		c:Destroy()
-	end
 end
 
 local function openPanel(model: Model)
@@ -910,6 +923,9 @@ local function openPanel(model: Model)
 	selected = model
 	Ui.setState("panel", true)
 	Ui.audio.play("panelOpen")
+	for _, c in portraitHolder:GetChildren() do
+		c:Destroy() -- kept until now, so the closing panel does not lose it first
+	end
 	Ui.portrait(portraitHolder, model:GetAttribute("UnitId"), { Size = UDim2.fromScale(1, 1) })
 	local unit = Placement.unit(model:GetAttribute("UnitId"))
 	if pElement then
@@ -923,9 +939,7 @@ local function openPanel(model: Model)
 			closePanel()
 		end
 	end))
-	refreshPanel()
-	panel.Visible = true
-	Ui.fadeIn(panel)
+	Ui.showPanel(panel, { home = panelHome, render = refreshPanel })
 	closeBtn.Visible = true
 end
 

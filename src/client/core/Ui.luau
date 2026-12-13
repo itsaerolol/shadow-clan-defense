@@ -26,8 +26,9 @@ Ui.scale = Layout.scale
 Ui.reserve = Layout.reserve
 Ui.inReserve = Layout.inReserve
 
--- HUD state shared between scripts: placing (a ghost is out), panel (manage panel open).
-Ui.state = { placing = false, panel = false }
+-- HUD state shared between scripts: placing (a ghost is out), panel (manage panel open), modal (a
+-- panel covers the scene).
+Ui.state = { placing = false, panel = false, modal = false }
 local stateListeners = {}
 function Ui.setState(key: string, value: any)
 	if Ui.state[key] == value then
@@ -605,22 +606,131 @@ function Ui.tintRing(m: Model, color: Color3)
 	end
 end
 
--- A match sheet: the dark rounded panel with a thin line, used by the ninja and gate panels.
-function Ui.sheet(parent: Instance, props: { [string]: any }): CanvasGroup
-	local s = Ui.new("CanvasGroup", { BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08, Parent = parent })
+-- ── Panels that open over the game (ui-v2 sections 2.9 and 5) ─────────────
+local Lighting = game:GetService("Lighting")
+local motionConfig = require(game:GetService("ReplicatedStorage").Shared.Config).UI_MOTION
+local modals: { [string]: string } = {} -- [key] = the scene it covers
+local blur: BlurEffect? = nil
+local blurTween: Tween? = nil
+local function applyModal()
+	local scene = Players.LocalPlayer:GetAttribute("Scene")
+	local on = false
+	for _, s in modals do
+		on = on or s == scene
+	end
+	if on and not blur then
+		local b = Instance.new("BlurEffect")
+		b.Name = "PanelBlur"
+		b.Size = 0
+		b.Parent = Lighting
+		blur = b
+	end
+	if blur then
+		if blurTween then
+			blurTween:Cancel()
+		end
+		local t = TweenService:Create(blur, TweenInfo.new(motionConfig.blurTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = if on then motionConfig.blur else 0 })
+		blurTween = t
+		t:Play()
+	end
+	Ui.setState("modal", on)
+end
+Players.LocalPlayer:GetAttributeChangedSignal("Scene"):Connect(applyModal)
+
+-- A panel that covers its scene: the world blurs and the bottom HUD steps aside (state "modal").
+function Ui.modal(key: string, scene: string, on: boolean)
+	modals[key] = if on then scene else nil
+	applyModal()
+end
+
+export type PanelOptions = {
+	backdrop: GuiObject?, -- the shade behind the panel
+	scene: string?, -- set for a panel that covers the scene (blur, HUD hidden)
+	home: UDim2?, -- the panel's resting position; it rises to it
+	render: (() -> ())?, -- redraws the panel before it shows
+}
+local panelOptions = setmetatable({}, { __mode = "k" }) :: any
+
+function Ui.panelOpen(sheet: GuiObject): boolean
+	return sheet:GetAttribute("Open") == true
+end
+
+-- The panel fades in, grows from 0.92 and rises on `morph`. Reduce motion: the fade alone.
+function Ui.showPanel(sheet: GuiObject, options: PanelOptions?)
+	local o: PanelOptions = options or {}
+	panelOptions[sheet] = o
+	local shown = Ui.panelOpen(sheet) and sheet.Visible
+	sheet:SetAttribute("Open", true)
+	if not shown then
+		Motion.restore(sheet)
+		if o.backdrop then
+			Motion.restore(o.backdrop)
+		end
+	end
+	if o.render then
+		o.render()
+	end
+	if shown then
+		return
+	end
+	if o.scene then
+		Ui.modal(sheet.Name, o.scene, true)
+	end
+	if o.backdrop then
+		o.backdrop.Visible = true
+		Motion.fade(o.backdrop, true)
+	end
+	sheet.Visible = false -- so it starts from the small size even half way through a close
+	if o.home then
+		sheet.Position = if Ui.reducedMotion() then o.home else o.home + UDim2.fromOffset(0, motionConfig.panelRise)
+		if not Ui.reducedMotion() then
+			Motion.to(sheet, "morph", { Position = o.home })
+		end
+	end
+	Motion.open(sheet, "morph")
+end
+
+-- 180 ms out. `panelOpen` is false at once; the frames hide when the fade ends.
+function Ui.hidePanel(sheet: GuiObject)
+	local o: PanelOptions = panelOptions[sheet] or {}
+	local shown = Ui.panelOpen(sheet) and sheet.Visible
+	sheet:SetAttribute("Open", false)
+	if o.scene then
+		Ui.modal(sheet.Name, o.scene, false)
+	end
+	if not shown then
+		sheet.Visible = false
+		if o.backdrop then
+			o.backdrop.Visible = false
+		end
+		return
+	end
+	if o.backdrop then
+		Motion.close(o.backdrop, nil, nil, true)
+	end
+	Motion.close(sheet)
+end
+
+-- Tiles (or rows) of a panel that has just opened arrive one after another.
+function Ui.arrive(items: { GuiObject }, rows: boolean?)
+	if Ui.reducedMotion() then
+		return -- the panel's own fade is all
+	end
+	table.sort(items, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	Motion.stagger(items, if rows then motionConfig.rowFrom else nil, motionConfig.tileDelay)
+end
+
+-- A match sheet: the dark rounded panel with a thin line, used by the manage panel.
+function Ui.sheet(parent: Instance, props: { [string]: any }): Frame
+	local s = Ui.new("Frame", { BackgroundColor3 = Ui.PANEL, BackgroundTransparency = 0.08, Parent = parent })
 	for k, v in props do
 		(s :: any)[k] = v
 	end
 	Ui.corner(s, 12)
 	Ui.stroke(s, Ui.LINE, 2, true)
 	return s
-end
-
--- A sheet opens with a fade only (ui-system 3, manage panel). Closing is a one frame cut.
-function Ui.fadeIn(sheet: CanvasGroup)
-	sheet.GroupTransparency = 1
-	local info = if Ui.reducedMotion() then TweenInfo.new(0.15, Enum.EasingStyle.Linear) else TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(sheet, info, { GroupTransparency = 0 }):Play()
 end
 
 -- Close seal: a 56 du clear hit box (44 px at s 0.8) with a 34 du round mark. It sits outside the

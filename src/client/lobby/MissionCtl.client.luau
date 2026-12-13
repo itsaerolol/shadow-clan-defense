@@ -26,7 +26,7 @@ if RunService:IsStudio() then
 					table.insert(texts, d.Name .. "=" .. d.Text)
 				end
 			end
-			return { open = m.open, visible = m.sheet.Visible, reason = m.reason, party = m.state and m.state.state, card = m.card.Visible, texts = texts }
+			return { open = m.open, visible = m.sheet.Visible and Ui.panelOpen(m.sheet), reason = m.reason, party = m.state and m.state.state, card = m.card.Visible and Ui.panelOpen(m.card), texts = texts }
 		elseif op == "pixels" then
 			-- Smallest side in px of every button on the screen, the invite sheet and card, with
 			-- the panels laid out for a ("WxH") under touch (review M8, R5).

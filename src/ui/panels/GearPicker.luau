@@ -43,6 +43,7 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 	local function card(key: string, order: number): GuiButton
 		local c = Ui.new("TextButton", { Name = key, Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = order, ClipsDescendants = true, ZIndex = 12, Parent = grid })
 		Ui.corner(c, 10)
+		Ui.motion.press(c)
 		c.Activated:Connect(function()
 			Ui.audio.play("click")
 			local uid = if key == "none" then "" else key
@@ -102,21 +103,26 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 			local line = if row.uid == current.wearer then "WEARING" elseif od then `{od.name} +{other.level}` else "empty"
 			Ui.text(c, { Name = "Has", Position = UDim2.new(0, 4, 1, -20), Size = UDim2.new(1, -8, 0, 16), Text = line, TextSize = 14, TextColor3 = if row.uid == current.wearer then T.GOLD else T.MUTE, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 13 })
 		end
-		shade.Visible = true
+		Ui.showPanel(box, { backdrop = shade, home = UDim2.fromScale(0.5, 0.5) })
+		local tiles: { GuiObject } = {}
+		for _, c in cards do
+			table.insert(tiles, c)
+		end
+		Ui.arrive(tiles)
 	end
 
 	function picker.close()
-		shade.Visible = false
+		Ui.hidePanel(box)
 	end
 	function picker.isOpen(): boolean
-		return shade.Visible
+		return Ui.panelOpen(box)
 	end
 	function picker.wearer(): string?
 		return current.wearer
 	end
 	-- Studio checks.
 	function picker.snapshot()
-		return { open = shade.Visible, title = title.Text, wearer = current.wearer, ninjas = table.clone(current.list) }
+		return { open = picker.isOpen(), title = title.Text, wearer = current.wearer, ninjas = table.clone(current.list) }
 	end
 
 	close.Activated:Connect(picker.close)

@@ -77,16 +77,25 @@ function OddsSheet.build(Ui: any, scene: string)
 	layout()
 
 	function sheet.open(state: any)
-		sheet.render(state)
-		backdrop.Visible = true
-		frame.Visible = true
+		local was = sheet.isOpen()
+		Ui.showPanel(frame, { backdrop = backdrop, home = UDim2.fromScale(0.5, 0.5), render = function()
+			sheet.render(state)
+		end })
+		if not was then
+			local shown: { GuiObject } = {}
+			for _, c in list:GetChildren() do
+				if c:IsA("GuiObject") then
+					table.insert(shown, c)
+				end
+			end
+			Ui.arrive(shown, true)
+		end
 	end
 	function sheet.close()
-		backdrop.Visible = false
-		frame.Visible = false
+		Ui.hidePanel(frame)
 	end
 	function sheet.isOpen(): boolean
-		return frame.Visible
+		return Ui.panelOpen(frame)
 	end
 	-- Studio checks: the rows as shown, and their total in hundredths.
 	function sheet.snapshot()

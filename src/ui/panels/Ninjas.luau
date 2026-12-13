@@ -109,6 +109,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		Ui.corner(b, 8)
 		local label = if id == "ALL" then Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Text = "ALL", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.STEEL }) else nil
 		local mark = if id ~= "ALL" then Ui.mark(b, id, 24, Ui.T.element[id].bright, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }) else nil
+		Ui.motion.press(b)
 		tabs[id] = { button = b, label = label, mark = mark }
 	end
 	local sortBtn = Ui.button(sheet, "RANK", B.steel[1], B.steel[2], { Name = "Sort", TextSize = 17 })
@@ -157,6 +158,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	for i, slot in Gear.SLOTS do
 		local b = Ui.new("TextButton", { Name = slot, Text = "", AutoButtonColor = true, Size = UDim2.fromOffset(116, 56), BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = gearRow })
 		Ui.corner(b, 8)
+		Ui.motion.press(b)
 		local holder = Ui.new("Frame", { Name = "Holder", BackgroundTransparency = 1, Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(4, 4), Parent = b })
 		local label = Ui.text(b, { Name = "Label", Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -58, 1, 0), Text = if slot == "weapon" then "Weapon" else "Charm", TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
 		gearSlots[slot] = { button = b, holder = holder, label = label, key = "?" }
@@ -191,6 +193,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	for t = 1, 4 do
 		local b = Ui.new("TextButton", { Name = `Tier{t}`, Size = UDim2.fromOffset(56, 56), Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = t, Parent = tierRow })
 		Ui.corner(b, 8)
+		Ui.motion.press(b)
 		local l = Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 15, Text = `T{t}`, TextColor3 = T.STEEL })
 		tierBtns[t] = { button = b, label = l }
 	end
@@ -309,8 +312,8 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local sealText = Ui.text(seal, { Size = UDim2.fromScale(1, 1), Text = "1", Font = Ui.DISPLAY, TextSize = 14, ZIndex = 5 })
 		local dot = Ui.new("Frame", { Name = "New", Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -30, 0, 8), BackgroundColor3 = T.SEAL, ZIndex = 4, Parent = c })
 		Ui.corner(dot, 6)
-		local scale = Ui.new("UIScale", { Parent = c })
-		local card = { button = c, stroke = stroke, vp = vp, disc = disc, name = name, lv = lv, stars = starList, starsFrame = stars, lock = lock, seal = seal, sealText = sealText, dot = dot, unit = unit, scale = scale }
+		Ui.motion.press(c)
+		local card = { button = c, stroke = stroke, vp = vp, disc = disc, name = name, lv = lv, stars = starList, starsFrame = stars, lock = lock, seal = seal, sealText = sealText, dot = dot, unit = unit }
 		c.Activated:Connect(function()
 			panel.tapCard(unit.id)
 		end)
@@ -399,7 +402,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			local uid = slots()[i] or ""
 			local x = uid ~= "" and owned()[uid]
 			local unit = x and Units.get(x.id)
-			local b = Ui.new("TextButton", { Name = `Slot{i}`, Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset((i - 1) * (size + gap), 0), Text = "", AutoButtonColor = true, BackgroundColor3 = if unit then Ui.WHITE else T.PANEL_HI, ClipsDescendants = true, Parent = slotRow })
+			local b = Ui.new("TextButton", { Name = `Slot{i}`, LayoutOrder = i, Size = UDim2.fromOffset(size, size), Position = UDim2.fromOffset((i - 1) * (size + gap), 0), Text = "", AutoButtonColor = true, BackgroundColor3 = if unit then Ui.WHITE else T.PANEL_HI, ClipsDescendants = true, Parent = slotRow })
 			Ui.corner(b, 8)
 			if unit then
 				covered[unit.element] = true
@@ -418,6 +421,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			local seal = Ui.new("Frame", { Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(2, 2), Rotation = -4, BackgroundColor3 = T.SEAL, ZIndex = 4, Parent = b })
 			Ui.corner(seal, 6)
 			Ui.text(seal, { Size = UDim2.fromScale(1, 1), Text = tostring(i), Font = Ui.DISPLAY, TextSize = 13, ZIndex = 5 })
+			Ui.motion.press(b)
 			b.Activated:Connect(function()
 				panel.tapSlot(i)
 			end)
@@ -562,6 +566,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		if not d then
 			detail.Visible = false
 			countText.Text = "- / 16"
+			countText:SetAttribute("CountTo", nil)
 			return
 		end
 		if not st.known then
@@ -574,7 +579,9 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		for _ in d.units.owned do
 			n += 1
 		end
-		countText.Text = `{n} / {#Units.list}`
+		Ui.motion.count(countText, n, function(v: number): string
+			return `{v} / {#Units.list}`
+		end)
 		for id, t in tabs do
 			local on = st.filter == id
 			t.button.BackgroundColor3 = if on then (if id == "ALL" then T.PAPER else Ui.T.element[id].dark) else T.PANEL_HI
@@ -899,14 +906,22 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		if not st.busy and os.clock() - st.heldAt > HOLD then
 			st.slots = nil
 		end
-		render()
-		backdrop.Visible = true
-		sheet.Visible = true
+		local was = panel.isOpen()
+		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = render })
+		if not was then
+			local tiles: { GuiObject } = {}
+			for _, c in cards do
+				if c.button.Visible then
+					table.insert(tiles, c.button)
+				end
+			end
+			Ui.arrive(tiles)
+			Ui.arrive(table.clone(slotBtns))
+		end
 	end
 	panel.onClose = nil :: (() -> ())?
 	function panel.close()
-		backdrop.Visible = false
-		sheet.Visible = false
+		Ui.hidePanel(sheet)
 		local fn = panel.onClose
 		panel.onClose = nil
 		if fn then
@@ -914,7 +929,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		end
 	end
 	function panel.isOpen(): boolean
-		return sheet.Visible
+		return sheet.Visible and Ui.panelOpen(sheet)
 	end
 	-- M4's Mission CHANGE and the dev bridge call this with an owned instance.
 	function panel.showDetail(u: any)
@@ -968,7 +983,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			end
 		end
 		return {
-			count = countText.Text,
+			count = Ui.motion.target(countText),
 			squad = table.concat(squadIds, ","),
 			action = action.Visible and action.Text or nil,
 			actionKind = action:GetAttribute("Kind"),
