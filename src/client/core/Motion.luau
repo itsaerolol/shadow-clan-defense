@@ -197,8 +197,9 @@ function Motion.open(root: GuiObject, preset: string?, from: number?)
 end
 
 -- A surface leaves in 180 ms (`dismiss`, or `seconds`), then hides. A later open cancels the hiding.
--- `still`: fade only, for a full screen shade that must not shrink.
-function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?, still: boolean?)
+-- `still`: fade only, for a full screen shade that must not shrink. `shrink` is the scale it leaves
+-- at (M.closeTo). Never tween that scale from outside: `open` could not call it off.
+function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?, still: boolean?, shrink: number?)
 	local leave = seconds or M.dismiss
 	watch(root)
 	ticket[root] = (ticket[root] or 0) + 1
@@ -206,7 +207,7 @@ function Motion.close(root: GuiObject, done: (() -> ())?, seconds: number?, stil
 	if not (still or Motion.reduced()) then
 		local scale = Motion.scaleOf(root)
 		Spring.stop(scale)
-		leaving[root] = tween(scale, leave, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = M.closeTo })
+		leaving[root] = tween(scale, leave, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = shrink or M.closeTo })
 	end
 	Motion.fade(root, false, leave)
 	task.delay(leave, function()
