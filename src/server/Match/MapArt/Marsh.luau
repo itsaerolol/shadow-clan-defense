@@ -212,6 +212,24 @@ local function walkway(f: Instance, data: any, lanes: { any }, y: number)
 end
 
 -- ── Dressing ───────────────────────────────────────────────────────────────
+-- A round of land over a straight bank or isle edge, with its mud rim.
+local function lobe(f: Instance, it: any, y: number)
+	local d = it.scale
+	part(f, V(2, d, d), CFrame.new(it.x, y - 1.03, it.z) * DISC, COL.moss, M.Grass, { shape = "Cylinder", name = "Lobe", collide = true, query = true, shadow = false })
+	part(f, V(1.7, d + 2.4, d + 2.4), CFrame.new(it.x, y + RIM_TOP - 0.86, it.z) * DISC, COL.mud, M.Mud, { shape = "Cylinder", name = "Rim", collide = true, shadow = false })
+end
+
+-- A low rock and a sloped one beside it, half in the water at an edge. `rot` runs along the edge.
+local function rim(f: Instance, it: any, y: number)
+	local rng = Random.new(math.floor(it.x * 13 + it.z * 7))
+	local s = it.scale
+	local tone = if it.tone == 2 then COL.rock2 else COL.rock1
+	local cf = CFrame.new(it.x, y - 0.35, it.z) * CFrame.Angles(0, rad(it.rot), 0)
+	part(f, V(s, s * 0.45, s * 0.6), cf * CFrame.Angles(rad(rng:NextNumber(-10, 10)), rad(rng:NextNumber(-20, 20)), rad(rng:NextNumber(-10, 10))), tone, M.SmoothPlastic, { name = "RimRock", shadow = false })
+	local side = if rng:NextNumber() < 0.5 then -1 else 1
+	part(f, V(s * 0.6, s * 0.34, s * 0.5), cf * CFrame.new(side * s * 0.55, -s * 0.06, rng:NextNumber(-0.3, 0.3) * s) * CFrame.Angles(0, rad(side * 90 + rng:NextNumber(-30, 30)), 0), if tone == COL.rock1 then COL.rock2 else COL.rock1, M.SmoothPlastic, { kind = "Wedge", name = "RimRock", shadow = false })
+end
+
 local function lily(f: Instance, it: any, y: number)
 	local s = it.scale
 	local top = y + WATER_TOP + 0.07
@@ -266,6 +284,10 @@ local function dressing(f: Instance, data: any, y: number)
 		elseif it.kind == "fence" then
 			-- over water the canes stand in it
 			Clan.fence(f, it, if overLand(data, it.x, it.z) then y else y - 0.6)
+		elseif it.kind == "lobe" then
+			lobe(f, it, y)
+		elseif it.kind == "rim" then
+			rim(f, it, y)
 		elseif it.kind == "lily" then
 			lily(f, it, y)
 		elseif it.kind == "patch" then
