@@ -1,6 +1,6 @@
 # UI art kit ("Ink and Seal")
 
-49 original images for UI v2 (`docs/design/ui-v2-gap-report.md`). Nothing is uploaded yet. Only the owner uploads.
+49 original images for UI v2 (`docs/design/ui-v2-gap-report.md`). Uploaded 2026-12-13; the ids are in `src/shared/UiAssets.luau`.
 
 ![contact sheet](contact-sheet.png)
 

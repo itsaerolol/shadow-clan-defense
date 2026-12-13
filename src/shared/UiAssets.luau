@@ -8,17 +8,17 @@ local RunService = game:GetService("RunService")
 local UiAssets = {}
 
 local ids: { [string]: number } = {
-	belt_clan = 0, belt_forge = 0, belt_market = 0, belt_ninjas = 0, belt_orders = 0,
-	belt_recruit = 0, close_seal = 0, coin = 0, element_earth = 0, element_fire = 0,
-	element_water = 0, element_wind = 0, gate = 0, gloss_band = 0, header_forge = 0,
-	header_market = 0, header_mission = 0, header_ninjas = 0, header_recruit = 0,
-	header_slate = 0, jade = 0, koban = 0, mat_ember_coal = 0, mat_horn_earth = 0,
-	mat_horn_fire = 0, mat_horn_water = 0, mat_horn_wind = 0, mat_iron_sand = 0,
-	mat_marsh_reed = 0, mat_pine_cord = 0, oni = 0, panel_lacquer = 0, panel_paper = 0,
-	panel_reward = 0, pattern_asanoha = 0, pattern_seigaiha = 0, stat_damage = 0, stat_range = 0,
-	stat_speed = 0, tile_common = 0, tile_epic = 0, tile_legendary = 0, tile_rare = 0,
-	trait_burn = 0, trait_chain = 0, trait_slow = 0, trait_splash = 0, trait_stun = 0,
-	xp_scroll = 0,
+	belt_clan = 136302778604970, belt_forge = 114420730137296, belt_market = 99674001623579, belt_ninjas = 102167490763808, belt_orders = 118315263965183,
+	belt_recruit = 127710329010687, close_seal = 117984041310345, coin = 126692944125870, element_earth = 122956060026547, element_fire = 112692051093558,
+	element_water = 127269798775761, element_wind = 90056304823936, gate = 101081774043453, gloss_band = 102452244428876, header_forge = 73053900679590,
+	header_market = 133860901973535, header_mission = 72125955080066, header_ninjas = 138643881846504, header_recruit = 122998625286818,
+	header_slate = 110053373141348, jade = 94772775815724, koban = 132648840808566, mat_ember_coal = 111386977346729, mat_horn_earth = 92085897154636,
+	mat_horn_fire = 71865159300515, mat_horn_water = 121644606193395, mat_horn_wind = 131166274404980, mat_iron_sand = 138163579489751,
+	mat_marsh_reed = 131221350271933, mat_pine_cord = 81746810193598, oni = 84795781271522, panel_lacquer = 89812518021494, panel_paper = 114962838142536,
+	panel_reward = 104954687785919, pattern_asanoha = 97644404864826, pattern_seigaiha = 90644379118717, stat_damage = 138197569396299, stat_range = 88316589704692,
+	stat_speed = 103466932263690, tile_common = 92508827857092, tile_epic = 132762553540835, tile_legendary = 117307310588258, tile_rare = 73469549960705,
+	trait_burn = 91091744260553, trait_chain = 90005132371100, trait_slow = 110990346724513, trait_splash = 93862097243079, trait_stun = 103358110663154,
+	xp_scroll = 120264350514621,
 }
 UiAssets.ids = ids
 
