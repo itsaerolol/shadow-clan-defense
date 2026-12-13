@@ -16,6 +16,9 @@ local RecruitPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Recru
 local OddsSheet = require(UIFolder:WaitForChild("panels"):WaitForChild("OddsSheet"))
 local RecruitReveal = require(UIFolder:WaitForChild("panels"):WaitForChild("RecruitReveal"))
 local ForgePanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Forge")) -- M6
+local OrdersPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Orders")) -- M7
+local ClanPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Clan")) -- M7
+local MarketPanel = require(UIFolder:WaitForChild("panels"):WaitForChild("Market")) -- M7
 local Gear = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gear"))
 local Forge = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Forge"))
 
@@ -85,7 +88,6 @@ local function showTip()
 		end
 	end)
 end
-plate.Activated:Connect(showTip)
 
 -- ── Koban pill ───────────────────────────────────────────────────────────────
 local pill = Ui.new("Frame", { Name = "KobanPill", Size = UDim2.fromOffset(150, 44), BackgroundTransparency = 1, Parent = hud })
@@ -192,9 +194,44 @@ local recruit = RecruitPanel.build(Ui, ProfileView, SCENE, OddsSheet, RecruitRev
 Ui.panels.recruit = recruit -- the Ninjas panel's RECRUIT opens it
 local forge = ForgePanel.build(Ui, ProfileView, SCENE)
 Ui.panels.forge = forge -- the Ninjas detail's gear slots open it
+local clan = ClanPanel.build(Ui, ProfileView, SCENE)
+Ui.panels.clan = clan
+local clanSeen = false -- the CLAN badge shows until the panel is opened once a session
+local refreshBadges: () -> ()
+local function openClan(tab: string?)
+	clanSeen = true
+	clan.open(tab)
+	refreshBadges()
+end
+local orders = OrdersPanel.build(Ui, ProfileView, SCENE, function(screen: string)
+	if screen == "recruit" then
+		recruit.open()
+	elseif screen == "forge" then
+		forge.open()
+	elseif screen == "ninjas" then
+		ninjas.open()
+	else
+		openClan("TRAINING")
+	end
+end)
+Ui.panels.orders = orders
+local market = MarketPanel.build(Ui, ProfileView, SCENE)
+Ui.panels.market = market
+plate.Activated:Connect(function()
+	Ui.audio.play("click")
+	openClan("HALL")
+end)
 local belt = Ui.new("Frame", { Name = "Belt", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = bottomHud })
 local tiles = {}
-local actions = { ninjas = ninjas.open, recruit = recruit.open, forge = forge.open }
+local actions = {
+	ninjas = ninjas.open, recruit = recruit.open, forge = forge.open, market = market.open,
+	orders = function()
+		orders.open()
+	end,
+	clan = function()
+		openClan()
+	end,
+}
 for i, t in Belt.enabled() do
 	local tile = Ui.new("TextButton", { Name = t.label, BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = belt })
 	Ui.corner(tile, 12)
@@ -227,7 +264,74 @@ for i, t in Belt.enabled() do
 	local badge = Ui.new("Frame", { Name = "Badge", Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 3, Parent = tile })
 	Ui.corner(badge, 7)
 	Ui.stroke(badge, T.PAPER, 2, true)
-	table.insert(tiles, { tile = tile, seal = seal, label = label, mark = mark, badge = badge, id = t.id })
+	table.insert(tiles, { tile = tile, seal = seal, label = label, mark = mark, badge = badge, id = t.id, group = t.group })
+end
+
+-- ── Orders tracker (m7-spec 12) ──────────────────────────────────────────────
+-- The first unfinished daily Order, or that a claim waits. A tap opens ORDERS.
+local JADE = Color3.fromRGB(70, 200, 150)
+local tracker = Ui.new("TextButton", { Name = "OrdersTracker", AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, BackgroundTransparency = 0.2, Text = "", AutoButtonColor = true, Visible = false, Parent = bottomHud })
+Ui.corner(tracker, 10)
+Motion.press(tracker)
+local trackSpine = Ui.new("Frame", { Name = "Spine", Size = UDim2.new(0, 4, 1, -16), Position = UDim2.fromOffset(5, 8), BackgroundColor3 = JADE, Parent = tracker })
+Ui.corner(trackSpine, 2)
+local trackHead = Ui.text(tracker, { Name = "Head", Font = Ui.DISPLAY, TextSize = 14, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "CLAN ORDERS" })
+local trackTask = Ui.text(tracker, { Name = "Task", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
+local trackBar = Ui.new("Frame", { Name = "Bar", BackgroundColor3 = Color3.fromRGB(44, 44, 52), Parent = tracker })
+Ui.corner(trackBar, 3)
+local trackFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = JADE, Parent = trackBar })
+Ui.corner(trackFill, 3)
+local trackCount = Ui.text(tracker, { Name = "Count", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
+tracker.Activated:Connect(function()
+	Ui.audio.play("click")
+	orders.open(if tracker:GetAttribute("Claim") then nil else "DAILY")
+end)
+local askedDay, askedAt = -1, 0
+local function refreshTracker()
+	local d = ProfileView.data
+	if not d or not d.quests or player:GetAttribute("Scene") ~= SCENE then
+		tracker.Visible = false
+		return
+	end
+	local sum = OrdersPanel.summary(d)
+	local open = (d.clan and d.clan.level or 1) >= 2
+	-- Today's Orders are rolled by the server when they are first asked for.
+	local today = math.floor(workspace:GetServerTimeNow() / 86400)
+	if open and (d.quests.daily.day ~= today or askedDay ~= today) and os.clock() - askedAt > 60 then
+		askedDay, askedAt = today, os.clock()
+		orders.sync()
+	end
+	local row = sum.tracker
+	tracker.Visible = open and not inParty and (row ~= nil or sum.claim > 0)
+	tracker:SetAttribute("Claim", row == nil)
+	if row then
+		trackTask.Text = row.text
+		trackCount.Text = `{math.min(row.n, row.need)} / {row.need}`
+		trackFill.Size = UDim2.fromScale(math.clamp(row.n / math.max(1, row.need), 0, 1), 1)
+	else
+		trackTask.Text = "Orders to claim"
+		trackCount.Text = tostring(sum.claim)
+		trackFill.Size = UDim2.fromScale(1, 1)
+	end
+end
+local function layoutTracker(c: boolean)
+	if c then
+		tracker.Size, tracker.Position = UDim2.fromOffset(110, 44), UDim2.new(1, -8, 0, 6)
+		trackHead.Text = "ORDERS"
+		trackHead.Position, trackHead.Size = UDim2.fromOffset(14, 4), UDim2.fromOffset(58, 18)
+		trackCount.Position, trackCount.Size = UDim2.fromOffset(62, 4), UDim2.fromOffset(42, 18)
+		trackTask.Visible = false
+		trackBar.Position, trackBar.Size = UDim2.fromOffset(14, 28), UDim2.fromOffset(88, 6)
+	else
+		-- Below the koban pill and the system button.
+		tracker.Size, tracker.Position = UDim2.fromOffset(240, 76), UDim2.new(1, -12, 0, 72)
+		trackHead.Text = "CLAN ORDERS"
+		trackHead.Position, trackHead.Size = UDim2.fromOffset(16, 6), UDim2.fromOffset(160, 18)
+		trackCount.Position, trackCount.Size = UDim2.fromOffset(172, 6), UDim2.fromOffset(58, 18)
+		trackTask.Visible = true
+		trackTask.Position, trackTask.Size = UDim2.fromOffset(16, 28), UDim2.fromOffset(214, 20)
+		trackBar.Position, trackBar.Size = UDim2.fromOffset(16, 56), UDim2.fromOffset(214, 8)
+	end
 end
 -- Can anything be crafted or tempered now (m6-spec 9.6 badge)?
 local function forgeReady(d: any, koban: number): boolean
@@ -253,7 +357,7 @@ local function forgeReady(d: any, koban: number): boolean
 	end
 	return false
 end
-local function refreshBadges()
+refreshBadges = function()
 	local d = ProfileView.data
 	local k = player:GetAttribute("Koban") or (d and d.wallet.koban) or 0
 	for _, t in tiles do
@@ -263,6 +367,10 @@ local function refreshBadges()
 		elseif t.id == "forge" then
 			-- After a match that paid materials, or before the first visit once something is ready.
 			show = d ~= nil and (d.flags.forgeNew == true or (not d.flags.forgeSeen and forgeReady(d, k)))
+		elseif t.id == "orders" then
+			show = d ~= nil and d.quests ~= nil and OrdersPanel.summary(d).claim > 0
+		elseif t.id == "clan" then
+			show = not clanSeen and ClanPanel.affordable(d)
 		end
 		if show ~= nil then
 			if show and not t.badge.Visible then -- a new badge stamps in
@@ -275,8 +383,23 @@ local function refreshBadges()
 	end
 end
 ProfileView.changed:Connect(refreshBadges)
+ProfileView.changed:Connect(refreshTracker)
 player:GetAttributeChangedSignal("Koban"):Connect(refreshBadges)
+player:GetAttributeChangedSignal("Scene"):Connect(refreshTracker)
 refreshBadges()
+refreshTracker()
+
+-- Tile i's left edge: `gap` between neighbours, `groupGap` where the group changes (ui-system 4.5).
+local function beltX(i: number, w: number, gap: number, groupGap: number): number
+	local x = 0
+	for j = 2, i do
+		x += w + (if tiles[j].group ~= tiles[j - 1].group then groupGap else gap)
+	end
+	return x
+end
+local function beltWidth(w: number, gap: number, groupGap: number): number
+	return beltX(#tiles, w, gap, groupGap) + w
+end
 
 local function layout()
 	local c = Ui.compact()
@@ -295,10 +418,11 @@ local function layout()
 		deploy.TextSize = 22
 		deployMark.Visible = false
 		zone.Position = UDim2.new(0.5, 0, 1, -66)
-		local w, h, gap = 56, 56, 6 -- 44.8 px at compact scale 0.8 (R8)
-		belt.Size, belt.Position = UDim2.fromOffset(#tiles * w + (#tiles - 1) * gap, h), UDim2.new(0.5, 0, 1, -6)
+		-- 56 du is 44.8 px at compact scale 0.8 (R8). Six tiles fit between the thumb reserves.
+		local w, h, gap, groupGap = 56, 56, 5, 10
+		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -6)
 		for i, t in tiles do
-			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset((i - 1) * (w + gap), 0)
+			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(beltX(i, w, gap, groupGap), 0)
 			t.seal.Size, t.seal.Position = UDim2.fromOffset(32, 32), UDim2.new(0.5, 0, 0, 10)
 			t.label.Visible = false -- no label under 56 wide (ui-system 4.5)
 		end
@@ -316,14 +440,15 @@ local function layout()
 		deploy.TextSize = 28
 		deployMark.Visible = true
 		zone.Position = UDim2.new(0.5, 0, 1, -112)
-		local w, h, gap = 96, 84, 10
-		belt.Size, belt.Position = UDim2.fromOffset(#tiles * w + (#tiles - 1) * gap, h), UDim2.new(0.5, 0, 1, -12)
+		local w, h, gap, groupGap = 96, 84, 10, 26
+		belt.Size, belt.Position = UDim2.fromOffset(beltWidth(w, gap, groupGap), h), UDim2.new(0.5, 0, 1, -12)
 		for i, t in tiles do
-			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset((i - 1) * (w + gap), 0)
+			t.tile.Size, t.tile.Position = UDim2.fromOffset(w, h), UDim2.fromOffset(beltX(i, w, gap, groupGap), 0)
 			t.seal.Size, t.seal.Position = UDim2.fromOffset(44, 44), UDim2.new(0.5, 0, 0, 8)
 			t.label.Visible = true
 		end
 	end
+	layoutTracker(c)
 	zoneBase = zone.Position
 end
 Ui.onLayout(layout)
@@ -350,6 +475,7 @@ remotes:WaitForChild("PartyState").OnClientEvent:Connect(function(state)
 	if inParty then
 		zone.Visible = false
 	end
+	refreshTracker()
 end)
 
 -- Lobby music and birds (Q12), only while this client is in the lobby.
@@ -519,6 +645,35 @@ if RunService:IsStudio() then
 		elseif op == "tip" then
 			showTip()
 			return tip.Text
+		elseif op == "m7Dev" then -- arg = { panel, kind, a }: open or close a panel and read its texts
+			local name, kind, a = arg[1], arg[2], arg[3]
+			local p = Ui.panels[name]
+			if not p or not p.shell then
+				return nil
+			end
+			if kind == "open" then
+				p.open(a)
+			elseif kind == "tab" then
+				p.shell.setTab(a)
+			elseif kind == "close" then
+				p.close()
+			end
+			local function shown(o: Instance): boolean
+				while o and o ~= p.shell.sheet do
+					if o:IsA("GuiObject") and not o.Visible then
+						return false
+					end
+					o = o.Parent :: Instance
+				end
+				return true
+			end
+			local texts = {}
+			for _, o in p.shell.sheet:GetDescendants() do
+				if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Text ~= "" and shown(o) then
+					table.insert(texts, o.Text)
+				end
+			end
+			return { open = p.shell.isOpen(), tab = p.shell.tab, toast = p.shell.lastToast, texts = texts, tracker = tracker.Visible }
 		end
 		return nil
 	end
