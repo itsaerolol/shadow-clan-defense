@@ -47,6 +47,9 @@ local function buildGate(folder: Instance, data, lane, y: number)
 	local look = CFrame.lookAt(pos, pos - dir)
 	local art = MapArt.gate(model, look, data.id == "inner" or data.startHp >= 420)
 	model.PrimaryPart = art.standing:FindFirstChild("Wall") :: BasePart
+	-- The client reads the doors and roof once, for the bar and the hurt pose: send gates whole
+	-- and never stream them out.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	model.Parent = folder
 
 	-- Remember each standing part's collision so a broken gate can drop it and a rebuild restore it.

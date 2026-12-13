@@ -20,7 +20,6 @@ local function gatePos(id: string): Vector3?
 	local m = gates[id]
 	return m and m:GetPivot().Position
 end
-local gateFolder = match:WaitForChild("Gates")
 local function addGate(m: Instance)
 	if m:IsA("Model") then
 		task.spawn(function()
@@ -31,10 +30,22 @@ local function addGate(m: Instance)
 		end)
 	end
 end
-for _, m in gateFolder:GetChildren() do
-	addGate(m)
+-- A new map brings a new Gates folder.
+local function bindGates(folder: Instance)
+	if folder.Name ~= "Gates" then
+		return
+	end
+	table.clear(gates)
+	folder.ChildAdded:Connect(addGate)
+	for _, m in folder:GetChildren() do
+		addGate(m)
+	end
 end
-gateFolder.ChildAdded:Connect(addGate)
+match.ChildAdded:Connect(bindGates)
+local gateFolder = match:FindFirstChild("Gates")
+if gateFolder then
+	bindGates(gateFolder)
+end
 
 remotes:WaitForChild("Shot").OnClientEvent:Connect(function(batch)
 	for _, shot in batch do

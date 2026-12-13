@@ -356,6 +356,7 @@ local function bind(match: Instance, art: Instance)
 	local my = bindToken
 	endPreview()
 	map.rifts = {}
+	table.clear(lastPuff)
 	-- A rift is a part marked Portal: Art/Portal/Rift, Art/PortalEast/Rift, a graybox Portal.
 	-- Ones that replicate later (or a light or shard after its rift) are picked up as they come.
 	art.DescendantAdded:Connect(function(d)
@@ -422,7 +423,9 @@ local function watch(match: Instance)
 			task.spawn(bind, match, c)
 		end
 	end)
-	local art = match:FindFirstChild("Art") or match:WaitForChild("Art", 20)
+	-- No wait here: an Art added later comes through ChildAdded, and binding it twice would give
+	-- every rift two idle emitters.
+	local art = match:FindFirstChild("Art")
 	if art then
 		bind(match, art)
 	end
