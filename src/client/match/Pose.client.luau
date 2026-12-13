@@ -231,7 +231,9 @@ RunService.PreSimulation:Connect(function()
 		end
 		local want = if r.hold and not low() then 1 else 0
 		local h = Poses.holds.tuck
-		r.holdW = math.clamp(r.holdW + (if want > r.holdW then dt else -dt) / h.ease, 0, 1)
+		r.holdW = if want == 1
+			then math.min(1, r.holdW + dt / h.ease)
+			else math.max(0, r.holdW - dt / h.ease)
 		if r.holdW > 0 then
 			for _, row in h.rows do
 				add(row[1] :: string, row[2] :: string, (row[3] :: number) * ease(r.holdW))

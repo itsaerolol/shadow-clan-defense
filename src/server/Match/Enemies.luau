@@ -527,9 +527,10 @@ function Enemies.update(dt: number)
 		elseif e.model:GetAttribute("Stunned") then
 			e.model:SetAttribute("Stunned", false)
 		end
-		if (e.stopped == true) ~= (e.atGate == true) then
+		if (e.stopped ~= nil) ~= (e.atGate == true) then
 			-- At a gate the walk stands still and the client swings (world-pass 3.7).
-			e.atGate = e.stopped == true
+			-- `stopped` holds the gate id while stopped, so test for nil, not true.
+			e.atGate = e.stopped ~= nil
 			e.model:SetAttribute("AtGate", e.atGate)
 			local hum = e.model:FindFirstChildOfClass("Humanoid")
 			local animator = hum and hum:FindFirstChildOfClass("Animator")

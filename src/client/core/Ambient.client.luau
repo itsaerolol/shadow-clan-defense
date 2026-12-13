@@ -176,10 +176,29 @@ local function add(inst: Instance)
 	if #parts == 0 then
 		return
 	end
+	-- If the group this one rides registered first, it took these parts too: give them back.
+	local holder = anc and groupOf[anc]
+	if holder then
+		local mine = {}
+		for _, p in parts do
+			mine[p] = true
+		end
+		for i = #holder.parts, 1, -1 do
+			if mine[holder.parts[i]] then
+				table.remove(holder.parts, i)
+				table.remove(holder.base, i)
+			end
+		end
+		-- `wrote` follows the same index; clear it so adopt rows re-read next tick.
+		table.clear(holder.wrote)
+		refit(unitOf[anc :: Instance])
+	end
 	local pivot = pivotOf(inst)
 	local base = table.create(#parts)
+	-- A late child of a moving group reads a displaced pose: undo the holder's motion.
+	local undo = if holder then holder.total:Inverse() else CFrame.identity
 	for i, p in parts do
-		base[i] = p.CFrame
+		base[i] = undo * p.CFrame
 	end
 	local g: Group = {
 		inst = inst,
@@ -434,6 +453,10 @@ local function baseOf(f: Fade, i: any, current: any): any
 	local wrote = f.wrote[i]
 	if f.base[i] == nil or (wrote ~= nil and current ~= wrote) then
 		f.base[i] = current
+		if typeof(i) == "Instance" and i:IsA("Light") then
+			-- Others read the steady value here, never a flickered one.
+			i:SetAttribute("Lit", current)
+		end
 	end
 	return f.base[i]
 end
@@ -450,6 +473,9 @@ local function fade(f: Fade, t: number, on: boolean)
 			share = 1 + (row.depth or 0.12) * math.clamp(math.noise(step * 0.73, f.phase * 1.7, 0.31) * 2, -1, 1)
 		end
 		for i, p in f.parts do
+			if p:GetAttribute("Busy") then
+				continue -- another script owns it for now; its last value becomes the base
+			end
 			if p.Material == Enum.Material.Neon then
 				local base = baseOf(f, p, p.Transparency)
 				p.Transparency = math.clamp(1 - (1 - base) * share, 0, 1)

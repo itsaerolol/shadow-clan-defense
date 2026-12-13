@@ -3,6 +3,7 @@
 -- Bar: billboard 120 x 14 over each gate with the fill, "HP / max" and fortify level pips. It is
 -- always shown: the hammer at its left end says the gate can be tapped, and turns gold when the
 -- player can pay for the next action.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -686,7 +687,7 @@ local function signature(v, level: number, pieces: { BasePart })
 		for _, p in pieces do
 			local l = p:FindFirstChildOfClass("PointLight")
 			if l then
-				local b = l.Brightness
+				local b = tonumber(l:GetAttribute("Lit")) or l.Brightness -- steady value, not a flicker
 				run(0.3, function(k)
 					l.Brightness = b * k
 				end, function()
@@ -839,9 +840,20 @@ local function tapped(model: Model)
 		return
 	end
 	shaking[id] = true
+	-- Banners and lanterns belong to the Ambient runner; writing them here would fight it.
+	local function swaying(p: Instance): boolean
+		local a: Instance? = p
+		while a and a ~= model do
+			if CollectionService:HasTag(a, "Ambient") then
+				return true
+			end
+			a = a.Parent
+		end
+		return false
+	end
 	local saved = {}
 	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 1 then
+		if p:IsA("BasePart") and p.Transparency < 1 and not swaying(p) then
 			saved[p] = p.CFrame
 		end
 	end

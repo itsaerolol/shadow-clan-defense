@@ -212,6 +212,7 @@ end
 
 type Fly = { body: BasePart, wings: BasePart, home: Vector3, from: Vector3, to: Vector3, t0: number }
 local flies: { Fly } = {}
+local nextLook = 0
 
 local function lilies(): { Vector3 }
 	local out = {}
@@ -228,7 +229,9 @@ end
 
 local function stepFlies(now: number)
 	local max = if touch() then CFG.dragonflies.touch else CFG.dragonflies.full
-	if #flies == 0 then
+	if #flies == 0 and now >= nextLook then
+		-- Scanning every Ambient tag is not free: with no lilies, look again in 2 s.
+		nextLook = now + 2
 		local homes = lilies()
 		for i = 1, math.min(max, #homes) do
 			local home = homes[i] + Vector3.new(0, 1.2, 0)
