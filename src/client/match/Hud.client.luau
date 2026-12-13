@@ -531,6 +531,19 @@ Ui.corner(clanTrack, 4)
 local clanFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 190, 255), Parent = clanTrack })
 Ui.corner(clanFill, 4)
 
+-- M7 (m7-spec 10.6, 12): the share on top, on each boosted tile.
+local function bonusTag(t: Frame): (number) -> ()
+	local tag = Ui.new("Frame", { Name = "BonusTag", Size = UDim2.fromOffset(46, 18), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -7), BackgroundColor3 = Ui.INK, ZIndex = 4, Visible = false, Parent = t })
+	Ui.corner(tag, 6)
+	Ui.stroke(tag, T.GOLD, 1.5, true)
+	local word = Ui.text(tag, { Name = "Share", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.GOLD, ZIndex = 4, Text = "" })
+	return function(share: number)
+		tag.Visible = share > 0.001
+		word.Text = `+{math.floor(share * 100 + 0.5)}%`
+	end
+end
+local kobanTag, xpTag = bonusTag(kobanTile), bonusTag(xpTile)
+
 -- Best ninjas: one row per saved unit that earned XP.
 local ninjas = box("Best ninjas")
 local unitList = Ui.new("ScrollingFrame", {
@@ -799,6 +812,9 @@ local function fillSpoils(r: any?, token: number)
 		table.insert(lines, `First clear +{r.firstClear}`)
 	end
 	bonusText.Text = table.concat(lines, "\n")
+	local b = (r and r.bonus) or {}
+	kobanTag((b.friend or 0) + (b.purse or 0) + (b.oath or 0) + (b.bell or 0))
+	xpTag((b.drum or 0) + (b.patron or 0) + (b.lore or 0))
 	countUp(kobanCount, if r then r.koban else 0, 0.8, token)
 	countUp(xpCount, if r then r.clan.xp else 0, 0.8, token)
 	if r then
