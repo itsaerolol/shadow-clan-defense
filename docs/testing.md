@@ -1334,6 +1334,31 @@ the next step is to take the humanoid parts out of the client model instead.
 
 If it still fails: lower `maxFull`, then `distance`, then `minPiece` upward to drop more kit.
 
+### Results, 2026-12-13 (main 5cb629c, far-counters a02f6d2), 666 x 353
+
+Output: no `[far]` lines, no warnings. `loop` found, watched and ready equal the ninja count in every run. dtMs is not
+usable: my Studio window was minimized and ran at 66 ms a frame in every mode, Low detail or not.
+
+| Run | Mode | far / full | swapped | Draw calls (max) | Triangles | Pass |
+|---|---|---|---|---|---|---|
+| 120 ninjas T2, Full detail | farOn | 80 / 40 | 80 | 956 | 583,746 | FAIL (over 900 and 500k) |
+| | farOff | 0 / 120 | 0 | 1,241 | 1,013,222 | |
+| | farOnAgain | 80 / 40 | 80 | 959 | 583,436 | |
+| 120 ninjas T2, Low detail | farOn | 104 / 16 | 104 | 797 | 432,428 | PASS |
+| | farOff | 0 / 120 | 0 | 1,156 | 1,004,018 | |
+| | farOnAgain | 104 / 16 | 104 | 791 | 432,422 | |
+| 30 ninjas T4, Full detail | farOn | 0 / 30 | 0 | 743 | 503,276 | FAIL (none swapped, 3k over) |
+| | farOff | 0 / 30 | 0 | 746 | 503,192 | |
+| 30 ninjas T4, Low detail | farOn | 30 / 0 | 30 | 551 | 312,018 | PASS |
+| | farOff | 0 / 30 | 0 | 643 | 488,610 | |
+| | farOnAgain | 14 / 16 | 14 | 599 | 406,062 | |
+
+Far builds work: they cut about 430k triangles at 120 ninjas. Full detail fails because 40 stay full. At Tier 2 a
+full ninja costs about 6k triangles and a far one under 1k, so `maxFull` near 25 would fit 120 under 500k. Solo, 30
+ninjas are under the cap of 40, so none swap, and 30 Tier 4 ninjas with 60 oni sit 3k over. Low detail solo: farOn
+had all 30 far (0 full) but farOnAgain had 16 full, so the first reading came before the near ones were picked.
+Visual checks (flicker, sashes, tapping a far ninja, selling) not done yet.
+
 ## Oath rings (branch `v1-m7-rings`), not run in Studio
 
 In the lobby: `oath renew` (after `clan xp 11400`), or set `clan.prestige` and touch, then 6 times over to reach the cap.
