@@ -200,7 +200,9 @@ local function buildGate(f: Folder, g: any): Model
 	local anchor = part(m, { Name = "Banner", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(c + Vector3.new(0, L.BANNER_HEIGHT, 0)), Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false })
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "Board"
-	bb.Size = UDim2.fromOffset(260, 64)
+	-- Sized in studs, narrower than the space between two gates, so the signs never print over
+	-- each other from the spawn.
+	bb.Size = UDim2.fromScale(20, 4.9)
 	bb.MaxDistance = 160
 	bb.LightInfluence = 0
 	bb.AlwaysOnTop = false
@@ -209,10 +211,13 @@ local function buildGate(f: Folder, g: any): Model
 		local t = Instance.new("TextLabel")
 		t.Name = name
 		t.BackgroundTransparency = 1
-		t.Size = UDim2.new(1, 0, 0, h)
-		t.Position = UDim2.fromOffset(0, y)
+		t.Size = UDim2.fromScale(1, h / 64)
+		t.Position = UDim2.fromScale(0, y / 64)
 		t.Font = Enum.Font.LuckiestGuy
-		t.TextSize = size
+		t.TextScaled = true
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = size
+		cap.Parent = t
 		t.TextColor3 = PAPER
 		t.TextStrokeTransparency = 0.2
 		t.Text = text
