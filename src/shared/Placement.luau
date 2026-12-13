@@ -73,6 +73,7 @@ Placement.SHORT = {
 	LAVA = "LAVA",
 	NO_COINS = "NO COINS",
 	TEAM_CAP = "TEAM FULL",
+	FIELD_CAP = "FIELD FULL",
 }
 
 Placement.TEXT = {
