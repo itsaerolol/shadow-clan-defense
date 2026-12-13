@@ -37,6 +37,10 @@ Guard.FORGED = {
 	BAD_TARGET = true,
 	NO_INVITE = true,
 	LOCKED = true,
+	-- M7 (m7-spec 13.2): the Orders and Ranks panels cannot build these
+	NO_ORDER = true,
+	BAD_BOARD = true,
+	BAD_SCOPE = true,
 	BAD_KEY = true,
 	BAD_TICKET = true,
 	-- M5 (m5-spec 11.1): the panels cannot build these
@@ -117,6 +121,16 @@ Guard.TEXT = {
 	LOW_LEVEL = "Clan Level 20 needed",
 	STALE = "That has changed. Look again",
 	ERROR = "Something went wrong. Nothing was spent.",
+	-- M7 Gift, Orders, inbox and Ranks (m7-spec 13.2)
+	NOT_YET = "Come back tomorrow",
+	CLAIMED = "Already claimed",
+	NOT_DONE = "Not done yet",
+	DONE = "That Order is already done",
+	NO_ORDER = "Bad request",
+	NO_REROLL = "No rerolls left today",
+	NO_ITEM = "Nothing to claim",
+	BAD_BOARD = "Bad request",
+	BAD_SCOPE = "Bad request",
 }
 
 Guard.roster = Roster
@@ -277,7 +291,7 @@ end
 -- opts: { args = { typeName }, states = { [state] = true }?, member = false?, profile = true? }.
 -- member false skips C3's roster check (lobby and core remotes); profile true checks a loaded
 -- profile instead (NO_PROFILE). A type may be a union: "boolean|number".
--- Returns handler(entry, ...) -> ok, code, text, data (data only on success).
+-- Returns handler(entry, ...) -> ok, code, text, data (on a refusal data is the handler's fifth value).
 function Guard.wrap(remote: string, opts, fn)
 	return function(entry: Instance, ...)
 		local n = select("#", ...)
@@ -328,7 +342,7 @@ function Guard.wrap(remote: string, opts, fn)
 		end
 		code = code or "BAD_ARGS"
 		record(entry, remote, code, detail)
-		return false, code, textFor(code, text)
+		return false, code, textFor(code, text), data
 	end
 end
 

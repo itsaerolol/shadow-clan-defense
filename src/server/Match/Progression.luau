@@ -11,6 +11,10 @@ local Core = script.Parent.Parent.Core
 local Save = require(Core.Save)
 local Rewards = require(Core.Rewards)
 local Remotes = require(Core.Remotes)
+local Ranks = require(Core.Ranks)
+local Units = require(ReplicatedStorage.Shared.Units)
+local Debug = require(script.Parent.Debug)
+local Gates = require(script.Parent.Gates)
 local Guard = require(script.Parent.Guard)
 local Roster = require(script.Parent.Roster)
 local Towers = require(script.Parent.Towers)
@@ -31,6 +35,9 @@ local cur = {
 	granted = {} :: { [number]: boolean },
 	present = {} :: { [number]: boolean }, -- [userId] = joined this match's roster (review M2)
 	started = os.clock(),
+	slain = 0, -- oni the team killed (Orders, m7-spec 7.6)
+	fortifies = {} :: { [number]: number }, -- [userId] = pad payments of their own
+	tainted = false, -- a bot or a changed timeScale: no board is written (8.4)
 }
 Progression.current = cur
 Progression.last = {} :: { [number]: any } -- [userId] = last MatchResult (checks read it)
@@ -129,6 +136,10 @@ function Progression.newMatch()
 	table.clear(cur.friends)
 	table.clear(cur.granted)
 	table.clear(cur.present)
+	table.clear(cur.fortifies)
+	cur.slain = 0
+	cur.tainted = false
+	Debug.tainted = false
 	for _, e in Roster.list do
 		cur.present[Roster.userId(e)] = true
 	end
@@ -151,6 +162,25 @@ local function placedFor(userId: number): { [string]: number }
 		end
 	end
 	return out
+end
+
+-- The elements of the ninjas a player placed at least once, from the placed saved units.
+local function elementsOf(data: any, placed: { [string]: number }): { string }
+	local seen, out = {}, {}
+	for uid in placed do
+		local u = data.units.owned[uid]
+		local def = u and Units.get(u.id)
+		if def and not seen[def.element] then
+			seen[def.element] = true
+			table.insert(out, def.element)
+		end
+	end
+	return out
+end
+
+-- A match touched by a bot, a Debug cheat or a changed timeScale writes no board (m7-spec 8.4).
+local function tainted(): boolean
+	return cur.tainted or Debug.tainted or Debug.timeScale() ~= 1
 end
 
 -- The team-wide reward bonuses of this match (m7-spec 10.6): { bell, drum, wind, patron }.
@@ -180,6 +210,7 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	end
 	local team = if #cur.team > 0 then cur.team else { uid }
 	local friends = if table.find(team, uid) then (cur.friends[uid] or 0) else 0
+	local placed = placedFor(uid)
 	local result, why = Rewards.grant(prof.data, {
 		matchId = cur.id,
 		mapId = workspace:GetAttribute("MapId"),
@@ -188,7 +219,14 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		waveMax = workspace:GetAttribute("WaveMax"),
 		won = won,
 		friends = friends,
-		placed = placedFor(uid),
+		placed = placed,
+		userId = uid,
+		teamSize = #team,
+		placedElements = elementsOf(prof.data, placed),
+		lordsKilled = #cur.bosses,
+		slainTeam = cur.slain,
+		fortifies = cur.fortifies[uid] or 0,
+		tainted = tainted(),
 		bosses = table.clone(cur.bosses),
 		bossKills = #cur.bosses,
 		team = Progression.teamBonus(),
@@ -202,6 +240,7 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 	Save.main:touch(prof)
 	Save.main:enqueue(prof, "checkpoint") -- 6.4: a crash after the results screen costs nothing
 	Progression.last[uid] = result
+	Ranks.sync(prof) -- the boards follow the profile (m7-spec 8.2); never yields
 	if entry:IsA("Player") then
 		MatchResult:FireClient(entry, result)
 		if result.clan.levelAfter > result.clan.levelBefore then
@@ -248,8 +287,17 @@ function Progression.start()
 	local prevDeath = Enemies.onDeath
 	Enemies.onDeath = function(e)
 		prevDeath(e)
+		cur.slain += 1
 		if e.boss then
 			table.insert(cur.bosses, e.element)
+		end
+	end
+	local prevFortified = Gates.onFortified
+	Gates.onFortified = function(g, by)
+		prevFortified(g, by)
+		if by then
+			local u = Save.userIdOf(by)
+			cur.fortifies[u] = (cur.fortifies[u] or 0) + 1
 		end
 	end
 	Towers.onSold = function(t)
@@ -273,6 +321,14 @@ function Progression.start()
 			end
 			-- 7.1: friends are counted when wave 1 starts. The lookups yield, so they run here,
 			-- once, and the grant only reads the result (H2).
+			for _, e in Roster.list do
+				if Roster.isBot(e) then
+					cur.tainted = true
+				end
+			end
+			if Debug.timeScale() ~= 1 then
+				cur.tainted = true
+			end
 			local id, team = cur.id, table.clone(cur.team)
 			for _, u in team do
 				task.spawn(function()
@@ -300,6 +356,9 @@ function Progression.start()
 	Roster.onAdded = function(e)
 		prevAdded(e)
 		cur.present[Roster.userId(e)] = true
+		if Roster.isBot(e) then
+			cur.tainted = true
+		end
 	end
 	-- Leaving the match scene (Dev travel) ends presence; PlayerRemoving does not.
 	local Scene = require(script.Parent.Parent.Core.Scene)

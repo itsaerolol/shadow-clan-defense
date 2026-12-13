@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Core = script.Parent.Parent.Core
 local Guard = require(Core.Guard)
 local Save = require(Core.Save)
+local Quests = require(Core.Quests)
 local Services = require(Core.Services)
 local Schema = require(Core.Profile.Schema)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -142,6 +143,14 @@ local function commit(e: Instance, prof: any, change: (any) -> any)
 	return true, nil, nil, nil, data
 end
 
+-- Passes a commit's reply through, counting a done craft or temper for Orders (m7-spec 7.6).
+local function counted(e: Instance, event: string, ...)
+	if ... == true then
+		Quests.bump(e, event, 1)
+	end
+	return ...
+end
+
 function ForgeServer.get(e: Instance)
 	if not sceneOk(e) then
 		return false, "BAD_STATE", "scene"
@@ -180,12 +189,12 @@ function ForgeServer.craft(e: Instance, gearId: string)
 		return false, shortCode(short)
 	end
 	lastCall[e] = os.clock() -- the floor is for craft and temper only (10.1)
-	return commit(e, prof, function(data)
+	return counted(e, "craft", commit(e, prof, function(data)
 		pay(data, cost)
 		local uid = ForgeServer.give(data, gearId, 0)
 		data.progress.stats.crafts = (data.progress.stats.crafts or 0) + 1
 		return { gearUid = uid, gear = { id = gearId, level = 0 }, stacks = table.clone(data.items.stacks), wallet = table.clone(data.wallet) }
-	end)
+	end))
 end
 
 function ForgeServer.temper(e: Instance, gearUid: string)
@@ -214,13 +223,13 @@ function ForgeServer.temper(e: Instance, gearUid: string)
 		return false, shortCode(short)
 	end
 	lastCall[e] = os.clock()
-	return commit(e, prof, function(data)
+	return counted(e, "temper", commit(e, prof, function(data)
 		pay(data, cost)
 		local g = data.items.gear[gearUid]
 		g.level += 1
 		data.progress.stats.tempers = (data.progress.stats.tempers or 0) + 1
 		return { gearUid = gearUid, level = g.level, stacks = table.clone(data.items.stacks), wallet = table.clone(data.wallet) }
-	end)
+	end))
 end
 
 -- gearUid "" takes the slot's piece off. Wearing a piece someone else wears moves it: if this
