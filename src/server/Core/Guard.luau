@@ -47,6 +47,10 @@ Guard.FORGED = {
 	BAD_GEAR = true,
 	BAD_SLOT = true,
 	WRONG_ELEMENT = true,
+	-- M7 (m7-spec 13.2): no panel button can build these
+	BAD_TRACK = true,
+	BAD_ART = true,
+	BAD_NAME = true,
 }
 
 -- Short lines for the toast. `%d` takes the number in the detail when the handler gives one.
@@ -104,6 +108,14 @@ Guard.TEXT = {
 	GEAR_CAP = "Your forge is full",
 	NO_MATS = "Short on materials",
 	MAX_TEMPER = "Already at +5",
+	-- M7 (m7-spec 13.1)
+	BAD_TRACK = "Bad request",
+	BAD_ART = "Bad request",
+	BAD_NAME = "Bad request",
+	NO_MARKS = "Not enough Oath Marks",
+	MAXED = "Already at the top",
+	LOW_LEVEL = "Clan Level 20 needed",
+	STALE = "That has changed. Look again",
 	ERROR = "Something went wrong. Nothing was spent.",
 }
 

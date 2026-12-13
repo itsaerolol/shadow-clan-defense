@@ -5,9 +5,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Training = require(ReplicatedStorage.Shared.Training)
 local Roster = require(script.Parent.Roster)
 
 local Economy = {}
+Economy.chest = 0 -- the War Banner's War Chest rank (m7-spec 5.4)
 local remainder = {} -- [entry] = { kill = hundredths, bonus = hundredths }
 -- Banks of players who left this match, by UserId. A rejoin gets its bank back
 -- (no fresh START_COINS). Cleared when a new match starts (Replay).
@@ -62,11 +64,33 @@ function Economy.refund(e: Instance, amount: number)
 	e:SetAttribute("Coins", Economy.coins(e) + amount)
 end
 
+-- round5(START_COINS x (1 + 0.01 x chest)), the same for every player.
+function Economy.startCoins(): number
+	return math.floor(Config.START_COINS * (1 + Training.PER_RANK * Economy.chest) / 5 + 0.5) * 5
+end
+
+-- The banner can settle after banks are open (a veteran loads last): every bank moves by the
+-- difference, so what was spent stays spent. Not used after wave 1.
+function Economy.setChest(rank: number)
+	local before = Economy.startCoins()
+	Economy.chest = rank
+	local d = Economy.startCoins() - before
+	if d == 0 then
+		return
+	end
+	for _, e in Roster.list do
+		e:SetAttribute("Coins", math.max(0, Economy.coins(e) + d))
+	end
+	for _, k in kept do
+		k.coins = math.max(0, k.coins + d)
+	end
+end
+
 -- A bank for a joining entry: the one it left with in this match, else a new one.
 function Economy.setup(e: Instance)
 	local k = kept[Roster.userId(e)]
 	kept[Roster.userId(e)] = nil
-	e:SetAttribute("Coins", if k then k.coins else Config.START_COINS)
+	e:SetAttribute("Coins", if k then k.coins else Economy.startCoins())
 	e:SetAttribute("Earned", if k then k.earned else 0)
 	e:SetAttribute("GatePaid", if k then k.gatePaid else 0)
 	e:SetAttribute("Voted", false)

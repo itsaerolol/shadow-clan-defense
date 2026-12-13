@@ -392,3 +392,9 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A274 | Looks have our own names, colours and shape words in `Shared/Cosmetics`; badge ids sit in `Shared/Products.BADGES`, all 0 | Auto | m7-spec 9.5, 10.3 |
 | 2026-12-13 | A275 | Training, Oath and Lore bonuses are already read from the profile in the reward. Team bonuses (boosts, Patron) come from `Progression.teamBonus()`, empty until S15 and S16 | Auto | m7-spec 10.6 |
 | 2026-12-13 | A276 | An Order reroll first keeps one per group. When nothing fits, it takes any row not already listed | Auto | m7-spec 7.3 |
+| 2026-12-13 | A344 | `Clan.sync` writes every unlock at or below the level on each load and level up, and pays nothing. A new profile starts with the level 1 unlocks | Auto | m7-spec 3.3, CL3 |
+| 2026-12-13 | A345 | NEXT UNLOCKS lists the next three rows not already open, so a renewed clan sees only new ones | Auto | m7-spec 3.3 after 6.1 |
+| 2026-12-13 | A346 | The War Banner gathers from the roster until wave 1 starts, then it is fixed. It never drops when a player leaves. If it settles after banks are open, each bank moves by the difference | Auto | m7-spec F3. A veteran who loads after the gather timeout still counts |
+| 2026-12-13 | A347 | `BannerFrom` is JSON by track id. `BannerCeiling` is absent on Nightfall. `PartyState` carries `banner` for the Mission screen | Auto | m7-spec 5.4 |
+| 2026-12-13 | A348 | `OathRenew` is refused in any party. 6.1 says a departing party, 13.1 and OA7 say any party | Auto | the stricter rule, and it has a test |
+| 2026-12-13 | A349 | Fourth Order and Open Hand can be bought now. S8 reads `Oath.extraOrders`, S9 reads `Oath.openHand` | Auto | their Orders and Gift code is not on this branch |

@@ -148,10 +148,16 @@ h.ForgeGet = ForgeServer.getHandler
 h.ForgeCraft = ForgeServer.craftHandler
 h.ForgeTemper = ForgeServer.temperHandler
 h.GearEquip = ForgeServer.equipHandler
+local ClanServer = require(script.Parent.Clan) -- M7 (m7-spec 13.1)
+h.ClanGet = ClanServer.getHandler
+h.ClanNameSet = ClanServer.nameHandler
+h.TrainBuy = ClanServer.trainHandler
+h.ArtBuy = ClanServer.artHandler
+h.OathRenew = ClanServer.oathHandler
 LobbyRemotes.handlers = h
 
 -- M5 and M6 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
-local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true }
+local FULL = { LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true, ForgeTemper = true, GearEquip = true, ClanGet = true, ClanNameSet = true, TrainBuy = true, ArtBuy = true, OathRenew = true }
 
 function LobbyRemotes.start()
 	for name, fn in h do

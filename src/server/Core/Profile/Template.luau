@@ -3,6 +3,8 @@
 -- milestones exist with their default and nothing writes them until then.
 -- Rules (6.6): only add; never rename or reuse; maps keyed by string ids; arrays dense, empty
 -- slots are ""; nothing derived is stored; level + xp into it; unknown keys survive.
+local Clan = require(game:GetService("ReplicatedStorage").Shared.Clan)
+
 local Template = {}
 
 Template.VERSION = 1
@@ -80,7 +82,9 @@ local function fresh()
 end
 
 function Template.new(): any
-	return fresh()
+	local d = fresh()
+	Clan.sync(d) -- the level 1 unlocks
+	return d
 end
 
 -- Caps written next to lists that could grow forever (rule 11).
