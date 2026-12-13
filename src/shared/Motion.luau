@@ -58,7 +58,7 @@ M.kinds = {
 	-- Tier 3: flags, ropes, cloth.
 	strip = { mode = "swing", axis = "x", amp = 8, period = 1.9, gust = true, tier = 3 },
 	cloth = { mode = "swing", axis = "x", out = true, amp = 4, period = 2.8, gust = true, tier = 3 },
-	hallBanner = { mode = "swing", axis = "x", amp = 3, period = 2.6, gust = true, tier = 3 },
+	hallBanner = { mode = "swing", axis = "x", out = true, amp = 3, period = 2.6, gust = true, tier = 3 },
 	partyStrip = { mode = "swing", axis = "x", amp = 4, period = 2.4, gust = true, tier = 3 },
 	-- Tier 4: grass, reeds, lilies, shards.
 	grass = { mode = "swing", axis = "wind", amp = 6, period = 1.8, gust = true, tier = 4 },

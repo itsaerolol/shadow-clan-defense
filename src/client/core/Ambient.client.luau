@@ -1,4 +1,4 @@
--- The one runner for world motion (world-pass 3.1). The server builds anchored parts and tags them
+-- The one runner for world motion (world-pass 3.1), in the match and the lobby (3.8). The server builds anchored parts and tags them
 -- "Ambient" with a Kind (shared/Motion says what may be set); cloth tails on characters are tagged
 -- "Sway" by Rig. This moves the client's copy only, so the rules never see it.
 --
@@ -13,8 +13,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Motion = require(ReplicatedStorage.Shared.Motion)
-local Ui = require(script.Parent.Parent.Core.Ui)
-local Prefs = require(script.Parent.Parent.Core.Prefs)
+local Ui = require(script.Parent.Ui)
+local Prefs = require(script.Parent.Prefs)
 
 local CFG = Config.MOTION
 local TAU = math.pi * 2

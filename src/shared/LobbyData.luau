@@ -26,6 +26,22 @@ L.TORII_BACK = 11 -- studs behind the ring centre, away from the spawn
 
 L.WALL = { pos = Vector3.new(0, 0, -56), width = 40, height = 14 }
 
+-- Lobby life (world-pass 3.8). Clouds drift and plants lean with the wind.
+L.WIND = Vector3.new(5, 0, 2)
+-- Clan banners on the wall's face: x across the wall, one per element.
+L.WALL_BANNERS = { { x = -16, element = "Fire" }, { x = -10, element = "Wind" }, { x = 10, element = "Earth" }, { x = 16, element = "Water" } }
+L.BANNER_SIZE = Vector3.new(3, 7, 0.08)
+-- Two cloth strips under each party gate's tie beam, this far either side of its middle.
+L.GATE_STRIPS = 2.6
+-- Stone lanterns along the path from the spawn to the gates.
+L.LANTERNS = { Vector3.new(-7, 0, -4), Vector3.new(7, 0, -4), Vector3.new(-7, 0, 22), Vector3.new(7, 0, 22) }
+-- Trees outside the edge wall, on a grass mound: { pos, variant (map 1's), yaw }.
+L.TREES = {
+	{ pos = Vector3.new(-50, 0, -42), variant = "meadow_pine", yaw = 30 },
+	{ pos = Vector3.new(52, 0, -40), variant = "A", yaw = 200 },
+	{ pos = Vector3.new(-64, 0, 14), variant = "B", yaw = 0 },
+}
+
 -- The party zone check (4.3, 4.4).
 L.ZONE_TICK = 0.2
 L.ZONE_DWELL = 0.6
