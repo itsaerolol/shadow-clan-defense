@@ -22,6 +22,7 @@ local Forge = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("For
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local T = Ui.T.color
+local Motion = Ui.motion
 local SCENE = "Lobby"
 local hud = Ui.layer("Hud", SCENE)
 
@@ -52,7 +53,7 @@ local function refreshClan()
 	local xp = player:GetAttribute("ClanXp") or 0
 	local need = player:GetAttribute("ClanXpNeed") or 150
 	crestText.Text = tostring(lvl)
-	xpFill.Size = UDim2.fromScale(math.clamp(xp / math.max(1, need), 0, 1), 1)
+	Motion.to(xpFill, "settle", { Size = UDim2.fromScale(math.clamp(xp / math.max(1, need), 0, 1), 1) })
 	xpText.Text = `{fmt(xp)} / {fmt(need)}`
 	tip.Text = `Clan Level {lvl}. {fmt(xp)} / {fmt(need)} XP`
 end
@@ -65,10 +66,10 @@ local tipToken = 0
 local function showTip()
 	tipToken += 1
 	local token = tipToken
-	tip.Visible = true
+	Motion.open(tip, "rise")
 	task.delay(3, function()
 		if token == tipToken then
-			tip.Visible = false
+			Motion.close(tip)
 		end
 	end)
 end
@@ -78,10 +79,10 @@ plate.Activated:Connect(showTip)
 local pill = Ui.new("Frame", { Name = "KobanPill", Size = UDim2.fromOffset(150, 44), BackgroundColor3 = T.INK, BackgroundTransparency = 0.2, Parent = hud })
 Ui.corner(pill, 22)
 Ui.stroke(pill, T.LINE, 2, true)
-Ui.coin(pill, 28, UDim2.fromOffset(8, 8))
+local kobanCoin = Ui.coin(pill, 28, UDim2.fromOffset(8, 8))
 local kobanText = Ui.text(pill, { Name = "Amount", Size = UDim2.new(1, -48, 1, 0), Position = UDim2.fromOffset(42, 0), Font = Ui.DISPLAY, TextSize = 20, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
 local function refreshKoban()
-	kobanText.Text = fmt(player:GetAttribute("Koban") or 0)
+	Motion.count(kobanText, player:GetAttribute("Koban") or 0, fmt, kobanCoin)
 end
 player:GetAttributeChangedSignal("Koban"):Connect(refreshKoban)
 refreshKoban()
@@ -89,6 +90,7 @@ refreshKoban()
 -- ── DEPLOY ───────────────────────────────────────────────────────────────────
 local B = Ui.T.button
 local deploy = Ui.button(hud, "DEPLOY", B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 28 })
+Ui.shine(deploy)
 local deployMark = Ui.mark(deploy, "Gate", 28, T.WHITE, { Position = UDim2.new(0, 12, 0.5, -14) })
 local inParty = false
 local busy = false
@@ -129,13 +131,17 @@ local zoneSince = 0
 local zoneBase: UDim2 = UDim2.new()
 local function onZone()
 	local id = player:GetAttribute("Zone")
-	zone.Visible = id ~= nil and not inParty
+	if id ~= nil and not inParty then
+		Motion.open(zone, "rise")
+	elseif zone.Visible then
+		Motion.close(zone)
+	end
 	zoneSince = os.clock()
 end
 player:GetAttributeChangedSignal("Zone"):Connect(onZone)
 player:GetAttributeChangedSignal("ZoneRefused"):Connect(function()
 	-- Shake (Reduce Motion: a red flash only).
-	zone.Visible = true
+	Motion.open(zone, "rise")
 	if Ui.reducedMotion() then
 		zone.BackgroundColor3 = T.SEAL
 		task.delay(0.3, function()
@@ -177,6 +183,7 @@ for i, t in Belt.enabled() do
 	local tile = Ui.new("TextButton", { Name = t.label, BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.1, Text = "", AutoButtonColor = true, LayoutOrder = i, Parent = belt })
 	Ui.corner(tile, 12)
 	Ui.stroke(tile, T.LINE, 2, true)
+	Motion.press(tile)
 	local seal = Ui.new("Frame", { Name = "Seal", AnchorPoint = Vector2.new(0.5, 0), Rotation = 5, BackgroundColor3 = t.color, Parent = tile })
 	Ui.corner(seal, 10)
 	local mark = Ui.mark(seal, t.mark, 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, t.color)
@@ -221,11 +228,20 @@ local function refreshBadges()
 	local d = ProfileView.data
 	local k = player:GetAttribute("Koban") or (d and d.wallet.koban) or 0
 	for _, t in tiles do
+		local show: boolean? = nil
 		if t.id == "recruit" then
-			t.badge.Visible = d ~= nil and not d.flags.firstCall and k >= 100
+			show = d ~= nil and not d.flags.firstCall and k >= 100
 		elseif t.id == "forge" then
 			-- After a match that paid materials, or before the first visit once something is ready.
-			t.badge.Visible = d ~= nil and (d.flags.forgeNew == true or (not d.flags.forgeSeen and forgeReady(d, k)))
+			show = d ~= nil and (d.flags.forgeNew == true or (not d.flags.forgeSeen and forgeReady(d, k)))
+		end
+		if show ~= nil then
+			if show and not t.badge.Visible then -- a new badge stamps in
+				local s = Motion.scaleOf(t.badge)
+				s.Scale = 0.3
+				Motion.to(s, "stamp", { Scale = 1 })
+			end
+			t.badge.Visible = show
 		end
 	end
 end
@@ -283,6 +299,19 @@ local function layout()
 end
 Ui.onLayout(layout)
 layout()
+
+local function arrive()
+	if player:GetAttribute("Scene") ~= SCENE then
+		return
+	end
+	local items: { GuiObject } = { plate, pill, deploy }
+	for _, t in tiles do
+		table.insert(items, t.tile)
+	end
+	Motion.stagger(items, 0.7)
+end
+player:GetAttributeChangedSignal("Scene"):Connect(arrive)
+arrive()
 
 -- In a party the Mission screen takes over (S10): DEPLOY and the zone prompt step aside.
 remotes:WaitForChild("PartyState").OnClientEvent:Connect(function(state)

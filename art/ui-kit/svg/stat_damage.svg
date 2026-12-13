@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="stat_damage1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe6f2"/><stop offset="1" stop-color="#636c86"/></linearGradient><clipPath id="stat_damage2"><path d="M232 24 C222 82 190 132 138 158 L120 162 L94 136 L98 118 C124 66 174 34 232 24 Z"/></clipPath><linearGradient id="stat_damage3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe588"/><stop offset="1" stop-color="#d98a10"/></linearGradient><clipPath id="stat_damage4"><path d="M82 130 L126 174 L112 188 L68 144 Z"/></clipPath></defs>
+<path d="M92 164 L56 200" fill="none" stroke="#0c0c10" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M92 164 L56 200" fill="none" stroke="#5a4a66" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M92 164 L56 200" fill="none" stroke="#fff" stroke-width="4.84" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+<path d="M84 160 L100 176 M70 174 L86 190" fill="none" stroke="#d63026" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M20 214 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 Z" fill="none" stroke="#0c0c10" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M20 214 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 Z" fill="none" stroke="#c4ccdc" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M232 24 C222 82 190 132 138 158 L120 162 L94 136 L98 118 C124 66 174 34 232 24 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M232 24 C222 82 190 132 138 158 L120 162 L94 136 L98 118 C124 66 174 34 232 24 Z" fill="url(#stat_damage1)"/>
+<g clip-path="url(#stat_damage2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M222 34 L112 144" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+<path d="M82 130 L126 174 L112 188 L68 144 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="12" stroke-linejoin="round"/>
+<path d="M82 130 L126 174 L112 188 L68 144 Z" fill="url(#stat_damage3)"/>
+</svg>

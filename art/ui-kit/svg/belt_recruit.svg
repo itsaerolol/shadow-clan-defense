@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="belt_recruit1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecdc"/><stop offset="1" stop-color="#c8b88e"/></linearGradient><clipPath id="belt_recruit2"><path d="M22 32 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z"/></clipPath><linearGradient id="belt_recruit3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecdc"/><stop offset="1" stop-color="#c8b88e"/></linearGradient><clipPath id="belt_recruit4"><path d="M198 32 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z"/></clipPath><linearGradient id="belt_recruit5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ee4a3a"/><stop offset="1" stop-color="#8e1512"/></linearGradient><clipPath id="belt_recruit6"><path d="M46 108 C46 84 210 84 210 108 C236 140 236 190 210 218 C210 246 46 246 46 218 C20 190 20 140 46 108 Z"/></clipPath><linearGradient id="belt_recruit7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf0d8"/><stop offset="1" stop-color="#d3bc8c"/></linearGradient><clipPath id="belt_recruit8"><path d="M46 108 a82 26 0 1 0 164 0 a82 26 0 1 0 -164 0 Z"/></clipPath><linearGradient id="belt_recruit9" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe588"/><stop offset="1" stop-color="#d98a10"/></linearGradient><clipPath id="belt_recruit10"><path d="M98 176 a30 30 0 1 0 60 0 a30 30 0 1 0 -60 0 Z"/></clipPath></defs>
+<path d="M42 34 L104 92" fill="none" stroke="#0c0c10" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M42 34 L104 92" fill="none" stroke="#b9824c" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M42 34 L104 92" fill="none" stroke="#fff" stroke-width="3.52" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+<path d="M214 34 L152 92" fill="none" stroke="#0c0c10" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M214 34 L152 92" fill="none" stroke="#b9824c" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M214 34 L152 92" fill="none" stroke="#fff" stroke-width="3.52" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+<path d="M22 32 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="12" stroke-linejoin="round"/>
+<path d="M22 32 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z" fill="url(#belt_recruit1)"/>
+<g clip-path="url(#belt_recruit2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M198 32 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="12" stroke-linejoin="round"/>
+<path d="M198 32 a18 18 0 1 0 36 0 a18 18 0 1 0 -36 0 Z" fill="url(#belt_recruit3)"/>
+<g clip-path="url(#belt_recruit4)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M46 108 C46 84 210 84 210 108 C236 140 236 190 210 218 C210 246 46 246 46 218 C20 190 20 140 46 108 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M46 108 C46 84 210 84 210 108 C236 140 236 190 210 218 C210 246 46 246 46 218 C20 190 20 140 46 108 Z" fill="url(#belt_recruit5)"/>
+<g clip-path="url(#belt_recruit6)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M46 108 a82 26 0 1 0 164 0 a82 26 0 1 0 -164 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="14" stroke-linejoin="round"/>
+<path d="M46 108 a82 26 0 1 0 164 0 a82 26 0 1 0 -164 0 Z" fill="url(#belt_recruit7)"/>
+<g clip-path="url(#belt_recruit8)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M46 137 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M46 208 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M71 142 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M71 214 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M96 146 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M96 218 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M121 147 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M121 220 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M146 146 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M146 218 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M171 142 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M171 214 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M196 137 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M196 208 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 Z" fill="#d6ac60" opacity="1" stroke="#0c0c10" stroke-width="4" stroke-linejoin="round"/>
+<path d="M98 176 a30 30 0 1 0 60 0 a30 30 0 1 0 -60 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="10" stroke-linejoin="round"/>
+<path d="M98 176 a30 30 0 1 0 60 0 a30 30 0 1 0 -60 0 Z" fill="url(#belt_recruit9)"/>
+<path d="M128 162 C146 166 144 188 128 186 C118 184 118 174 128 174" fill="none" stroke="#8e1b16" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+</svg>

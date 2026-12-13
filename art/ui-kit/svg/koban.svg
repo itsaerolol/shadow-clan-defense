@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="koban1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe588"/><stop offset="1" stop-color="#d98a10"/></linearGradient><clipPath id="koban2"><path d="M48 128 a80 112 0 1 0 160 0 a80 112 0 1 0 -160 0 Z"/></clipPath></defs>
+<path d="M48 128 a80 112 0 1 0 160 0 a80 112 0 1 0 -160 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M48 128 a80 112 0 1 0 160 0 a80 112 0 1 0 -160 0 Z" fill="url(#koban1)"/>
+<g clip-path="url(#koban2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M66 128 a62 92 0 1 0 124 0 a62 92 0 1 0 -124 0 Z" fill="none" stroke="#8f6a2a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M82 56 Q128 63 174 56" fill="none" stroke="#8f6a2a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M82 72 Q128 79 174 72" fill="none" stroke="#8f6a2a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M82 88 Q128 95 174 88" fill="none" stroke="#8f6a2a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M82 168 Q128 175 174 168" fill="none" stroke="#8f6a2a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M82 184 Q128 191 174 184" fill="none" stroke="#8f6a2a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M82 200 Q128 207 174 200" fill="none" stroke="#8f6a2a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M112 104 H144 Q152 104 152 112 V144 Q152 152 144 152 H112 Q104 152 104 144 V112 Q104 104 112 104 Z" fill="#0c0c10" opacity="1"/>
+<path d="M108 96 H148 Q160 96 160 108 V148 Q160 160 148 160 H108 Q96 160 96 148 V108 Q96 96 108 96 Z" fill="none" stroke="#fff3b8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+<path d="M88 44 Q91.96 58.04 106 62 Q91.96 65.96 88 80 Q84.04 65.96 70 62 Q84.04 58.04 88 44 Z" fill="#fff" opacity="0.95"/>
+</svg>

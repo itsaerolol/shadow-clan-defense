@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="mat_horn_earth1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf0d0"/><stop offset="1" stop-color="#a8884e"/></linearGradient><clipPath id="mat_horn_earth2"><path d="M52 226 C36 140 76 66 218 24 C188 70 176 108 172 148 C168 194 140 228 96 236 Z"/></clipPath><linearGradient id="mat_horn_earth3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c257"/><stop offset="1" stop-color="#8a5a14"/></linearGradient><clipPath id="mat_horn_earth4"><path d="M218 24 C188 42 156 62 134 82 C152 90 170 100 180 110 C190 76 202 50 218 24 Z"/></clipPath><linearGradient id="mat_horn_earth5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c257"/><stop offset="1" stop-color="#8a5a14"/></linearGradient><clipPath id="mat_horn_earth6"><path d="M46 190 C82 212 136 216 170 190 L162 232 C130 248 82 248 54 234 Z"/></clipPath><linearGradient id="mat_horn_earth7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecdc"/><stop offset="1" stop-color="#cbbb92"/></linearGradient><clipPath id="mat_horn_earth8"><path d="M91 222 a17 17 0 1 0 34 0 a17 17 0 1 0 -34 0 Z"/></clipPath></defs>
+<path d="M52 226 C36 140 76 66 218 24 C188 70 176 108 172 148 C168 194 140 228 96 236 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M52 226 C36 140 76 66 218 24 C188 70 176 108 172 148 C168 194 140 228 96 236 Z" fill="url(#mat_horn_earth1)"/>
+<g clip-path="url(#mat_horn_earth2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M218 24 C188 42 156 62 134 82 C152 90 170 100 180 110 C190 76 202 50 218 24 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="10" stroke-linejoin="round"/>
+<path d="M218 24 C188 42 156 62 134 82 C152 90 170 100 180 110 C190 76 202 50 218 24 Z" fill="url(#mat_horn_earth3)"/>
+<path d="M66 176 C96 192 140 190 168 174 M80 138 C106 150 146 148 176 130" fill="none" stroke="#7a5a28" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+<path d="M46 190 C82 212 136 216 170 190 L162 232 C130 248 82 248 54 234 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M46 190 C82 212 136 216 170 190 L162 232 C130 248 82 248 54 234 Z" fill="url(#mat_horn_earth5)"/>
+<g clip-path="url(#mat_horn_earth6)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M91 222 a17 17 0 1 0 34 0 a17 17 0 1 0 -34 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+<path d="M91 222 a17 17 0 1 0 34 0 a17 17 0 1 0 -34 0 Z" fill="url(#mat_horn_earth7)"/>
+<path d="M108 210 L120 232 L96 232 Z" fill="#8a5a14" opacity="1"/>
+</svg>

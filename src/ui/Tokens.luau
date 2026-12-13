@@ -21,6 +21,17 @@ Tokens.color = {
 	SEAL = C(214, 48, 38),
 	GREY = C(120, 120, 128),
 	NEXT = C(157, 255, 90),
+	BRASS = C(214, 172, 96),
+}
+
+-- Header plaque fills, top and bottom (ui-v2 section 9): one per panel family.
+Tokens.header = {
+	default = { C(92, 98, 124), C(40, 43, 58) },
+	ninjas = { C(176, 72, 196), C(88, 30, 108) },
+	recruit = { C(58, 170, 200), C(20, 84, 112) },
+	forge = { C(240, 130, 48), C(132, 58, 16) },
+	market = { C(232, 178, 48), C(130, 84, 8) },
+	mission = { C(214, 60, 48), C(112, 22, 24) },
 }
 
 -- Button fills: top, bottom, lip.

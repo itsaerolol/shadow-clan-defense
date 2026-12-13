@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs><linearGradient id="mat_ember_coal1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c647c"/><stop offset="1" stop-color="#1c1a24"/></linearGradient><clipPath id="mat_ember_coal2"><path d="M24 196 L50 130 L104 118 L134 170 L112 228 L52 232 Z"/></clipPath><linearGradient id="mat_ember_coal3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c647c"/><stop offset="1" stop-color="#1c1a24"/></linearGradient><clipPath id="mat_ember_coal4"><path d="M116 182 L142 122 L200 128 L236 184 L206 232 L140 230 Z"/></clipPath><linearGradient id="mat_ember_coal5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6c647c"/><stop offset="1" stop-color="#1c1a24"/></linearGradient><clipPath id="mat_ember_coal6"><path d="M70 122 L96 58 L158 46 L190 98 L160 156 L102 160 Z"/></clipPath><linearGradient id="mat_ember_coal7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe28a"/><stop offset="1" stop-color="#ff6a12"/></linearGradient><clipPath id="mat_ember_coal8"><path d="M188 66 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z"/></clipPath><linearGradient id="mat_ember_coal9" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe28a"/><stop offset="1" stop-color="#ff6a12"/></linearGradient><clipPath id="mat_ember_coal10"><path d="M44 82 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z"/></clipPath><linearGradient id="mat_ember_coal11" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe28a"/><stop offset="1" stop-color="#ff6a12"/></linearGradient><clipPath id="mat_ember_coal12"><path d="M208 98 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z"/></clipPath></defs>
+<path d="M24 196 L50 130 L104 118 L134 170 L112 228 L52 232 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M24 196 L50 130 L104 118 L134 170 L112 228 L52 232 Z" fill="url(#mat_ember_coal1)"/>
+<g clip-path="url(#mat_ember_coal2)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M116 182 L142 122 L200 128 L236 184 L206 232 L140 230 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M116 182 L142 122 L200 128 L236 184 L206 232 L140 230 Z" fill="url(#mat_ember_coal3)"/>
+<g clip-path="url(#mat_ember_coal4)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M70 122 L96 58 L158 46 L190 98 L160 156 L102 160 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="18" stroke-linejoin="round"/>
+<path d="M70 122 L96 58 L158 46 L190 98 L160 156 L102 160 Z" fill="url(#mat_ember_coal5)"/>
+<g clip-path="url(#mat_ember_coal6)"><path d="M256 0 V256 H0 C140.8 220.16 209.92 140.8 256 0 Z" fill="#000" opacity="0.20"/><ellipse cx="76.8" cy="56.32" rx="76.8" ry="46.08" fill="#fff" opacity="0.22" transform="rotate(-28 76.8 56.32)"/></g>
+<path d="M96 90 L124 108 L116 134 L142 146 M124 108 L156 84" fill="none" stroke="#ff7a1e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M96 90 L124 108 L116 134 L142 146 M124 108 L156 84" fill="none" stroke="#ffe28a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M54 172 L78 186 L72 208 M166 164 L188 184 L214 182" fill="none" stroke="#ff7a1e" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M54 172 L78 186 L72 208 M166 164 L188 184 L214 182" fill="none" stroke="#ffe28a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M188 66 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+<path d="M188 66 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" fill="url(#mat_ember_coal7)"/>
+<path d="M44 82 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+<path d="M44 82 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" fill="url(#mat_ember_coal9)"/>
+<path d="M208 98 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" fill="#0c0c10" stroke="#0c0c10" stroke-width="8" stroke-linejoin="round"/>
+<path d="M208 98 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" fill="url(#mat_ember_coal11)"/>
+</svg>

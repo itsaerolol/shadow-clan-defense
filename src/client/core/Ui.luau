@@ -245,7 +245,57 @@ function Ui.text(parent: Instance, props: { [string]: any })
 	return t
 end
 
--- Big rounded button: gradient fill, display font, presses down slightly.
+-- The lacquer gloss: a light band over the top half, then the two fill colours.
+local function gloss(top: Color3, bottom: Color3): ColorSequence
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, top:Lerp(Color3.new(1, 1, 1), 0.34)),
+		ColorSequenceKeypoint.new(0.47, top:Lerp(Color3.new(1, 1, 1), 0.08)),
+		ColorSequenceKeypoint.new(0.5, top:Lerp(bottom, 0.55)),
+		ColorSequenceKeypoint.new(1, bottom),
+	})
+end
+
+-- A clear child that draws a border stroke `inset` du inside its parent and follows its corner.
+local function rim(parent: GuiObject, inset: number, color: Color3, thickness: number, transparency: number?): Frame
+	local f = Ui.new("Frame", {
+		Name = "Rim",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(inset, inset),
+		Size = UDim2.new(1, -2 * inset, 1, -2 * inset),
+		ZIndex = 1,
+		Parent = parent,
+	})
+	local own = parent:FindFirstChildOfClass("UICorner")
+	if own then
+		local c = Ui.corner(f, 0)
+		local function follow()
+			local r = own.CornerRadius
+			c.CornerRadius = UDim.new(r.Scale, math.max(0, r.Offset - inset))
+		end
+		follow()
+		own:GetPropertyChangedSignal("CornerRadius"):Connect(follow)
+	end
+	local stroke = Ui.stroke(f, color, thickness, true)
+	stroke.Transparency = transparency or 0
+	return f
+end
+
+-- A button's gradient would tint its own text, so the text is drawn by a white child label that
+-- mirrors the button. Callers keep writing b.Text, b.TextSize and b.TextColor3.
+local MIRRORED = { "Text", "FontFace", "TextSize", "TextColor3", "TextScaled", "TextWrapped", "RichText", "TextXAlignment", "TextYAlignment", "TextTruncate", "LineHeight" }
+local function face(b: TextButton)
+	local label = Ui.new("TextLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
+	for _, prop in MIRRORED do
+		(label :: any)[prop] = (b :: any)[prop]
+		b:GetPropertyChangedSignal(prop):Connect(function()
+			(label :: any)[prop] = (b :: any)[prop]
+		end)
+	end
+	Ui.stroke(label, Ui.INK, 2.5)
+	b.TextTransparency = 1
+end
+
+-- Big rounded button: lacquer gloss fill, ink edge, gold inner line, springs back on release.
 function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, props: { [string]: any }?)
 	local b = Ui.new("TextButton", {
 		AutoButtonColor = false,
@@ -261,18 +311,12 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 	end
 	Ui.corner(b, 10)
 	b:SetAttribute("Top", top)
-	local g = Ui.gradient(b, top, bottom)
+	local g = Ui.new("UIGradient", { Name = "Fill", Color = gloss(top, bottom), Rotation = 90, Parent = b })
 	g.Name = "Fill"
-	Ui.stroke(b, Ui.INK, 2.5)
-	local scale = Ui.new("UIScale", { Parent = b })
-	b.MouseButton1Down:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.95 }):Play()
-	end)
-	local function up()
-		TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	end
-	b.MouseButton1Up:Connect(up)
-	b.MouseLeave:Connect(up)
+	rim(b, 0, Ui.INK, 2.5)
+	rim(b, 3, Tokens.color.BRASS, 1, 0.35)
+	face(b)
+	Motion.press(b)
 	-- Sound on press: the Sfx attribute names a Sounds row, default "click".
 	b.Activated:Connect(function()
 		Audio.play(b:GetAttribute("Sfx") or "click")
@@ -281,7 +325,66 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 end
 
 function Ui.setButtonColors(b: TextButton, top: Color3, bottom: Color3)
-	(b:FindFirstChild("Fill") :: UIGradient).Color = ColorSequence.new(top, bottom)
+	(b:FindFirstChild("Fill") :: UIGradient).Color = gloss(top, bottom)
+end
+
+-- A slow light sweep for the one main action on a screen.
+function Ui.shine(b: GuiObject)
+	Motion.shine(b)
+end
+
+-- Lacquer plate: the black panel body with a brass inner rim and a coloured outline.
+function Ui.plate(frame: GuiObject, radius: number?, outline: Color3?)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	Ui.corner(frame, radius or 14)
+	Ui.new("UIGradient", { Color = ColorSequence.new(Tokens.color.PANEL_HI, Tokens.color.PANEL_LO), Rotation = 90, Parent = frame })
+	rim(frame, 0, outline or Tokens.color.LINE, 2)
+	rim(frame, 5, Tokens.color.BRASS, 1, 0.55)
+end
+
+-- A vermilion hanko seal: a square stamp with a paper line inside it, pressed slightly crooked.
+function Ui.hanko(parent: Instance, size: number, mark: string?): Frame
+	local seal = Ui.new("Frame", { Name = "Hanko", Size = UDim2.fromOffset(size, size), BackgroundColor3 = Tokens.color.SEAL, Rotation = -5, ZIndex = 3, Parent = parent })
+	Ui.corner(seal, math.floor(size * 0.18))
+	rim(seal, 0, Ui.INK, 2)
+	rim(seal, 3, Tokens.color.PAPER, 1.5, 0.25)
+	if mark then
+		local m = Ui.mark(seal, mark, math.floor(size * 0.62), Tokens.color.PAPER, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }, Tokens.color.SEAL)
+		m.ZIndex = 3
+	end
+	return seal
+end
+
+-- Header plate (U2 default): a lacquer plaque that hangs over the panel's top left corner, in the
+-- panel's colour, with a hanko seal and the title. Returns the plate and its title label.
+function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: string?): (Frame, TextLabel)
+	local c = colors or Tokens.header.default
+	local plate = Ui.new("Frame", { Name = "Header", Position = UDim2.fromOffset(-6, -6), Size = UDim2.fromOffset(250, 52), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 4, Parent = sheet })
+	Ui.corner(plate, 8)
+	Ui.new("UIGradient", { Color = gloss(c[1], c[2]), Rotation = 90, Parent = plate })
+	rim(plate, 0, Ui.INK, 2.5)
+	rim(plate, 3, Tokens.color.BRASS, 1, 0.3)
+	local seal = Ui.hanko(plate, 40, mark)
+	seal.Position = UDim2.fromOffset(8, 6)
+	local label = Ui.text(plate, { Name = "Title", Text = title, Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -62, 1, 0), Position = UDim2.fromOffset(56, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	return plate, label
+end
+
+-- The close button: a seal stamp with an ink X that presses in like a stamp. 56 du square.
+function Ui.seal(parent: Instance, props: { [string]: any }?): TextButton
+	local b = Ui.new("TextButton", { Name = "Close", AutoButtonColor = false, BackgroundTransparency = 1, Text = "", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), ZIndex = 5, Parent = parent })
+	for k, v in props or {} do
+		(b :: any)[k] = v
+	end
+	local seal = Ui.hanko(b, 46)
+	seal.AnchorPoint = Vector2.new(0.5, 0.5)
+	seal.Position = UDim2.fromScale(0.5, 0.5)
+	Ui.mark(seal, "Close", 30, Ui.INK, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }, Tokens.color.SEAL)
+	Motion.press(b)
+	b.Activated:Connect(function()
+		Audio.play(b:GetAttribute("Sfx") or "click")
+	end)
+	return b
 end
 
 -- Small gold coin glyph.

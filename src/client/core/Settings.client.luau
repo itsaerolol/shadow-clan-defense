@@ -76,11 +76,9 @@ local sheet = Ui.new("Frame", {
 	Visible = false,
 	Parent = Ui.layer("Panels"),
 })
-Ui.corner(sheet, 14)
-Ui.stroke(sheet, Ui.LINE, 2, true)
-local title = Ui.text(sheet, { Text = "SETTINGS", Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(18, 8), TextXAlignment = Enum.TextXAlignment.Left })
-local closeSeal = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), TextSize = 22 })
-closeSeal:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+Ui.plate(sheet)
+Ui.header(sheet, "SETTINGS")
+local closeSeal = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 6) })
 
 local list = Ui.new("ScrollingFrame", {
 	Name = "Rows",
