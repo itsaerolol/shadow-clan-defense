@@ -93,7 +93,7 @@ local function crossings(lanes: { any }): { any }
 					local w = q - p
 					local t = (w.X * s.Z - w.Z * s.X) / den
 					local u = (w.X * r.Z - w.Z * r.X) / den
-					if t >= 0 and t < 1 - 1e-4 and u >= 0 and u < 1 - 1e-4 then
+					if t >= -1e-4 and t < 1 - 1e-4 and u >= -1e-4 and u < 1 - 1e-4 then
 						local angle = angleBetween(r, s)
 						table.insert(out, {
 							pos = p + r * t,
