@@ -28,6 +28,8 @@ Marks.shapes = {
 		{ kind = "bar", x = 14, y = 13, w = 4, h = 2, rot = 0, r = 0, cut = true },
 	},
 	Close = { bar(3, 10, 18, 4, 45, 2), bar(3, 10, 18, 4, -45, 2) },
+	-- ui-system: Settings, three sliders each with a knob.
+	Sliders = { bar(3, 5, 18, 3, 0, 1), bar(3, 11, 18, 3, 0, 1), bar(3, 17, 18, 3, 0, 1), circle(6, 3.5, 6), circle(14, 9.5, 6), circle(9, 15.5, 6) },
 	Check = { bar(5, 12, 4, 8, -45, 2), bar(12, 6, 4, 14, 40, 2) },
 	Gate = { bar(6, 7, 3, 16, 0, 1), bar(15, 7, 3, 16, 0, 1), bar(2, 3, 20, 3, 0, 1), bar(5, 9, 14, 3, 0, 1) },
 	Slow = { bar(10, 2, 4, 20, 0, 2), bar(10, 2, 4, 20, 60, 2), bar(10, 2, 4, 20, -60, 2) },

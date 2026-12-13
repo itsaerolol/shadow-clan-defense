@@ -81,7 +81,7 @@ local sheet = Ui.new("Frame", {
 	Parent = Ui.layer("Panels"),
 })
 Ui.plate(sheet)
-Ui.header(sheet, "SETTINGS")
+Ui.header(sheet, "SETTINGS", nil, "Sliders")
 local closeSeal = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 6) })
 
 local list = Ui.new("ScrollingFrame", {

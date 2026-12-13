@@ -573,9 +573,10 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 end
 
 -- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
+-- Compact does not hang over the sheet's top: a phone's sheet sits 2 px under the safe edge.
 function Ui.headerFit(plate: Frame, width: number, compact: boolean)
 	local h, size = if compact then 46 else 52, if compact then 32 else 40
-	plate.Size = UDim2.fromOffset(width, h)
+	plate.Size, plate.Position = UDim2.fromOffset(width, h), UDim2.fromOffset(-6, if compact then 0 else -6)
 	local seal = plate:FindFirstChild("Hanko") :: Frame
 	seal.Size, seal.Position = UDim2.fromOffset(size, size), UDim2.fromOffset(8, (h - size) / 2)
 	local label = plate:FindFirstChild("Title") :: TextLabel
