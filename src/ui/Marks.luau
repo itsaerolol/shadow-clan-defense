@@ -50,6 +50,9 @@ Marks.shapes = {
 	Mending = { bar(9, 3, 6, 18, 0, 2), bar(3, 9, 18, 6, 0, 2) },
 	Ironhide = { circle(3, 4, 18), { kind = "bar", x = 3, y = 14, w = 18, h = 10, rot = 0, r = 0, cut = true }, bar(2, 13, 20, 3, 0, 1) },
 	Shell = { circle(3, 5, 18), { kind = "bar", x = 6, y = 8, w = 12, h = 12, rot = 0, r = 6, cut = true }, bar(1, 18, 22, 3, 0, 1) },
+	-- M7 belt (m7-spec 1.7): the Orders tag and the Market lantern.
+	Tag = { bar(4, 2, 16, 20, 0, 3), { kind = "circle", x = 10.5, y = 3.5, w = 3, h = 3, cut = true }, { kind = "bar", x = 7, y = 11, w = 10, h = 2, rot = 0, r = 1, cut = true }, { kind = "bar", x = 7, y = 16, w = 10, h = 2, rot = 0, r = 1, cut = true } },
+	Lantern = { bar(6, 5, 12, 14, 0, 5), bar(8, 2, 8, 3, 0, 1), bar(8, 19, 8, 3, 0, 1) },
 	-- Locked card (ui-system 2.4) and the empty slot's plus.
 	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },
 	Plus = { bar(10, 3, 4, 18, 0, 2), bar(3, 10, 18, 4, 0, 2) },

@@ -428,3 +428,12 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A332 | A deploy mark is the unit ring in the mark's colour, lifted to at least 0.85 brightness, with beads by shape. Same size for all | Auto | m7-spec 10.3; a dark ink ring would hide range |
 | 2026-12-13 | A333 | `Core/Wardrobe` and `Lobby/LooksShop` hold looks, not `Lobby/Market`, so S14 and S18 do not edit one file. Pass looks are checked live on equip and never written as owned | Auto | m7-spec 10.7, 19 |
 | 2026-12-13 | A334 | The banner and patron lines post at wave 1, when the team is known | Auto | m7-spec 11 says match start |
+| 2026-12-13 | A292 | The M7 panels share one frame in `ui/kit/Shell` (Forge chrome, 940 x 530, compact 730 x up to 396, tabs 56 du, one request at a time) | Auto | ui-system 2, m7-spec 12 |
+| 2026-12-13 | A293 | The panels read their state from ProfileSync. `OrdersGet` and `ClanGet` only roll or refresh. After an ok reply a panel marks the change at once and the sync corrects it | Auto | m7-spec 13 |
+| 2026-12-13 | A294 | `RanksGet` data is read as `{ rows = { { rank, userId, name, score, oaths } }, own = { rank, score } }`. `MarketGet` data is `{ rows = { { key, id, kind } } }`, as the market server sends it | Auto | the spec gives no shape for ranks |
+| 2026-12-13 | A295 | Compact belt: six 56 du tiles, gap 5, group gap 10, 366 du. It clears the 190 du thumb reserve at 667 x 375. At 568 x 320 the end tile covers about 18 du of it; the tile takes the touch | Auto | ui-system 4.5 |
+| 2026-12-13 | A296 | The Orders tracker sits at y 72 on a wide screen (y 62 runs under the system button). It says "Orders to claim" when nothing is left to do, and hides before level 2 and in a party | Auto | m7-spec 12 |
+| 2026-12-13 | A297 | The Order reroll button reads "SWAP n", not an arrow glyph | Auto | fonts may lack the glyph |
+| 2026-12-13 | A298 | The Market opens on LOOKS. A pass or boost card needs a live id; a pass look shows once its pass is live or owned. Banked boosts can be lit with no id | Auto | m7-spec 10.4 |
+| 2026-12-13 | A299 | A tap on the clan plate opens Clan HALL, in place of the XP tip. The XP is in HALL | Auto | m7-spec 12 |
+| 2026-12-13 | A370 | The Mission War Banner row sits in the bottom row between CHANGE and START: the columns are full on a phone. "War Banner" as a title shows on wide screens only | Auto | m7-spec 5.4, FB8 |

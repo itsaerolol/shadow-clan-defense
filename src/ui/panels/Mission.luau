@@ -151,6 +151,22 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local startBtn = Ui.button(sheet, "START", B.go[1], B.go[2], { Name = "Start", AnchorPoint = Vector2.new(1, 1), TextSize = 30 })
 	local reasonText = Ui.text(sheet, { Name = "Reason", AnchorPoint = Vector2.new(1, 1), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
 
+	-- War Banner (m7-spec 5.4, FB8): the team's best Field ranks as three seals and the ceiling
+	-- line, between CHANGE and START. PartyState carries it; hidden when all three are 0.
+	local warBanner = Ui.new("Frame", { Name = "WarBanner", BackgroundTransparency = 1, Visible = false, Parent = sheet })
+	local warTitle = Ui.text(warBanner, { Name = "Title", Size = UDim2.fromOffset(100, 34), Font = Ui.DISPLAY, TextSize = 15, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "WAR BANNER" })
+	local warLine = Ui.text(warBanner, { Name = "Ceiling", TextSize = 13, TextColor3 = T.PAPER, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
+	local warCells = {}
+	for i, track in { { "steel", "Steel" }, { "gates", "Gates" }, { "chest", "Chest" } } do
+		local cell = Ui.new("Frame", { Name = track[1], BackgroundColor3 = T.INK, Parent = warBanner })
+		Ui.corner(cell, 6)
+		Ui.stroke(cell, T.BRASS, 1, true)
+		Ui.text(cell, { Name = "Name", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 1), TextSize = 12, TextColor3 = T.MUTE, Text = track[2] })
+		local value = Ui.text(cell, { Name = "Value", Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 15), Font = Ui.DISPLAY, TextSize = 17, Text = "0" })
+		warCells[i] = { id = track[1], frame = cell, value = value }
+	end
+	local warShown = false
+
 	-- Enemy list (playtest G6): who the chosen map sends and what beats each of them. The banner
 	-- button swaps the columns and the bottom row for it, so it has the whole sheet.
 	local foesBtn = Ui.button(sheet, "ENEMIES", B.info[1], B.info[2], { Name = "Enemies", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(150, 56), Position = UDim2.new(1, -146, 0, 2), TextSize = 20, ZIndex = 3 })
@@ -322,6 +338,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		for _, o in { where, how, who, squadRow, changeBtn, startBtn, reasonText } do
 			o.Visible = not on
 		end
+		warBanner.Visible = warShown and not on
 		foesBtn.Text = if on then "BACK" else "ENEMIES"
 	end
 	function actions.enemies()
@@ -517,6 +534,17 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			m.reason = if ready then "Waiting for the leader" else ""
 		end
 		reasonText.Text = m.reason
+		local wb = s.banner
+		warShown = false
+		if wb then
+			for _, cell in warCells do
+				local n = wb[cell.id] or 0
+				cell.value.Text = tostring(n)
+				warShown = warShown or n > 0
+			end
+			warLine.Text = if wb.ceiling then `Ceiling {wb.ceiling} on {diff.name}` else `No ceiling on {diff.name}`
+		end
+		warBanner.Visible = warShown and not foesOpen
 		squadCards()
 	end
 	m.render = render
@@ -608,6 +636,15 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		squadRow.Position, squadRow.Size = UDim2.fromOffset(left, by), UDim2.fromOffset(5 * (card + 6), card)
 		local ch = 56 -- 44 px at the smallest compact scale, 0.8 (review M8)
 		changeBtn.Size, changeBtn.Position = UDim2.fromOffset(if c then 100 else 120, ch), UDim2.fromOffset(left + 5 * (card + 6) + 8, by + (card - ch) / 2)
+		-- The War Banner sits between CHANGE and START.
+		local wx = left + 5 * (card + 6) + 8 + (if c then 100 else 120) + (if c then 8 else 16)
+		warBanner.Position, warBanner.Size = UDim2.fromOffset(wx, by + (card - 56) / 2), UDim2.fromOffset(if c then 158 else 330, 56)
+		warTitle.Visible = not c
+		local x1, cellW = if c then 0 else 108, if c then 50 else 64
+		for i, cell in warCells do
+			cell.frame.Position, cell.frame.Size = UDim2.fromOffset(x1 + (i - 1) * (cellW + 4), 0), UDim2.fromOffset(cellW, 34)
+		end
+		warLine.Position, warLine.Size = UDim2.fromOffset(0, 38), UDim2.fromOffset(if c then 158 else 330, 18)
 		startBtn.Size, startBtn.Position = UDim2.fromOffset(if c then 150 else 240, if c then 56 else 72), UDim2.new(1, if c then -10 else -16, 1, if c then -10 else -16)
 		reasonText.Size, reasonText.Position = UDim2.fromOffset(300, 18), UDim2.new(1, if c then -10 else -16, 1, if c then -70 else -94)
 		if m.state then
