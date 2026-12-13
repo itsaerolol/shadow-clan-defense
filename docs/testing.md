@@ -1392,6 +1392,30 @@ Camera sweeps over the 120 field, Full detail, counting swaps while the ninja is
 No blocks pop at the screen edge at normal speed. Orbiting trades ninjas between full and block in mid-screen, about
 10 a second, as the nearest 20 change. Frame rate in the sweeps was about 15 fps (minimized window).
 
+### Re-run with the oni held at 45 (v1-far-perf ab0e175, main 8fe0f25), 666 x 353
+
+`run farunits` 8 passed, 0 failed. No warnings. loop: found, watched 120, ready 120, seen 115 (solo 30/30/30).
+
+| Run | Mode | far / full | Draw calls (max) | Triangles | Oni | Pass |
+|---|---|---|---|---|---|---|
+| 120 T2, Full | farOn | 95 / 25 | 871 (889) | 465,618 | 45 | PASS |
+| | farOff | 0 / 120 | 1,216 (1,233) | 1,013,290 | 45 | |
+| | farOnAgain | 95 / 25 | 866 (886) | 465,592 | 45 | |
+| 120 T2, Low | farOn | 104 / 16 | 701 (715) | 364,328 | 45 | PASS |
+| | farOff | 0 / 120 | 1,062 (1,081) | 935,842 | 45 | |
+| | farOnAgain | 103 / 17 | 701 (717) | 364,352 | 45 | |
+| 30 T4, Full | farOn | 2 / 28 | 721 (740) | 495,686 | 60 | PASS |
+| | farOff | 0 / 30 | 726 (742) | 507,164 | 60 | |
+| | farOnAgain | 2 / 28 | 715 (725) | 494,984 | 60 | |
+| 30 T4, Low | farOn | 30 / 0 | 541 (550) | 316,228 | 60 | PASS |
+| | farOff | 0 / 30 | 636 (641) | 492,812 | 60 | |
+| | farOnAgain | 14 / 16 | 592 (606) | 410,334 | 60 | |
+
+triSplit, 120 T2 Full, every layer clean (oni 45 -> 45): Oni 280,244; Towers 145,540 (25 full, about 5.8k each);
+Characters 17,548; Art.Dressing 9,466; FarBlocks 5,188 (95 blocks, 570 parts, about 55 each); Art.Path 2,434;
+Art.Portal 1,092; rest 10,142. full 465,510, fullEnd 465,234. The 60k `rest` earlier was the pile changing during
+the run, not the far blocks.
+
 ### After those results (A265, branch `v1-far-perf`), not run in Studio
 
 `farfill` now holds the oni at the number asked (wave 1 came on top before), and `triSplit` has a `FarBlocks` row.
