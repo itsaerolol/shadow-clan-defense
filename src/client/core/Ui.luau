@@ -28,9 +28,9 @@ Ui.scale = Layout.scale
 Ui.reserve = Layout.reserve
 Ui.inReserve = Layout.inReserve
 
--- HUD state shared between scripts: placing (a ghost is out), panel (manage panel open), modal (a
--- panel covers the scene).
-Ui.state = { placing = false, panel = false, modal = false }
+-- HUD state shared between scripts: placing (a ghost is out), panel (a match side panel is open:
+-- a ninja's or a gate's), manage (the ninja's), modal (a panel covers the scene).
+Ui.state = { placing = false, panel = false, manage = false, modal = false }
 local stateListeners = {}
 function Ui.setState(key: string, value: any)
 	if Ui.state[key] == value then

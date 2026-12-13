@@ -22,6 +22,8 @@ local pill = Ui.new("Frame", {
 	Parent = Ui.layer("Overlay"),
 })
 Ui.corner(pill, 20)
+-- Compact: 520 du ran under the vote card and over the clan plate.
+Ui.place(pill, { size = UDim2.fromOffset(520, 40) }, { size = UDim2.fromOffset(420, 40) })
 Ui.stroke(pill, T.GOLD, 2, true)
 Ui.text(pill, { Name = "Text", Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0), Text = Strings["save.failing"], TextSize = 15, TextWrapped = true, ZIndex = 31 })
 

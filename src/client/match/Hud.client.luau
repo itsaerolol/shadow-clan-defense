@@ -33,6 +33,9 @@ local function clock(seconds: number): string
 	return string.format("%02d:%02d", seconds // 60, seconds % 60)
 end
 
+-- What the gate panel must not cover: the top row, the vote card and the bank list.
+local avoidGate = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel")).avoid
+
 -- ── Top: gate HP bar, wave line, timer ─────────────────────────────────────
 -- Regular: 480 x 26 du bar at y 6 with the wave line and timer under it (Hud layer).
 -- Compact: wave pill, 280 x 22 bar, timer pill in one row (418 du) in the top bar strip
@@ -45,6 +48,7 @@ local top = Ui.new("Frame", {
 	BackgroundTransparency = 1,
 	Parent = Ui.layer("Hud", "Match"),
 })
+avoidGate(top)
 local bar = Ui.new("Frame", { Name = "ShrineBar", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
 Ui.corner(bar, 13)
 Ui.stroke(bar, Ui.INK, 2.5, true)
@@ -178,6 +182,7 @@ local bankList = Ui.new("Frame", {
 	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bankList })
+avoidGate(bankList)
 -- Rows are built when the player list changes; a coin change only sets that row's text.
 local bankConns = {}
 local function watchBanks()
@@ -233,6 +238,7 @@ local voteCard = Ui.new("Frame", {
 	Parent = Ui.layer("Hud", "Match"),
 })
 Ui.corner(voteCard, 14)
+avoidGate(voteCard)
 Ui.stroke(voteCard, T.color.LINE, 2, true)
 local voteTitle = Ui.text(voteCard, { Font = T.font.display, TextSize = 20, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(170, 24), Position = UDim2.fromOffset(16, 6), TextXAlignment = Enum.TextXAlignment.Left })
 local voteBonus = Ui.text(voteCard, { TextSize = 16, TextColor3 = T.color.GOLD, Size = UDim2.fromOffset(60, 20), Position = UDim2.fromOffset(16, 32), TextXAlignment = Enum.TextXAlignment.Left, Visible = false })

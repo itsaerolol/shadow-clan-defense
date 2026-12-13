@@ -32,7 +32,8 @@ local holder = Ui.new("Frame", {
 	ZIndex = 30,
 	Parent = Ui.layer("Overlay", "Match"),
 })
-require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel")).avoid(holder)
+local GatePanel = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel"))
+GatePanel.avoid(holder)
 local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = holder })
 -- Brush banner: body plus a dry-brush tail of three bars on the right.
 local body = Ui.new("Frame", { Name = "Body", Size = UDim2.new(1, -60, 1, 0), BackgroundColor3 = T.color.INK, BackgroundTransparency = 0.1, Rotation = -3, Parent = group })
@@ -160,6 +161,16 @@ local drain = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.n
 -- M6 rule line under WEAK TO (m6-spec 6.2 to 6.4); the card grows 20 du when it has one.
 local ruleLine = Ui.text(bossCard, { TextSize = 14, TextColor3 = T.color.PAPER, Size = UDim2.fromOffset(340, 18), Position = UDim2.fromOffset(86, 74), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Visible = false })
 
+-- Compact with a ninja's panel open (320 du at the right edge): how far left a centred strip
+-- of this width moves to stay clear of it.
+local function aside(of: GuiObject, width: number): number
+	local root = of.Parent :: GuiObject
+	if not (Ui.compact() and Ui.state.manage) or root.AbsoluteSize.X < 2 then
+		return 0
+	end
+	return math.min(0, math.floor(root.AbsoluteSize.X / Ui.scale() / 2 - 340 - width / 2))
+end
+
 -- Boss bar.
 local bossBar = Ui.new("Frame", {
 	Name = "BossBar",
@@ -184,10 +195,12 @@ local bossBarName = Ui.text(bossBar, { Font = T.font.display, TextSize = 15, Siz
 local bossBarHp = Ui.text(bossBar, { TextSize = 13, Size = UDim2.new(1, -8, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 local barSeal = Ui.new("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.new(0, -14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 5, BackgroundColor3 = T.color.SEAL, ZIndex = 4, Parent = bossBar })
 -- Regular: 360 x 16 du under the top bar, name above. Compact: 260 x 15 du at top centre y 4,
--- name inside the bar on the left (m3-spec 2.4).
+-- name inside the bar on the left (m3-spec 2.4). A ninja's panel pushes it left, and down clear
+-- of the omen seals.
 local function layoutBossBar()
 	if Ui.compact() then
-		bossBar.Size, bossBar.Position = UDim2.fromOffset(260, 15), UDim2.new(0.5, 0, 0, 4)
+		local x = aside(bossBar, 260)
+		bossBar.Size, bossBar.Position = UDim2.fromOffset(260, 15), UDim2.new(0.5, x, 0, if x < 0 then 14 else 4)
 		bossBarName.Size, bossBarName.Position, bossBarName.TextSize, bossBarName.ZIndex = UDim2.new(1, -60, 1, 0), UDim2.fromOffset(16, 0), 14, 3
 		bossBarHp.TextSize = 14 -- 11 px floor down to s 0.8
 		barSeal.Size = UDim2.fromOffset(20, 20)
@@ -200,6 +213,23 @@ local function layoutBossBar()
 end
 Ui.onLayout(layoutBossBar)
 layoutBossBar()
+GatePanel.avoid(bossBar)
+GatePanel.avoid(bossBarName)
+GatePanel.avoid(bossHolder)
+-- The banner's place once it shrinks into the top slot: 440 du at 0.7.
+local docked = false
+local function dockAt(): UDim2
+	return UDim2.new(0.5, aside(bossHolder, 308), 0, 70)
+end
+Ui.onState(function(key: string)
+	if key ~= "manage" then
+		return
+	end
+	layoutBossBar()
+	if docked and bossHolder.Visible then
+		bossHolder.Position = dockAt()
+	end
+end)
 Ui.corner(barSeal, 6)
 
 local function setMark(holder: GuiObject, element: string, size: number)
@@ -243,6 +273,7 @@ remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function(bossId: string, 
 	drain.Size = UDim2.new(1, 0, 0, 6)
 	TweenService:Create(drain, TweenInfo.new(total, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 6) }):Play()
 
+	docked = false
 	bossHolder.Visible = true
 	bossHolder.Position = UDim2.fromScale(0.5, 0.3)
 	bossHolder.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -262,9 +293,10 @@ remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function(bossId: string, 
 		end
 		-- Dock at the top slot, shrunk to 0.7.
 		local info = TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+		docked = true
 		bossHolder.AnchorPoint = Vector2.new(0.5, 0)
 		bossHolder.Position = UDim2.new(0.5, 0, 0.3, -42)
-		TweenService:Create(bossHolder, info, { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
+		TweenService:Create(bossHolder, info, { Position = dockAt() }):Play()
 		TweenService:Create(bossScale, info, { Scale = 0.7 }):Play()
 	end)
 	task.delay(total, function()
