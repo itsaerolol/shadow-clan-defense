@@ -1416,6 +1416,29 @@ Characters 17,548; Art.Dressing 9,466; FarBlocks 5,188 (95 blocks, 570 parts, ab
 Art.Portal 1,092; rest 10,142. full 465,510, fullEnd 465,234. The 60k `rest` earlier was the pile changing during
 the run, not the far blocks.
 
+## Painted UI ids in (b795b32): UiAudit and draw calls, 2026-12-13 (main cc3ca89), 666 x 353 touch, scale 0.888
+
+The tester's Studio runs a local file (PlaceId 0): all 37 painted image ids in the lobby fail to load there, so the
+code drawn fallbacks showed. 9-slice looks and the draw calls of the real art are NOT checked; they need a Studio
+where the ids load (the owner's place).
+
+| Screen | Result |
+|---|---|
+| Lobby HUD | clean |
+| Ninjas | Water tab overlaps Sort by 12 px (x 261-314 vs 302-400); selected ALL label has a 1.6 px INK stroke on INK text (to v1-gates-limit) |
+| Forge | clipped: Paper Charm, Ember Charm (Stone Wraps also TextFits false), Name label 94 px (to v1-forge-sounds) |
+| Recruit, Market, Orders, Clan Hall | clean apart from the reserve and backdrop notes below |
+| Match HUD | TopbarMatch Omens (empty on Normal) sits 30 px out of the top bar's safe rect; nothing else |
+
+Every lobby panel puts edge buttons in the thumb reserves (Ninjas slots 1-2 and grid col 1, Forge rows, Recruit
+Odds and CALL 5, Market crest_wave and crest_leaf, Clan Renew); the thumbstick stays under the panels. Audit gap:
+`UiAudit` treats only a ScreenGui named `Backdrop` as the modal layer, but the lobby panels use `BackdropLobby`, so
+it lists the dim itself and the HUD under it (ClanPlate) as overlaps. The hotbar's code drawn seigaiha rings are
+listed off-safe because the audit ignores a clipping parent; with the image loaded they are hidden.
+
+Draw calls with the painted path (fallbacks drawn): farfill 120 T2 Full farOn 877 (max **897**), 461,126 tris, PASS
+with 3 calls to spare (889 before). stress 45 team, oniPerf full 594 (max 602), 483,674 tris, ui2d 357, PASS.
+
 ### After those results (A265, branch `v1-far-perf`), not run in Studio
 
 `farfill` now holds the oni at the number asked (wave 1 came on top before), and `triSplit` has a `FarBlocks` row.
