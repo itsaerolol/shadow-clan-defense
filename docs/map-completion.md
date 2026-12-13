@@ -53,7 +53,9 @@ columns, vents with embers, spike barricades, two rifts, braziers, ash crows.
 |---|---|---|---|
 | Art parts a map | about 1,300 to 1,350 with gates (`m6art`) | about 100 to 125 (cliffs 62, rocks 10 to 18, yard 25, lava 15) | 1,800 |
 | Draw calls, 120 ninjas at Full detail | 889 | expected 0 to 3: same shapes and materials, Neon blocks already exist | 900 |
-| Triangles, same scene | 466k | about 7k | 500k |
+| Triangles, same scene | 466k | about 7k at most (parts out of view cost nothing) | 500k |
+| Triangles, WO2 (60 oni) | 488k | the same parts, so 12k of headroom | 500k |
+| WM1 motion time, map 1 | 0.33 ms mean, 0.74 p95 | 4 banner cloths a map; about 15 lava streaks on map 3 | 0.5 and 1.0 |
 
 Draw calls have 11 to spare. Measure `farPerf` on map 1 and `m6art` on all three before this is called done.
 
@@ -61,6 +63,7 @@ Draw calls have 11 to spare. Measure `farPerf` on map 1 and `m6art` on all three
 
 1. `m6art` (parts under 1,800, shadow casters under 400, lights 8 to 10) and `wt1data,wt1map` on all three maps.
 2. `farfill`, then `farPerf` on map 1, both detail settings. Over 900 or 500k: say so, the cliff feet go first.
+   Also WO2 (triangles) and WM1 (motion time) on map 1, and WM1 on map 3.
 3. Captures per map: match camera at shrine, mid-road and portal; one high overview; each gate; one low view outward.
 4. Look for: gaps between turned cliff blocks that show sky; a cliff foot inside the build bounds; bamboo hiding the
    road or an isle; the hero catching on rock skirts; lava streaks floating above their pools.
