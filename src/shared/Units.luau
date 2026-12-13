@@ -92,7 +92,7 @@ Units.list = {
 		id = "iwao", name = "Iwao", element = "Earth", role = "Splash", rarity = "Common",
 		cost = 200,
 		levels = {
-			{ damage = 23, range = 15, cooldown = 1.60, splash = 7.00 },
+			{ damage = 21, range = 15, cooldown = 1.60, splash = 7.00 },
 			{ damage = 38, range = 16, cooldown = 1.50, splash = 7.50, cost = 300 },
 			{ damage = 54, range = 17, cooldown = 1.40, splash = 8.00, cost = 450 },
 			{ damage = 78, range = 18, cooldown = 1.30, splash = 9.00, cost = 750 },
