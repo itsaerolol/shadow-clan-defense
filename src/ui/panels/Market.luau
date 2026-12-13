@@ -25,7 +25,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local B = Ui.T.button
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local s = Shell.build(Ui, ProfileView, scene, {
-		name = "Market", title = "MARKET", mark = "Lantern", color = GOLD,
+		name = "Market", title = "MARKET", mark = "Lantern", art = "belt_market", header = "market",
 		tabs = { { id = "PASSES", text = "PASSES" }, { id = "BOOSTS", text = "BOOSTS" }, { id = "LOOKS", text = "LOOKS" } },
 	})
 	s.tab = "LOOKS"

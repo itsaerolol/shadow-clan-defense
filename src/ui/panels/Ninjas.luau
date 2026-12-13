@@ -20,7 +20,6 @@ local Ninjas = {}
 
 local ELEMENTS = { "Fire", "Wind", "Earth", "Water" }
 local SORTS = { "RANK", "COST", "ELEMENT", "NEW" }
-local CRIMSON = Color3.fromRGB(196, 36, 48)
 local TIMEOUT = require(ReplicatedStorage.Shared.Config).UI.replyTimeout
 
 -- Trait words for one tier (m5-spec 8.2 detail).
@@ -79,12 +78,8 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	local sheet = Ui.new("Frame", { Name = "Ninjas", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(940, 530), BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.02, Visible = false, Parent = Ui.layer("Panels", scene) })
 	Ui.corner(sheet, 14)
 	Ui.stroke(sheet, T.LINE, 2, true)
-	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = CRIMSON, Parent = sheet })
-	Ui.corner(seal, 10)
-	Ui.mark(seal, "Ninja", 26, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, CRIMSON)
-	Ui.sealArt(seal, "belt_ninjas")
 	Ui.panelArt(sheet, "panel_lacquer")
-	local title = Ui.text(sheet, { Name = "Title", Text = "NINJAS", Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(200, 40), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left })
+	local header = Ui.header(sheet, "NINJAS", Ui.T.header.ninjas, "Ninja", "belt_ninjas")
 	local countPill = Ui.new("Frame", { Name = "Count", Size = UDim2.fromOffset(96, 32), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(countPill, 16)
 	local countText = Ui.text(countPill, { Name = "Text", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 17, Text = "0 / 16" })
@@ -851,8 +846,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			-- h: 396, or less under a phone's insets. The grid and the detail column give way.
 			local h = Ui.panelHeight(sheet.Parent :: GuiObject, 396)
 			sheet.Size = UDim2.fromOffset(730, h)
-			seal.Size, seal.Position = UDim2.fromOffset(32, 32), UDim2.fromOffset(10, 8)
-			title.Position, title.TextSize = UDim2.fromOffset(50, 4), 24
+			Ui.headerFit(header, 200, true)
 			countPill.Position = UDim2.new(1, -72, 0, 12)
 			tabRow.Position, tabRow.Size = UDim2.fromOffset(8, 52), UDim2.fromOffset(340, 56)
 			sortBtn.Size, sortBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(330, 52)
@@ -866,8 +860,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			detail.Position, detail.Size = UDim2.fromOffset(446, 52), UDim2.fromOffset(276, h - 128)
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
-			seal.Size, seal.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(14, 10)
-			title.Position, title.TextSize = UDim2.fromOffset(62, 10), 28
+			Ui.headerFit(header, 250, false)
 			countPill.Position = UDim2.new(1, -76, 0, 16)
 			strip.Position, strip.Size = UDim2.fromOffset(16, 64), UDim2.fromOffset(908, 104)
 			slotRow.Position, slotRow.Size = UDim2.fromOffset(12, 10), UDim2.fromOffset(5 * 94, 84)

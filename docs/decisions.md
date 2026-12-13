@@ -474,3 +474,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | CM-2 | No frontier or fatigue in the main game (a later challenge mode at most) | Owner | grill |
 | 2026-12-13 | CM-3 | Fill the map with side islands now; more maps later, including retheming existing ones (volcano, ice). Finish the three current maps first | Owner | grill, owner's words |
 | 2026-12-13 | CM-4 | Base expansion is dropped | Owner | grill |
+| 2026-12-13 | A374 | Ninjas, Recruit, Forge, Mission and the Market take their painted header plaque through `Ui.header`, Orders and Clan the slate one, with the belt icon on the seal. The title shrinks to fit the row (`Ui.headerFit`). `panel_paper` is on the Calling Scroll and the reveal strips only. `jade` stays unused: the game has no jade currency. `trait_splash` paints the new `Splash` mark, which no screen draws yet | Auto | ui-v2 section 5, ui-system 4.7 |

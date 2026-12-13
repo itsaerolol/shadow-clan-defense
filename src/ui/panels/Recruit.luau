@@ -14,7 +14,6 @@ local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local RecruitPanel = {}
 
-local CYAN = Color3.fromRGB(60, 200, 230)
 local TIMEOUT = require(ReplicatedStorage.Shared.Config).UI.replyTimeout
 
 local function clock(s: number): string
@@ -38,12 +37,8 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local sheet = Ui.new("Frame", { Name = "Recruit", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(940, 530), BackgroundColor3 = T.PANEL, BackgroundTransparency = 0.02, Visible = false, Parent = Ui.layer("Panels", scene) })
 	Ui.corner(sheet, 14)
 	Ui.stroke(sheet, T.LINE, 2, true)
-	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = CYAN, Parent = sheet })
-	Ui.corner(seal, 10)
-	Ui.mark(seal, "Pip", 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, CYAN)
-	Ui.sealArt(seal, "belt_recruit")
 	Ui.panelArt(sheet, "panel_lacquer")
-	local title = Ui.text(sheet, { Name = "Title", Text = Strings["recruit.title"], Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(200, 40), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left })
+	local header = Ui.header(sheet, Strings["recruit.title"], Ui.T.header.recruit, "Pip", "belt_recruit")
 	local timer = Ui.text(sheet, { Name = "Timer", Text = "", TextSize = 15, TextColor3 = T.MUTE, Size = UDim2.fromOffset(220, 20), AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(140, 34), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 17)
@@ -54,6 +49,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	-- ── Calling Scroll ────────────────────────────────────────────────────────
 	local scroll = Ui.new("Frame", { Name = "Scroll", BackgroundColor3 = T.PAPER, Parent = sheet })
 	Ui.corner(scroll, 6)
+	Ui.panelArt(scroll, "panel_paper") -- the wanted scroll (ui-system 4.7)
 	local rodTop = Ui.new("Frame", { Name = "RodTop", Size = UDim2.new(1, 16, 0, 10), Position = UDim2.fromOffset(-8, -5), BackgroundColor3 = Color3.fromRGB(70, 46, 30), Parent = scroll })
 	Ui.corner(rodTop, 5)
 	local rodBottom = Ui.new("Frame", { Name = "RodBottom", Size = UDim2.new(1, 16, 0, 10), Position = UDim2.new(0, -8, 1, -5), BackgroundColor3 = Color3.fromRGB(70, 46, 30), Parent = scroll })
@@ -447,8 +443,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			local portrait = math.min(120, if flavour then h - 268 else h - 226)
 			local oathY = if short then 146 else 160
 			sheet.Size = UDim2.fromOffset(730, h)
-			seal.Size, seal.Position = UDim2.fromOffset(32, 32), UDim2.fromOffset(10, 8)
-			title.Position, title.TextSize = UDim2.fromOffset(50, 4), 24
+			Ui.headerFit(header, 200, true)
 			timer.Position = UDim2.new(1, -230, 0, 18)
 			pill.Position = UDim2.new(1, -72, 0, 10)
 			scroll.Position, scroll.Size = UDim2.fromOffset(14, 58), UDim2.fromOffset(222, h - 134)
@@ -485,8 +480,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			call5.Size, call5.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(542, btnY)
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
-			seal.Size, seal.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(14, 10)
-			title.Position, title.TextSize = UDim2.fromOffset(62, 10), 28
+			Ui.headerFit(header, 250, false)
 			timer.Position = UDim2.new(1, -230, 0, 22)
 			pill.Position = UDim2.new(1, -76, 0, 14)
 			scroll.Position, scroll.Size = UDim2.fromOffset(24, 76), UDim2.fromOffset(300, 360)
