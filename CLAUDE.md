@@ -66,6 +66,8 @@ Each `execute_luau` call has its own `require` cache, so a test cannot set state
 - Elements are opposed pairs, never a loop (Fire and Water, Wind and Earth): 1.5x on the opposite, 0.75x on the same, else 1x. Use `shared/Elements`. A new element arrives with its pair.
 - Ninja limits: 30 per player, 80 on the whole field.
 - Touch first: targets of 44 px or more, fitting 667 x 375 as well as 1920 x 1080.
+- Lists of content (maps, ninjas, gates, players, rewards) are built from data and scroll or wrap for any count. No fixed item counts, widths divided by a number, or per-item positions.
+- A role or state on a name (leader, ready) is a symbol badge, never a word stacked with the name.
 - Frame budget on the stress scene: 900 draw calls and 500k triangles.
 - The owner declined: defense posts, step-on gate pads, picking coins off the ground, art styles A to G, Blender models. Do not bring them back.
 - Never publish places, spend Robux, create products or set prices. Those go in `docs/waiting-on-you.md`. Uploading this game's own images and models needs no approval.

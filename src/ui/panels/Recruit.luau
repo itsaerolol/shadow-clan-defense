@@ -453,7 +453,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			local oathY = if short then 146 else 160
 			sheet.Size = UDim2.fromOffset(730, h)
 			Ui.headerFit(header, 200, true)
-			placeSides(200, 0, 104)
+			placeSides(200, 2, 104)
 			-- Two short lines: the side tabs take the room the one-line timer had.
 			timer.Position, timer.Size, timer.TextSize = UDim2.new(1, -216, 0, 10), UDim2.fromOffset(100, 34), 13
 			timer.TextWrapped = true

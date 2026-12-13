@@ -20,7 +20,7 @@ function GateCallTab.build(Ui: any, ProfileView: any, scene: string, OddsSheet: 
 	local B = Ui.T.button
 	local panel = {}
 	local s = Shell.build(Ui, ProfileView, scene, {
-		name = "GateCall", title = Strings["recruit.title"], mark = "Gate", header = "recruit",
+		name = "GateCall", board = true, title = Strings["recruit.title"], mark = "Gate", header = "recruit",
 		tabs = { { id = "NINJAS", text = Strings["gates.ninjas"] }, { id = "GATES", text = Strings["gates.title"] } },
 	})
 	s.tab = "GATES"

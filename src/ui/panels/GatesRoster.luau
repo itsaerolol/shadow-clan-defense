@@ -24,7 +24,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 	local T = Ui.T.color
 	local panel = {}
 	local s = Shell.build(Ui, ProfileView, scene, {
-		name = "GatesRoster", title = Strings["gates.title"], mark = "Gate", header = "ninjas",
+		name = "GatesRoster", board = true, title = Strings["board.ninjas"], mark = "Gate", header = "ninjas",
 		tabs = { { id = "NINJAS", text = Strings["gates.ninjas"] }, { id = "GATES", text = Strings["gates.title"] } },
 	})
 	s.tab = "GATES"

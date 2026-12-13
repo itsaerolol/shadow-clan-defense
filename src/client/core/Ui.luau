@@ -635,6 +635,25 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 	return plate, label
 end
 
+-- The tabs in a panel's title row sit in their own dark track, so they read as one control with a
+-- place on the frame. `tabTrack` makes it, `fitTrack` wraps it round tabs at (x, y), `tabStyle`
+-- paints one tab: paper when picked, indigo when not.
+function Ui.tabTrack(sheet: GuiObject): Frame
+	local track = Ui.new("Frame", { Name = "TabTrack", BackgroundColor3 = Ui.INK, ZIndex = 3, Parent = sheet })
+	Ui.corner(track, 12)
+	Ui.stroke(track, Tokens.color.BRASS, 1.5, true)
+	return track
+end
+
+function Ui.fitTrack(track: Frame, x: number, y: number, width: number)
+	track.Position, track.Size = UDim2.fromOffset(x - 4, y - 2), UDim2.fromOffset(width + 8, 60)
+end
+
+function Ui.tabStyle(b: TextButton, on: boolean)
+	b.BackgroundColor3 = if on then Tokens.color.PAPER else Tokens.button.indigoOff[1]
+	b.TextColor3 = if on then Tokens.color.INK else Tokens.color.PAPER
+end
+
 -- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
 -- Compact does not hang over the sheet's top: a phone's sheet sits 2 px under the safe edge.
 function Ui.headerFit(plate: Frame, width: number, compact: boolean)

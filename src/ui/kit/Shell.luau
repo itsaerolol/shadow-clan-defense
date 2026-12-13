@@ -132,8 +132,10 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 	s.sheet, s.body = sheet, body
 
 	local tabs: { [string]: any } = {}
+	local track = Ui.tabTrack(sheet)
 	for _, t in spec.tabs do
-		local b = Ui.new("TextButton", { Name = t.id, Text = t.text, Font = Ui.DISPLAY, TextSize = 18, AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, TextColor3 = T.STEEL, Parent = sheet })
+		local b = Ui.new("TextButton", { Name = t.id, Text = t.text, Font = Ui.DISPLAY, TextSize = 18, AutoButtonColor = true, ZIndex = 4, Parent = sheet })
+		Ui.tabStyle(b, false)
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
 		local dot = Ui.new("Frame", { Name = "Badge", Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), BackgroundColor3 = T.SEAL, Visible = false, Parent = b })
@@ -163,10 +165,18 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 			end
 		end
 		local x0, gap = if c then 140 else 200, if c then 4 else 8
+		if spec.board then -- the same places as the pair on the Ninjas and Recruit panels
+			x0, gap = if c then 200 else 256, 4
+		end
 		local avail = (if c then 730 else 940) - x0 - 198 -- the pill and the close seal
 		local w = math.min(if c then 110 else 130, math.floor((avail - gap * (#spec.tabs - 1)) / #spec.tabs))
+		if spec.board then
+			w = if c then 104 else 110
+		end
+		local y = if c then 2 else 4
+		Ui.fitTrack(track, x0, y, #shown * w + (#shown - 1) * gap)
 		for i, b in shown do
-			b.Position, b.Size = UDim2.fromOffset(x0 + (i - 1) * (w + gap), 4), UDim2.fromOffset(w, 56)
+			b.Position, b.Size = UDim2.fromOffset(x0 + (i - 1) * (w + gap), y), UDim2.fromOffset(w, 56)
 			b.TextSize = if w < 100 then 15 else 18
 		end
 	end
@@ -193,8 +203,7 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 		end
 		for id, t in tabs do
 			local on = s.tab == id
-			t.button.BackgroundColor3 = if on then T.PAPER else T.PANEL_HI
-			t.button.TextColor3 = if on then T.INK else T.STEEL
+			Ui.tabStyle(t.button, on)
 		end
 		Ui.motion.count(kobanText, s.koban(), Shell.commas, pillCoin)
 		if s.data() then
@@ -317,7 +326,8 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 			w, h = 730, Ui.panelHeight(sheet.Parent :: GuiObject, 396)
 		end
 		sheet.Size = UDim2.fromOffset(w, h)
-		Ui.headerFit(header, if c then 140 else 196, c) -- the tabs start at 140 and 200
+		-- The tabs start right of the plate: 140 and 200, or 200 and 256 on a board.
+		Ui.headerFit(header, if spec.board then (if c then 200 else 250) else (if c then 140 else 196), c)
 		placeTabs()
 		local bx = if c then 8 else 16
 		body.Position, body.Size = UDim2.fromOffset(bx, 68), UDim2.fromOffset(w - 2 * bx, h - 68 - bx)
