@@ -607,8 +607,8 @@ local clanFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor
 Ui.corner(clanFill, 4)
 
 -- M7 (m7-spec 10.6, 12): the share on top, on each boosted tile.
-local function bonusTag(t: Frame): (number) -> ()
-	local tag = Ui.new("Frame", { Name = "BonusTag", Size = UDim2.fromOffset(46, 18), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -7), BackgroundColor3 = Ui.INK, ZIndex = 4, Visible = false, Parent = t })
+local function bonusTag(t: GuiObject, at: UDim2?): (number) -> ()
+	local tag = Ui.new("Frame", { Name = "BonusTag", Size = UDim2.fromOffset(46, 18), AnchorPoint = Vector2.new(1, 0), Position = at or UDim2.new(1, 8, 0, -7), BackgroundColor3 = Ui.INK, ZIndex = 4, Visible = false, Parent = t })
 	Ui.corner(tag, 6)
 	Ui.stroke(tag, T.GOLD, 1.5, true)
 	local word = Ui.text(tag, { Name = "Share", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.GOLD, ZIndex = 4, Text = "" })
@@ -827,12 +827,16 @@ local function rollBar(fill: Frame, levelBefore: number, xpBefore: number, level
 	end)
 end
 
-local function unitRow(u: any, order: number)
+local function unitRow(u: any, order: number, share: number)
 	local unit = Placement.unit(u.id)
 	local r = Ui.new("Frame", { Name = u.uid, Size = UDim2.new(1, -6, 0, rowH), BackgroundTransparency = 1, LayoutOrder = order, Parent = unitList })
 	Ui.portrait(r, u.id, { Size = UDim2.fromOffset(rowH - 6, rowH) })
 	local x = rowH
-	Ui.text(r, { Size = UDim2.new(1, -x, 0, 16), Position = UDim2.fromOffset(x, 0), Text = if unit then unit.name else u.id, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	local tagged = share > 0.001 and u.xp > 0
+	if tagged then
+		bonusTag(r, UDim2.new(1, -2, 0, 0))(share)
+	end
+	Ui.text(r, { Size = UDim2.new(1, -x - (if tagged then 50 else 0), 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(x, 0), Text = if unit then unit.name else u.id, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
 	local levelLine = if u.levelAfter >= Progress.UNIT_LEVEL_CAP and u.xp == 0 then `Level {u.levelAfter} (max)`
 		elseif u.levelAfter > u.levelBefore then `Level {u.levelBefore} > {u.levelAfter}   +{u.xp} XP`
 		else `Level {u.levelAfter}   +{u.xp} XP`
@@ -858,7 +862,7 @@ local function fillMission(state: string)
 	gatePaidText.Text = `Gate coins paid {player:GetAttribute("GatePaid") or 0}`
 end
 
-local function fillMaterials(mats: any?, token: number)
+local function fillMaterials(mats: any?, bonus: any, token: number)
 	matRow:ClearAllChildren()
 	local i = 0
 	for _, m in Forge.MATERIALS do
@@ -866,6 +870,11 @@ local function fillMaterials(mats: any?, token: number)
 		if n and n > 0 then
 			local t = Items.material(Ui, matRow, m.id, 52, "+0", { Position = UDim2.fromOffset(i * (52 + (if Ui.compact() then 6 else 3)), 0) })
 			countUp(t:FindFirstChild("Count") :: TextLabel, n, 0.8, token)
+			-- Iron Sand takes Tailwind and Tithe, the map's material Tailwind; horns take neither.
+			local share = if m.boss then 0 else (bonus.wind or 0) + (if m.id == "iron" then bonus.tithe or 0 else 0)
+			if share > 0 then
+				bonusTag(t, UDim2.new(0.5, 23, 0, -7))(share)
+			end
 			i += 1
 		end
 	end
@@ -922,7 +931,7 @@ local function fillSpoils(r: any?, token: number)
 		return a.damage > b.damage
 	end)
 	for i, u in shown do
-		local f = unitRow(u, i)
+		local f = unitRow(u, i, (b.drum or 0) + (b.patron or 0) + (b.study or 0))
 		task.delay(if Ui.reducedMotion() then 0 else 1.0 + (i - 1) * 0.12, function()
 			if token == runToken then
 				rollBar(f, u.levelBefore, u.xpBefore, u.levelAfter, u.xpAfter, Progress.unitNeed, Progress.UNIT_LEVEL_CAP, 0.6, token)
@@ -932,7 +941,7 @@ local function fillSpoils(r: any?, token: number)
 	if #shown == 0 then
 		Ui.text(unitList, { Name = "Empty", Size = UDim2.new(1, 0, 0, 40), Text = "No XP this match", TextSize = 15, TextColor3 = T.GREY })
 	end
-	fillMaterials(r and r.mats, token)
+	fillMaterials(r and r.mats, b, token)
 	filledFor = r and r.matchId
 end
 
