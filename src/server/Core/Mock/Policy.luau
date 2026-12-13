@@ -10,9 +10,9 @@ function Policy.get(player: any): any
 		error("mock policy failed", 0)
 	end
 	local id = if player:IsA("Player") then player.UserId else (player:GetAttribute("UserId") or 0)
-	local out = { ArePaidRandomItemsRestricted = false }
+	local out: { [string]: any } = { ArePaidRandomItemsRestricted = false }
 	for k, v in rows[id] or {} do
-		(out :: any)[k] = v
+		out[k] = v
 	end
 	return out
 end

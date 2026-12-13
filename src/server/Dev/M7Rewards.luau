@@ -84,12 +84,13 @@ function checks.m7rewards()
 
 	local g = Template.new()
 	local got = Rewards.give(g, { koban = 50, clanXp = 160, mats = { iron = 5 }, boosts = { drum = 2, nope = 1 }, looks = { "crest_wave", "crest_wave", "nope" }, rerolls = 5 })
-	add(got.koban == 50 and g.wallet.koban == 250 and g.clan.level == 2 and g.items.stacks.iron == 5 and g.shop.boosts.drum.charges == 2
+	local after = 250 + (got.stipend or 0) -- the level stipend is slice S4's
+	add(got.koban == 50 and g.wallet.koban == after and g.clan.level == 2 and g.items.stacks.iron == 5 and g.shop.boosts.drum.charges == 2
 		and g.shop.boosts.nope == nil and #got.looks == 1 and g.flags.rerollBank == 5 and Schema.validate(g),
 		"give", `koban {g.wallet.koban}, level {g.clan.level}, drum {g.shop.boosts.drum.charges}`)
 
 	local neg = Rewards.give(g, { koban = -100, mats = { iron = -1 } })
-	add(neg.koban == nil and g.wallet.koban == 250 and g.items.stacks.iron == 5, "give nothing negative", `koban {g.wallet.koban}`)
+	add(neg.koban == nil and g.wallet.koban == after and g.items.stacks.iron == 5, "give nothing negative", `koban {g.wallet.koban}`)
 
 	local k = Template.new()
 	for i = 1, Template.CAPS.inbox do
