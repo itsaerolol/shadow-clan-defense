@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local MapArt = require(script.Parent.MapArt)
+local GateArt = require(script.Parent.GateArt)
 local Road = require(ReplicatedStorage.Shared.Road)
 local LightingData = require(ReplicatedStorage.Shared.LightingData)
 
@@ -69,7 +70,7 @@ local GATE_WIDTH = 13.4
 -- One gate (m3-spec 4.3): stone bases, plaster towers, doors, roof, banners, one new piece per
 -- fortify level, and rubble for when it is broken. narrow: squeeze to Config.GATES.width.
 -- Returns a view { model, ground, show(g) } for the gate module; the model has no parent yet.
-local function gateView(name: string, pos: Vector3, dir: Vector3, big: boolean, narrow: boolean)
+local function gateView(name: string, pos: Vector3, dir: Vector3, big: boolean, narrow: boolean, row: any?)
 	local model = Instance.new("Model")
 	model.Name = name:gsub(" ", "")
 	-- The gate faces the oni (back towards the portal), so its front is at -look.LookVector.
@@ -77,6 +78,9 @@ local function gateView(name: string, pos: Vector3, dir: Vector3, big: boolean, 
 	local art = MapArt.gate(model, look, big)
 	if narrow then
 		squeeze(model, look, Config.GATES.width / GATE_WIDTH)
+	end
+	if row then
+		GateArt.decorate(art.standing, look, row)
 	end
 	model.PrimaryPart = art.standing:FindFirstChild("Wall") :: BasePart
 	-- The client reads the doors and roof once, for the bar and the hurt pose: send gates whole
@@ -95,7 +99,7 @@ local function gateView(name: string, pos: Vector3, dir: Vector3, big: boolean, 
 			local lvl = bp:GetAttribute("FortifyLevel")
 			local shown = not g.broken and (lvl == nil or g.level >= lvl)
 			-- Raising: a see-through scaffold that stops nothing yet.
-			local solid = if bp.Name == "GateLantern" then 0.2 else 0
+			local solid = bp:GetAttribute("Solid") or (if bp.Name == "GateLantern" then 0.2 else 0)
 			bp.Transparency = if not shown then 1 elseif g.raiseUntil then 0.6 else solid
 			bp.CanCollide = shown and not g.raiseUntil and collide[p] == true
 			local l = bp:FindFirstChildOfClass("PointLight")
@@ -112,7 +116,7 @@ end
 
 -- A placed gate on the road at `pos` (ground), across the direction `dir`.
 function Map.gateView(pos: Vector3, dir: Vector3, row: any)
-	return gateView(row.name, pos, dir, false, true)
+	return gateView(row.name, pos, dir, false, true, row)
 end
 
 -- The gate the client clones for its placing ghost: ReplicatedStorage.GateGhost, facing -Z at

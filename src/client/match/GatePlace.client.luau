@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GateLooks = require(ReplicatedStorage.Shared.GateLooks)
 local GateRoster = require(ReplicatedStorage.Shared.GateRoster)
 local GateRules = require(ReplicatedStorage.Shared.GateRules)
 local Maps = require(ReplicatedStorage.Shared.Maps)
@@ -23,6 +24,7 @@ local Ui = require(script.Parent.Parent.Core.Ui)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
 local ProfileView = require(script.Parent.Parent.Core.ProfileView)
 local GatePanel = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("panels"):WaitForChild("GatePanel"))
+local GatePortrait = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("kit"):WaitForChild("GatePortrait"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -312,6 +314,20 @@ local function reasonShort(code: string): string
 	return Strings["gate.short." .. code] or code
 end
 
+local function dress(s: any)
+	if s.kit then
+		for _, p in s.kit do
+			p:Destroy()
+		end
+	end
+	local row = rowOf(s.slot)
+	s.kit = if row then GateLooks.make(s.ghost, s.ghost:GetPivot(), GateLooks.parts(row)) else {}
+	for _, p in s.kit do
+		p.Transparency = math.max(p.Transparency, 0.5)
+		p.CanQuery = false
+	end
+end
+
 local function evaluate()
 	if not session then
 		return
@@ -410,7 +426,7 @@ local function render()
 		if x.artFor ~= r.id then
 			x.artFor = r.id
 			x.art:ClearAllChildren()
-			Ui.mark(x.art, "Gate", 30, if tone then tone.bright else Ui.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+			GatePortrait.new(x.art, r.id)
 			x.gradient.Color = ColorSequence.new(if tone then tone.dark else Color3.fromRGB(96, 96, 108), Color3.fromRGB(34, 34, 40))
 		end
 		x.edge.Color = if coaching and slot == 1 then Ui.GOLD elseif tone then tone.bright else Ui.LINE
@@ -448,6 +464,7 @@ local function start(slot: number)
 			stop()
 		elseif rowOf(slot) then
 			session.slot = slot -- the same ghost, another gate
+			dress(session)
 			layout()
 			evaluate()
 		end
@@ -511,6 +528,7 @@ local function start(slot: number)
 	session = { slot = slot, folder = folder, ghost = ghost, highlight = highlight, strip = strip, anchor = anchor, chipText = chipText, rings = rings, lane = spot.lane, d = spot.d, far = false, busy = false, mouse = UserInputService:GetMouseLocation() }
 	cluster.Visible = Ui.input() ~= "Mouse"
 	hint.Visible = Ui.input() == "Mouse"
+	dress(session)
 	layout()
 	evaluate()
 	render()
