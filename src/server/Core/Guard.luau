@@ -81,6 +81,7 @@ Guard.TEXT = {
 	GONE_TOWER = "That unit is gone",
 	NO_TEMPLATE = "This ninja is not ready yet",
 	TOTAL_CAP = Strings["code.TOTAL_CAP"],
+	FIELD_CAP = Strings["code.FIELD_CAP"],
 	NO_COINS = "Short on coins",
 	MAX_LEVEL = "Max level",
 	BAD_KIND = "Bad request",

@@ -1,5 +1,5 @@
--- Policy info per player (m5-spec 6.8), cached. M5 has no paid path and does not act on it; any
--- future paid random item must check `paidRandomRestricted` first. Never errors.
+-- Policy info per player (m5-spec 6.8, m7-spec 10.9), cached. Koban can be bought, so every paid
+-- random item checks `paidRandomRestricted` first. Never errors.
 local Players = game:GetService("Players")
 local Services = require(script.Parent.Services)
 
@@ -7,7 +7,8 @@ local Policy = {}
 
 local cache: { [Player]: { paidRandomRestricted: boolean, ok: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
--- Looks the player up once. On failure the answer is "restricted" (the safe side) and ok = false.
+-- Only a clear "false" from Roblox opens the paid path. A failed or odd reply is "restricted"
+-- (the safe side) with ok = false, and is asked again next time.
 function Policy.get(p: Player): { paidRandomRestricted: boolean, ok: boolean }
 	-- The mock can be changed by a check at any time, so only real answers are kept.
 	local hit = not Services.mock.rest and cache[p]
@@ -16,10 +17,10 @@ function Policy.get(p: Player): { paidRandomRestricted: boolean, ok: boolean }
 	end
 	local ok, info = pcall(Services.Policy.get, p)
 	local row = { paidRandomRestricted = true, ok = false }
-	if ok and type(info) == "table" then
-		row = { paidRandomRestricted = info.ArePaidRandomItemsRestricted == true, ok = true }
+	if ok and type(info) == "table" and type(info.ArePaidRandomItemsRestricted) == "boolean" then
+		row = { paidRandomRestricted = info.ArePaidRandomItemsRestricted, ok = true }
+		cache[p] = row
 	end
-	cache[p] = row
 	return row
 end
 

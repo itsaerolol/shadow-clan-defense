@@ -214,6 +214,9 @@ end
 readFirst(ProfileView.data)
 ProfileView.changed:Connect(readFirst)
 coachFor = function(model: Instance)
+	if player:GetAttribute("TutorialStep") then
+		return -- the tutorial is saying it (Tutorial.client)
+	end
 	local hp, max = model:GetAttribute("Hp") or 0, model:GetAttribute("Max") or 0
 	if not firstTime or max <= 0 or hp >= max * TAP.coachBelow or workspace:GetAttribute("MatchState") ~= "Wave" then
 		return

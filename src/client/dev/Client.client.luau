@@ -488,7 +488,7 @@ end
 
 -- How many rims the screen should show now (A328).
 local function rimsWanted(): number
-	if Prefs.get("lowDetail") == true or player:GetAttribute("DevNoOniOutlines") == true then
+	if player:GetAttribute("DevNoOniOutlines") == true then
 		return 0
 	end
 	local seen = 0
@@ -498,7 +498,7 @@ local function rimsWanted(): number
 		end
 	end
 	local near = require(ReplicatedStorage.Shared.Config).PERF.oniRimNear
-	return math.min(seen, math.clamp(near.total - seen, near.min, near.max))
+	return math.min(seen, if Prefs.get("lowDetail") == true then near.low else math.clamp(near.total - seen, near.min, near.max))
 end
 
 local function rimWrong(model: Model): string
@@ -515,10 +515,10 @@ local function rimWrong(model: Model): string
 	end
 	local hl, on = rimOf(model)
 	if hl then
-		return if hl.OutlineColor ~= bright then "rim is not " .. element elseif low then "rim is on in Low detail" else ""
+		return if hl.OutlineColor ~= bright then "rim is not " .. element else ""
 	end
 	-- None is right off screen, or once the nearer oni have used up the rims.
-	return if low or not headOnScreen(model) or on >= rimsWanted() then "" else "no rim"
+	return if not headOnScreen(model) or on >= rimsWanted() then "" else "no rim"
 end
 
 local function oniTitle(model: Model): string

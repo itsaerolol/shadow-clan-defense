@@ -1,12 +1,16 @@
 -- MARKET (m7-spec 10, ui-system 4.11): PASSES, BOOSTS and LOOKS as stall cards. Only rows the
 -- server says are live are shown (MarketGet), so with every id at 0 a published game has LOOKS
 -- alone. Robux goes through Roblox's own dialog (client/core/Prompt); koban looks and boosts are
--- asked of the server (LooksBuy, LooksEquip, BoostLight, ShopIntent).
+-- asked of the server (LooksBuy, LooksEquip, BoostLight, ShopIntent). Koban packs sit with the
+-- boosts. Whatever is bought that reaches a random call (koban, 2x Koban, Luck) has ODDS on its
+-- card, so the odds show before buying.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local Clan = require(ReplicatedStorage.Shared.Clan)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Products = require(ReplicatedStorage.Shared.Products)
+local Recruit = require(ReplicatedStorage.Shared.Recruit)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 
 local Prompt = require(script.Parent.Parent.Parent:WaitForChild("Client"):WaitForChild("Core"):WaitForChild("Prompt"))
@@ -20,7 +24,8 @@ local SLOT_TEXT = { crest = "CREST", title = "TITLE", dye = "DYE", mark = "MARK"
 local BOOST_MARK = { drum = "Rally", wind = "Wind", bell = "Pip" }
 local ARRIVE = 30 -- s a card waits for the grant before it says the purchase is safe
 
-function Panel.build(Ui: any, ProfileView: any, scene: string)
+-- odds: the Recruit panel's ODDS sheet, so both screens show the same one.
+function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 	local T = Ui.T.color
 	local B = Ui.T.button
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -150,6 +155,32 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		return b
 	end
 
+	-- ODDS on a card: the player's real odds, or with `lucky` the ones the Luck pass would give.
+	local function oddsButton(parent: GuiObject, lucky: boolean, props: { [string]: any })
+		local see = Ui.button(parent, "ODDS", B.steel[1], B.steel[2], props)
+		see.Name = "Odds"
+		see.Activated:Connect(function()
+			s.request("RecruitGet", {}, function(state)
+				if not Ui.panelOpen(s.sheet) then
+					return -- the Market closed while it asked
+				end
+				if lucky and not state.lucky then
+					state = table.clone(state)
+					state.lucky = true
+					state.preview = true -- labelled "with a Luck Pass": the player does not have it
+					state.odds = Recruit.oddsList(state.next, state.scrollId, true)
+				end
+				odds.open(state)
+			end)
+		end)
+	end
+
+	-- What Luck changes, in numbers, on the standard call.
+	local function luckText(): string
+		local a, b = Recruit.TABLES.standard, Recruit.weightsOf("standard", true)
+		return string.format("Better odds on your calls. Standard call: Epic %g%% to %g%%, Legendary %g%% to %g%%. Guarantees stay the same.", a.Epic / 100, b.Epic / 100, a.Legendary / 100, b.Legendary / 100)
+	end
+
 	local function renderPasses(d: any)
 		clear(passes)
 		local n = 0
@@ -160,7 +191,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			n += 1
 			local f = card(passes, row.key, i)
 			local h = bh - 10
-			local art = if h >= 290 then 96 else 0
+			local gated = Shop.policyGated(row) -- reaches a random call: ODDS on the card
+			local art = if h >= 290 and not gated then 96 else 0
 			if art > 0 then
 				local a = Ui.new("Frame", { Size = UDim2.new(1, -16, 0, art), Position = UDim2.fromOffset(8, 10), BackgroundColor3 = T.PANEL_LO, Parent = f })
 				Ui.corner(a, 10)
@@ -168,7 +200,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			end
 			local y = art + 14
 			Ui.text(f, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, y), Font = Ui.DISPLAY, TextSize = 19, Text = row.name })
-			Ui.text(f, { Size = UDim2.new(1, -16, 0, h - y - 24 - 66), Position = UDim2.fromOffset(8, y + 26), Text = row.text or "", TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, TextScaled = false, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
+			local text = if row.key == "luck" then luckText() else row.text or ""
+			if gated then
+				oddsButton(f, row.key == "luck", { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 1, -112), TextSize = 18 })
+			end
+			Ui.text(f, { Size = UDim2.new(1, -16, 0, math.max(30, h - y - 24 - (if gated then 122 else 66))), Position = UDim2.fromOffset(8, y + 26), Text = text, TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, TextScaled = false, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
 			if owns(d, row.key) then
 				local stamp = Ui.new("Frame", { Name = "Owned", Size = UDim2.fromOffset(130, 44), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Rotation = -8, BackgroundColor3 = T.SEAL, Parent = f })
 				Ui.corner(stamp, 8)
@@ -229,6 +265,24 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 					priceButton(f, key, if j == 1 then "x1" else "x3", { Size = UDim2.new(0.5, -9, 0, 52), Position = UDim2.new((j - 1) * 0.5, if j == 1 then 6 else 3, 1, -56), TextSize = 15 })
 				end
 			end
+		end
+		-- Koban packs: MarketGet leaves them out for a player whose paid random items are restricted.
+		for i, row in Shop.rows do
+			if row.tab ~= "boosts" or not row.paidKoban or not live[row.key] or not Shop.sold(row) then
+				continue
+			end
+			local amount = (Products.byKey[row.key].bundle or {}).koban
+			if not amount then
+				continue
+			end
+			local f = card(boosts, row.key, 100 + i)
+			local h = bh - 10
+			Ui.koban(f, 24, UDim2.fromOffset(8, 10))
+			Ui.text(f, { Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(38, 8), Font = Ui.DISPLAY, TextSize = 18, Text = row.name, TextXAlignment = Enum.TextXAlignment.Left })
+			Ui.text(f, { Name = "Amount", Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 40), Font = Ui.DISPLAY, TextSize = 22, TextColor3 = GOLD, Text = `+{Shell.commas(amount)} koban` })
+			Ui.text(f, { Size = UDim2.new(1, -16, 0, math.max(30, h - 196)), Position = UDim2.fromOffset(8, 70), Text = "Koban calls ninjas at random. It also pays for looks, the Forge and Training.", TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
+			oddsButton(f, false, { Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -112), TextSize = 18 })
+			priceButton(f, row.key, "", { Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -56), TextSize = 20 })
 		end
 	end
 
@@ -432,6 +486,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		s.open(tab)
 	end
 	function panel.close()
+		odds.close()
 		s.close()
 	end
 	return panel

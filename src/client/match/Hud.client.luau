@@ -50,12 +50,76 @@ local top = Ui.new("Frame", {
 })
 avoidGate(top)
 local bar = Ui.new("Frame", { Name = "ShrineBar", Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = Ui.INK, Parent = top })
-Ui.corner(bar, 13)
+Ui.corner(bar, 8)
 Ui.stroke(bar, Ui.INK, 2.5, true)
-local fill = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = bar })
-Ui.corner(fill, 13)
-Ui.gradient(fill, Color3.fromRGB(120, 240, 60), Color3.fromRGB(40, 170, 30))
-local hpText = Ui.text(bar, { Size = UDim2.fromScale(1, 1), TextSize = 17, ZIndex = 2 })
+-- Under the fill: what was just lost, waiting 0.35 s and then shrinking (ui-system 2, Base gate).
+local ghost = Ui.new("Frame", { Name = "Ghost", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.T.color.PAPER, BackgroundTransparency = 0.3, Visible = false, ZIndex = 1, Parent = bar })
+Ui.corner(ghost, 8)
+local fill = Ui.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, ZIndex = 2, Parent = bar })
+Ui.corner(fill, 8)
+local fillColors = Ui.gradient(fill, Color3.fromRGB(120, 240, 60), Color3.fromRGB(40, 170, 30))
+for _, at in { 0.25, 0.5, 0.75 } do
+	Ui.new("Frame", { Name = "Tick", Size = UDim2.new(0, 2, 1, 0), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(at, 0), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 3, Parent = bar })
+end
+local hpText = Ui.text(bar, { Size = UDim2.fromScale(1, 1), TextSize = 17, ZIndex = 4 })
+local gateSeal = Ui.new("Frame", { Name = "GateSeal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(-14, -7), BackgroundColor3 = Ui.T.color.STEEL, ZIndex = 5, Parent = bar })
+Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = gateSeal })
+Ui.stroke(gateSeal, Ui.INK, 2.5, true)
+local gateMark = Ui.mark(gateSeal, "Gate", 24, Ui.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, Ui.T.color.STEEL)
+
+-- Fill colour by state, and the damage ghost. Reduce motion: the fill jumps and the ghost fades.
+local showShrine
+do
+	local HEALTH = {
+		{ Color3.fromRGB(120, 240, 60), Color3.fromRGB(40, 170, 30) }, -- over half
+		{ Color3.fromRGB(255, 208, 64), Color3.fromRGB(214, 130, 16) }, -- hurt, 25 to 50%
+		{ Color3.fromRGB(255, 92, 92), Color3.fromRGB(196, 16, 30) }, -- critical, under 25%
+	}
+	local shown: number? = nil
+	local token = 0
+	function showShrine(hp: number, max: number)
+		local frac = math.clamp(hp / math.max(1, max), 0, 1)
+		if frac == shown then
+			return
+		end
+		local before = shown
+		shown = frac
+		local colors = HEALTH[if frac > 0.5 then 1 elseif frac >= 0.25 then 2 else 3]
+		fillColors.Color = ColorSequence.new(colors[1], colors[2])
+		fill.Visible = hp > 0
+		token += 1
+		local mine = token
+		local size = UDim2.fromScale(frac, 1)
+		local reduced = Ui.reducedMotion()
+		if reduced then
+			fill.Size = size
+		else
+			TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = size }):Play()
+		end
+		if not before or frac >= before then
+			ghost.Visible, ghost.Size = false, size
+			return
+		end
+		if not ghost.Visible then
+			ghost.Size = UDim2.fromScale(before, 1)
+		end
+		ghost.BackgroundTransparency, ghost.Visible = 0.3, true
+		task.delay(0.35, function()
+			if mine ~= token then
+				return
+			end
+			local out = if reduced
+				then TweenService:Create(ghost, TweenInfo.new(0.15, Enum.EasingStyle.Linear), { BackgroundTransparency = 1 })
+				else TweenService:Create(ghost, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = size })
+			out.Completed:Connect(function(state)
+				if state == Enum.PlaybackState.Completed and mine == token then
+					ghost.Visible, ghost.Size = false, size
+				end
+			end)
+			out:Play()
+		end)
+	end
+end
 local waveText = Ui.text(top, { Name = "Wave", Size = UDim2.fromOffset(240, 24), Position = UDim2.fromOffset(16, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left })
 local timerText = Ui.text(top, { Name = "Timer", Size = UDim2.fromOffset(120, 24), Position = UDim2.new(1, -136, 0, 28), TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
 -- Omen seals beside the wave counter (m6-spec 7.3): 28 du seals in 56 du tap areas (44.8 px at
@@ -131,6 +195,8 @@ local function layoutTop()
 		bar.Size = UDim2.fromOffset(280, 22)
 		bar.Position = UDim2.fromOffset(69, 0)
 		hpText.TextSize = 14
+		gateSeal.Size, gateSeal.Position = UDim2.fromOffset(30, 30), UDim2.fromOffset(-4, -4)
+		gateMark.Size = UDim2.fromOffset(18, 18)
 		waveText.Size, waveText.Position, waveText.TextSize = UDim2.fromOffset(66, 22), UDim2.fromOffset(0, 0), 14
 		waveText.TextXAlignment = Enum.TextXAlignment.Center
 		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(60, 22), UDim2.new(1, -60, 0, 0), 14
@@ -142,12 +208,14 @@ local function layoutTop()
 		top.Size, top.AnchorPoint, top.Position = UDim2.fromOffset(480, 60), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6)
 		bar.Size, bar.Position = UDim2.new(1, 0, 0, 26), UDim2.new()
 		hpText.TextSize = 17
+		gateSeal.Size, gateSeal.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset(-14, -7)
+		gateMark.Size = UDim2.fromOffset(24, 24)
 		waveText.Size, waveText.Position, waveText.TextSize = UDim2.fromOffset(240, 24), UDim2.fromOffset(16, 28), 20
 		waveText.TextXAlignment = Enum.TextXAlignment.Left
 		timerText.Size, timerText.Position, timerText.TextSize = UDim2.fromOffset(120, 24), UDim2.new(1, -136, 0, 28), 20
 		timerText.TextXAlignment = Enum.TextXAlignment.Right
-		-- Left of the shrine bar, level with it.
-		omenRow.AnchorPoint, omenRow.Position = Vector2.new(1, 0), UDim2.fromOffset(-4, -15)
+		-- Left of the shrine bar and its seal, level with them.
+		omenRow.AnchorPoint, omenRow.Position = Vector2.new(1, 0), UDim2.fromOffset(-18, -15)
 	end
 	if refreshTop then
 		refreshTop()
@@ -304,7 +372,8 @@ local function earlyCall(): number
 		return 0
 	end
 	-- Same sum the server pays each player: capped, then this team size's bonus share.
-	local left = attr("TimerEnds", 0) - workspace:GetServerTimeNow()
+	-- TimerEnds is real time; at 2x Speed the server still pays by match seconds.
+	local left = (attr("TimerEnds", 0) - workspace:GetServerTimeNow()) * attr("MatchSpeed", 1)
 	return EarlyCall.each(left, attr("TeamSize", 1))
 end
 
@@ -385,8 +454,7 @@ end)
 -- Wave line: "WAVE 3/12 . 9 oni". Timer counts down to TimerEnds (server time); warning colour under 10 s.
 function refreshTop()
 	local hp, max = attr("BaseHP", 0), attr("BaseMax", 1)
-	TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1) }):Play()
-	fill.Visible = hp > 0
+	showShrine(hp, max)
 	hpText.Text = `{hp} / {max}`
 	local wave, total = attr("Wave", 0), attr("WaveMax", 12)
 	local state = attr("MatchState", "Vote")
@@ -540,8 +608,8 @@ local clanFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor
 Ui.corner(clanFill, 4)
 
 -- M7 (m7-spec 10.6, 12): the share on top, on each boosted tile.
-local function bonusTag(t: Frame): (number) -> ()
-	local tag = Ui.new("Frame", { Name = "BonusTag", Size = UDim2.fromOffset(46, 18), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -7), BackgroundColor3 = Ui.INK, ZIndex = 4, Visible = false, Parent = t })
+local function bonusTag(t: GuiObject, at: UDim2?): (number) -> ()
+	local tag = Ui.new("Frame", { Name = "BonusTag", Size = UDim2.fromOffset(46, 18), AnchorPoint = Vector2.new(1, 0), Position = at or UDim2.new(1, 8, 0, -7), BackgroundColor3 = Ui.INK, ZIndex = 4, Visible = false, Parent = t })
 	Ui.corner(tag, 6)
 	Ui.stroke(tag, T.GOLD, 1.5, true)
 	local word = Ui.text(tag, { Name = "Share", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.GOLD, ZIndex = 4, Text = "" })
@@ -760,12 +828,16 @@ local function rollBar(fill: Frame, levelBefore: number, xpBefore: number, level
 	end)
 end
 
-local function unitRow(u: any, order: number)
+local function unitRow(u: any, order: number, share: number)
 	local unit = Placement.unit(u.id)
 	local r = Ui.new("Frame", { Name = u.uid, Size = UDim2.new(1, -6, 0, rowH), BackgroundTransparency = 1, LayoutOrder = order, Parent = unitList })
 	Ui.portrait(r, u.id, { Size = UDim2.fromOffset(rowH - 6, rowH) })
 	local x = rowH
-	Ui.text(r, { Size = UDim2.new(1, -x, 0, 16), Position = UDim2.fromOffset(x, 0), Text = if unit then unit.name else u.id, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	local tagged = share > 0.001 and u.xp > 0
+	if tagged then
+		bonusTag(r, UDim2.new(1, -2, 0, 0))(share)
+	end
+	Ui.text(r, { Size = UDim2.new(1, -x - (if tagged then 50 else 0), 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(x, 0), Text = if unit then unit.name else u.id, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
 	local levelLine = if u.levelAfter >= Progress.UNIT_LEVEL_CAP and u.xp == 0 then `Level {u.levelAfter} (max)`
 		elseif u.levelAfter > u.levelBefore then `Level {u.levelBefore} > {u.levelAfter}   +{u.xp} XP`
 		else `Level {u.levelAfter}   +{u.xp} XP`
@@ -791,7 +863,7 @@ local function fillMission(state: string)
 	gatePaidText.Text = `Gate coins paid {player:GetAttribute("GatePaid") or 0}`
 end
 
-local function fillMaterials(mats: any?, token: number)
+local function fillMaterials(mats: any?, bonus: any, token: number)
 	matRow:ClearAllChildren()
 	local i = 0
 	for _, m in Forge.MATERIALS do
@@ -799,6 +871,11 @@ local function fillMaterials(mats: any?, token: number)
 		if n and n > 0 then
 			local t = Items.material(Ui, matRow, m.id, 52, "+0", { Position = UDim2.fromOffset(i * (52 + (if Ui.compact() then 6 else 3)), 0) })
 			countUp(t:FindFirstChild("Count") :: TextLabel, n, 0.8, token)
+			-- Iron Sand takes Tailwind and Tithe, the map's material Tailwind; horns take neither.
+			local share = if m.boss then 0 else (bonus.wind or 0) + (if m.id == "iron" then bonus.tithe or 0 else 0)
+			if share > 0 then
+				bonusTag(t, UDim2.new(0.5, 23, 0, -7))(share)
+			end
 			i += 1
 		end
 	end
@@ -855,7 +932,7 @@ local function fillSpoils(r: any?, token: number)
 		return a.damage > b.damage
 	end)
 	for i, u in shown do
-		local f = unitRow(u, i)
+		local f = unitRow(u, i, (b.drum or 0) + (b.patron or 0) + (b.study or 0))
 		task.delay(if Ui.reducedMotion() then 0 else 1.0 + (i - 1) * 0.12, function()
 			if token == runToken then
 				rollBar(f, u.levelBefore, u.xpBefore, u.levelAfter, u.xpAfter, Progress.unitNeed, Progress.UNIT_LEVEL_CAP, 0.6, token)
@@ -865,7 +942,7 @@ local function fillSpoils(r: any?, token: number)
 	if #shown == 0 then
 		Ui.text(unitList, { Name = "Empty", Size = UDim2.new(1, 0, 0, 40), Text = "No XP this match", TextSize = 15, TextColor3 = T.GREY })
 	end
-	fillMaterials(r and r.mats, token)
+	fillMaterials(r and r.mats, b, token)
 	filledFor = r and r.matchId
 end
 
@@ -1083,3 +1160,43 @@ holder:GetPropertyChangedSignal("Visible"):Connect(function()
 end)
 onState()
 refreshVote() -- a player who joins during a vote sees the card at once
+
+-- The match HUD rises after loading: held while the curtain is up, then 0.25 s after the world
+-- is uncovered it grows in like the lobby's (ui-system 3, curtain "Order"; A193).
+do
+	local function parts(): { GuiObject }
+		local out: { GuiObject } = { top }
+		for _, item in { Ui.layer("Hud", "Match"):FindFirstChild("Hotbar"), bankList } do
+			table.insert(out, item)
+		end
+		return out
+	end
+	task.spawn(function()
+		local held = false
+		while true do
+			if Ui.curtain.isUp() and player:GetAttribute("Scene") == "Match" then
+				held = true
+				for _, item in parts() do
+					Ui.motion.scaleOf(item).Scale = 0.001 -- again each pass: parts can arrive late
+				end
+			elseif held and not Ui.curtain.isUp() then
+				held = false
+				task.wait(0.25)
+				local items = parts()
+				local reduced = Ui.reducedMotion()
+				if reduced then
+					for _, item in items do
+						Ui.motion.scaleOf(item).Scale = 1
+					end
+				end
+				Ui.motion.stagger(items, 0.7) -- Reduce motion: the fade alone
+				if not reduced then
+					for _, item in items do
+						Ui.motion.fade(item, true)
+					end
+				end
+			end
+			task.wait(0.1)
+		end
+	end)
+end

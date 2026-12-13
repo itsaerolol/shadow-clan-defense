@@ -1,7 +1,7 @@
 -- The Market's server side (m7-spec 10.4, 13.1): MarketGet, ShopIntent and, in Studio with the
 -- mock market only, DevPurchase. Started by Lobby/Start: the Market is not on the match HUD.
 --   MarketGet()          ok, code, text, { rows = { { key, id, kind } } }: rows offered now (sold,
---                        a live id, or a mock id in Studio), less koban rows for a restricted player
+--                        a live id, or a mock id in Studio), less the policy gated rows (koban, Luck) for a restricted player
 --   ShopIntent(key)      ok, code, text, { id, kind }: a courtesy check, not a gate. The receipt
 --                        handler accepts any valid product at any time (10.5)
 --   DevPurchase(key, accept)  Studio mock only: stands in for Roblox's dialog. A product goes
@@ -30,7 +30,7 @@ local function offered(entry: Instance, row: any): boolean
 	if not Receipts.sold(row.key) then
 		return false
 	end
-	if row.paidKoban and entry:IsA("Player") and Policy.paidRandomRestricted(entry) then
+	if Shop.policyGated(row) and entry:IsA("Player") and Policy.paidRandomRestricted(entry) then
 		return false
 	end
 	return true
@@ -56,7 +56,7 @@ function Catalog.intent(entry: Instance, key: string): (boolean, string?, string
 	if not Receipts.sold(key) then
 		return false, "NOT_LIVE", key
 	end
-	if row.paidKoban and entry:IsA("Player") and Policy.paidRandomRestricted(entry) then
+	if Shop.policyGated(row) and entry:IsA("Player") and Policy.paidRandomRestricted(entry) then
 		return false, "POLICY", key
 	end
 	local prof = Save.of(entry)

@@ -355,6 +355,10 @@ local function blocked(at: Vector2, k: number): { any }
 	if menu then
 		frame(menu :: GuiObject)
 	end
+	local speed = Ui.layer("Hud", "Match"):FindFirstChild("Speed")
+	if speed then
+		frame(speed :: GuiObject)
+	end
 	for _, side in { "Left", "Right" } do
 		local r = Ui.reserve(side)
 		if r then

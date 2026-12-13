@@ -219,6 +219,22 @@ function checks.v1team()
 	local again = Debug.call(p, "PlaceUnit", "kaen", nextSpot(), 0)
 	table.insert(out, line(down == Config.TEAM_LIMIT - 1 and again and p:GetAttribute("UnitCount") == Config.TEAM_LIMIT, "v1team/sell frees a place",
 		`after selling {down}, then {p:GetAttribute("UnitCount")}`))
+
+	-- PF-1: 80 on the whole field. Another owner's ninjas fill it, so a player under 30 is refused.
+	for _, t in Towers.list do
+		if t.ownerId == p.UserId then
+			Debug.call(p, "SellUnit", t.id)
+			break
+		end
+	end
+	for _ = #Towers.list + 1, Config.FIELD_LIMIT do
+		Towers.devPlace(-1001, "kaen", Vector3.new(-50, 0, -90), 1) -- stacked: only the count matters
+	end
+	A.coins(1000)
+	local okField, codeField, textField = Debug.call(p, "PlaceUnit", "kaen", nextSpot(), 0)
+	table.insert(out, line(not okField and codeField == "FIELD_CAP" and p:GetAttribute("UnitCount") == Config.TEAM_LIMIT - 1 and H.coins(p) == 1000
+		and workspace:GetAttribute("FieldCount") == Config.FIELD_LIMIT, "v1team/field cap",
+		`{codeField or "ACCEPTED"} "{textField or ""}", mine {p:GetAttribute("UnitCount")}, field {workspace:GetAttribute("FieldCount")}`))
 	return out
 end
 

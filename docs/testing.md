@@ -1503,6 +1503,53 @@ At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market,
 
 At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new `tinyText`, `clipped` or `inReserve`. In a match, the manage panel's close seal presses in. `LookCrest` set to `crest_star` (and `crest_crow`): the plate shows the shape with the level under it, and clears back to the level alone. In a party with Mission open, light a boost: the line and THANKS sit in the WHO column, not under the backdrop, and fade after 6 s. Flags and the privacy button still take taps.
 
+## Audit gaps: Settings, HUD and outlines (branch `v1-hud-gaps`), not run in Studio
+
+Nothing here has run. `rojo build` does not parse Luau, so read the output window for errors first.
+Run each at 666 x 353 and at 1920 wide.
+
+| # | Do | Pass |
+|---|---|---|
+| H1 | Join a match and watch the curtain lift | the world shows first, then the top bar, bank list and hotbar grow in. Nothing is left small or missing |
+| H2 | Open and close Settings, twice fast | it rises and fades like other panels, rows grow in one after another, closing fades. Reduce motion: fades only |
+| H3 | In a wave, Settings, LEAVE MISSION, STAY, then LEAVE | a confirm first. LEAVE shows the curtain and the lobby. Koban and clan XP rise by the loss rate for waves cleared (m4 T13 numbers). The button is absent in the lobby and on results |
+| H4 | Two players, one leaves | the other sees "left. Their ninjas stay", the ninjas keep shooting, the match goes on. The leaver can open a new party |
+| H5 | Lose shrine HP past 50% and 25% | fill turns yellow then red, a pale ghost waits then shrinks, ticks at quarters, the gate seal covers no text. Omen seals are clear of the seal |
+| H6 | Tap a ninja on a phone, then on PC | phone: "strong vs" and one element, no overlap with the rows or buttons. PC: both halves |
+| H7 | `boost give drum 1`, `boost give wind 1`, light both, win | a `+%` tag on unit rows, both tiles, Iron Sand and the map material. Horns have no tag. No tag covers a name |
+| H8 | Phone view, `stressWO2`, `oniPerf 3` | 8 outlines on the nearest oni, `oniBars` passes. Under 500k triangles and 900 draw calls. Record both, and again with `farfill` in Low detail |
+
+## First match tutorial (branch `v1-tutorial`), not run in Studio
+
+Nothing here has run. `rojo build` does not parse Luau, so read the output window first. A fresh mock profile per Play has no
+finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
+
+| # | Do | Pass |
+|---|---|---|
+| TU1 | Fresh profile, start a match | card "1/4" after the curtain, clear of the shrine bar, vote card, hotbar and thumb corners. A tap on the field beside SKIP still works |
+| TU2 | Tap a card, cancel, tap again, place | 2/4 while placing, back to 1/4 on cancel, 3/4 once the ninja stands |
+| TU3 | Upgrade with too few coins, then with enough | the text says to wait for coins, then "Tap your ninja, then UPGRADE". 4/4 after the upgrade. The card clear of the manage panel |
+| TU4 | Tap a gate | "You are ready" for 3 s, then gone. No gate coach line later in that match |
+| TU5 | Fresh profile, SKIP at 2/4, then `rejoin` and start again | gone at once and it does not return. `profile` shows `flags.tutorial` true |
+| TU6 | A profile with one finished match | no card |
+| TU7 | PC with a mouse | "Click" wording. SKIP works |
+
+## Motion gaps: lobby leaves, Ember brazier, travel curtain, card glints (branch `v1-motion-gaps`), not run in Studio
+
+| Check | How | Pass |
+|---|---|---|
+| ML1 lobby leaves | In the lobby, Full detail, Reduce motion off: `Client.Lobby.Life.DevLobbyLife:Invoke()` a few times over 10 s | `leaves` 1 to 6 (4 on touch), `on` true. Low detail or Reduce motion: `leaves` 0. In a Dev build match it stays 0 (the match's Life runs) |
+| ML2 Ember brazier | Ember Pass, look at the Last Gate | three flame blades in each bowl sway with the wind and flicker; the fire disc flickers. Break the gate: flames gone with the gate; rebuild: back and moving. No new lights (map still 10) |
+| ML3 WM1 on map 3 | `DevClient motion` near the Last Gate | under 0.5 ms mean, 1.0 p95 (6 more parts, tier 1) |
+| ML4 travel curtain | Lobby to mission and back (`DevCurtain show`, or a real travel) | a dark slash sweeps in from the left (0.3 s), the title fades in and grows, the seal slams at +1.0 s, then the enso and tip. Going down the slash leaves to the right and the world shows. Reduce motion: 0.2 s cross-fades, no slash, no slam |
+| ML5 first join | Join the lobby | title fades and grows, seal slams from 1.8 at +1.0 s; going down uses the slash |
+| ML6 teleport still | A real teleport | the picture shown during the teleport has the title, seal, enso and tip, no slash |
+| ML7 card glints | Squad grid, Recruit pool, match hotbar | Legendary cards sweep gold about every 2.4 s, Epic lilac about every 5 s, never all at once; Rare and Common never. Reduce motion: none. Low detail: half as often |
+| ML8 portrait hop | Tap a squad grid card; pick a hotbar card | the portrait jumps 8 du and springs back. Reduce motion: no jump |
+
+## Field cap (A376, PF-1)
+
+`D:Invoke("run", "v1team")` now ends with `v1team/field cap`: `FIELD_CAP`, the player at 29, the field at 80, coins unchanged. On screen: fill the field (team of 3 or 4, or stress units plus your own) and check at 667 x 375 that the counter is red under 30, the FIELD FULL tag sits above it clear of the hotbar cards, PLACE reads FIELD FULL, and a sale by anyone clears all three.
 ## Placed gates, slice S1 (branch `v1-gate-system`), not run in Studio
 
 - `D:Invoke("run", "gt_core")`: GT-1 to GT-16. It loads all three maps and puts `gates` A10 to A14 back through the preset mode.

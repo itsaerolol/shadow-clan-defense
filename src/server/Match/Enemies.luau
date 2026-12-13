@@ -279,9 +279,31 @@ function Enemies.spawn(spec)
 	model:PivotTo(CFrame.lookAt(at, at + dir))
 	CollectionService:AddTag(model, "Oni")
 	model.Parent = folder[spec.element]
-	Rig.animate(model, Rig.WALK_ANIM, def.animSpeed or (if def.brute then 0.8 else 1.1))
+	Rig.animate(model, Rig.WALK_ANIM, (def.animSpeed or (if def.brute then 0.8 else 1.1)) * (workspace:GetAttribute("MatchSpeed") or 1))
 	table.insert(Enemies.list, e)
 	return e
+end
+
+-- The walk track's speed: the oni's own, times the match speed (2x Speed pass).
+local function walkRate(def: any): number
+	return (def.animSpeed or (if def.brute then 0.8 else 1.1)) * (workspace:GetAttribute("MatchSpeed") or 1)
+end
+
+local function setWalk(e: any, rate: number)
+	local hum = e.model:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	for _, track in (if animator then animator:GetPlayingAnimationTracks() else {}) do
+		track:AdjustSpeed(rate)
+	end
+end
+
+-- The match speed changed while oni walk. One stopped at a gate stays still.
+function Enemies.retime()
+	for _, e in Enemies.list do
+		if not e.atGate then
+			setWalk(e, walkRate(e.def))
+		end
+	end
 end
 
 -- dying: the model stays with Dying = true and Hp 0 for its death effect (Config.DEATH_LINGER:
@@ -558,11 +580,7 @@ function Enemies.update(dt: number)
 			-- `stopped` holds the gate id while stopped, so test for nil, not true.
 			e.atGate = e.stopped ~= nil
 			e.model:SetAttribute("AtGate", e.atGate)
-			local hum = e.model:FindFirstChildOfClass("Humanoid")
-			local animator = hum and hum:FindFirstChildOfClass("Animator")
-			for _, track in (if animator then animator:GetPlayingAnimationTracks() else {}) do
-				track:AdjustSpeed(if e.atGate then 0 else e.def.animSpeed or (if e.def.brute then 0.8 else 1.1))
-			end
+			setWalk(e, if e.atGate then 0 else walkRate(e.def))
 		end
 		if e.stopped then
 			-- Stopped at a gate: hit it on its own timer. The gate module clears `stopped` when it breaks.

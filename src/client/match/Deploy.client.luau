@@ -122,6 +122,12 @@ end
 local function teamFull(): boolean
 	return teamCount() >= Config.TEAM_LIMIT
 end
+local function fieldCount(): number
+	return workspace:GetAttribute("FieldCount") or 0
+end
+local function fieldFull(): boolean
+	return fieldCount() >= Config.FIELD_LIMIT
+end
 local FULL_RED = Color3.fromRGB(255, 84, 96)
 local teamChip = Ui.new("Frame", {
 	Name = "TeamCount",
@@ -138,8 +144,17 @@ Ui.corner(teamGlow, 8)
 Ui.stroke(teamGlow, Ui.RED, 5, true).Transparency = 0.6
 local teamMark = Ui.mark(teamChip, "Ninja", 16, Ui.WHITE, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) })
 local teamText = Ui.text(teamChip, { Name = "Count", Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(25, 0), TextSize = 16 })
+-- The whole field holds FIELD_LIMIT ninjas (PF-1). Full: the counter goes red, under your own limit
+-- or not, and this tag above it says why.
+local fieldTag = Ui.new("Frame", { Name = "FieldFull", Size = UDim2.fromOffset(160, 22), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.15, Visible = false, Parent = bottom })
+Ui.corner(fieldTag, 6)
+Ui.stroke(fieldTag, Ui.RED, 1.5, true)
+local fieldText = Ui.text(fieldTag, { Name = "Text", Size = UDim2.fromScale(1, 1), TextSize = 14, TextColor3 = FULL_RED, Text = "" })
 local function refreshTeam()
-	local full = teamFull()
+	local capped = fieldFull()
+	local full = teamFull() or capped
+	fieldTag.Visible = capped
+	fieldText.Text = Strings["field.tag"]:format(fieldCount(), Config.FIELD_LIMIT)
 	teamText.Text = `{teamCount()} / {Config.TEAM_LIMIT}`
 	teamText.TextColor3 = if full then FULL_RED else Ui.WHITE
 	teamLine.Color = if full then Ui.RED else Ui.LINE
@@ -212,7 +227,7 @@ local function showTip(unit, card: GuiObject)
 	local l = unit.levels[1]
 	tipTitle.Text = string.upper(unit.name)
 	tipStats.Text = `Damage {l.damage} . Range {reach(unit)} . Cooldown {l.cooldown}s`
-	tipMatch.Text = `strong vs {string.upper(Elements.beats[unit.element])} . weak vs {string.upper(Elements.weakTo[unit.element])}`
+	tipMatch.Text = `strong vs {string.upper(Elements.beats[unit.element])} . weak vs {string.upper(unit.element)}`
 	local s = Ui.scale()
 	local root = tip.Parent :: GuiObject
 	local cx = (card.AbsolutePosition.X + card.AbsoluteSize.X / 2 - root.AbsolutePosition.X) / s
@@ -255,7 +270,7 @@ local function buildCard(i: number, unit: any?)
 				end
 			end)
 		end
-		Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
+		local portrait = Ui.portrait(card, unit.id, { Size = UDim2.fromScale(1, 1) })
 		if tone then
 			card:FindFirstChildOfClass("UIStroke").Color = tone.bright
 		end
@@ -270,6 +285,7 @@ local function buildCard(i: number, unit: any?)
 			Transparency = NumberSequence.new(1, 0.15),
 			Parent = shade,
 		})
+		Ui.glint(card, unit.rarity, 1) -- made before the labels, so it passes under them
 		-- Element mark (20 in a 26 disc), top left.
 		local disc = Ui.elementDisc(card, unit.element, 26, { Name = "Element", Position = UDim2.fromOffset(4, 4), ZIndex = 3 })
 		local discScale = Ui.new("UIScale", { Parent = disc })
@@ -307,7 +323,7 @@ local function buildCard(i: number, unit: any?)
 			TextSize = 17,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		cards[i] = { unit = unit, cost = cost, tag = tag, rarity = rarityText, name = nameText, coin = coinIcon, discScale = discScale }
+		cards[i] = { unit = unit, cost = cost, tag = tag, rarity = rarityText, name = nameText, coin = coinIcon, discScale = discScale, portrait = portrait }
 		local held = false
 		Ui.motion.press(card)
 		card.Activated:Connect(function()
@@ -402,6 +418,7 @@ local function layoutHotbar()
 	-- Right end of the cash row, inside the hotbar's width.
 	teamChip.Size = UDim2.fromOffset(if compact then 82 else 92, if compact then 26 else 30)
 	teamChip.Position = UDim2.new(1, 0, 0, if compact then 1 else 2)
+	fieldTag.Position = UDim2.new(1, 0, 0, if compact then -1 else 0)
 	teamText.TextSize = if compact then 14 else 16
 	for i, s in slots do
 		s.card.Size = UDim2.fromOffset(c, c)
@@ -499,6 +516,8 @@ function refreshPlaceBtn()
 		label, good = "...", true
 	elseif teamFull() then
 		label, good = Placement.SHORT.TEAM_CAP, false
+	elseif fieldFull() then
+		label, good = Placement.SHORT.FIELD_CAP, false
 	elseif not placing.valid then
 		label, good = Placement.SHORT[placing.code or ""] or "CAN'T PLACE", false
 	elseif coins() < placing.unit.cost then
@@ -603,6 +622,10 @@ local function confirm()
 		Ui.toast(Strings["team.full"]:format(teamCount(), Config.TEAM_LIMIT))
 		return
 	end
+	if fieldFull() then
+		Ui.toast(Strings["field.full"]:format(Config.FIELD_LIMIT))
+		return
+	end
 	if not placing.valid then
 		local _, _, reason = Placement.check(mapInPlay(), placing.pos, otherPositions())
 		Ui.toast(reason or "Can't place here")
@@ -654,6 +677,11 @@ function startPlacing(unit)
 		return
 	end
 	Ui.audio.play("hotbarSelect")
+	for _, d in cards do
+		if d.unit == unit then
+			Ui.hop(d.portrait)
+		end
+	end
 	stopPlacing()
 	closePanel()
 	hidePreview()
@@ -785,13 +813,21 @@ local function fillMatchups(element: string)
 		order += 1
 		Ui.elementDisc(matchLine, el, 18, { LayoutOrder = order })
 	end
-	local strong, weak = Elements.beats[element], Elements.weakTo[element]
+	local strong, weak = Elements.beats[element], element
 	word("strong vs", Color3.fromRGB(190, 190, 200))
 	mark(strong)
 	word(string.upper(strong), Ui.T.element[strong].bright)
+	local from = order
 	word(" .  weak vs", Color3.fromRGB(190, 190, 200))
 	mark(weak)
 	word(string.upper(weak), Ui.T.element[weak].bright)
+	-- Phones show "strong" only (ui-system 4.3).
+	for _, c in matchLine:GetChildren() do
+		if c:IsA("GuiObject") and c.LayoutOrder > from then
+			c:SetAttribute("Weak", true)
+			c.Visible = not Ui.compact()
+		end
+	end
 end
 
 local upLabel = Ui.text(right, { Size = UDim2.fromOffset(130, 18), Position = UDim2.fromOffset(2, 122), Text = "UPGRADE", Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
@@ -815,7 +851,12 @@ local function layoutPanel()
 	portraitHolder.Visible = not compact
 	countChip.Visible = not compact
 	pRarity.Visible = not compact
-	matchLine.Visible = not compact
+	matchLine.Position = UDim2.fromOffset(2, if compact then 84 else 120)
+	for _, c in matchLine:GetChildren() do
+		if c:IsA("GuiObject") and c:GetAttribute("Weak") then
+			c.Visible = not compact
+		end
+	end
 	upLabel.Visible = not compact
 	vTotal.Visible = not compact
 	if compact then
@@ -823,7 +864,7 @@ local function layoutPanel()
 		pName.TextSize, pName.Position = 22, UDim2.fromOffset(40, 6)
 		right.Size, right.Position = UDim2.fromOffset(296, 164), UDim2.fromOffset(12, 36)
 		for i, r in statRows do
-			r.Size, r.Position = UDim2.fromOffset(296, 22), UDim2.fromOffset(0, (i - 1) * 24)
+			r.Size, r.Position = UDim2.fromOffset(296, 20), UDim2.fromOffset(0, (i - 1) * 21) -- room for the matchup line
 		end
 		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(0, 104), 15
 		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(100, 104), 14
@@ -1222,6 +1263,10 @@ player:GetAttributeChangedSignal("UnitCount"):Connect(function()
 	refreshTeam()
 	refreshPlaceBtn()
 end)
+workspace:GetAttributeChangedSignal("FieldCount"):Connect(function()
+	refreshTeam()
+	refreshPlaceBtn()
+end)
 
 Ui.onState(function(key: string, value: any)
 	if key == "gatePlacing" and value then
@@ -1424,7 +1469,7 @@ if RunService:IsStudio() then
 			GatePanel.buy()
 			return GatePanel.debug()
 		elseif op == "team" then -- the counter: text, red glow, size in px
-			return { text = teamText.Text, full = teamGlow.Visible, visible = teamChip.Visible, size = { teamChip.AbsoluteSize.X, teamChip.AbsoluteSize.Y }, pos = { teamChip.AbsolutePosition.X, teamChip.AbsolutePosition.Y } }
+			return { field = if fieldTag.Visible then fieldText.Text else nil, text = teamText.Text, full = teamGlow.Visible, visible = teamChip.Visible, size = { teamChip.AbsoluteSize.X, teamChip.AbsoluteSize.Y }, pos = { teamChip.AbsolutePosition.X, teamChip.AbsolutePosition.Y } }
 		elseif op == "preview" then
 			local c = cards[arg]
 			if c then

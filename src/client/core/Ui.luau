@@ -192,6 +192,9 @@ function Ui.reducedMotion(): boolean
 	return ok and v == true
 end
 Motion.reduced = Ui.reducedMotion
+Motion.lowDetail = function(): boolean
+	return require(script.Parent.Prefs).get("lowDetail") == true
+end
 
 -- Instance builder: Ui.new("Frame", { Size = ..., Parent = ... }).
 function Ui.new(class: string, props: { [string]: any }?): any
@@ -518,6 +521,23 @@ function Ui.shine(b: GuiObject)
 	Motion.shine(b)
 end
 
+-- Idle glint on an Epic or Legendary unit card; nothing for other rarities. `z` sits the band
+-- under the card's labels.
+function Ui.glint(card: GuiObject, rarity: string, z: number?)
+	if rarity == "Legendary" then
+		Motion.glint(card, rarity, Color3.fromRGB(255, 236, 170), z)
+	elseif rarity == "Epic" then
+		Motion.glint(card, rarity, Color3.fromRGB(236, 214, 255), z)
+	end
+end
+
+-- A portrait reacting: a little jump that springs home (the `hop` preset).
+function Ui.hop(portrait: GuiObject?)
+	if portrait then
+		Motion.hop(portrait)
+	end
+end
+
 -- Lacquer plate: the black panel body with a brass inner rim and a coloured outline.
 function Ui.plate(frame: GuiObject, radius: number?, outline: Color3?)
 	frame.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -573,9 +593,10 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 end
 
 -- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
+-- Compact does not hang over the sheet's top: a phone's sheet sits 2 px under the safe edge.
 function Ui.headerFit(plate: Frame, width: number, compact: boolean)
 	local h, size = if compact then 46 else 52, if compact then 32 else 40
-	plate.Size = UDim2.fromOffset(width, h)
+	plate.Size, plate.Position = UDim2.fromOffset(width, h), UDim2.fromOffset(-6, if compact then 0 else -6)
 	local seal = plate:FindFirstChild("Hanko") :: Frame
 	seal.Size, seal.Position = UDim2.fromOffset(size, size), UDim2.fromOffset(8, (h - size) / 2)
 	local label = plate:FindFirstChild("Title") :: TextLabel
@@ -1033,5 +1054,6 @@ end
 
 -- The loading curtain (m4-spec 8): adopts the first-frame ScreenGui from ReplicatedFirst.
 Ui.curtain = require(UIFolder:WaitForChild("kit"):WaitForChild("Curtain"))
+Ui.curtain.reduced = Ui.reducedMotion
 
 return Ui

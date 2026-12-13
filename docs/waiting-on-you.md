@@ -28,4 +28,12 @@ Things only the owner can do. Work continues around them. Newest at the bottom.
 | 2026-12-13 | DONE: you chose a new gate system instead (GT-1); current gates stay until it is built | map 1 balance | nothing |
 | 2026-12-13 | DONE: Ember Pass Uzu set to 2,000 (you said fix everything, A373). V-B7 was 3 of 5 at 2,400 with the fixed bot, re-run owed | map 3 balance | nothing, unless you want 2,400 back |
 | 2026-12-13 | DONE: you capped ninjas at 80 (PF-1) | frame rate | nothing |
+| 2026-12-13 | Optional: turn on Asset Privacy, so others cannot use your uploaded art. Uploads no longer wait for it | art | create.roblox.com, Settings, Advanced |
+| 2026-12-13 | Create the three koban pack products (Pouch 1,000, Sack 3,500, Chest 8,000) and set their prices and ids in `src/shared/Products.luau` (ids are 0, so nothing is for sale) | koban packs | your prices |
+| 2026-12-13 | Before publishing with packs: answer the maturity and compliance questionnaire again, saying the game has paid random items | publishing | yes, when you publish |
+| 2026-12-13 | Fortune Bell: koban packs are on but the Bell is still not sold (A289), because a teammate's bought Bell would hand bought koban to a restricted player | one more product | "keep unsold" or "sell it" |
+| 2026-12-13 | Restricted players still call ninjas with earned koban (refused only once they hold bought koban). Roblox's page does not say earned koban counts as paid; the stricter choice refuses every koban call for them | compliance risk | "keep" or "refuse all" |
 | 2026-12-13 | Turn on Asset Privacy, so others cannot use the uploaded character art. The proof upload waits for this | character proof | create.roblox.com, Settings, Advanced |
+| 2026-12-13 | Create the three game passes (Luck, 2x Koban, 2x Speed), set their prices, and put the ids in `src/shared/Products.luau` (0 today, so none is for sale) | the passes | your prices |
+| 2026-12-13 | Luck is set to Epic x1.25 and Legendary x1.5 (Legendary 3% to 4.5% on a standard call). Change `Recruit.LUCK` if you want another strength | Luck pass | "keep" or your numbers |
+| 2026-12-13 | A restricted player could still buy 2x Koban or Luck from the Roblox web page. Luck then does nothing for them; 2x Koban pays and blocks their koban calls. Keep, or hide the passes from the web page too | restricted players | "keep" or tell me |

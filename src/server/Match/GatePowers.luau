@@ -38,17 +38,18 @@ local function queued(g): { any }
 	return out
 end
 
--- What one oni hit takes off this gate: the wheel first, then Guard. A hit never goes below 1.
+-- What one oni hit takes off this gate: the element rule first, then Guard. Oni of the opposite
+-- element hit harder, oni of the gate's own element softer (EL-1). A hit never goes below 1.
 function Gates.hitAmount(g, e, amount: number): number
 	local p = powerOf(g)
 	if not p then
 		return amount
 	end
-	local element = g.row.element
-	if Elements.beats[element] == e.element then
-		amount *= G.element.weak
-	elseif Elements.beats[e.element] == element then
+	local rule = Elements.multiplier(e.element, g.row.element) -- the oni is the attacker
+	if rule > 1 then
 		amount *= G.element.strong
+	elseif rule < 1 then
+		amount *= G.element.weak
 	end
 	return math.max(1, math.floor(amount + 0.5) - (p.guard or 0))
 end

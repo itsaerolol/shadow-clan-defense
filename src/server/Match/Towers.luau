@@ -76,6 +76,11 @@ local function owned(e: Instance): number
 end
 Towers.owned = owned
 
+-- The whole field's count, for the client's counter (PF-1). Call after the list changes.
+local function tally()
+	workspace:SetAttribute("FieldCount", #Towers.list)
+end
+
 -- A player rejoined: their units are keyed on UserId (ownerId), so only the count needs setting.
 function Towers.rebind(e: Instance)
 	e:SetAttribute("UnitCount", owned(e))
@@ -139,6 +144,7 @@ function Towers.devPlace(ownerId: number, unitId: string, pos: Vector3, tier: nu
 	local t = Towers.record(model, unit, ownerId, pos, nil)
 	t.level = math.clamp(tier or 1, 1, #unit.levels)
 	table.insert(Towers.list, t)
+	tally()
 	sync(t)
 	Towers.recomputeRally()
 	return t
@@ -188,6 +194,10 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 	if owned(p) >= Config.TEAM_LIMIT then
 		return false, "TOTAL_CAP", `team limit {Config.TEAM_LIMIT}`
 	end
+	-- And one limit for the whole field, whoever placed them (PF-1).
+	if #Towers.list >= Config.FIELD_LIMIT then
+		return false, "FIELD_CAP", `field limit {Config.FIELD_LIMIT}`
+	end
 	-- The template first (m3 review M4): a failed rig build must never cost coins.
 	local template = templates:FindFirstChild(unitId)
 	if not template then
@@ -214,6 +224,7 @@ function Towers.place(p: Instance, unitId: string, pos: Vector3, facing: number)
 
 	local t = Towers.record(model, unit, Roster.userId(p), pos, slot)
 	table.insert(Towers.list, t)
+	tally()
 	sync(t)
 	Towers.recomputeRally()
 	p:SetAttribute("UnitCount", owned(p))
@@ -275,6 +286,7 @@ function Towers.sell(p: Instance, id: number)
 		model:Destroy()
 	end)
 	table.remove(Towers.list, table.find(Towers.list, t))
+	tally()
 	Towers.recomputeRally()
 	Towers.onSold(t)
 	p:SetAttribute("UnitCount", owned(p))
@@ -476,6 +488,7 @@ function Towers.clear()
 		t.model:Destroy()
 	end
 	table.clear(Towers.list)
+	tally()
 end
 
 return Towers

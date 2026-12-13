@@ -24,6 +24,7 @@ return {
 		bonusShare = { 1, 0.8, 0.75, 0.7 },
 	},
 	TEAM_LIMIT = 30, -- ninjas on the field per player, any team size (v1 grill Q2)
+	FIELD_LIMIT = 80, -- ninjas on the whole field, all players together (owner, PF-1)
 
 	GATE_CLEAR = 5, -- placement keeps this far from a gate (preset gates only)
 
@@ -145,7 +146,8 @@ return {
 		oniRim = "highlight", -- "highlight": one per oni, see oniRimNear. "part": the Neon Block fallback
 		-- Highlight rims go to the nearest oni on screen: total - on screen, kept from min to max
 		-- (A328). Each rim is about 4.5k triangles, and WO2's 60 oni leave room for about 5.
-		oniRimNear = { max = 24, min = 3, total = 62 },
+		-- low: the flat cap in Low detail, where every phone starts and ninjas are cheap (A380).
+		oniRimNear = { max = 24, min = 3, total = 62, low = 8 },
 		oniRimPart = { grow = 1.15, transparency = 0.55 },
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
 		goldNumbers = 8, -- reward numbers alive at once, pooled (review M2)
@@ -196,6 +198,14 @@ return {
 		stagger = 0.03, staggerCap = 12, staggerFrom = 0.2,
 		count = 0.2,
 		shine = 0.55, shineEvery = 4,
+		-- Idle glints on Epic and Legendary unit cards (ui-system 3, Legendary sheen 2.4 loop):
+		-- seconds between sweeps, sweep time, and the band's brightest transparency. Off under
+		-- Reduce motion; Low detail sweeps half as often.
+		glint = {
+			Legendary = { every = 2.4, sweep = 0.8, peak = 0.45 },
+			Epic = { every = 5.2, sweep = 0.7, peak = 0.62 },
+		},
+		hopRise = 8, -- du a portrait jumps before it springs back on `hop`
 		-- Modal panels: du they rise from, the blur behind them, and when their tiles start.
 		panelRise = 32, blur = 12, blurTime = 0.2, tileDelay = 0.07, rowFrom = 0.85,
 	},

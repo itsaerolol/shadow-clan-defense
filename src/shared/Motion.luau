@@ -46,6 +46,7 @@ M.kinds = {
 	-- Tier 1: gates and their banners.
 	banner = { mode = "swing", axis = "x", out = true, amp = 6, period = 2.4, gust = true, tier = 1 },
 	gateLantern = { mode = "swing", axis = "z", amp = 3, period = 2.1, tier = 1 },
+	flame = { mode = "swing", axis = "wind", amp = 9, period = 0.55, tier = 1 }, -- brazier blades, with Fade brazier
 	-- Tier 2: trees and bamboo. A clump's Amp and Lag are set by the tree (higher sways wider).
 	canopy = { mode = "swing", axis = "wind", amp = 2.2, period = 3.2, gust = true, tier = 2 },
 	pad = { mode = "swing", axis = "wind", amp = 1.2, period = 4, gust = true, tier = 2 },
@@ -68,6 +69,7 @@ M.kinds = {
 	rope = { mode = "bob", rise = 0.06, period = 2.6, gust = true, tier = 4 },
 	-- Fades. Lanterns: brightness and glow +-12%. Steady under Reduce motion and Low detail.
 	lantern = { mode = "flicker", depth = 0.12, steps = 5, fade = true },
+	brazier = { mode = "flicker", depth = 0.3, steps = 9, fade = true }, -- Ember's Last Gate fire
 	lava = { mode = "breathe", to = Color3.fromRGB(255, 170, 70), light = { 0.8, 1.1 }, period = 2.4, fade = true },
 	-- Maps 2 and 3 (stream C tags them; the rows may be tuned or added to under its own heading).
 	glint = { mode = "glint", clear = { 1, 0.55 }, hold = 0.8, slide = 2, period = 4, tier = 4 },
