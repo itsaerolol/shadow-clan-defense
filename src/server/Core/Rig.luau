@@ -144,6 +144,14 @@ local function addMesh(model: Model, spec: CharacterArt.Mesh, template: MeshPart
 	if spec.color then
 		part.Color = spec.color
 	end
+	local skins = ReplicatedStorage.Shared:FindFirstChild("CharacterSkins")
+	local skin = spec.tint and skins and skins:FindFirstChild(spec.name)
+	if skin and skin:IsA("SurfaceAppearance") then
+		local sa = skin:Clone()
+		sa.Color = spec.tint :: Color3
+		part.TextureID = ""
+		sa.Parent = part
+	end
 	part.CFrame = parent.CFrame * CFrame.new(parent.Size * at.Position) * at.Rotation
 	part.Anchored = false
 	part.CanCollide = false

@@ -23,6 +23,10 @@ export type Mesh = {
 	size: Vector3?, -- studs. nil keeps the asset's own size
 	at: CFrame?, -- as Looks pieces: position in multiples of the parent's size, rotation as is
 	color: Color3?, -- Color on the MeshPart: what the far head block takes from a Hood
+	-- Tints the texture: the Rig swaps TextureID for the SurfaceAppearance of the same name in
+	-- shared/CharacterSkins.model.json (scripts cannot set ColorMap, only clone one) and sets
+	-- its Color. The generator made the hood grey; Kaen's is charcoal.
+	tint: Color3?,
 	replaces: { string }, -- Part pieces this mesh stands in for
 	prompt: string, -- what was asked of the mesh generator (kept for the next batch)
 }
@@ -44,9 +48,9 @@ local CharacterArt = {}
 
 CharacterArt.units = {
 	kaen = {
-		shirt = 0, -- art/characters/kaen_shirt.png
-		pants = 0, -- art/characters/kaen_pants.png
-		face = 0, -- art/characters/kaen_face.png
+		shirt = 133418092103494, -- art/characters/kaen_shirt.png
+		pants = 70568827995154, -- art/characters/kaen_pants.png
+		face = 97580665314665, -- art/characters/kaen_face.png
 		drops = {
 			shirt = { "WrapL", "WrapR", "Sash" }, -- painted forearm wraps and the fire obi
 			face = { "Mask" }, -- the painted cloth mask
@@ -56,15 +60,24 @@ CharacterArt.units = {
 				name = "Hood",
 				on = "Head",
 				model = 0,
-				at = CFrame.new(0, 0.08, 0.06),
+				mesh = 73822441934995,
+				texture = 126687987403405,
+				-- A closed cowl with an eye slit on the mesh's -X side, turned to face forward and
+				-- widened (its own width, Z, is narrower than the head).
+				size = V(1.7, 1.85, 1.6),
+				at = CFrame.new(0, 0.08, 0.02) * A(0, -math.pi / 2, 0), -- slit at eye height
 				color = Color3.fromRGB(38, 40, 48),
-				replaces = { "Hood" },
+				tint = Color3.fromRGB(70, 74, 92),
+				replaces = { "Hood", "Headband" }, -- the band would cross the eye slit
 				prompt = "stylized low poly shinobi hood and cowl, open face, charcoal black cloth with soft folds, worn on a blocky Roblox head, no face",
 			},
 			{
 				name = "KunaiR",
 				on = "RightHand",
 				model = 0,
+				mesh = 111148650643660,
+				texture = 79987049080792,
+				size = V(0.25, 1.25, 0.14),
 				at = CFrame.new(0.4, 1.9, -0.1) * A(0, 0, rad(-45)),
 				replaces = { "KunaiR" },
 				prompt = "stylized low poly kunai knife, dark steel leaf blade, ring pommel, grip wrapped in orange cloth",
@@ -73,6 +86,9 @@ CharacterArt.units = {
 				name = "KunaiL",
 				on = "LeftHand",
 				model = 0,
+				mesh = 111148650643660,
+				texture = 79987049080792,
+				size = V(0.25, 1.25, 0.14),
 				at = CFrame.new(-0.4, 1.9, -0.1) * A(0, 0, rad(45)),
 				replaces = { "KunaiL" },
 				prompt = "stylized low poly kunai knife, dark steel leaf blade, ring pommel, grip wrapped in orange cloth",
@@ -83,9 +99,9 @@ CharacterArt.units = {
 
 CharacterArt.oni = {
 	gaki = {
-		shirt = 0, -- art/characters/gaki_shirt.png (bare skin shading, straw rope, iron bracers)
-		pants = 0, -- art/characters/gaki_pants.png (tiger hide at the hips)
-		face = 0, -- art/characters/gaki_face.png (brow, snarl, tusks; the Neon eye slits stay)
+		shirt = 81169850668331, -- art/characters/gaki_shirt.png (bare skin shading, straw rope, iron bracers)
+		pants = 92652180951144, -- art/characters/gaki_pants.png (tiger hide at the hips)
+		face = 133221521332607, -- art/characters/gaki_face.png (brow, snarl, tusks; the Neon eye slits stay)
 		drops = {
 			shirt = { "Sash" }, -- the painted rope
 			face = { "TuskL", "TuskR" }, -- painted tusks
@@ -95,6 +111,9 @@ CharacterArt.oni = {
 				name = "Horns",
 				on = "Head",
 				model = 0,
+				mesh = 136572287776594,
+				texture = 100642844399377,
+				size = V(1.24, 0.79, 0.92),
 				at = CFrame.new(0, 0.62, 0),
 				replaces = { "HornL", "HornLTip", "HornR", "HornRTip" },
 				prompt = "stylized low poly pair of short curved oni horns, bone white with darker ridged bases, to sit on top of a blocky Roblox head",
@@ -103,6 +122,9 @@ CharacterArt.oni = {
 				name = "Club",
 				on = "RightHand",
 				model = 0,
+				mesh = 120104502651699,
+				texture = 108582748858559,
+				size = V(1.0, 2.6, 1.0),
 				at = CFrame.new(0, 2.4, -0.6) * A(rad(-25), 0, 0),
 				replaces = { "Shaft", "ClubHead" },
 				prompt = "stylized low poly wooden oni club, thick knotted head with iron studs, wrapped grip, cartoon proportions",

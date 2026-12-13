@@ -1,0 +1,12 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "Hood",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://126687987403405"
+      }
+    }
+  ]
+}
