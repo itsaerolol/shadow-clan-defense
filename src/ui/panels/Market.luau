@@ -1,12 +1,14 @@
 -- MARKET (m7-spec 10, ui-system 4.11): PASSES, BOOSTS and LOOKS as stall cards. Only rows the
 -- server says are live are shown (MarketGet), so with every id at 0 a published game has LOOKS
 -- alone. Robux goes through Roblox's own dialog (client/core/Prompt); koban looks and boosts are
--- asked of the server (LooksBuy, LooksEquip, BoostLight, ShopIntent).
+-- asked of the server (LooksBuy, LooksEquip, BoostLight, ShopIntent). Koban packs sit with the
+-- boosts, each with ODDS: koban calls ninjas at random, so the odds show before koban is bought.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local Clan = require(ReplicatedStorage.Shared.Clan)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 
 local Prompt = require(script.Parent.Parent.Parent:WaitForChild("Client"):WaitForChild("Core"):WaitForChild("Prompt"))
@@ -20,7 +22,8 @@ local SLOT_TEXT = { crest = "CREST", title = "TITLE", dye = "DYE", mark = "MARK"
 local BOOST_MARK = { drum = "Rally", wind = "Wind", bell = "Pip" }
 local ARRIVE = 30 -- s a card waits for the grant before it says the purchase is safe
 
-function Panel.build(Ui: any, ProfileView: any, scene: string)
+-- odds: the Recruit panel's ODDS sheet, so both screens show the same one.
+function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 	local T = Ui.T.color
 	local B = Ui.T.button
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -230,6 +233,29 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 				end
 			end
 		end
+		-- Koban packs: MarketGet leaves them out for a player whose paid random items are restricted.
+		for i, row in Shop.rows do
+			if row.tab ~= "boosts" or not row.paidKoban or not live[row.key] or not Shop.sold(row) then
+				continue
+			end
+			local amount = (Products.byKey[row.key].bundle or {}).koban
+			if not amount then
+				continue
+			end
+			local f = card(boosts, row.key, 100 + i)
+			local h = bh - 10
+			Ui.koban(f, 24, UDim2.fromOffset(8, 10))
+			Ui.text(f, { Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(38, 8), Font = Ui.DISPLAY, TextSize = 18, Text = row.name, TextXAlignment = Enum.TextXAlignment.Left })
+			Ui.text(f, { Name = "Amount", Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 40), Font = Ui.DISPLAY, TextSize = 22, TextColor3 = GOLD, Text = `+{Shell.commas(amount)} koban` })
+			Ui.text(f, { Size = UDim2.new(1, -16, 0, math.max(30, h - 196)), Position = UDim2.fromOffset(8, 70), Text = "Koban calls ninjas at random. It also pays for looks, the Forge and Training.", TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
+			local see = Ui.button(f, "ODDS", B.steel[1], B.steel[2], { Name = "Odds", Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -112), TextSize = 18 })
+			see.Activated:Connect(function()
+				s.request("RecruitGet", {}, function(state)
+					odds.open(state)
+				end)
+			end)
+			priceButton(f, row.key, "", { Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -56), TextSize = 20 })
+		end
 	end
 
 	local function levelOf(look: any): number?
@@ -432,6 +458,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		s.open(tab)
 	end
 	function panel.close()
+		odds.close()
 		s.close()
 	end
 	return panel

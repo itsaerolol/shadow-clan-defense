@@ -96,56 +96,13 @@ function Recruit.oddsList(tableId: string, scrollId: string): { { unitId: string
 	return out
 end
 
--- Percentages to 2 places that sum to exactly 100.00 (largest remainder, 6.8). Rows with the
--- same odds are one group and move together, so equal chances always show the same digits
--- (review L7): groups take their +0.01 by largest remainder while they fit in what is left;
--- only if no group fits does one group split (none of the 16 tables needs that today).
--- Each row gets `hundredths` (a whole number) and `text` such as "4.50%".
-function Recruit.percentList(odds: { { unitId: string, bp: number } }): { { unitId: string, hundredths: number, text: string } }
-	local out, used = {}, 0
-	local groups, byKey = {}, {}
+-- Odds as shown (6.8, A289): 2 places when that is exact, else 4, as paid random items ask. Equal
+-- chances always show the same digits (review L7). A rounded list may not total exactly 100%.
+function Recruit.percentList(odds: { { unitId: string, bp: number } }): { { unitId: string, text: string } }
+	local out = {}
 	for i, o in odds do
-		local whole = math.floor(o.bp + 1e-9)
-		out[i] = { unitId = o.unitId, hundredths = whole, text = "" }
-		used += whole
-		local key = string.format("%.6f", o.bp)
-		local g = byKey[key]
-		if not g then
-			g = { r = o.bp - whole, rows = {}, first = i, done = false }
-			byKey[key] = g
-			table.insert(groups, g)
-		end
-		table.insert(g.rows, i)
-	end
-	table.sort(groups, function(a, b)
-		if math.abs(a.r - b.r) > 1e-9 then
-			return a.r > b.r
-		end
-		return a.first < b.first
-	end)
-	local left = Recruit.TOTAL - used
-	for _, g in groups do -- whole groups first, by largest remainder
-		if left > 0 and g.r > 1e-9 and #g.rows <= left then
-			for _, i in g.rows do
-				out[i].hundredths += 1
-			end
-			left -= #g.rows
-			g.done = true
-		end
-	end
-	for _, g in groups do -- what is left splits one group: unavoidable when equal odds are thirds
-		if g.done then
-			continue
-		end
-		for _, i in g.rows do
-			if left > 0 and g.r > 1e-9 then
-				out[i].hundredths += 1
-				left -= 1
-			end
-		end
-	end
-	for _, row in out do
-		row.text = string.format("%d.%02d%%", row.hundredths // 100, row.hundredths % 100)
+		local exact = math.abs(o.bp - math.floor(o.bp + 0.5)) < 1e-6
+		out[i] = { unitId = o.unitId, text = string.format(if exact then "%.2f%%" else "%.4f%%", o.bp / 100) }
 	end
 	return out
 end

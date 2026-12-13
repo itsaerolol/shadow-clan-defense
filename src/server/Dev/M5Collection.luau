@@ -272,36 +272,33 @@ function checks.m5odds()
 	end
 	table.insert(out, line(q1, "m5odds/Q1 weights", table.concat(sums, ", ")))
 
-	-- Q2 sheet equals roll: every table on every scroll sums to 100.00, each row within 0.01
+	-- Q2 sheet equals roll: every table on every scroll sums to 100%, and each shown row is its
+	-- exact chance (2 places, or 4 for the ones that do not end).
 	local q2, worst, sample, unequal = true, 0, "", 0
 	for _, scroll in Recruit.SCROLLS do
 		for _, id in Recruit.TABLE_IDS do
 			local odds = Recruit.oddsList(id, scroll)
 			local pct = Recruit.percentList(odds)
 			local sum = 0
-			for i, row in pct do
-				sum += row.hundredths
-				local diff = math.abs(row.hundredths - odds[i].bp)
-				worst = math.max(worst, diff)
-				if diff >= 1 or row.unitId ~= odds[i].unitId then
-					q2 = false
-				end
-			end
-			if sum ~= 10000 or #pct ~= 16 then
-				q2 = false
-			end
-			-- review L7: equal odds show the same digits where the total allows; where a group of
-			-- equal odds is a third (16.67, 4.17), one row may sit 0.01 lower, never more (A138)
 			local seen = {}
 			for i, row in pct do
-				local key = string.format("%.6f", odds[i].bp)
-				if seen[key] and seen[key] ~= row.hundredths then
-					unequal += 1
-					if math.abs(seen[key] - row.hundredths) > 1 then
-						q2 = false
-					end
+				sum += odds[i].bp
+				local shown = tonumber(string.match(row.text, "^[%d%.]+")) or -1
+				local diff = math.abs(shown * 100 - odds[i].bp)
+				worst = math.max(worst, diff)
+				if diff > 0.006 or row.unitId ~= odds[i].unitId then
+					q2 = false
 				end
-				seen[key] = seen[key] or row.hundredths
+				-- review L7: equal odds show the same digits
+				local key = string.format("%.6f", odds[i].bp)
+				if seen[key] and seen[key] ~= row.text then
+					unequal += 1
+					q2 = false
+				end
+				seen[key] = seen[key] or row.text
+			end
+			if math.abs(sum - 10000) > 1e-6 or #pct ~= 16 then
+				q2 = false
 			end
 			if scroll == "scroll_fire" and id == "standard" then
 				local f = Recruit.featured(scroll)
@@ -313,7 +310,7 @@ function checks.m5odds()
 			end
 		end
 	end
-	table.insert(out, line(q2, "m5odds/Q2 sheet equals roll", `16 rows x 4 tables x 4 scrolls sum to 100.00; worst rounding {string.format("%.3f", worst / 100)} points; equal odds with unequal digits {unequal}; {sample}`))
+	table.insert(out, line(q2, "m5odds/Q2 sheet equals roll", `16 rows x 4 tables x 4 scrolls sum to 100%; worst rounding {string.format("%.5f", worst / 100)} points; equal odds with unequal digits {unequal}; {sample}`))
 
 	-- Q3 rates and Q4 featured share
 	local rng = Random.new(7)
