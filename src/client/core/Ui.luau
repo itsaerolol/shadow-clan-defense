@@ -10,6 +10,8 @@ local Marks = require(UIFolder:WaitForChild("Marks"))
 local Layout = require(UIFolder:WaitForChild("Layout"))
 local Audio = require(script.Parent.Audio)
 local Motion = require(script.Parent.Motion)
+local UiAssets = require(game:GetService("ReplicatedStorage").Shared.UiAssets)
+Ui.assets = UiAssets
 Ui.T = Tokens
 Ui.motion = Motion
 Ui.audio = Audio
@@ -226,6 +228,105 @@ function Ui.gradient(parent: Instance, a: Color3, b: Color3, rotation: number?)
 	return Ui.new("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rotation or 90, Parent = parent })
 end
 
+-- ── Painted art (UI5). Every call leaves the code drawn look in place until there is an image. ──
+-- An ImageLabel filling `parent`, or nil while the name has no id. Frames are 9-sliced.
+function Ui.art(parent: Instance, name: string, props: { [string]: any }?): ImageLabel?
+	local image = UiAssets.image(name)
+	if not image then
+		return nil
+	end
+	local label = Ui.new("ImageLabel", { Name = "Art", BackgroundTransparency = 1, Image = image, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit })
+	local slice = UiAssets.slice(name)
+	if slice then
+		label.ScaleType = Enum.ScaleType.Slice
+		label.SliceCenter = slice
+		label.SliceScale = 0.3
+	end
+	for k, v in props or {} do
+		(label :: any)[k] = v
+	end
+	label.Parent = parent
+	return label
+end
+
+-- Calls hide(true) once the image is on screen, so a slow or refused upload never leaves a hole.
+function Ui.swap(label: ImageLabel, hide: (boolean) -> ())
+	local function apply()
+		hide(label.IsLoaded)
+	end
+	apply()
+	label:GetPropertyChangedSignal("IsLoaded"):Connect(apply)
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync({ label })
+		end)
+		apply()
+	end)
+end
+
+-- A painted icon in place of a coloured seal and its mark.
+function Ui.sealArt(seal: GuiObject, name: string)
+	local shapes = {}
+	for _, c in seal:GetChildren() do
+		if c:IsA("Frame") then
+			table.insert(shapes, c)
+		end
+	end
+	local label = Ui.art(seal, name, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.3, 1.3), ZIndex = 3 })
+	if label then
+		Ui.swap(label, function(loaded)
+			seal.BackgroundTransparency = if loaded then 1 else 0
+			for _, f in shapes do
+				f.Visible = not loaded
+			end
+		end)
+	end
+end
+
+-- A painted panel body in place of a flat fill and its border lines.
+function Ui.panelArt(frame: GuiObject, name: string)
+	local label = Ui.art(frame, name, { ZIndex = 0 })
+	if not label then
+		return
+	end
+	local fill = frame.BackgroundTransparency
+	Ui.swap(label, function(loaded)
+		frame.BackgroundTransparency = if loaded then 1 else fill
+		for _, c in frame:GetChildren() do
+			if c:IsA("UIStroke") then
+				c.Enabled = not loaded
+			end
+		end
+	end)
+end
+
+-- A painted icon keeps its own colours. A muted mark (not owned, uncovered) darkens it.
+local function artTint(color: Color3): Color3
+	local _, s, v = color:ToHSV()
+	if s < 0.25 and v < 0.75 then
+		return color:Lerp(Color3.new(1, 1, 1), 0.35)
+	end
+	return Color3.new(1, 1, 1)
+end
+
+-- Paints a mark made of frames with its image, hiding the frames once it loads.
+function Ui.markArt(holder: Instance, name: string, color: Color3)
+	local shapes = {}
+	for _, c in holder:GetChildren() do
+		if c:IsA("Frame") then
+			table.insert(shapes, c)
+		end
+	end
+	local label = Ui.art(holder, name, { ImageColor3 = artTint(color), ZIndex = 3 })
+	if label then
+		Ui.swap(label, function(loaded)
+			for _, f in shapes do
+				f.Visible = not loaded
+			end
+		end)
+	end
+end
+
 -- Text with the chunky dark outline used everywhere in the HUD.
 function Ui.text(parent: Instance, props: { [string]: any })
 	local t = Ui.new("TextLabel", {
@@ -316,6 +417,7 @@ function Ui.button(parent: Instance, text: string, top: Color3, bottom: Color3, 
 	g.Name = "Fill"
 	rim(b, 0, Ui.INK, 2.5)
 	rim(b, 3, Tokens.color.BRASS, 1, 0.35)
+	Ui.art(b, "gloss_band", { Name = "Gloss", Size = UDim2.new(1, -8, 0.45, 0), Position = UDim2.fromOffset(4, 3), ZIndex = 2 })
 	face(b)
 	Motion.press(b)
 	-- Sound on press: the Sfx attribute names a Sounds row, default "click".
@@ -365,6 +467,18 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 	Ui.new("UIGradient", { Color = gloss(c[1], c[2]), Rotation = 90, Parent = plate })
 	rim(plate, 0, Ui.INK, 2.5)
 	rim(plate, 3, Tokens.color.BRASS, 1, 0.3)
+	local kind = "slate"
+	for key, pair in Tokens.header do
+		if pair == c and key ~= "default" then
+			kind = key
+		end
+	end
+	local art = Ui.art(plate, `header_{kind}`, { ZIndex = 1 })
+	if art then
+		Ui.swap(art, function(loaded)
+			plate.BackgroundTransparency = if loaded then 1 else 0
+		end)
+	end
 	local seal = Ui.hanko(plate, 40, mark)
 	seal.Position = UDim2.fromOffset(8, 6)
 	local label = Ui.text(plate, { Name = "Title", Text = title, Font = Ui.DISPLAY, TextSize = 26, Size = UDim2.new(1, -62, 1, 0), Position = UDim2.fromOffset(56, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
@@ -381,6 +495,12 @@ function Ui.seal(parent: Instance, props: { [string]: any }?): TextButton
 	seal.AnchorPoint = Vector2.new(0.5, 0.5)
 	seal.Position = UDim2.fromScale(0.5, 0.5)
 	Ui.mark(seal, "Close", 30, Ui.INK, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }, Tokens.color.SEAL)
+	local art = Ui.art(b, "close_seal", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(50, 50), ZIndex = 4 })
+	if art then
+		Ui.swap(art, function(loaded)
+			seal.Visible = not loaded
+		end)
+	end
 	Motion.press(b)
 	b.Activated:Connect(function()
 		Audio.play(b:GetAttribute("Sfx") or "click")
@@ -388,8 +508,8 @@ function Ui.seal(parent: Instance, props: { [string]: any }?): TextButton
 	return b
 end
 
--- Small gold coin glyph.
-function Ui.coin(parent: Instance, size: number, pos: UDim2?)
+-- Small gold coin glyph. `art` picks the painted image (the match coin by default).
+function Ui.coin(parent: Instance, size: number, pos: UDim2?, art: string?)
 	local c = Ui.new("Frame", {
 		Size = UDim2.fromOffset(size, size),
 		Position = pos or UDim2.new(),
@@ -397,15 +517,26 @@ function Ui.coin(parent: Instance, size: number, pos: UDim2?)
 		Parent = parent,
 	})
 	Ui.corner(c, size)
-	Ui.stroke(c, Color3.fromRGB(150, 96, 10), math.max(1, size / 10))
-	Ui.new("Frame", {
+	local edge = Ui.stroke(c, Color3.fromRGB(150, 96, 10), math.max(1, size / 10))
+	local shine = Ui.new("Frame", {
 		Size = UDim2.fromScale(0.5, 0.5),
 		Position = UDim2.fromScale(0.25, 0.25),
 		BackgroundColor3 = Color3.fromRGB(255, 226, 120),
 		Parent = c,
 	})
-	Ui.corner(c:FindFirstChildOfClass("Frame"), size)
+	Ui.corner(shine, size)
+	local label = Ui.art(c, art or "coin", { ZIndex = 2 })
+	if label then
+		Ui.swap(label, function(loaded)
+			c.BackgroundTransparency = if loaded then 1 else 0
+			edge.Enabled, shine.Visible = not loaded, not loaded
+		end)
+	end
 	return c
+end
+
+function Ui.koban(parent: Instance, size: number, pos: UDim2?)
+	return Ui.coin(parent, size, pos, "koban")
 end
 
 -- Shows a still copy of a unit's template, framed on its head and chest.
@@ -547,6 +678,9 @@ function Ui.mark(parent: Instance, name: string, size: number, color: Color3, pr
 			Ui.new("UICorner", { CornerRadius = UDim.new(sh.r / math.min(sh.w, sh.h), 0), Parent = f })
 		end
 	end
+	if UiAssets.marks[name] then
+		Ui.markArt(holder, UiAssets.marks[name], color)
+	end
 	return holder
 end
 
@@ -555,6 +689,8 @@ function Ui.tintMark(holder: Instance, color: Color3)
 	for _, f in holder:GetChildren() do
 		if f:IsA("Frame") and not f:GetAttribute("Cut") then
 			f.BackgroundColor3 = color
+		elseif f:IsA("ImageLabel") then
+			f.ImageColor3 = artTint(color)
 		end
 	end
 end
@@ -750,6 +886,12 @@ function Ui.closeSeal(parent: Instance): TextButton
 	Ui.gradient(mark, Ui.RED, Color3.fromRGB(170, 20, 40))
 	Ui.stroke(mark, Ui.INK, 2.5)
 	Ui.text(mark, { Size = UDim2.fromScale(1, 1), Text = "X", Font = Ui.DISPLAY, TextSize = 20, ZIndex = 6 })
+	local art = Ui.art(b, "close_seal", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), ZIndex = 7 })
+	if art then
+		Ui.swap(art, function(loaded)
+			mark.Visible = not loaded
+		end)
+	end
 	b.Activated:Connect(function()
 		Audio.play("click")
 	end)

@@ -50,12 +50,13 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = EMBER, Parent = sheet })
 	Ui.corner(seal, 10)
 	Ui.mark(seal, "Hammer", 28, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, EMBER)
+	Ui.sealArt(seal, "belt_forge")
+	Ui.panelArt(sheet, "panel_lacquer")
 	local title = Ui.text(sheet, { Name = "Title", Text = "FORGE", Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(110, 40), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left })
-	local close = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), TextSize = 22 })
-	close:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local close = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 4) })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(120, 32), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 16)
-	local pillCoin = Ui.coin(pill, 18, UDim2.fromOffset(8, 7))
+	local pillCoin = Ui.koban(pill, 18, UDim2.fromOffset(8, 7))
 	local kobanText = Ui.text(pill, { Name = "Amount", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.GOLD, TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
 
 	local tabs: { [string]: TextButton } = {}
@@ -450,7 +451,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 					r.id = n.id
 					r.holder:ClearAllChildren()
 					if n.id == "koban" then
-						Ui.coin(r.holder, 28, UDim2.fromOffset(2, 2))
+						Ui.koban(r.holder, 28, UDim2.fromOffset(2, 2))
 					else
 						Items.material(Ui, r.holder, n.id, 32)
 					end

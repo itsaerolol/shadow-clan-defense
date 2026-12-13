@@ -417,6 +417,7 @@ local holderCorner = Ui.corner(holder, 14)
 holderCorner.Parent = holder
 
 local content = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = card })
+Ui.panelArt(content, "panel_reward")
 
 local function box(title: string)
 	local b = Ui.new("Frame", { Name = title, BackgroundColor3 = T.PANEL_LO, Parent = content })
@@ -453,9 +454,15 @@ local function tile(x: number, label: string, top: Color3, bottom: Color3)
 	return t, count
 end
 local kobanTile, kobanCount = tile(24, "Koban", Color3.fromRGB(255, 214, 90), Color3.fromRGB(190, 120, 20))
-Ui.coin(kobanTile, 34, UDim2.fromOffset(19, 8))
+Ui.koban(kobanTile, 34, UDim2.fromOffset(19, 8))
 local xpTile, xpCount = tile(124, "Clan XP", Color3.fromRGB(120, 200, 255), Color3.fromRGB(30, 80, 190))
-Ui.text(xpTile, { Size = UDim2.new(1, 0, 0, 44), Text = "XP", Font = Ui.DISPLAY, TextSize = 30 })
+local xpWord = Ui.text(xpTile, { Size = UDim2.new(1, 0, 0, 44), Text = "XP", Font = Ui.DISPLAY, TextSize = 30 })
+local scrollArt = Ui.art(xpTile, "xp_scroll", { Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(14, 6) })
+if scrollArt then
+	Ui.swap(scrollArt, function(loaded)
+		xpWord.Visible = not loaded
+	end)
+end
 xpCount.TextColor3 = Color3.fromRGB(140, 210, 255)
 local bonusText = Ui.text(spoils, { Name = "Bonus", Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 138), Text = "", TextSize = 14, TextColor3 = T.GOLD, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left })
 local clanLine = Ui.text(spoils, { Name = "ClanLine", Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 1, -40), Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })

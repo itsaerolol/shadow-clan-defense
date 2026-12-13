@@ -42,7 +42,11 @@ function Items.material(Ui: any, parent: Instance, id: string, size: number, cou
 	local mark, color, back = Items.materialLook(Ui, id)
 	local t = square(Ui, parent, size, back, props)
 	t.Name = id
-	Ui.mark(t, mark, math.floor(size * 0.66), color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, if count then 0.42 else 0.5) }, back)
+	local holder = Ui.mark(t, mark, math.floor(size * 0.66), color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, if count then 0.42 else 0.5) }, back)
+	local row = Forge.byId[id]
+	if mark == "Horn" and row then
+		Ui.markArt(holder, `mat_horn_{string.lower(row.element)}`, color)
+	end
 	if count ~= nil then
 		Ui.text(t, { Name = "Count", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), Size = UDim2.new(1, -4, 0, 16), Text = tostring(count), Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right })
 	end

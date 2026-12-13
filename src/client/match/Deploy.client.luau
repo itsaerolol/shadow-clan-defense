@@ -696,7 +696,10 @@ local function row(y, label, top, bottom)
 	Ui.corner(r, 6)
 	Ui.gradient(r, top, bottom, 0)
 	Ui.stroke(r, Ui.INK, 1.5, true)
-	Ui.text(r, { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(10, 0), Text = label, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	local word = Ui.text(r, { Size = UDim2.new(0.5, 0, 1, 0), Position = UDim2.fromOffset(10, 0), Text = label, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
+	if Ui.art(r, `stat_{if label == "Cooldown" then "speed" else string.lower(label)}`, { Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(4, 4) }) then
+		word.Position = UDim2.fromOffset(26, 0)
+	end
 	return Ui.text(r, { Size = UDim2.new(0.5, -10, 1, 0), Position = UDim2.fromScale(0.5, 0), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, RichText = true })
 end
 

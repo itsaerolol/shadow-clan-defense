@@ -41,14 +41,15 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local seal = Ui.new("Frame", { Name = "Seal", Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(14, 10), Rotation = 5, BackgroundColor3 = CYAN, Parent = sheet })
 	Ui.corner(seal, 10)
 	Ui.mark(seal, "Pip", 24, T.WHITE, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, CYAN)
+	Ui.sealArt(seal, "belt_recruit")
+	Ui.panelArt(sheet, "panel_lacquer")
 	local title = Ui.text(sheet, { Name = "Title", Text = Strings["recruit.title"], Font = Ui.DISPLAY, TextSize = 28, Size = UDim2.fromOffset(200, 40), Position = UDim2.fromOffset(62, 10), TextXAlignment = Enum.TextXAlignment.Left })
 	local timer = Ui.text(sheet, { Name = "Timer", Text = "", TextSize = 15, TextColor3 = T.MUTE, Size = UDim2.fromOffset(220, 20), AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(140, 34), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 17)
-	Ui.coin(pill, 18, UDim2.fromOffset(8, 8))
+	Ui.koban(pill, 18, UDim2.fromOffset(8, 8))
 	local kobanText = Ui.text(pill, { Name = "Text", Size = UDim2.new(1, -36, 1, 0), Position = UDim2.fromOffset(32, 0), Font = Ui.DISPLAY, TextSize = 17, Text = "0", TextXAlignment = Enum.TextXAlignment.Left })
-	local close = Ui.button(sheet, "X", Ui.RED, Color3.fromRGB(170, 20, 40), { Name = "Close", Size = UDim2.fromOffset(56, 56), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), TextSize = 22 })
-	close:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+	local close = Ui.seal(sheet, { Position = UDim2.new(1, -8, 0, 4) })
 
 	-- ── Calling Scroll ────────────────────────────────────────────────────────
 	local scroll = Ui.new("Frame", { Name = "Scroll", BackgroundColor3 = T.PAPER, Parent = sheet })
