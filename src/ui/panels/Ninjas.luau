@@ -108,7 +108,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 	for i, id in { "ALL", "Fire", "Wind", "Earth", "Water" } do
 		local b = Ui.new("TextButton", { Name = id, Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = tabRow })
 		Ui.corner(b, 8)
-		local label = if id == "ALL" then Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Text = "ALL", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.STEEL }) else nil
+		local label = if id == "ALL" then Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Text = "ALL", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.STEEL, NoStroke = true }) else nil
 		local mark = if id ~= "ALL" then Ui.mark(b, id, 24, Ui.T.element[id].bright, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }) else nil
 		Ui.motion.press(b)
 		tabs[id] = { button = b, label = label, mark = mark }
@@ -195,7 +195,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local b = Ui.new("TextButton", { Name = `Tier{t}`, Size = UDim2.fromOffset(56, 56), Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = t, Parent = tierRow })
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
-		local l = Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 15, Text = `T{t}`, TextColor3 = T.STEEL })
+		local l = Ui.text(b, { Name = "Label", Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 15, Text = `T{t}`, TextColor3 = T.STEEL, NoStroke = true })
 		tierBtns[t] = { button = b, label = l }
 	end
 	local chipRow = row("Chips", 40, 8)
