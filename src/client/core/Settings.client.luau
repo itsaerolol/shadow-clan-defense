@@ -11,6 +11,8 @@ local Ui = require(script.Parent.Ui)
 local Prefs = require(script.Parent.Prefs)
 local ProfileView = require(script.Parent.ProfileView)
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Strings = require(ReplicatedStorage.Shared.Strings)
 
 local player = Players.LocalPlayer
 local T = Ui.T
@@ -285,6 +287,47 @@ function fillTeam()
 	end
 end
 
+-- LEAVE MISSION, at the bottom, in a match only (ui-system 4.12), with a confirm.
+order += 1
+local leaveRow = Ui.new("Frame", { Name = "Leave", Size = UDim2.new(1, -6, 0, 62), BackgroundTransparency = 1, LayoutOrder = order + 1000, Parent = list })
+local D = T.button.danger
+local leaveBtn = Ui.button(leaveRow, Strings["leave.button"], D[1], D[2], { Name = "LeaveMission", Size = UDim2.fromOffset(240, 56), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), TextSize = 20 })
+
+local ask = Ui.new("TextButton", { Name = "LeaveConfirm", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Text = "", AutoButtonColor = false, Visible = false, Parent = Ui.layer("Overlay") })
+local card = Ui.new("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(360, 190), BackgroundColor3 = Ui.PANEL, Active = true, Parent = ask })
+Ui.plate(card)
+Ui.text(card, { Name = "Title", Text = Strings["leave.title"], Font = Ui.DISPLAY, TextSize = 24, TextColor3 = T.color.GOLD, Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 14) })
+local askBody = Ui.text(card, { Name = "Body", Text = "", TextSize = 16, TextWrapped = true, Size = UDim2.new(1, -32, 0, 56), Position = UDim2.fromOffset(16, 52) })
+local stay = Ui.button(card, Strings["leave.no"], T.button.steel[1], T.button.steel[2], { Name = "Stay", Size = UDim2.new(0.5, -18, 0, 56), Position = UDim2.new(0, 12, 1, -68), TextSize = 22 })
+local yes = Ui.button(card, Strings["leave.yes"], D[1], D[2], { Name = "Yes", Size = UDim2.new(0.5, -18, 0, 56), Position = UDim2.new(0.5, 6, 1, -68), TextSize = 22 })
+
+local function inMission(): boolean
+	local state = workspace:GetAttribute("MatchState")
+	return player:GetAttribute("Scene") == "Match" and (state == "Vote" or state == "Wave" or state == "Break")
+end
+local function closeAsk()
+	if ask.Visible then
+		Ui.motion.close(ask, nil, nil, true)
+	end
+end
+local function refreshLeave()
+	leaveRow.Visible = inMission()
+	if not inMission() then
+		closeAsk()
+	end
+end
+workspace:GetAttributeChangedSignal("MatchState"):Connect(refreshLeave)
+player:GetAttributeChangedSignal("Scene"):Connect(refreshLeave)
+table.insert(shows, refreshLeave)
+refreshLeave()
+leaveBtn.Activated:Connect(function()
+	Ui.audio.play("click")
+	askBody.Text = Strings[if #Players:GetPlayers() > 1 then "leave.team" else "leave.solo"]
+	Ui.motion.open(ask, "morph", 1)
+end)
+stay.Activated:Connect(closeAsk)
+ask.Activated:Connect(closeAsk)
+
 local function layoutSheet()
 	if Ui.compact() then
 		-- Full height, and on touch only the column between the thumb reserves (the stick and
@@ -313,6 +356,26 @@ Ui.onLayout(layoutSheet)
 Ui.onInput(layoutSheet)
 layoutSheet()
 
+-- The rows grow in one after another, the first 8 (ui-system 3, "Settings rows").
+local function cascade()
+	if Ui.reducedMotion() then
+		return -- the panel's fade is all
+	end
+	local items = {}
+	for _, c in list:GetChildren() do
+		if c:IsA("GuiObject") and c.Visible then
+			table.insert(items, c)
+		end
+	end
+	table.sort(items, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = #items, 9, -1 do
+		items[i] = nil
+	end
+	Ui.motion.stagger(items, 0.4, Config.UI_MOTION.tileDelay)
+end
+
 local function open()
 	if Ui.hooks.clearWorldUi then
 		Ui.hooks.clearWorldUi() -- the manage panel and placing end under a modal
@@ -322,20 +385,37 @@ local function open()
 		show()
 	end
 	layoutSheet()
-	sheet.Visible = true
-	backdrop.Visible = true
+	Ui.showPanel(sheet, { backdrop = backdrop, home = sheet.Position })
+	cascade()
 	Ui.audio.play("panelOpen")
 end
 local function close()
-	if sheet.Visible then
+	if Ui.panelOpen(sheet) then
 		Ui.audio.play("panelClose")
 	end
-	sheet.Visible = false
-	backdrop.Visible = false
+	closeAsk()
+	Ui.hidePanel(sheet)
 end
+local leaving = false
+yes.Activated:Connect(function()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local rf = remotes and remotes:FindFirstChild("LeaveMission")
+	if leaving or not rf then
+		return
+	end
+	leaving = true
+	local sent, ok, text = pcall(rf.InvokeServer, rf)
+	leaving = false
+	if sent and ok then
+		close()
+	elseif sent and text then
+		closeAsk()
+		Ui.toast(text, "error")
+	end
+end)
 sysBtn.Activated:Connect(function()
 	Ui.audio.play("click")
-	if sheet.Visible then
+	if Ui.panelOpen(sheet) then
 		close()
 	else
 		open()
@@ -349,7 +429,7 @@ Ui.hooks.settings = function(on: boolean)
 	else
 		close()
 	end
-	return sheet.Visible
+	return Ui.panelOpen(sheet)
 end
 
 if RunService:IsStudio() then
