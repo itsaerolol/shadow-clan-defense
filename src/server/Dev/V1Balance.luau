@@ -520,11 +520,11 @@ local function mapOne(name: string, difficulty: string, squadName: string, extra
 	return out, res, count(res, won)
 end
 
--- V-B1 and V-B3: every run won with the shrine at 16 or more; no shrine HP lost in waves 1 to
+-- V-B1 and V-B3: every run won with the shrine at 80% or more (16 of 20, 20 of 25); no shrine HP lost in waves 1 to
 -- 5 and no gate break in waves 1 to 3.
 function checks.v1owner()
 	local function clean(r): boolean
-		return won(r) and r.shrine >= 16
+		return won(r) and r.shrine >= 20
 	end
 	local function forgiving(r): boolean
 		return r.shrineAt5 == r.shrineMax and (r.firstBreak == nil or r.firstBreak > 3)
@@ -533,7 +533,7 @@ function checks.v1owner()
 		return clean(r) and forgiving(r)
 	end)
 	firstSet = res
-	rule(out, "v1owner V-B1", res, count(res, clean) == 5, `{wins} of 5 won, {count(res, clean)} with shrine 16 or more (need 5)`)
+	rule(out, "v1owner V-B1", res, count(res, clean) == 5, `{wins} of 5 won, {count(res, clean)} with shrine 20 of 25 or more (need 5)`)
 	rule(out, "v1owner V-B3", res, count(res, forgiving) == 5, `{count(res, forgiving)} of 5 forgiving at the start (need 5)`)
 	return out
 end

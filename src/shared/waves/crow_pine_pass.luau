@@ -6,10 +6,10 @@ local function g(type: string, element: string, count: number, gap: number, dela
 end
 
 return {
-	{ hp = 1.00, timer = 50, bonus = 80, groups = { g("gaki", "Wind", 10, 1.6, 0) } },
-	{ hp = 1.05, timer = 50, bonus = 90, groups = { g("gaki", "Earth", 12, 1.4, 0) } },
-	{ hp = 1.10, timer = 50, bonus = 105, groups = { g("gaki", "Wind", 8, 1.4, 0), g("kakeri", "Water", 8, 0.9, 8) } },
-	{ hp = 1.20, timer = 55, bonus = 115, groups = { g("gaki", "Fire", 14, 1.2, 0), g("dozan", "Earth", 2, 6, 6) } },
+	{ hp = 0.85, timer = 50, bonus = 80, groups = { g("gaki", "Wind", 10, 1.6, 0) } },
+	{ hp = 0.95, timer = 50, bonus = 90, groups = { g("gaki", "Earth", 12, 1.4, 0) } },
+	{ hp = 1.05, timer = 50, bonus = 105, groups = { g("gaki", "Wind", 8, 1.4, 0), g("kakeri", "Water", 8, 0.9, 8) } },
+	{ hp = 1.15, timer = 55, bonus = 115, groups = { g("gaki", "Fire", 14, 1.2, 0), g("dozan", "Earth", 2, 6, 6) } },
 	{
 		hp = 1.30,
 		timer = 55,
@@ -22,7 +22,7 @@ return {
 		bonus = 195,
 		groups = {
 			g("gaki", "Earth", 10, 1.2, 0),
-			{ type = "boss", boss = "gan", element = "Earth", count = 1, gap = 0, delay = 12, hp = 1600, reward = 325, leak = "half" },
+			{ type = "boss", boss = "gan", element = "Earth", count = 1, gap = 0, delay = 12, hp = 1400, reward = 325, leak = "half" },
 			g("kakeri", "Earth", 8, 0.9, 16),
 		},
 	},
@@ -63,7 +63,7 @@ return {
 		groups = {
 			g("gaki", "Fire", 16, 0.9, 0),
 			g("dozan", "Fire", 4, 4, 6),
-			{ type = "boss", boss = "homura", element = "Fire", count = 1, gap = 0, delay = 12, hp = 3600, reward = 0, leak = "all" },
+			{ type = "boss", boss = "homura", element = "Fire", count = 1, gap = 0, delay = 12, hp = 3200, reward = 0, leak = "all" },
 			g("kakeri", "Fire", 10, 0.7, 18),
 		},
 	},

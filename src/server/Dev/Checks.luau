@@ -252,7 +252,7 @@ function checks.boot()
 	api.newMatch()
 	local st = Debug.state()
 	local out = {
-		line(st.state == "Vote" and st.wave == 0 and st.shrine.hp == 20 and st.shrine.max == 20 and coins(p) == Config.START_COINS, "boot/A1",
+		line(st.state == "Vote" and st.wave == 0 and st.shrine.hp == 25 and st.shrine.max == 25 and coins(p) == Config.START_COINS, "boot/A1",
 			`state {st.state}, wave {st.wave}, shrine {st.shrine.hp}/{st.shrine.max}, bank {coins(p)}`),
 	}
 	ctx.waves.hold = false
@@ -1272,7 +1272,7 @@ function checks.gates()
 	gameWait(6)
 	local rate = (hp0 - gate("outer").hp) / (Enemies.time - t0)
 	local shrine = workspace:GetAttribute("BaseHP")
-	table.insert(out, line(list[1].d == outer.d - 2.5 and list[3].d == outer.d - 2.5 and math.abs(rate - 12) < 1.5 and shrine == 20, "gates/A10 block",
+	table.insert(out, line(list[1].d == outer.d - 2.5 and list[3].d == outer.d - 2.5 and math.abs(rate - 12) < 1.5 and shrine == 25, "gates/A10 block",
 		`stopped at {table.concat(ds, ", ")}, gate loses {string.format("%.1f", rate)}/s, shrine {shrine}`))
 
 	-- A11: break it. The pile walks on to the Inner Gate.
@@ -1316,7 +1316,7 @@ function checks.gates()
 	waitFor(function()
 		return Enemies.count() == 0
 	end, realTime(8))
-	table.insert(out, line(before == 20 and workspace:GetAttribute("BaseHP") == 16, "gates/A14 leak", `shrine {before} -> {workspace:GetAttribute("BaseHP")}`))
+	table.insert(out, line(before == 25 and workspace:GetAttribute("BaseHP") == 21, "gates/A14 leak", `shrine {before} -> {workspace:GetAttribute("BaseHP")}`))
 	return out
 end
 

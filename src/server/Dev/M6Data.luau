@@ -115,7 +115,7 @@ function checks.m6data()
 	table.insert(out, line(d4, "m6data/D4 wave rows", `kill coins crow {coins.crow_pine_pass}, bamboo {coins.bamboo_marsh}, ember {coins.ember_pass}; bad rows {#bad} {table.concat(bad, " ")}`))
 
 	-- D5 difficulties and omens
-	local want = { normal = { 1.0, 1.0, 20, 0, 1.0, 1 }, hard = { 1.4, 1.0, 15, 1, 1.5, 2 }, nightfall = { 1.8, 1.1, 10, 2, 2.25, 3 } }
+	local want = { normal = { 1.0, 1.0, 25, 0, 1.0, 1 }, hard = { 1.4, 1.0, 15, 1, 1.5, 2 }, nightfall = { 1.8, 1.1, 10, 2, 2.25, 3 } }
 	local d5 = #Difficulties.list == 3
 	for id, w in want do
 		local d = Difficulties.byId[id]
