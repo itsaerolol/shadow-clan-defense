@@ -40,7 +40,7 @@ function OddsSheet.build(Ui: any, scene: string)
 			return
 		end
 		local line = Strings[`recruit.next.{state.next}`] or ""
-		nextLine.Text = if state.lucky then string.format(Strings["recruit.lucky"], line) else line
+		nextLine.Text = if state.lucky then string.format(Strings[if state.preview then "recruit.luckyPreview" else "recruit.lucky"], line) else line
 		local order = 0
 		-- One table: a head per rarity, a row per ninja. `main` is the next call's table: all its rows,
 		-- kept for the checks. The others follow it, without their zero rows.

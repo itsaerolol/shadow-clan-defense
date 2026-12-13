@@ -50,9 +50,17 @@ button.Activated:Connect(function()
 end)
 
 local function layout()
-	button.Position = if Ui.compact() then UDim2.new(1, -8, 0, 6) else UDim2.new(1, -12, 0, 72)
+	-- Compact: the unit panel takes the top right (206 tall), so the button steps below it.
+	button.Position = if not Ui.compact()
+		then UDim2.new(1, -12, 0, 72)
+		else UDim2.new(1, -8, 0, if Ui.state.manage then 222 else 6)
 end
 Ui.onLayout(layout)
+Ui.onState(function(key: string)
+	if key == "manage" then
+		layout()
+	end
+end)
 layout()
 
 workspace:GetAttributeChangedSignal("MatchSpeed"):Connect(refresh)

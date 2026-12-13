@@ -246,6 +246,7 @@ function Waves.startWave(w: number)
 	timerEnd = if row.timer then clock + row.timer else nil
 	syncTimer()
 	setState("Wave")
+	syncTimer() -- again: from the vote the match speed only counts once the state is Wave
 	Waves.onSkipWindow(false)
 	Waves.onWaveStart(w)
 end

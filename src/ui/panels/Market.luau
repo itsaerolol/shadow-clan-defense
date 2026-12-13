@@ -167,6 +167,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 				if lucky and not state.lucky then
 					state = table.clone(state)
 					state.lucky = true
+					state.preview = true -- labelled "with a Luck Pass": the player does not have it
 					state.odds = Recruit.oddsList(state.next, state.scrollId, true)
 				end
 				odds.open(state)

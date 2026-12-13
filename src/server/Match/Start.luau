@@ -258,8 +258,9 @@ local handlers = {
 }
 table.insert(Speed.onChanged, function(on: boolean, by: Instance?)
 	Waves.sync()
-	local who = if by then `{Roster.name(by)} turned` else "Turned"
-	toastAll("team", `{who} {Shop.SPEED}x Speed {if on then "on" else "off"}`)
+	Enemies.retime()
+	local what = `{Shop.SPEED}x Speed {if on then "on" else "off"}`
+	toastAll("team", if by then `{Roster.name(by)} turned {what}` else what)
 end)
 Debug.handlers = handlers
 for name, h in handlers do
