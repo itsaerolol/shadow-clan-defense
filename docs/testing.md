@@ -912,3 +912,17 @@ V2: `m6gates` passed 2 of 2 in the same Play session, and every run printed `gat
 | B2, each new unit alone | PASS 12 of 12: every one leaks, in waves 1 to 4 |
 
 So the gate bug did not hide a failure in M5: the scripted builds pass with gates proven. The careless build loses map 1 even with gates.
+
+## v1 merges: what passed and what needs a visible window
+
+All four v1 branches are merged (head `435d33b`). Full suite 379 of 379 after the last merge. Studio's window was
+hidden for all of it (viewport 1 x 1): nothing renders and `TweenService` does not advance, so these are still owed.
+
+| Branch | Owed |
+|---|---|
+| Readability | WO1, WO2 draw calls (`stressWO2`, then `DevClient oniPerf 3`; if it fails set `Config.PERF.oniRim = "part"`), WO3 captures, WO4 bar pass time, pile, close-ups, Mission enemy list |
+| Forge | F16 captures (`forge demo`, both sizes). One listen to the sounds (`sound-picks.md`) |
+| Gates and limit | WG7 at 667 x 375 and 1920 x 1080, WG8 by real taps, WG10 captures, team counter captures |
+| UI motion | the six captures of 3d, the feel pass by hand, and whether the gate panel's "cannot afford" button still reads as dimmed |
+
+The dimmed button checked by properties only: `BackgroundTransparency` 0.5 and a red price with no coins.
