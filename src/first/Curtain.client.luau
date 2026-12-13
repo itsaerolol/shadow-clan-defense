@@ -152,7 +152,16 @@ pcall(function()
 end)
 gui:SetAttribute("Arriving", arriving)
 
--- The beat: title in 0.25 s, the seal slams at +1.0 s, then the enso and the tip.
+-- The beat: title in 0.25 s (fading and growing from 0.85), the seal slams from 1.8 at +1.0 s,
+-- then the enso and the tip. Reduce motion (the Roblox setting; the saved one is not loaded yet):
+-- the title only fades and the seal appears without the slam.
+local reduced = false
+pcall(function()
+	reduced = game:GetService("GuiService").ReducedMotionEnabled
+end)
+local titleScale = Instance.new("UIScale")
+titleScale.Scale = if reduced or arriving then 1 else 0.85 -- arriving: the still frame already showed it
+titleScale.Parent = title
 title.TextTransparency = 1
 sub.TextTransparency = 1
 seal.Visible = false
@@ -164,14 +173,17 @@ gui.Parent = playerGui
 
 TweenService:Create(title, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
 TweenService:Create(sub, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
+TweenService:Create(titleScale, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 task.delay(0.25, function()
-	title.TextTransparency, sub.TextTransparency = 0, 0 -- tweens may pause while minimized
+	title.TextTransparency, sub.TextTransparency, titleScale.Scale = 0, 0, 1 -- tweens may pause while minimized
 end)
 task.delay(if arriving then 0 else 1.0, function()
 	seal.Visible = true
-	sealScale.Scale = 1.6
-	TweenService:Create(sealScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(0.15, function()
+	if not reduced and not arriving then
+		sealScale.Scale = 1.8
+		TweenService:Create(sealScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+	task.delay(0.12, function()
 		sealScale.Scale = 1
 		enso.Visible = true
 		tip.Visible = true

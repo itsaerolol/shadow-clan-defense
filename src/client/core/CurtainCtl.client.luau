@@ -65,10 +65,10 @@ remotes:WaitForChild("Curtain").OnClientEvent:Connect(function(on: boolean, t: s
 		Curtain.show(t or tip())
 		-- A real teleport shows this picture instead of Roblox's grey card (R12). Scripts inside
 		-- a teleport gui do not run, so it is a still frame of the curtain.
-		local g = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("Curtain")
-		if g then
+		local still = Curtain.still()
+		if still then
 			pcall(function()
-				game:GetService("TeleportService"):SetTeleportGui(g:Clone())
+				game:GetService("TeleportService"):SetTeleportGui(still)
 			end)
 		end
 	else

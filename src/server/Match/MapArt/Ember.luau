@@ -226,10 +226,24 @@ function Ember.build(parent: Instance, data: any, lanes: { any }, y: number): Ba
 	return hut
 end
 
+-- Flame blades in each brazier: three thin Neon wedges a third of a turn apart, each hinged at
+-- the bowl, swaying with the wind (Ambient `flame`) and flickering (`brazier`). Plain parts in
+-- Standing, so a broken gate hides them like the rest (Map view.show).
+local FLAME = { C(255, 140, 48), C(255, 204, 96), C(255, 112, 40) }
+
 local function brazier(standing: Instance, cf: CFrame)
 	part(standing, V(0.5, 2.2, 0.5), cf * CFrame.new(0, 1.1, 0), PAL.iron, M.Metal, { name = "BrazierPost", shadow = false })
 	part(standing, V(0.7, 1.8, 1.8), cf * CFrame.new(0, 2.5, 0) * DISC, PAL.iron, M.Metal, { shape = "Cylinder", name = "BrazierBowl", shadow = false })
-	part(standing, V(0.2, 1.3, 1.3), cf * CFrame.new(0, 2.92, 0) * DISC, COL.ember, M.Neon, { shape = "Cylinder", name = "BrazierFire", shadow = false })
+	local fire = part(standing, V(0.2, 1.3, 1.3), cf * CFrame.new(0, 2.92, 0) * DISC, COL.ember, M.Neon, { shape = "Cylinder", name = "BrazierFire", shadow = false })
+	ArtMotion.ambient(fire, "brazier")
+	for i, colour in FLAME do
+		local foot = cf * CFrame.new(0, 2.98, 0) * CFrame.Angles(0, rad(i * 120 + 15), 0)
+		local h = 1.3 - i * 0.18
+		local blade = part(standing, V(0.14, h, 0.5), foot * CFrame.new(0, h / 2, 0.14), colour, M.Neon, { kind = "Wedge", name = "BrazierFlame", shadow = false })
+		blade:SetAttribute("Pivot", foot)
+		blade:SetAttribute("Fade", "brazier")
+		ArtMotion.ambient(blade, "flame")
+	end
 end
 
 -- Runs after Map.luau has built the gates. The branch gates' lanterns are Neon only, which keeps
