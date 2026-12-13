@@ -26,6 +26,30 @@ Recruit.TABLES = {
 Recruit.TABLE_IDS = { "standard", "first", "oath", "legend" }
 Recruit.TOTAL = 10000
 
+-- The Luck pass (A461): its holder's Epic and Legendary weights are multiplied by these. The extra
+-- comes off the commonest rarities first, so a table still totals TOTAL. Guarantees do not change.
+Recruit.LUCK = { Epic = 1.25, Legendary = 1.5 }
+
+function Recruit.weightsOf(tableId: string, lucky: boolean?): { [string]: number }
+	local base = Recruit.TABLES[tableId]
+	if not lucky then
+		return base
+	end
+	local out = table.clone(base) :: any
+	local extra = 0
+	for rarity, factor in Recruit.LUCK do
+		local more = math.floor((base :: any)[rarity] * (factor - 1) + 0.5)
+		out[rarity] += more
+		extra += more
+	end
+	for _, rarity in Rarity.ORDER do
+		local take = math.min(extra, out[rarity])
+		out[rarity] -= take
+		extra -= take
+	end
+	return out
+end
+
 -- Inside a rarity: the scroll's featured Epic and Legendary weigh 3, the rest 1 (6.4).
 Recruit.FEATURED_WEIGHT = 3
 Recruit.FEATURED = { Epic = true, Legendary = true }
@@ -84,8 +108,8 @@ local function pool(rarity: string, scrollId: string): ({ { id: string, w: numbe
 end
 
 -- Per-ninja odds for a table on a scroll, in basis points (may be fractional), collection order.
-function Recruit.oddsList(tableId: string, scrollId: string): { { unitId: string, bp: number } }
-	local weights = Recruit.TABLES[tableId]
+function Recruit.oddsList(tableId: string, scrollId: string, lucky: boolean?): { { unitId: string, bp: number } }
+	local weights = Recruit.weightsOf(tableId, lucky)
 	local out = {}
 	for _, rarity in Rarity.ORDER do
 		local list, sum = pool(rarity, scrollId)
@@ -96,56 +120,13 @@ function Recruit.oddsList(tableId: string, scrollId: string): { { unitId: string
 	return out
 end
 
--- Percentages to 2 places that sum to exactly 100.00 (largest remainder, 6.8). Rows with the
--- same odds are one group and move together, so equal chances always show the same digits
--- (review L7): groups take their +0.01 by largest remainder while they fit in what is left;
--- only if no group fits does one group split (none of the 16 tables needs that today).
--- Each row gets `hundredths` (a whole number) and `text` such as "4.50%".
-function Recruit.percentList(odds: { { unitId: string, bp: number } }): { { unitId: string, hundredths: number, text: string } }
-	local out, used = {}, 0
-	local groups, byKey = {}, {}
+-- Odds as shown (6.8, A289): 2 places when that is exact, else 4, as paid random items ask. Equal
+-- chances always show the same digits (review L7). A rounded list may not total exactly 100%.
+function Recruit.percentList(odds: { { unitId: string, bp: number } }): { { unitId: string, text: string } }
+	local out = {}
 	for i, o in odds do
-		local whole = math.floor(o.bp + 1e-9)
-		out[i] = { unitId = o.unitId, hundredths = whole, text = "" }
-		used += whole
-		local key = string.format("%.6f", o.bp)
-		local g = byKey[key]
-		if not g then
-			g = { r = o.bp - whole, rows = {}, first = i, done = false }
-			byKey[key] = g
-			table.insert(groups, g)
-		end
-		table.insert(g.rows, i)
-	end
-	table.sort(groups, function(a, b)
-		if math.abs(a.r - b.r) > 1e-9 then
-			return a.r > b.r
-		end
-		return a.first < b.first
-	end)
-	local left = Recruit.TOTAL - used
-	for _, g in groups do -- whole groups first, by largest remainder
-		if left > 0 and g.r > 1e-9 and #g.rows <= left then
-			for _, i in g.rows do
-				out[i].hundredths += 1
-			end
-			left -= #g.rows
-			g.done = true
-		end
-	end
-	for _, g in groups do -- what is left splits one group: unavoidable when equal odds are thirds
-		if g.done then
-			continue
-		end
-		for _, i in g.rows do
-			if left > 0 and g.r > 1e-9 then
-				out[i].hundredths += 1
-				left -= 1
-			end
-		end
-	end
-	for _, row in out do
-		row.text = string.format("%d.%02d%%", row.hundredths // 100, row.hundredths % 100)
+		local exact = math.abs(o.bp - math.floor(o.bp + 0.5)) < 1e-6
+		out[i] = { unitId = o.unitId, text = string.format(if exact then "%.2f%%" else "%.4f%%", o.bp / 100) }
 	end
 	return out
 end
@@ -164,8 +145,8 @@ function Recruit.pick(rng: Random, rarity: string, scrollId: string): string
 end
 
 -- One roll: rarity from the table, then the ninja inside the rarity. `rng` is a Random.
-function Recruit.roll(rng: Random, tableId: string, scrollId: string): (string, string)
-	local weights = Recruit.TABLES[tableId]
+function Recruit.roll(rng: Random, tableId: string, scrollId: string, lucky: boolean?): (string, string)
+	local weights = Recruit.weightsOf(tableId, lucky)
 	local r = rng:NextInteger(1, Recruit.TOTAL)
 	local rarity = "Common"
 	for _, name in Rarity.ORDER do

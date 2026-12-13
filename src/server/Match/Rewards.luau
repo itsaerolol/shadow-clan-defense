@@ -52,13 +52,20 @@ function MatchRewards.waveOne()
 	start.taken = true
 end
 
--- Every wave start: the Patron answer again, off the grant's frame.
+-- Every wave start: the pass answers again, off the grant's frame.
 function MatchRewards.refreshPasses()
 	for _, e in Roster.list do
 		if e:IsA("Player") then
-			task.spawn(Passes.check, e, "patron")
+			for _, key in { "patron", "koban_2x", "speed_2x" } do
+				task.spawn(Passes.check, e, key)
+			end
 		end
 	end
+end
+
+-- Does this profile's match reward pay double koban (the 2x Koban pass)? The last known answer.
+function MatchRewards.kobanDouble(data: any): boolean
+	return Passes.has(data, "koban_2x")
 end
 
 -- { bell, drum, wind, patron } for this match's reward: the start set joined with now.

@@ -197,7 +197,7 @@ RunService.PreSimulation:Connect(function()
 		table.clear(deg)
 		-- Gate swings on their own clock.
 		if r.swingEvery and now >= r.nextSwing then
-			r.nextSwing = now + r.swingEvery
+			r.nextSwing = now + r.swingEvery / (workspace:GetAttribute("MatchSpeed") or 1)
 			table.insert(r.plays, { rows = Poses.poses.gateSwing, t0 = now, len = Poses.length(Poses.poses.gateSwing) })
 		end
 		for i = #r.plays, 1, -1 do

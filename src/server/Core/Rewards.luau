@@ -18,6 +18,7 @@ local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local Clan = require(ReplicatedStorage.Shared.Clan)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local Oath = require(ReplicatedStorage.Shared.Oath)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local Training = require(ReplicatedStorage.Shared.Training)
 local Services = require(script.Parent.Services)
 local Save = require(script.Parent.Save)
@@ -268,6 +269,13 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	row.bestWave = math.max(row.bestWave or 0, info.wavesCleared)
 
 	local koban = r.koban + firstClear
+	-- The 2x Koban pass (A462). The extra is bought koban, so it counts as paid (10.9).
+	local passKoban = 0
+	if info.kobanDouble then
+		passKoban = koban * (Shop.KOBAN_FACTOR - 1)
+		koban += passKoban
+		data.lifetime.paidKoban = (data.lifetime.paidKoban or 0) + passKoban
+	end
 	addKoban(data, koban)
 
 	local c = data.clan
@@ -330,7 +338,7 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		matchId = info.matchId, won = info.won == true, mapId = mapId, difficultyId = diff.id,
 		island = { id = island.id, name = island.name }, bundle = bundle,
 		wavesCleared = info.wavesCleared, waveMax = info.waveMax or 0, playtime = math.floor(info.playtime or 0),
-		koban = koban, kobanBase = r.kobanBase, friendBonus = r.friendBonus, firstClear = firstClear,
+		koban = koban, kobanBase = r.kobanBase, friendBonus = r.friendBonus, firstClear = firstClear, passKoban = passKoban,
 		clan = { xp = r.clanXp, levelBefore = cl0, xpBefore = cx0, levelAfter = c.level, xpAfter = c.xp, need = Progress.clanNeed(c.level), stipend = stipend },
 		bonus = bonus,
 		units = units,

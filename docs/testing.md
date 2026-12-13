@@ -1546,3 +1546,8 @@ finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
 | ML6 teleport still | A real teleport | the picture shown during the teleport has the title, seal, enso and tip, no slash |
 | ML7 card glints | Squad grid, Recruit pool, match hotbar | Legendary cards sweep gold about every 2.4 s, Epic lilac about every 5 s, never all at once; Rare and Common never. Reduce motion: none. Low detail: half as often |
 | ML8 portrait hop | Tap a squad grid card; pick a hotbar card | the portrait jumps 8 du and springs back. Reduce motion: no jump |
+
+
+## Field cap (A376, PF-1)
+
+`D:Invoke("run", "v1team")` now ends with `v1team/field cap`: `FIELD_CAP`, the player at 29, the field at 80, coins unchanged. On screen: fill the field (team of 3 or 4, or stress units plus your own) and check at 667 x 375 that the counter is red under 30, the FIELD FULL tag sits above it clear of the hotbar cards, PLACE reads FIELD FULL, and a sale by anyone clears all three.

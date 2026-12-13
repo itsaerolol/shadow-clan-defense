@@ -261,7 +261,7 @@ local orders = OrdersPanel.build(Ui, ProfileView, SCENE, function(screen: string
 	end
 end)
 Ui.panels.orders = orders
-local market = MarketPanel.build(Ui, ProfileView, SCENE)
+local market = MarketPanel.build(Ui, ProfileView, SCENE, recruit.odds)
 Ui.panels.market = market
 plate.Activated:Connect(function()
 	Ui.audio.play("click")

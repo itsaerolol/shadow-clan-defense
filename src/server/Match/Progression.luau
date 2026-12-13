@@ -236,6 +236,7 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		bosses = table.clone(cur.bosses),
 		bossKills = #cur.bosses,
 		team = Progression.teamBonus(),
+		kobanDouble = MatchRewards.kobanDouble(prof.data),
 		playtime = playtime or workspace:GetAttribute("Playtime") or (os.clock() - cur.started),
 		kills = nil,
 	})
@@ -244,6 +245,9 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		return nil, why
 	end
 	task.defer(Progression.onGranted, entry, result) -- the team feed (m7-spec 11)
+	if (result.passKoban or 0) > 0 and entry:IsA("Player") then
+		Remotes.event("Toast"):FireClient(entry, "reward", `2x Koban  +{result.passKoban}`)
+	end
 	Save.main:touch(prof)
 	Save.main:enqueue(prof, "checkpoint") -- 6.4: a crash after the results screen costs nothing
 	Progression.last[uid] = result

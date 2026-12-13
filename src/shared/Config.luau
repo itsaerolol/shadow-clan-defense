@@ -24,6 +24,7 @@ return {
 		bonusShare = { 1, 0.8, 0.75, 0.7 },
 	},
 	TEAM_LIMIT = 30, -- ninjas on the field per player, any team size (v1 grill Q2)
+	FIELD_LIMIT = 80, -- ninjas on the whole field, all players together (owner, PF-1)
 
 	GATE_CLEAR = 5, -- placement keeps this far from a gate
 

@@ -511,7 +511,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		vRange.Text = tostring(s.range + gearRange)
 		vCooldown.Text = `{s.cooldown}s`
 		dTrait.Text = traitLine(s, unit)
-		dMatch.Text = `strong {string.upper(Elements.beats[unit.element])} . weak {string.upper(Elements.weakTo[unit.element])}`
+		dMatch.Text = `strong {string.upper(Elements.beats[unit.element])} . weak {string.upper(unit.element)}`
 		local nextTier = unit.levels[st.tier + 1]
 		dPrice.Text = `Place {unit.cost}.` .. (if nextTier then ` Tier {st.tier + 1} for {nextTier.cost}.` else " Top tier.") .. ``
 		help.Text = ""

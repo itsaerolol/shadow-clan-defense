@@ -256,7 +256,7 @@ def preview(path, m, dressing, colors):
         if k == "tree":
             circle(x, z, {"A": 2.5, "B": 2.0, "C": 1.5}.get(it["variant"], 6.0), fill=colors["tree"])
             continue
-        r = {"boulder": it.get("scale", 3) / 2, "pebble": it.get("scale", 1) / 2, "tuft": 1.0, "patch": it.get("scale", 4) / 2,
+        r = {"lobe": it.get("scale", 4) / 2, "rim": it.get("scale", 2) / 2, "boulder": it.get("scale", 3) / 2, "pebble": it.get("scale", 1) / 2, "tuft": 1.0, "patch": it.get("scale", 4) / 2,
              "lily": it.get("scale", 2) / 2, "column": 1.4, "vent": 1.3, "scorch": it.get("scale", 6) / 2}.get(k, 1.0)
         if k == "dock":
             a = math.radians(it["rot"])
