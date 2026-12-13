@@ -70,6 +70,11 @@ local function waveStarted(w: number)
 	each(function(e)
 		arrive(e)
 		if w == 1 then
+			-- AGAIN changes no player attribute, so a replay is counted here.
+			local prof = Save.of(e)
+			if prof and (prof.data.progress.stats.matches or 0) >= 1 then
+				Telemetry.step(e, "second_match")
+			end
 			Telemetry.funnel(e, "match", session(), "wave1")
 			Telemetry.progression(e, path(), "Start", 1)
 		end

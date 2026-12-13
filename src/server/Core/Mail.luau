@@ -90,7 +90,9 @@ function Mail.read(prof: any)
 		warn(`[mail] read {prof.userId}: {items}`)
 		return
 	end
-	if #items == 0 or not live(prof) then
+	-- The read yielded: once a release write is on its way it no longer carries our changes, so
+	-- the items stay in the box for the next load.
+	if #items == 0 or not live(prof) or (prof.releaseJob and prof.releaseJob.started) then
 		return
 	end
 	local done = Mail.take(prof.data, items, Services.Clock.now())
