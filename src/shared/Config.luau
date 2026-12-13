@@ -197,6 +197,7 @@ return {
 		fadeHz = 10, -- colour, light and transparency only
 		maxParts = { mouse = 320, touch = 160 }, -- parts moved a tick, at most
 		cullDistance = 110, -- studs from the camera: beyond this things rest
+		viewMargin = 6, -- studs past the edge of the view: nearer than this still moves (A264)
 		nearDistance = 30, -- studs: nearer units move every tick
 		slots = 3, -- farther units take turns, one slot a tick (30 Hz becomes 10 Hz far off)
 		chevronHz = 30, -- the road chevrons' pulse and slide

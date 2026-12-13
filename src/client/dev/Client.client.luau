@@ -19,6 +19,7 @@
 --   D:Invoke("oniBars")                  -- every live oni has a bar, an icon and a rim in its element
 --   D:Invoke("oniWatch", 20)             -- yields: every oni that spawns in 20 s has them at once
 --   D:Invoke("oniPerf", 3)               -- WO1, WO2: yields about 20 s, draw calls with each layer off
+--   D:Invoke("triSplit")                 -- WO2: triangles by layer (Art folders, Oni, Towers, Gates)
 --   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
 --   D:Invoke("oniPool", "report")
 --   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
@@ -591,6 +592,110 @@ function api.oniPerf(seconds: number?)
 	return r
 end
 
+-- WO2 split: where the scene's triangles are. The same evaluation camera as oniPerf. Each layer
+-- is hidden on this client only (Transparency 1, put back after), and the drop in
+-- SceneTriangleCount is its cost. `rest` is what no layer holds (terrain, sky, effects). Also a
+-- count by shape for each layer, so a cut can be priced from the code [world-pass R10]. Run it
+-- with the pile full (DevChecks stressWO2, about 20 s in). Yields about 2 s a layer.
+local TRI = { Block = 12, Wedge = 8, CornerWedge = 8, Cylinder = 100, Ball = 430 }
+function api.triSplit(seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("TriSplitCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function sample(): number
+		task.wait(0.6)
+		local t, t0 = {}, os.clock()
+		while os.clock() - t0 < (seconds or 1) do
+			RunService.RenderStepped:Wait()
+			table.insert(t, Stats.SceneTriangleCount)
+		end
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local layers: { { name: string, roots: { Instance } } } = {}
+	local match = workspace:FindFirstChild("Match")
+	if match then
+		for _, c in match:GetChildren() do
+			if c.Name == "Art" then
+				for _, a in c:GetChildren() do
+					table.insert(layers, { name = "Art." .. a.Name, roots = { a } })
+				end
+			else
+				table.insert(layers, { name = c.Name, roots = { c } })
+			end
+		end
+	end
+	local chars = {}
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(chars, pl.Character)
+		end
+	end
+	table.insert(layers, { name = "Characters", roots = chars })
+	local loose = {}
+	for _, c in workspace:GetChildren() do
+		if c ~= match and not c:IsA("Terrain") and not c:IsA("Camera") and not Players:GetPlayerFromCharacter(c) then
+			table.insert(loose, c)
+		end
+	end
+	table.insert(layers, { name = "WorkspaceOther", roots = loose })
+
+	local full = sample()
+	local r = { full = full, viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, oni = #liveOni(), layers = {} }
+	local sum = 0
+	for _, layer in layers do
+		local saved: { [Instance]: number } = {}
+		local shapes = { parts = 0, meshParts = 0, specialMeshes = 0, estimate = 0 }
+		local function walk(i: Instance)
+			if i:IsA("BasePart") then
+				saved[i] = i.Transparency
+				i.Transparency = 1
+				shapes.parts += 1
+				if i:IsA("MeshPart") then
+					shapes.meshParts += 1
+				elseif i:FindFirstChildOfClass("SpecialMesh") then
+					shapes.specialMeshes += 1
+				else
+					local kind = if i:IsA("WedgePart") then "Wedge" elseif i:IsA("CornerWedgePart") then "CornerWedge" elseif i:IsA("Part") then (i :: Part).Shape.Name else "Block"
+					shapes[kind] = (shapes[kind] or 0) + 1
+					shapes.estimate += TRI[kind] or 12
+				end
+			elseif i:IsA("Decal") then
+				saved[i] = i.Transparency
+				i.Transparency = 1
+			end
+		end
+		for _, root in layer.roots do
+			walk(root)
+			for _, d in root:GetDescendants() do
+				walk(d)
+			end
+		end
+		local without = sample()
+		for i, v in saved do
+			if i.Parent then
+				(i :: any).Transparency = v
+			end
+		end
+		local cost = full - without
+		sum += cost
+		r.layers[layer.name] = { triangles = cost, shapes = shapes }
+	end
+	r.rest = full - sum
+	RunService:UnbindFromRenderStep("TriSplitCam")
+	cam.CameraType = oldType
+	return r
+end
+
 -- WO4: over `seconds`, the 64 frames stay, the OniBars instance count stays flat within 20 and the
 -- bar pass averages 0.3 ms or less.
 local poolRun: any = { running = false }
@@ -650,6 +755,9 @@ function api.motion(seconds: number?)
 			parts = runner:GetAttribute("Parts") or 0,
 			meanMs = runner:GetAttribute("MeanMs") or 0,
 			p95Ms = runner:GetAttribute("P95Ms") or 0,
+			moveMs = runner:GetAttribute("MoveMs") or 0, -- of meanMs, the BulkMoveTo call
+			chevronMs = runner:GetAttribute("ChevronMs") or 0, -- outside meanMs
+			hidden = runner:GetAttribute("Hidden") or 0, -- units in range but out of view
 			writes = runner:GetAttribute("Writes") or 0,
 			fades = runner:GetAttribute("Fades") or 0,
 		}

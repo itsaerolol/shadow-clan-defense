@@ -6,7 +6,10 @@
 -- then distance and moves what fits, the rest ease back to their base pose. Low detail and Reduce
 -- motion stop everything that moves; only the quiet fades (colour, light) stay.
 --
--- Attributes on this script for DevClient `motion`: Groups, Parts, MeanMs, P95Ms, Writes, Fades.
+-- Units out of the camera's view rest too: nobody sees them, so they cost nothing (A264).
+--
+-- Attributes on this script for DevClient `motion`: Groups, Parts, MeanMs, P95Ms, MoveMs, Writes,
+-- Fades, ChevronMs, Hidden.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -50,6 +53,7 @@ type Unit = {
 	n: number,
 	tier: number,
 	pos: Vector3,
+	r: number, -- studs: how far its parts reach from pos (the view test)
 	w: number, -- 0 at rest, 1 moving
 	chosen: boolean,
 	dist: number,
@@ -138,6 +142,13 @@ local function refit(u: Unit)
 	end
 	u.n, u.tier = n, tier
 	u.pos = u.groups[1].pivot.Position
+	local r = 0
+	for _, g in u.groups do
+		for _, p in g.parts do
+			r = math.max(r, (p.Position - u.pos).Magnitude + p.Size.Magnitude / 2)
+		end
+	end
+	u.r = r
 end
 
 local function addFade(inst: Instance, row: Motion.Row)
@@ -240,7 +251,7 @@ local function add(inst: Instance)
 	end
 	local u = units[key]
 	if not u then
-		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
+		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, r = 0, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
 		units[key] = u
 	end
 	inst:GetAttributeChangedSignal("Boost"):Connect(function()
@@ -296,7 +307,7 @@ local function addTail(part: Instance)
 		-- Different phase per piece so a row of oni does not wave in step.
 		phase = Motion.phase(part.Position),
 	}
-	units[part] = { key = part, groups = {}, tail = tail, n = 1, tier = Motion.kinds.tail.tier or 3, pos = part.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
+	units[part] = { key = part, groups = {}, tail = tail, n = 1, tier = Motion.kinds.tail.tier or 3, pos = part.Position, r = part.Size.Magnitude, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
 end
 
 local function removeTail(part: Instance)
@@ -439,9 +450,35 @@ end
 local order: { Unit } = {}
 local moving = 0 -- parts in the chosen set
 local groupCount = 0
+local hidden = 0 -- units in range but out of view at the last choose
+
+-- The camera's view as four side planes, read once a choose. A unit is out of view when its
+-- reach (plus CFG.viewMargin for the camera's turn until the next choose) is wholly outside one.
+type View = { cf: CFrame, tanH: number, tanV: number, kH: number, kV: number }
+local function viewOf(): View?
+	local cam = workspace.CurrentCamera
+	if not cam or cam.ViewportSize.Y < 1 then
+		return nil
+	end
+	local tanV = math.tan(math.rad(cam.FieldOfView) / 2)
+	local tanH = tanV * cam.ViewportSize.X / cam.ViewportSize.Y
+	return { cf = cam.CFrame, tanH = tanH, tanV = tanV, kH = math.sqrt(1 + tanH * tanH), kV = math.sqrt(1 + tanV * tanV) }
+end
+
+local function inView(v: View, pos: Vector3, r: number): boolean
+	local rel = v.cf:PointToObjectSpace(pos)
+	local z = -rel.Z -- ahead of the camera
+	local reach = r + (CFG.viewMargin or 0)
+	if z < -reach then
+		return false
+	end
+	return math.abs(rel.X) - z * v.tanH <= reach * v.kH and math.abs(rel.Y) - z * v.tanV <= reach * v.kV
+end
 
 local function choose(camPos: Vector3, on: boolean, max: number)
 	table.clear(order)
+	local view = viewOf()
+	hidden = 0
 	for key, u in units do
 		local tail = u.tail
 		if tail then
@@ -454,7 +491,11 @@ local function choose(camPos: Vector3, on: boolean, max: number)
 		u.chosen = false
 		u.dist = (u.pos - camPos).Magnitude
 		if on and u.dist <= (if tail then TAIL_FAR else CFG.cullDistance) then
-			table.insert(order, u)
+			if view and not inView(view, u.pos, u.r) then
+				hidden += 1
+			else
+				table.insert(order, u)
+			end
 		end
 	end
 	table.sort(order, function(a, b)
@@ -688,6 +729,7 @@ end)
 -- The loop
 
 local times: { number } = {} -- ms per tick, the last 300
+local moveTimes: { number } = {} -- of which BulkMoveTo, the same ticks
 local chevAcc, chevMs = 0, 0
 local timeAt = 0
 local writes, fadeRuns = 0, 0
@@ -705,7 +747,13 @@ local function publish()
 	local n = #sorted
 	script:SetAttribute("Groups", groupCount)
 	script:SetAttribute("Parts", moving)
+	local moveSum = 0
+	for _, v in moveTimes do
+		moveSum += v
+	end
 	script:SetAttribute("MeanMs", if n > 0 then sum / n else 0)
+	script:SetAttribute("MoveMs", if n > 0 then moveSum / n else 0)
+	script:SetAttribute("Hidden", hidden)
 	script:SetAttribute("P95Ms", if n > 0 then sorted[math.max(1, math.ceil(n * 0.95))] else 0)
 	script:SetAttribute("Writes", writes)
 	script:SetAttribute("Fades", fadeRuns)
@@ -800,9 +848,12 @@ RunService.Heartbeat:Connect(function(dt)
 				end
 			end
 			writes += written
+			local t1 = os.clock()
 			flush()
+			local t2 = os.clock()
 			timeAt = timeAt % 300 + 1
-			times[timeAt] = (os.clock() - t0) * 1000
+			times[timeAt] = (t2 - t0) * 1000
+			moveTimes[timeAt] = (t2 - t1) * 1000
 		end
 	end
 
