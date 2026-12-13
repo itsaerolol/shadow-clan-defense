@@ -5,7 +5,7 @@
 --
 -- Contract with the return payoff (10.1): m.nodes[id] = { cell, plate, stamp, pips, fog, ring,
 -- tag, newTag }, m.paths[childId] = { faint, brush }, m.koban = { pill, gain }, m.renderHeld(arrival),
--- m.render(). m.onArrival(arrival) is called for the one PartyState that carries an arrival.
+-- m.render(). The one PartyState that carries an arrival plays MapArrival.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -23,6 +23,7 @@ local Forge = require(ReplicatedStorage.Shared.Forge)
 local kit = script.Parent.Parent:WaitForChild("kit")
 local Items = require(kit:WaitForChild("Items"))
 local MapNode = require(kit:WaitForChild("MapNode"))
+local MapArrival = require(kit:WaitForChild("MapArrival"))
 local PartyInvite = require(script.Parent:WaitForChild("PartyInvite"))
 
 local ClanMap = {}
@@ -39,7 +40,9 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local T = Ui.T.color
 	local B = Ui.T.button
 	local player = Players.LocalPlayer
-	local m: any = { state = nil, open = false, reason = "", nodes = {}, paths = {}, koban = {}, actions = {} }
+	local m: any = { state = nil, open = false, reason = "", nodes = {}, paths = {}, koban = {}, actions = {}, ui = Ui }
+	local held: any = nil -- the arrival whose "before" picture is up (MapArrival)
+	local fresh: { [string]: boolean } = {} -- islands the last match opened: NEW tag
 	local compact = Ui.compact()
 
 	local function invoke(name: string, ...): boolean
@@ -316,6 +319,11 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		if not n or (not n.open and not n.near) then
 			return "fog"
 		end
+		-- Before the match the islands behind the newly opened ones were still fogged.
+		local island = Islands.get(id)
+		if before and island and island.unlock and table.find(before.opened, island.unlock) then
+			return "fog"
+		end
 		if not n.open or (before and table.find(before.opened, id)) then
 			return "near"
 		end
@@ -482,7 +490,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 					brush.BackgroundTransparency = if loaded then 1 else 0
 				end)
 			end
-			return { faint = faint, brush = brush }
+			return { faint = faint, brush = brush, from = a, thick = thick, size = brush.Size, position = brush.Position }
 		end
 		for _, x in Islands.list do
 			local to = centres[x.id]
@@ -497,6 +505,23 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		end
 	end
 
+	-- What a node shows: the true picture, or the one from before the match in `before`.
+	local function viewOf(id: string, before: any?): any
+		local s = m.state
+		local won, claimed = own(id)
+		if before and before.island == id then
+			won, claimed = before.won, before.claimed
+		end
+		return {
+			state = stateOf(id, before), picked = false, won = won, claimed = claimed,
+			isNew = not before and fresh[id] == true and not won.normal,
+			leader = if s and #s.members >= 2 then s.leader else nil,
+		}
+	end
+	m.viewOf = function(id: string)
+		return viewOf(id, nil)
+	end
+
 	local lastPicked: string? = nil
 	local pulse: Tween? = nil
 	local function renderNodes(before: any?)
@@ -504,15 +529,10 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local picked = if before then before.island else s and s.island
 		local departing = s ~= nil and (s.state == "Departing" or s.state == "Traveling")
 		for id, n in m.nodes do
-			local st = stateOf(id, before)
-			local won, claimed = own(id)
-			if before and before.island == id then
-				won, claimed = before.won, before.claimed
-			end
-			MapNode.apply(Ui, n, {
-				state = st, picked = id == picked, won = won, claimed = claimed,
-				leader = if s and #s.members >= 2 then s.leader else nil,
-			})
+			local view = viewOf(id, before)
+			view.picked = id == picked
+			local st = view.state
+			MapNode.apply(Ui, n, view)
 			if departing and id ~= picked and st ~= "fog" then
 				n.body.GroupTransparency = 0.5
 			end
@@ -521,6 +541,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 				local open = st == "open" or st == "won"
 				path.brush.Visible = open
 				path.faint.Visible = not open
+				path.brush.Size, path.brush.Position = path.size, path.position
 			end
 		end
 		local node = picked and m.nodes[picked]
@@ -688,7 +709,24 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		bestText.Visible = not compact
 	end
 
-	local function render()
+	-- The viewer's koban now (the profile's, or the player attribute the server keeps).
+	function m.kobanNow(): number
+		local data = ProfileView.data
+		return player:GetAttribute("Koban") or (data and data.wallet.koban) or 0
+	end
+
+	-- The "before" picture of an arrival: what the map showed when the match started.
+	local function beforeOf(arrival: any): any
+		local won, claimed = own(arrival.island)
+		won = table.clone(won)
+		if arrival.won and (arrival.firstClear or 0) > 0 then
+			won[arrival.difficulty] = false
+			claimed = won.normal or won.hard or won.nightfall
+		end
+		return { island = arrival.island, opened = arrival.opened or {}, won = won, claimed = claimed }
+	end
+
+	local function draw()
 		local s = m.state
 		if not s then
 			return
@@ -699,7 +737,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			province = island.province
 			buildNodes()
 		end
-		renderNodes(nil)
+		renderNodes(if held then beforeOf(held) else nil)
 		renderStrip()
 		-- Title row
 		local leadName = nil
@@ -714,9 +752,8 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local many = #Islands.provinces > 1
 		leftArrow.Visible, rightArrow.Visible, dots.Visible = many, many, many
 		dots.Text = `{province} / {#Islands.provinces}`
-		local data = ProfileView.data
-		local koban = player:GetAttribute("Koban") or (data and data.wallet.koban) or 0
-		Ui.motion.count(m.koban.pill, koban)
+		local paid = held and (held.koban or 0) + (held.bundle and held.bundle.koban or 0) or 0
+		Ui.motion.count(m.koban.pill, math.max(0, m.kobanNow() - paid))
 		-- Flags
 		local friends = 0
 		for i, f in flags do
@@ -806,22 +843,13 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		boostRow.Visible = not compact and not foesOpen
 		squadCards()
 	end
-	m.render = render
-
-	-- The map as it stood before the match in `arrival`, for the return payoff (9.1).
+	function m.render()
+		held = nil
+		draw()
+	end
 	function m.renderHeld(arrival: any)
-		render()
-		local won, claimed = own(arrival.island)
-		won = table.clone(won)
-		if arrival.won and (arrival.firstClear or 0) > 0 then
-			won[arrival.difficulty] = false
-			claimed = won.normal or won.hard or won.nightfall
-		end
-		renderNodes({ island = arrival.island, opened = arrival.opened or {}, won = won, claimed = claimed })
-		local paid = (arrival.koban or 0) + (arrival.bundle and arrival.bundle.koban or 0)
-		local koban = player:GetAttribute("Koban") or 0
-		m.koban.pill.Text = tostring(math.max(0, koban - paid))
-		m.koban.pill:SetAttribute("CountTo", m.koban.pill.Text)
+		held = arrival
+		draw()
 	end
 
 	-- Studio checks (DevMission foes): draw any map's enemy list; `render` puts the party's back.
@@ -976,7 +1004,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		end
 		showFoes(foesOpen)
 		if m.state then
-			render()
+			draw()
 		end
 	end
 
@@ -995,7 +1023,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		lastPicked = nil
 		showFoes(false)
 		-- The lobby HUD steps aside with `scene` (Ui.modal). The paper covers the lobby.
-		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = render })
+		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = draw })
 		task.defer(layout) -- the layer has its size once shown
 		if Ui.reducedMotion() then
 			return
@@ -1021,6 +1049,8 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	local function closeScreen()
 		m.open = false
+		held = nil
+		table.clear(fresh)
 		closePeek()
 		Ui.hidePanel(sheet)
 		invites.close()
@@ -1050,11 +1080,11 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		end
 		if m.armed ~= uid then
 			m.armed = uid
-			render()
+			draw()
 			task.delay(3, function()
 				if m.armed == uid then
 					m.armed = nil
-					render()
+					draw()
 				end
 			end)
 			return true
@@ -1140,12 +1170,18 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			return
 		end
 		closePeek()
-		render()
+		if arrival then
+			held = arrival
+			for _, id in arrival.opened or {} do
+				fresh[id] = true
+			end
+		end
+		draw()
 		if not (state.reformed and not m.open) then
 			openScreen()
 		end
-		if arrival and m.onArrival then
-			m.onArrival(arrival)
+		if arrival then
+			MapArrival.play(m, arrival)
 		end
 		if state.state == "Departing" and state.departIn then
 			local token = departToken
@@ -1153,7 +1189,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			task.spawn(function()
 				while token == departToken and m.state == state do
 					state.departLeft = math.max(0, ends - os.clock())
-					render()
+					draw()
 					task.wait(0.25)
 				end
 			end)
@@ -1161,7 +1197,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end)
 	ProfileView.changed:Connect(function()
 		if m.open then
-			render()
+			draw()
 		end
 	end)
 
@@ -1170,6 +1206,9 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	m.card = invites.card
 	m.inviteSheet = invites.sheet
 	m.stateOf = stateOf
+	m.arrivalLog = function()
+		return MapArrival.log
+	end
 	return m
 end
 

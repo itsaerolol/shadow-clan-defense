@@ -159,6 +159,12 @@ function Curtain.show(tip: string?)
 	gui:SetAttribute("Up", true)
 	gui.Enabled = true
 	parts.escape.Visible = false
+	local row = find("NodeRow")
+	if row then
+		row:Destroy()
+	end
+	place(ENSO_Y, "Enso")
+	place(TIP_Y, "Tip")
 	if tip then
 		Curtain.setTip(tip)
 	end
@@ -228,6 +234,75 @@ function Curtain.show(tip: string?)
 	Curtain._watch(tk)
 end
 
+local ENSO_Y, TIP_Y = 490, 590 -- du on the 720 stage; a compact screen moves them down for the row
+
+local function place(y: number, name: string)
+	local x = find(name)
+	if x then
+		(x :: GuiObject).Position = UDim2.new(0.5, 0, 0, y)
+	end
+end
+
+-- The words of the node row and their ink edge, faded together.
+local function words(row: Instance, shown: number, seconds: number)
+	local text = row:FindFirstChild("Text", true) :: TextLabel?
+	if not text then
+		return
+	end
+	local stroke = text:FindFirstChildOfClass("UIStroke")
+	if seconds > 0 then
+		tween(text, seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, { TextTransparency = 1 - shown })
+		if stroke then
+			tween(stroke, seconds, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, { Transparency = 1 - shown })
+		end
+	else
+		text.TextTransparency = 1 - shown
+		if stroke then
+			stroke.Transparency = 1 - shown
+		end
+	end
+end
+
+-- The node row (clan-map-spec 4): the place being loaded. CurtainCtl builds it ("Plate" with a
+-- UIScale, and "Text"); it sits on the stage, so the slash covers it. Call after `show`.
+function Curtain.setRow(row: GuiObject, compact: boolean?)
+	local stage = find("Stage")
+	if not stage then
+		row:Destroy()
+		return
+	end
+	row.Name = "NodeRow"
+	row.Visible = false
+	row.Parent = stage
+	place(if compact then 504 else ENSO_Y, "Enso")
+	place(if compact then 605 else TIP_Y, "Tip")
+	words(row, 0, 0)
+	local tk = token
+	local reduced = Curtain.reduced()
+	-- 0.2 s after the slash has covered the screen.
+	task.delay(if reduced then 0.2 else 0.5, function()
+		if tk ~= token or not row.Parent then
+			return
+		end
+		row.Visible = true
+		words(row, 1, 0.18)
+		local plate = row:FindFirstChild("Plate", true)
+		local scale = plate and plate:FindFirstChildOfClass("UIScale")
+		if scale and not reduced then
+			scale.Scale = 1.8
+			tween(scale, 0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+		end
+		task.delay(0.2, function() -- tweens may pause while minimized
+			if tk == token and row.Parent then
+				words(row, 1, 0)
+				if scale then
+					scale.Scale = 1
+				end
+			end
+		end)
+	end)
+end
+
 -- A copy of the curtain as it looks once the beat has landed, for TeleportService's still frame
 -- (scripts in a teleport gui do not run, so it must not be caught mid slash).
 function Curtain.still(): ScreenGui?
@@ -253,6 +328,16 @@ function Curtain.still(): ScreenGui?
 			if s then
 				s.Scale = 1
 			end
+		end
+	end
+	local row = c:FindFirstChild("NodeRow", true) :: GuiObject?
+	if row then
+		row.Visible = true
+		words(row, 1, 0)
+		local plate = row:FindFirstChild("Plate", true)
+		local scale = plate and plate:FindFirstChildOfClass("UIScale")
+		if scale then
+			scale.Scale = 1
 		end
 	end
 	for _, name in { "Seal", "Enso", "Tip" } do
