@@ -14,8 +14,8 @@ function Analytics.start()
 	end
 	started = true
 	local create = Party.create
-	Party.create = function(e: Instance, gateId: string?): any
-		local party = create(e, gateId)
+	Party.create = function(e: Instance, gateId: string?, preset: any): any
+		local party = create(e, gateId, preset)
 		if party then
 			Telemetry.step(e, "mission_open")
 		end

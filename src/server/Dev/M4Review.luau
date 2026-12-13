@@ -36,6 +36,7 @@ end
 local function home()
 	local p = me()
 	Checks.api.scene("Lobby")
+	task.wait(0.5) -- a return party (clan-map-spec 7.2) forms once the profile is in
 	if Party.of(p) then
 		Party.leave(p, "check")
 	end
@@ -95,6 +96,7 @@ function checks.m4review()
 	H.waitFor(function()
 		return scene(p) == "Lobby" and Save.of(p) ~= nil and Save.of(ben) ~= nil
 	end, 10)
+	task.wait(0.5)
 	if Party.of(p) then
 		Party.leave(p, "check")
 	end

@@ -53,6 +53,14 @@ function api.scene(name: string, map: string?, difficulty: string?)
 		H.waitFor(function()
 			return Save.of(p) ~= nil
 		end, 15)
+		-- A return lands in a party (clan-map-spec 7.2); this command promises a free player.
+		task.wait(0.5)
+		local lobby = ServerScriptService.Server:FindFirstChild("Lobby")
+		local Party = lobby and require(lobby:FindFirstChild("Party") :: ModuleScript) :: any
+		if Party and Party.of(p) then
+			Party.leave(p, "check")
+			Party.cooldown[p.UserId] = nil
+		end
 	end
 	return "Lobby"
 end

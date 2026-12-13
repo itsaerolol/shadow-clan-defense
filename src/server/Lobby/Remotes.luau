@@ -70,6 +70,17 @@ h.PartySetMap = W("PartySetMap", { "string" }, function(e, mapId)
 	local ok, c = Party.setMap(party, mapId)
 	return ok, c, `map {mapId}`
 end)
+h.PartySetIsland = W("PartySetIsland", { "string64" }, function(e, islandId)
+	local party, code = leader(e)
+	if not party then
+		return false, code
+	end
+	if party.state ~= "Forming" then
+		return false, "BAD_STATE", party.state
+	end
+	local ok, c = Party.setIsland(party, islandId)
+	return ok, c, `island {islandId}`
+end)
 h.PartySetDifficulty = W("PartySetDifficulty", { "string" }, function(e, id)
 	local party, code = leader(e)
 	if not party then

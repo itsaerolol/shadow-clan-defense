@@ -42,8 +42,8 @@ local function note(kind: string, count: number, ok: boolean, tries: number)
 	end
 end
 
-local function curtain(entries: { Instance }, on: boolean)
-	Travel.curtain(entries, on)
+local function curtain(entries: { Instance }, on: boolean, card: any?)
+	Travel.curtain(entries, on, card)
 end
 
 -- One teleport attempt, retried (9.1 step 3). true once one gets through.
@@ -89,7 +89,7 @@ function Mock.toMatch(trip: any): (boolean, string?)
 	if not free then
 		return false, why
 	end
-	curtain(trip.entries, true)
+	curtain(trip.entries, true, if trip.island then { kind = "island", id = trip.island } else nil)
 	task.wait(C.curtainLead)
 	local ok, tries = teleport()
 	note("toMatch", #trip.entries, ok, tries)
@@ -136,7 +136,7 @@ function Mock.toLobby(entries: { Instance }, hint: any): number
 	if #list == 0 then
 		return 0
 	end
-	curtain(list, true)
+	curtain(list, true, { kind = "map" })
 	task.wait(C.curtainLead)
 	note("toLobby", #list, true, 1)
 	for _, e in list do
