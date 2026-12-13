@@ -4,9 +4,11 @@
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Spring = require(ReplicatedStorage.Shared.Spring) -- swap for vendored spr here
+local Audio = require(script.Parent.Audio)
 
 local M = Config.UI_MOTION
 local Motion = {}
@@ -60,6 +62,12 @@ function Motion.press(button: GuiButton, resting: (() -> number)?)
 	local function rest(): number
 		return if resting then resting() else 1
 	end
+	-- Hover tick, mouse only: a tap also fires MouseEnter.
+	button.MouseEnter:Connect(function()
+		if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+			Audio.play("hover")
+		end
+	end)
 	button.MouseButton1Down:Connect(function()
 		if not Motion.reduced() then
 			Spring.stop(scale)

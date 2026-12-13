@@ -634,6 +634,17 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		if st.locked then
 			return
 		end
+		local function filled(t: { string }): number
+			local n = 0
+			for i = 1, Squad.SIZE do
+				if (t[i] or "") ~= "" then
+					n += 1
+				end
+			end
+			return n
+		end
+		-- Fewer ninjas than the squad had is a bench.
+		local cue = if filled(new) < filled(slots()) then "squad.bench" else "squad.add"
 		st.busy = true
 		st.token += 1
 		local token = st.token
@@ -656,7 +667,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			if ok and type(reply) == "table" and type(reply.slots) == "table" then
 				st.slots, st.heldAt = reply.slots, os.clock()
 				st.lastReply = table.concat(reply.slots, ",")
-				Ui.audio.play("squad.add")
+				Ui.audio.play(cue)
 			else
 				-- Refused: keep the last squad this panel knows is saved (held reply, else profile).
 				table.clear(st.queue)

@@ -32,6 +32,7 @@ Names, creators and lengths below were read from the Creator Store (Studio `sear
 | gateHitCrack | 9120964098 | Wood Splinter 4 | ProSoundEffects | 10.1 s | Wood crack layer, cut at 0.4 s. |
 | gateLow | 132163421525060 | Fast Heartbeat - Daily Sounds | DailySoundsFX | 2.5 s | Loop for low gate health. |
 | gateBreak | 9120963881 | Wood Splinter 1 | ProSoundEffects | 4.1 s | Big wood break, cut at 1.2 s. |
+| shrineHit | 9114630556 | Gong Humming Metallic Whomping Impacts 2 | ProSoundEffects | 11.5 s | A low temple gong when an oni reaches the shrine, cut at 1.4 s, one at a time. Alt: 9114630466 (same set, 16 s). New, not yet heard. |
 | waveStart | 9125514674 | Drum Tom Tom Single Hits Bent Drum Head Strike | ProSoundEffects | 4.0 s | Drum hit, cut at 0.8 s. |
 | waveClear | 9120917813 | Wood Impacts Soft Impacts On Temple Blocks 6 | ProSoundEffects | 0.6 s | Temple block, played twice. |
 | bossBanner | 6875748361 | Viking War Horn | Noskur | not listed | Horn call. Not a library creator, owner may veto. |
