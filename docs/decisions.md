@@ -480,5 +480,8 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A375 | Belt names stay on phones (a smaller seal makes room) rather than a long-press tooltip. A worn crest draws its shape on the lobby plate. While the Mission screen is up, new team feed lines go in its party column. The `oni` art has no screen: its one spot in the specs was the old kanji results tile. `jade` stays unused, `panel_paper` is on the paper surfaces | Auto | ui-system 4.5, m7-spec 10.3 and 11 |
 | 2026-12-13 | GT-1 | Gates become a system as big as ninjas: buy and roll for them like heroes, and place them anywhere on the path yourself. Current preset gates stay until it is built. Owner: "Just don't let this idea sit forever. Be proactive." | Owner | grill |
 | 2026-12-13 | GT-2 | Keep the cap on oni element rims in big crowds (A328) | Owner | grill |
-| 2026-12-13 | PF-1 | "cap at 80 ninjas, multiplayer or singleplayer" (owner's words; per-player share being confirmed) | Owner | grill |
+| 2026-12-13 | PF-1 | "cap at 80 ninjas, multiplayer or singleplayer" (owner's words): 80 on the whole field, each player still at most 30 | Owner | grill |
 | 2026-12-13 | TU-1 | Add a short, skippable first-match tutorial | Owner | grill |
+| 2026-12-13 | GT-3 | Each gate has an element and a power; rarer gates have stronger powers | Owner | grill |
+| 2026-12-13 | GT-4 | Gates are obtained like ninjas: same scrolls, koban, rarities and odds screen, on a gate tab; everyone starts with one plain gate | Owner | grill |
+| 2026-12-13 | GT-5 | 2 gates standing per player, up to 4 through upgrades; a broken gate can be rebuilt for coins | Owner | grill |
