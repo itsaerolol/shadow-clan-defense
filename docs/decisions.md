@@ -485,3 +485,4 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | GT-3 | Each gate has an element and a power; rarer gates have stronger powers | Owner | grill |
 | 2026-12-13 | GT-4 | Gates are obtained like ninjas: same scrolls, koban, rarities and odds screen, on a gate tab; everyone starts with one plain gate | Owner | grill |
 | 2026-12-13 | GT-5 | 2 gates standing per player, up to 4 through upgrades; a broken gate can be rebuilt for coins | Owner | grill |
+| 2026-12-13 | A383 | The first match tutorial is a small card with four prompts (pick, place, upgrade, tap a gate) and SKIP. It watches what the player does and moves on by itself. Seen once it is finished, skipped or the match ends (`flags.tutorial`, `TutorialDone`). The gate coach line is quiet while it shows. Only players with no finished match see it | Auto | TU-1. The gate step is one row in `Tutorial.client` STEPS, to swap when player-placed gates land |

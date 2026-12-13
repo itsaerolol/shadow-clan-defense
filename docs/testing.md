@@ -1502,3 +1502,18 @@ At 667 x 375 and on a wide screen, open Ninjas, Recruit, Forge, Mission, Market,
 ## UI gaps (A375)
 
 At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new `tinyText`, `clipped` or `inReserve`. In a match, the manage panel's close seal presses in. `LookCrest` set to `crest_star` (and `crest_crow`): the plate shows the shape with the level under it, and clears back to the level alone. In a party with Mission open, light a boost: the line and THANKS sit in the WHO column, not under the backdrop, and fade after 6 s. Flags and the privacy button still take taps.
+
+## First match tutorial (branch `v1-tutorial`), not run in Studio
+
+Nothing here has run. `rojo build` does not parse Luau, so read the output window first. A fresh mock profile per Play has no
+finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
+
+| # | Do | Pass |
+|---|---|---|
+| TU1 | Fresh profile, start a match | card "1/4" after the curtain, clear of the shrine bar, vote card, hotbar and thumb corners. A tap on the field beside SKIP still works |
+| TU2 | Tap a card, cancel, tap again, place | 2/4 while placing, back to 1/4 on cancel, 3/4 once the ninja stands |
+| TU3 | Upgrade with too few coins, then with enough | the text says to wait for coins, then "Tap your ninja, then UPGRADE". 4/4 after the upgrade. The card clear of the manage panel |
+| TU4 | Tap a gate | "You are ready" for 3 s, then gone. No gate coach line later in that match |
+| TU5 | Fresh profile, SKIP at 2/4, then `rejoin` and start again | gone at once and it does not return. `profile` shows `flags.tutorial` true |
+| TU6 | A profile with one finished match | no card |
+| TU7 | PC with a mouse | "Click" wording. SKIP works |
