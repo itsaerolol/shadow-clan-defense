@@ -3,6 +3,7 @@
 local Config = require(script.Parent.Config)
 local MapData = require(script.Parent.MapData)
 local MapArtData = require(script.Parent.MapArtData)
+local Road = require(script.Parent.Road)
 local Units = require(script.Parent.Units)
 
 local Placement = {}
@@ -30,6 +31,18 @@ local function lanesOf(map: any): { any }
 	return map.lanes or { { id = "main", points = map.lane } }
 end
 Placement.lanes = lanesOf
+
+-- How far `pos` is from the nearest lane, the `d` there and the lane's id (world-pass 2.10).
+function Placement.laneDistance(map: any, pos: Vector3): (number, number, string?)
+	local best, bestD, id = math.huge, 0, nil :: string?
+	for _, l in lanesOf(map) do
+		local off, d = Road.nearest(l, pos)
+		if off < best then
+			best, bestD, id = off, d, l.id
+		end
+	end
+	return best, bestD, id
+end
 
 -- Dressing that blocks (m3-spec 4.2): map 1 reads MapArtData; another map its `blockers`, if any
 -- (S7 and S8 fill them from shared/mapart).

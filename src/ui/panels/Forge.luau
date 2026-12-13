@@ -1,6 +1,6 @@
 -- FORGE (m6-spec 9.6, ui-system 4.8): three columns, left to right pick, see the change, pay.
 -- Tabs CRAFT and TEMPER. The server owns every change (ForgeCraft, ForgeTemper, GearEquip); the
--- panel draws the reply. Regular 940 x 530, compact 730 x 396. Every tappable is 56 du or more.
+-- panel draws the reply. Regular 940 x 530, compact 730 x up to 396. Every tappable is 56 du or more.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -129,7 +129,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		local holder = Ui.new("Frame", { Name = "Tile", BackgroundTransparency = 1, Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(4, 4), Parent = r })
 		local nameT = Ui.text(r, { Name = "Name", Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -130, 1, 0), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
 		local amount = Ui.text(r, { Name = "Amount", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 0), Size = UDim2.new(0, 84, 1, 0), Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
-		needRows[i] = { frame = r, holder = holder, name = nameT, amount = amount, id = nil :: string? }
+		needRows[i] = { frame = r, holder = holder, name = nameT, amount = amount, id = nil :: string?, size = 0 }
 	end
 	local summary = Ui.text(needs, { Name = "Summary", TextSize = 15, TextColor3 = T.RED, TextWrapped = true, Text = "" })
 	local action = Ui.button(needs, "CRAFT", B.gold[1], B.gold[2], { Name = "Action", TextSize = 22 })
@@ -375,12 +375,13 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	end
 
 	-- ── Anvil and needs ───────────────────────────────────────────────────────
+	-- Set by layout: the anvil's tile, and where the need rows start, their height and their gap.
+	local anvilTile, needTop, needRh, needGap = 120, 28, 48, 4
 	local anvilKey = ""
 	local wornKey = ""
 
 	local function renderAnvil(j: any)
-		local compact = Ui.compact()
-		local size = if compact then 80 else 120
+		local size = anvilTile
 		chip.Visible = j ~= nil
 		tileHolder.Visible = j ~= nil
 		if not j then
@@ -432,8 +433,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	end
 
 	local function renderNeeds(j: any)
-		local compact = Ui.compact()
-		local rh = if compact then 40 else 48
+		local rh = needRh
+		local mat = if rh < 32 then 26 else 32 -- the material tile in a row
 		local cost = j and j.cost
 		local need = {}
 		if cost then
@@ -445,18 +446,18 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		for i, r in needRows do
 			local n = need[i]
 			r.frame.Visible = n ~= nil
-			r.frame.Position, r.frame.Size = UDim2.fromOffset(6, 28 + (i - 1) * (rh + 4)), UDim2.new(1, -12, 0, rh)
+			r.frame.Position, r.frame.Size = UDim2.fromOffset(6, needTop + (i - 1) * (rh + needGap)), UDim2.new(1, -12, 0, rh)
 			if n then
-				if r.id ~= n.id then
-					r.id = n.id
+				if r.id ~= n.id or r.size ~= mat then
+					r.id, r.size = n.id, mat
 					r.holder:ClearAllChildren()
 					if n.id == "koban" then
-						Ui.koban(r.holder, 28, UDim2.fromOffset(2, 2))
+						Ui.koban(r.holder, mat - 4, UDim2.fromOffset(2, 2))
 					else
-						Items.material(Ui, r.holder, n.id, 32)
+						Items.material(Ui, r.holder, n.id, mat)
 					end
 				end
-				r.holder.Position = UDim2.fromOffset(4, math.floor((rh - 32) / 2))
+				r.holder.Position = UDim2.fromOffset(4, math.floor((rh - mat) / 2))
 				local have = if n.id == "koban" then koban() else items().stacks[n.id] or 0
 				r.name.Text = if n.id == "koban" then "Koban" else Forge.byId[n.id].name
 				r.amount.Text = `{commas(have)} / {commas(n.n)}`
@@ -708,7 +709,8 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	-- ── Layout: regular Full 940 x 530, compact 730 x 396 ─────────────────────
 	local function layout()
 		local c = Ui.compact()
-		sheet.Size = if c then UDim2.fromOffset(730, 396) else UDim2.fromOffset(940, 530)
+		local panelH = if c then Ui.panelHeight(sheet.Parent :: GuiObject, 396) else 530
+		sheet.Size = UDim2.fromOffset(if c then 730 else 940, panelH)
 		seal.Size, seal.Position = UDim2.fromOffset(if c then 32 else 40, if c then 32 else 40), UDim2.fromOffset(if c then 10 else 14, if c then 14 else 10)
 		title.Position, title.TextSize = UDim2.fromOffset(if c then 48 else 62, if c then 10 else 10), if c then 22 else 28
 		tabs.CRAFT.Position, tabs.CRAFT.Size = UDim2.fromOffset(if c then 156 else 196, 4), UDim2.fromOffset(if c then 110 else 130, 56)
@@ -722,7 +724,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 			Ui.hidePanel(matSheet)
 		end
 		local top = if c then 66 else 120
-		local h = if c then 322 else 400
+		local h = if c then panelH - 74 else 400
 		local lw, aw, nw = if c then 220 else 260, if c then 260 else 340, if c then 218 else 276
 		local x = if c then 8 else 16
 		local gap = if c then 8 else 10
@@ -730,17 +732,25 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		anvil.Position, anvil.Size = UDim2.fromOffset(x + lw + gap, top), UDim2.fromOffset(aw, h)
 		needs.Position, needs.Size = UDim2.fromOffset(x + lw + aw + 2 * gap, top), UDim2.fromOffset(nw, h)
 
-		local tile = if c then 80 else 120
-		tileHolder.Size, tileHolder.Position = UDim2.fromOffset(tile, tile), UDim2.new(0.5, 0, 0, if c then 8 else 12)
-		aName.Position, aName.Size = UDim2.fromOffset(6, if c then 94 else 142), UDim2.new(1, -12, 0, if c then 24 else 30)
-		aName.TextSize = if c then 20 else 24
-		aLevel.Position, aLevel.Size = UDim2.fromOffset(6, if c then 120 else 174), UDim2.new(1, -12, 0, 24)
-		chip.Position, chip.Size = UDim2.new(0.5, 0, 0, if c then 148 else 204), UDim2.new(1, -24, 0, if c then 36 else 44)
-		aFits.Position, aFits.Size = UDim2.fromOffset(6, if c then 190 else 256), UDim2.new(1, -12, 0, 20)
-		wornBtn.Position, wornBtn.Size = UDim2.new(0.5, 0, 0, if c then 216 else 292), UDim2.new(1, -24, 0, 60)
+		-- A short column (a phone's insets) takes a smaller tile and lower need rows.
+		local shortAnvil, shortNeeds = c and h < 278, c and h < 312
+		local function pick(regular: number, compact: number, short: number): number
+			return if not c then regular elseif shortAnvil then short else compact
+		end
+		anvilTile = pick(120, 80, 64)
+		tileHolder.Size, tileHolder.Position = UDim2.fromOffset(anvilTile, anvilTile), UDim2.new(0.5, 0, 0, pick(12, 8, 6))
+		aName.Position, aName.Size = UDim2.fromOffset(6, pick(142, 94, 74)), UDim2.new(1, -12, 0, pick(30, 24, 22))
+		aName.TextSize = pick(24, 20, 18)
+		aLevel.Position, aLevel.Size = UDim2.fromOffset(6, pick(174, 120, 96)), UDim2.new(1, -12, 0, pick(24, 24, 22))
+		chip.Position, chip.Size = UDim2.new(0.5, 0, 0, pick(204, 148, 120)), UDim2.new(1, -24, 0, pick(44, 36, 32))
+		aFits.Position, aFits.Size = UDim2.fromOffset(6, pick(256, 190, 154)), UDim2.new(1, -12, 0, pick(20, 20, 18))
+		wornBtn.Position, wornBtn.Size = UDim2.new(0.5, 0, 0, pick(292, 216, 176)), UDim2.new(1, -24, 0, 60)
 
+		needTop = if shortNeeds then 24 else 28
+		needRh = if not c then 48 elseif shortNeeds then 28 else 40
+		needGap = if shortNeeds then 2 else 4
 		action.Size, action.Position = UDim2.new(1, -16, 0, 56), UDim2.new(0, 8, 1, -64)
-		summary.Size, summary.Position = UDim2.new(1, -16, 0, 40), UDim2.new(0, 8, 1, -108)
+		summary.Size, summary.Position = UDim2.new(1, -16, 0, if shortNeeds then 30 else 40), UDim2.new(0, 8, 1, if shortNeeds then -96 else -108)
 		anvilKey = ""
 		if sheet.Visible then
 			render()
@@ -748,6 +758,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	end
 	Ui.onLayout(layout)
 	layout()
+	;(sheet.Parent :: GuiObject):GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 	-- ── Open and close ────────────────────────────────────────────────────────
 	-- opts: { tab = "TEMPER", slot = "weapon" | "charm", unit = uid } from the Ninjas detail.

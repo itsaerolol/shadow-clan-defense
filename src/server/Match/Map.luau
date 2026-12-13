@@ -6,13 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local MapArt = require(script.Parent.MapArt)
+local Road = require(ReplicatedStorage.Shared.Road)
 local LightingData = require(ReplicatedStorage.Shared.LightingData)
 
 local Map = {}
 Map.id = nil :: string?
 Map.data = nil :: any
--- Maps with M3-style art (S7, S8 add theirs). The rest are grayboxed.
-Map.ART = { crow_pine_pass = true }
+-- Maps with M3-style art. A map without art is grayboxed.
+Map.ART = { crow_pine_pass = true, bamboo_marsh = true, ember_pass = true }
 
 local function block(parent, name, size, cf, color, material)
 	local p = Instance.new("Part")
@@ -36,20 +37,12 @@ end
 -- One gate (m3-spec 4.3): stone bases, plaster towers, doors, roof, banners, one new piece per
 -- fortify level, and rubble for when it is broken.
 -- Returns a view { model, ground, show(g) } for the gate module.
-local function buildGate(folder: Instance, data, path, y: number)
+local function buildGate(folder: Instance, data, lane, y: number)
 	local model = Instance.new("Model")
 	model.Name = data.name:gsub(" ", "")
 	local pos = Vector3.new(data.pos.X, y, data.pos.Z)
-	-- Lane direction at the gate: the segment that contains it.
-	local dir = Vector3.new(1, 0, 0)
-	for i = 2, #path do
-		local a, b = path[i - 1], path[i]
-		local ab = b - a
-		local t = (pos - a):Dot(ab) / ab:Dot(ab)
-		if t >= 0 and t <= 1 and ((a + ab * t) - pos).Magnitude < 0.5 then
-			dir = ab.Unit
-		end
-	end
+	-- The road's direction at the gate.
+	local _, dir = Road.pose(lane, data.d)
 	-- The gate faces the oni (back towards the portal), so its front is at -look.LookVector.
 	local look = CFrame.lookAt(pos, pos - dir)
 	local art = MapArt.gate(model, look, data.id == "inner" or data.startHp >= 420)
@@ -121,13 +114,14 @@ local function graybox(folder: Instance, data: any, lanes, y: number): BasePart
 		local lava = shape(art, "Lava" .. i, d.shape, y, 0.05, Color3.fromRGB(255, 130, 40), Enum.Material.Neon)
 		lava.CanCollide = false
 	end
-	-- Lanes: one strip per segment, the walkway over water and the path over land.
+	-- Lanes: one box per 4 samples, so the graybox shows the curve; the walkway over water and
+	-- the path over land.
 	for _, l in lanes do
 		local pts = l.points
-		for i = 2, #pts do
-			local a, c = pts[i - 1], pts[i]
+		for i = 1, #pts - 1, 4 do
+			local a, c = pts[i], pts[math.min(i + 4, #pts)]
 			local mid = Vector3.new((a.X + c.X) / 2, y + 0.06, (a.Z + c.Z) / 2)
-			local len = Vector3.new(c.X - a.X, 0, c.Z - a.Z).Magnitude + data.laneWidth
+			local len = Vector3.new(c.X - a.X, 0, c.Z - a.Z).Magnitude + 2
 			block(art, "Lane", Vector3.new(data.laneWidth, 0.12, len), CFrame.lookAt(mid, Vector3.new(c.X, mid.Y, c.Z)), Color3.fromRGB(170, 128, 86), Enum.Material.WoodPlanks)
 		end
 		local p0 = pts[1]
@@ -140,7 +134,8 @@ local function graybox(folder: Instance, data: any, lanes, y: number): BasePart
 	return hut
 end
 
--- Returns { folder, towers, oni, path = {Vector3} (first lane), lanes = { { id, points } }, shrine,
+-- Returns { folder, towers, oni, path = {Vector3} (first lane),
+-- lanes = { { id, points, step, total, segs } }, shrine,
 -- gateViews = { view }, ground, data }. Towers and Oni folders survive a map change.
 function Map.build(id: string?)
 	id = id or Maps.first
@@ -171,7 +166,7 @@ function Map.build(id: string?)
 		for i, p in l.points do
 			pts[i] = Vector3.new(p.X, y, p.Z)
 		end
-		table.insert(lanes, { id = l.id, points = pts })
+		table.insert(lanes, { id = l.id, points = pts, step = l.step, total = l.total, segs = (l :: any).segs })
 	end
 	local path = lanes[1].points
 
@@ -179,7 +174,7 @@ function Map.build(id: string?)
 	MapArt.applyLighting(if LightingData[id :: string] then id else "map1")
 	if Map.ART[id :: string] then
 		-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
-		shrine = MapArt.build(folder, path, y)
+		shrine = MapArt.build(folder, path, y, data, lanes)
 	else
 		shrine = graybox(folder, data, lanes, y)
 	end
@@ -190,14 +185,15 @@ function Map.build(id: string?)
 	local gateViews = {}
 	for _, g in data.gates do
 		-- A lane gate sits on its own lane; a shared gate on the first lane past the join.
-		local lanePts = path
+		local lane = lanes[1]
 		for _, l in lanes do
 			if l.id == g.lane then
-				lanePts = l.points
+				lane = l
 			end
 		end
-		table.insert(gateViews, buildGate(gateFolder, g, lanePts, y))
+		table.insert(gateViews, buildGate(gateFolder, g, lane, y))
 	end
+	MapArt.afterGates(data, gateFolder, y)
 
 	Map.id, Map.data = id, data
 	workspace:SetAttribute("MapId", id)

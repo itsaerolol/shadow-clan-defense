@@ -32,7 +32,8 @@ function GearPicker.build(Ui: any, parent: GuiObject, onPick: (string) -> ())
 		local compact = Ui.compact()
 		local cw, ch = if compact then 96 else 112, if compact then 112 else 132
 		local w = PER_ROW * cw + (PER_ROW - 1) * 8 + 32
-		local h = if compact then 370 else 470
+		-- It sits inside the Forge panel, which is shorter under a phone's insets.
+		local h = if compact then math.min(370, Ui.panelHeight(parent.Parent :: GuiObject, 396) - 12) else 470
 		box.Size = UDim2.fromOffset(w, h)
 		grid.Size = UDim2.fromOffset(w - 24, h - 76)
 		layout.CellSize = UDim2.fromOffset(cw, ch)

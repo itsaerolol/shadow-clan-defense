@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local FxPool = require(script.Parent.FxPool)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
 local Ui = require(script.Parent.Parent.Core.Ui)
+local Maps = require(ReplicatedStorage.Shared.Maps)
+local Road = require(ReplicatedStorage.Shared.Road)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local _player = Players.LocalPlayer
 
@@ -38,7 +40,7 @@ type Map = {
 	idle: ParticleEmitter?,
 	hut: BasePart?,
 	lanterns: { { glow: BasePart, light: PointLight?, color: Color3, transparency: number } },
-	chevrons: { { parts: { BasePart }, cf: { CFrame }, dir: Vector3, step: number } },
+	chevrons: { any }, -- { parts, cf, step, d, lane, road?, rel? }
 }
 local map: Map = {
 	riftColor = WHITE,
@@ -268,10 +270,41 @@ workspace:GetAttributeChangedSignal("BaseMax"):Connect(updateLanterns)
 
 ---------------------------------------------------------------------------
 -- Chevrons: transparency 0.15 to 0.5 over 1.2 s, each step a little after the last, and a
--- 1 stud slide along the lane toward the gate. The slide is off in Low detail and with
--- Reduce motion. Updated at 30 Hz.
+-- 1 stud slide along the road toward the gate, round its bends. The slide is off in Low detail
+-- and with Reduce motion. Updated at 30 Hz.
 
 local PERIOD = 1.2
+
+-- The road's frame at distance d, at the chevron's height.
+local function roadFrame(lane: any, d: number, y: number): CFrame
+	local pos, dir = Road.pose(lane, d)
+	local foot = Vector3.new(pos.X, y, pos.Z)
+	return CFrame.lookAt(foot, foot + dir)
+end
+
+-- The lane a chevron group was built on, with each part's place in that frame. nil until the map
+-- id that matches the parts has arrived: the group holds still until then.
+local function onRoad(c: any): any
+	local id = workspace:GetAttribute("MapId")
+	if c.road or not (c.d and Maps.row(id)) then
+		return c.road
+	end
+	for _, lane in Maps.data(id).lanes do
+		if lane.id == c.lane then
+			local frame = roadFrame(lane, c.d, c.cf[1].Position.Y)
+			-- the parts of a V sit 1.1 studs behind its point
+			if (frame.Position - c.cf[1].Position).Magnitude < 2 then
+				c.rel = {}
+				for i, cf in c.cf do
+					c.rel[i] = frame:ToObjectSpace(cf)
+				end
+				c.road = lane
+			end
+		end
+	end
+	return c.road
+end
+
 local acc = 0
 RunService.RenderStepped:Connect(function(dt)
 	acc += dt
@@ -287,10 +320,11 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, c in map.chevrons do
 		local ph = ((t / PERIOD) - c.step * 0.18) % 1
 		local tr = 0.15 + 0.35 * (0.5 - 0.5 * math.cos(ph * 2 * math.pi))
-		local off = if slide then c.dir * ph else Vector3.zero
+		local road = slide and onRoad(c)
+		local frame = if road then roadFrame(road, c.d + ph, c.cf[1].Position.Y) else nil
 		for i, p in c.parts do
 			p.Transparency = tr
-			p.CFrame = c.cf[i] + off
+			p.CFrame = if frame then frame * c.rel[i] else c.cf[i]
 		end
 	end
 end)
@@ -359,15 +393,17 @@ local function bind(match: Instance)
 			end
 		end
 		for _, parts in groups do
-			local sum = Vector3.zero
 			local cfs = {}
 			for i, p in parts do
-				sum += p.CFrame.LookVector
 				cfs[i] = p.CFrame
 			end
-			local dir = Vector3.new(sum.X, 0, sum.Z)
-			dir = if dir.Magnitude > 1e-3 then dir.Unit else Vector3.zero
-			table.insert(map.chevrons, { parts = parts, cf = cfs, dir = dir, step = parts[1]:GetAttribute("Step") or 0 })
+			table.insert(map.chevrons, {
+				parts = parts,
+				cf = cfs,
+				step = parts[1]:GetAttribute("Step") or 0,
+				d = parts[1]:GetAttribute("D"),
+				lane = parts[1]:GetAttribute("Lane"),
+			})
 		end
 	end
 end

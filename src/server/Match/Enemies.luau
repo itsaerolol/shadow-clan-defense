@@ -15,6 +15,7 @@ local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Elements = require(ReplicatedStorage.Shared.Elements)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local Omens = require(ReplicatedStorage.Shared.Omens)
+local Road = require(ReplicatedStorage.Shared.Road)
 
 local Enemies = {}
 Enemies.list = {}
@@ -37,31 +38,35 @@ Enemies.gatesOnLane = function(_e): { number }
 end
 local LEAP = { before = 2.5, after = 4, height = 3.5 }
 
-local path, cum, total = {}, {}, 0 -- the first lane
-local lanes = {} -- [id] = { path, cum, total }
+local total = 0 -- the first lane's length
+local lanes = {} -- [id] = { points, step, total }
 local firstLane = "main"
 local folder: Instance
 local templates: Folder
 local ready = false
 local nextId = 0
 
-local function makeLane(p: { Vector3 })
-	local c = { 0 }
-	for i = 2, #p do
-		c[i] = c[i - 1] + (p[i] - p[i - 1]).Magnitude
+-- A lane laid from a road keeps its `step` and `total`, so `d` is true road distance. A bare point
+-- list (setPath) is measured along its segments.
+local function makeLane(l)
+	local len = l.total
+	if not len then
+		len = 0
+		for i = 2, #l.points do
+			len += (l.points[i] - l.points[i - 1]).Magnitude
+		end
 	end
-	return { path = p, cum = c, total = c[#p] }
+	return { points = l.points, step = l.step, total = len }
 end
 
--- lanes: { { id, points } }. The first is the default for groups that name no lane.
+-- lanes: { { id, points, step?, total? } }. The first is the default for groups that name no lane.
 function Enemies.setLanes(list)
 	table.clear(lanes)
 	for _, l in list do
-		lanes[l.id] = makeLane(l.points)
+		lanes[l.id] = makeLane(l)
 	end
 	firstLane = list[1].id
-	local first = lanes[firstLane]
-	path, cum, total = first.path, first.cum, first.total
+	total = lanes[firstLane].total
 end
 
 function Enemies.setPath(p)
@@ -81,17 +86,9 @@ function Enemies.length(): number
 	return total
 end
 
+-- Constant time on a road lane (by `d / step`); the direction turns smoothly between samples.
 local function sample(d: number, laneId: string?): (Vector3, Vector3)
-	local l = lanes[laneId or firstLane]
-	local p, c = if l then l.path else path, if l then l.cum else cum
-	for i = 2, #p do
-		if d <= c[i] then
-			local a, b = p[i - 1], p[i]
-			local t = (d - c[i - 1]) / (c[i] - c[i - 1])
-			return a:Lerp(b, t), (b - a).Unit
-		end
-	end
-	return p[#p], (p[#p] - p[#p - 1]).Unit
+	return Road.sample(lanes[laneId or firstLane] or lanes[firstLane], d)
 end
 Enemies.sample = sample
 

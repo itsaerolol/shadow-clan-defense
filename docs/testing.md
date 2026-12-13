@@ -943,6 +943,41 @@ V2: `m6gates` passed 2 of 2 in the same Play session, and every run printed `gat
 
 So the gate bug did not hide a failure in M5: the scripted builds pass with gates proven. The careless build loses map 1 even with gates.
 
+### Step 2 and 3: numbers applied (branch `claude/v1-balance-2831b3`), runs owed
+
+Group A (A240) and group B's map 1 timers (A241) are in. Nothing has been run in Studio: `rojo build` passes for all
+three projects, but it does not compile Luau. Map 1 results are provisional until `v1-roads` is merged.
+
+**Before any run** (in one Play session): the Output has no `[checks] ...` warning, and `start m6gates 4` passes (V2).
+Each long run is `start <name> 4`, then poll `report`. Read the `/rule` lines.
+
+| Order | Command | Rule | Pass when |
+|---|---|---|---|
+| 1 | `start nil 4` | suite, with `v1income` (V-B12) | 0 failed |
+| 2 | `start v1owner 4` | V-B1, V-B3 | 5 of 5 won with shrine 16 or more. No shrine HP lost in waves 1 to 5, no gate break in waves 1 to 3 |
+| 3 | `start v1owner70 4` | V-B2 | 4 of 5 won or more |
+| 4 | `start v1careless 4` | V-B4 | 5 of 5 lost on wave 8 or later |
+| 5 | `start v1turned 4` (same session as `v1owner`, else it runs that first) | V-B10 | damage per coin, Tier 1: Kaen, Soyo, Iwao within 1.3 times; Shizuku at half of the best or more |
+| 6 | `start m5balance5 4` | V-B11, B5 | reference, Hinowa-led, Rare-led each 5 of 5 (won, full shrine, no break before 12); Kaen-led kills Homura sooner. Check `steps n/n` |
+| 7 | `start m5balance 4` | B6 | Commons Level 25 win Hard |
+| 8 | `start m5solo 4` | B2 | 12 of 12 leak |
+| 9 | `start v1bamboo 4` | V-B5 | 3 wins or more, a gate breaks in 3 runs or more, no loss before wave 10 |
+| 10 | `start v1ember 4` | V-B6 | 3 wins or fewer, no loss before wave 8 |
+| 11 | `start v1ember1 4` | V-B7 | 4 wins or more |
+| 12 | `start v1hard 4` | V-B8 | 3 wins or fewer, or no win without a gate break |
+| 13 | `start v1hard2 4` | V-B9 | 4 wins or more |
+
+Then V-B1 once more at `timeScale` 1 for the pace record (`start v1owner 1`, about an hour for the five seeds).
+Not built here: the reference build on maps 2 and 3 (M6 B2, B3, B5 and on) and VP1's render scene.
+
+**Dials** (only after the road is merged, one at a time, then run that rule again, old and new value noted here).
+Map 1 too hard (V-B1 or V-B2): `START_COINS` 800; map 1 Homura 3,200; map 1 Gan 1,400; map 1 HP scale waves 1 to 4
+0.85, 0.95, 1.05, 1.15; Normal shrine 25 (that last one also needs `boot/A1`, `gates/A10` and `A14` to read 25).
+Other rules: V-B4 wins, map 1 HP scale waves 9 to 12 to 2.10, 2.40, 2.75, 3.10. V-B8 wins 5 of 5 clean, Hard HP 1.5
+then 1.6 (Nightfall 2.0 with it; `m6data/D5` holds the old factors). V-B5 under 2 wins, Uzu 4,200 to 3,600. V-B6 lost
+before wave 8, map 3 Gan 1,400 to 1,200, then its waves 1 and 2 scale to 0.90 and 0.95. V-B10, that starter's Tier 1
+damage by 10% steps. Never: the 200 price, the +30%, the limit of 30.
+
 ## v1 merges: what passed and what needs a visible window
 
 All four v1 branches are merged (head `435d33b`). Full suite 379 of 379 after the last merge. Studio's window was
@@ -960,3 +995,74 @@ The dimmed button checked by properties only: `BackgroundTransparency` 0.5 and a
 Second try, 2026-12-12, with the Studio window restored: still no frames (`RenderStepped` never fires in Edit or Play,
 captures time out). `ViewportSize` in Edit still read 791 x 514, so that number alone does not mean Studio is drawing. The PC
 had had no input for hours, so the display was probably asleep. The panels captures (3e) are owed too.
+
+## v1 visual checks, 2026-12-12 (screen awake)
+
+Main at `d230765`. Device simulator `SCD Phone-S` (667 x 375) and `SCD Desk-HD` (1920 x 1080). Captures and videos are in
+`art/v1/captures/`.
+
+**Bugs found. The first one fails the panels merge; its earlier pass was without pixels.**
+
+| # | Bug | Evidence |
+|---|---|---|
+| 1 | `Motion.luau` keeps `rest`, `ticket` and `leaving` in weak-keyed tables. Instance keys get collected while the part still exists, so a fade loses the part's resting transparency and leaves it invisible. The first open and close of any lobby panel hides the belt icons and 17 outlines in the lobby HUD, for the rest of the session | 50 of 50 instances left a weak table after garbage churn. Stress test: 60 of 60 parts stuck now, 0 of 60 with ordinary tables. In game with the change: lobby HUD 0 stuck over 6 open/close. Fix is a patch in the side session notes, not applied. Entries still need clearing when a part is destroyed |
+| 2 | The gate panel can reopen blank (only the verb on the button). Intermittent: seen three times, not reproduced on demand (60 clean reopens, and 0 of 10 in a stress loop on current main). Bug 1 is the likely cause, not proven | `bug-667-gate-panel-blank.jpg` |
+| 3 | After switching gates, or reopening during the close, the gate panel stays at 85% size (button 42 px on the phone). `GatePanel.close` starts its own scale tween that `Motion.open` does not cancel | scale trace `0.97 0.87 0.85` |
+| 4 | On 667 x 375 the usable area is 297 tall on this preset (78 px inset), but Ninjas, Recruit and Forge are 354 tall. CALL, MAX/CRAFT and the squad row are partly off screen. `Layout.scale` uses the whole viewport, not the safe area | `667-recruit.jpg`, `667-forge-craft.jpg` |
+| 5 | Triangles in the 60-oni scene: 510,654, limit 500,000. Same with rims and bars off, so `oniRim = "part"` would not help and was not applied | WO2 |
+
+Also seen, not traced: the coin and team icons are missing from the match HUD in later captures. At 1920 x 1080 the gate
+panel covers part of the vote card.
+
+| Check | Result |
+|---|---|
+| WO2 draw calls | pass: 509 to 527 scene, 378 UI 2D with bars (101 without). Triangles fail (bug 5) |
+| WO3 | captured both sizes. Bars, icons and element colours read |
+| WO4 | 64 frames; bar pass 0.35 ms mean over 39 samples against a 0.3 limit, in a Studio window running about 15 fps: recheck |
+| WG7 667 x 375, three maps | button 50 px, panel on screen and clear of the hotbar, pick areas 60 px wide or more. Some gate centres sit just above the top edge from the spawn camera |
+| WG8 by real taps, map 1 | pass: FORTIFY, REBUILD, REPAIR each charged once, a double tap once, short of coins charged nothing, tap off closes |
+| WG10 | full: grows 0.62 to 1, closes to 0.85. Reduce motion: fade only |
+| Cannot afford | reads as dimmed, red price, "Need n more" |
+| Lobby panel motion | full: 0.92 to 1 and a 31 px rise. Reduce motion: no scale, no move |
+| F16 | captured. Not captured: invite list and card, vote card WAITING |
+
+### Fixes for bugs 1 to 4 (branch v1-ui-fixes)
+
+Not run in Studio. Build check only. Bug 5 (triangles) is not touched.
+
+Re-check, 667 x 375 first:
+
+1. Bug 1: open and close Ninjas, Recruit, Forge and Mission six times each, fast and slow. Belt icons, outlines and text all come back. Run your stress test again. In a match, finish one game: the coin and team icons are still on the HUD afterwards.
+2. Bug 2: close and reopen the gate panel many times, and switch gates mid close. Never blank.
+3. Bug 3: switch gates and reopen during the close. The panel ends at 100% (button 50 px on the phone).
+4. Bug 4: Ninjas, Recruit and Forge are inside the safe area, with CALL, CRAFT and the squad row whole. Also the odds sheet, the gear picker and the materials sheet. In each panel nothing overlaps: the featured ninja card (no flavour line when short), the oath box and the "need more koban" line in Recruit; four need rows with the short summary in Forge; the scrolling detail column in Ninjas.
+5. 1920 x 1080: the three panels look as before.
+
+## v1 merges, 2026-12-12: tested in Studio before the pause
+
+| Merge | Result |
+|---|---|
+| Balance (`4e58737`) | no `[checks]` warnings, `m6gates` 2 of 2, suite 389 of 389 |
+| Roads A1, A2 (`1da6cff`, `6349dd2`) | `worldroad` 8 of 8 after a fix to WD5's tolerance, `m6data,m6maps` 10 of 10, `wp2` 4 of 4. Suite 395 of 397: WD5 before the fix, and `m5traits/U1 burn` once (4 of 4 alone, a timing flake). Server frame with 60 oni: 1.45 ms before, 1.36 and 1.52 after |
+| World B1, B2 (`b0bfb23`) | partly, see below |
+
+World B1, B2: `wt1data` and `wt1map` pass on map 1 (14 trees, 306 parts, 3 of 3 landmarks). Reduce motion: no writes
+(WM3). Instance count flat over 55 s (WM4). Two frames 0.8 s apart differ only in the canopies (WM5).
+**WM1 fails on time:** 215 parts (limit 320), but mean 0.86 to 1.06 ms (limit 0.5) and p95 2.3 to 2.5 ms (limit 1.0).
+Note that `DevClient:Invoke("motion")` keeps its old times while nothing moves, so read it only in Full motion.
+
+## Merged without Studio, owed
+
+Checked with `rojo build` for default, lobby and match only. **Nothing below has been compiled by Luau**, so the first
+Play is the compile check: look for errors and `[checks]` warnings before anything else. Restart `rojo serve` first
+(it was stopped for these merges), and press Stop if Studio is still in Play from 2026-12-12.
+
+| Merge | Checks | Captures |
+|---|---|---|
+| World B1, B2 (`b0bfb23`) | full suite (it never finished: Studio stopped answering), WM2 Low detail, WM1 again | none |
+| Roads A3 (`a010e24`) | `worldroad`, then the suite. Map 1: 56 `Path`, 56 `PathEdge`, 114 `Kerb`, 42 `Chevron`; static parts under 1,800 (WB2). Low detail and Reduce motion: chevrons hold still and still pulse | evaluation camera at 160 x 90; the crossing from above and at match zoom, two frames 0.5 s apart; tightest bend of the Knot; wide mouths at portal and shrine; chevrons on a bend, two frames |
+| UI fixes (`daf7964`) | the five re-checks under "Fixes for bugs 1 to 4", and the 60 open/close stress loop | 667 x 375: Ninjas, Recruit, Forge, gate panel, lobby HUD after six open/close |
+| Map art (`6239761`) | `scene Match bamboo_marsh` and `ember_pass` boot clean; `m6art` (about 650 to 700 parts a map, lights 8 and 10, casters under 400); `m6maps` D3 (bamboo 1185 legal, reed 60, mist 61, both 18 23, back 219; ember 1706, anvil 41, both 40, last 43, west 74, east 74); `motion` on maps 2 and 3, whose reeds nest a `grass` tuft inside a `reed` group | WP1: each map from the evaluation camera; hero wading and stepping back onto a bank; lava lips; the mirrored east rift; braziers fall with the Last Gate and come back on rebuild |
+
+Still owed from before these merges: WO2 triangles again now that the trees are in (510,654 against 500,000 before),
+and the balance run list under "Step 2 and 3", which needed the roads first. The dials stay untouched until it has run.

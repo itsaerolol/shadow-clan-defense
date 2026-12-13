@@ -132,10 +132,9 @@ function checks.m5squad()
 	for _, id in L do
 		A.own(id)
 	end
-	A.own("noroshi")
-	local ok5, c5 = set(table.concat(L, ",") .. ",noroshi")
+	local ok5, c5 = set(table.concat(L, ",") .. ",-")
 	local ok5b = set(L[1] .. "," .. L[2] .. "," .. L[3] .. "," .. L[4] .. ",kaen")
-	table.insert(out, line(not ok5 and c5 == "NO_STARTER" and ok5b, "m5squad/N5 no starter", `four Legendaries and Noroshi {c5}; with Kaen {ok5b}`))
+	table.insert(out, line(not ok5 and c5 == "NO_STARTER" and ok5b, "m5squad/N5 no starter", `four Legendaries {c5}; with Kaen {ok5b}`))
 
 	local f0 = p:GetAttribute("Forged") or 0
 	local ok6, c6 = call(p, "LoadoutSet", { "u999", "", "", "", "" })

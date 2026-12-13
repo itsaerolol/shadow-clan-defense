@@ -116,6 +116,11 @@ local function summary(st, minutes, x): string
 		.. `{if b.reachedGate then " (reached a gate)" else ""}`
 end
 
+-- V-B11 (v1-balance-spec 7): won, a full shrine, no gate break before wave 12.
+local function clean(st, x): boolean
+	return st.state == "Won" and st.shrine.hp >= st.shrine.max and (x.firstBreak == nil or x.firstBreak >= 12)
+end
+
 local function run(build)
 	local st, minutes, _, _, steps, refused, x = Checks.runBuild(1, { build = build })
 	return st, minutes, x, `steps {table.concat(steps, " ")}` .. (if #refused > 0 then `, refused {table.concat(refused, " ")}` else "")
@@ -140,21 +145,22 @@ function checks.m5balance()
 	if api.balanceOnly ~= "b3" then
 	setup("kaen,soyo,iwao,shizuku,-", 1, 0, "normal")
 	stR, mR, xR, sR = run(Checks.REF)
-	table.insert(out, line(stR.state == "Won", "m5balance/ref Kaen-led, Normal", `{summary(stR, mR, xR)}; spend {spend(Checks.REF)}; {sR}`))
+	last.ref = clean(stR, xR)
+	table.insert(out, line(last.ref, "m5balance/V-B11 ref Kaen-led, Normal", `{summary(stR, mR, xR)}; spend {spend(Checks.REF)}; {sR}`))
 	end
 
-	-- B3: Hinowa-led on Normal: Won, a gate took damage, no break before wave 12.
+	-- B3, now V-B11: Hinowa-led on Normal: won, full shrine, no break before wave 12.
 	setup(BUILDS.hinowa.squad, 1, 0, "normal")
 	local stH, mH, xH, sH = run(BUILDS.hinowa.steps)
-	local b3 = stH.state == "Won" and #xH.damagedWaves > 0 and (xH.firstBreak == nil or xH.firstBreak >= 12)
-	last.b3, last.hinowaBoss, last.hinowaReached, last.refBoss = b3, xH.bossSecs, xH.boss.reachedGate, xR.bossSecs
+	local b3 = clean(stH, xH)
+	last.b3, last.hinowaBoss, last.refBoss = b3, xH.bossSecs, xR.bossSecs
 	table.insert(out, line(b3, "m5balance/B3 Hinowa-led", `{summary(stH, mH, xH)}; spend {spend(BUILDS.hinowa.steps)}; {sH}`))
 
-	-- B5: Homura reaches the Outer Gate against Hinowa-led, and the Kaen-led reference kills him sooner.
-	local b5 = xH.boss.reachedGate and xR.bossSecs ~= nil and xH.bossSecs ~= nil and xR.bossSecs < xH.bossSecs
+	-- B5: the Kaen-led reference kills Homura sooner than Hinowa-led (V16 drops "reaches a gate").
+	local b5 = xR.bossSecs ~= nil and xH.bossSecs ~= nil and xR.bossSecs < xH.bossSecs
 	table.insert(out, line(b5, "m5balance/B5 one run (the rule is over 5, m5balance5)",
-		`Hinowa-led: boss {if xH.bossSecs then string.format("%.1f s", xH.bossSecs) else "alive"}, reached gate {xH.boss.reachedGate};`
-			.. ` Kaen-led: {if xR.bossSecs then string.format("%.1f s", xR.bossSecs) else "alive"}, reached gate {xR.boss.reachedGate}`))
+		`Hinowa-led: boss {if xH.bossSecs then string.format("%.1f s", xH.bossSecs) else "alive"}, last seen at d {xH.boss.d and math.floor(xH.boss.d) or "?"};`
+			.. ` Kaen-led: {if xR.bossSecs then string.format("%.1f s", xR.bossSecs) else "alive"}, last seen at d {xR.boss.d and math.floor(xR.boss.d) or "?"}`))
 
 	if api.balanceOnly == "b3" then
 		Checks.api.scene("Lobby")
@@ -162,10 +168,10 @@ function checks.m5balance()
 		Checks.api.scene("Match")
 		return out
 	end
-	-- B4: Rare-led on Normal: Won, shrine 15 or more.
+	-- B4, now V-B11: Rare-led on Normal: won, full shrine, no break before wave 12.
 	setup(BUILDS.rare.squad, 1, 0, "normal")
 	local stA, mA, xA, sA = run(BUILDS.rare.steps)
-	last.b4, last.rareShrine = stA.state == "Won" and stA.shrine.hp >= 15, stA.shrine.hp
+	last.b4 = clean(stA, xA)
 	table.insert(out, line(last.b4, "m5balance/B4 Rare-led", `{summary(stA, mA, xA)}; spend {spend(BUILDS.rare.steps)}; {sA}`))
 
 	-- B6: the four Commons at Level 25 with 5 stars, reference build order, on Hard: Won.
@@ -185,22 +191,22 @@ function checks.m5balance()
 	return out
 end
 
--- M5B-8, M5B-9: five `led` runs. B3 and B4 need 5 of 5 (4 of 5 earns five more, outside this
--- check). B5: Homura reaches a gate in every Hinowa-led run, and the Kaen-led mean kill time
--- is shorter than the Hinowa-led mean. About 35 minutes at timeScale 4.
+-- V-B11 (and M5B-8, M5B-9): five `led` runs. The reference, Hinowa-led and Rare-led builds each
+-- need 5 of 5. B5: the Kaen-led mean kill time is shorter than the Hinowa-led mean. About
+-- 35 minutes at timeScale 4. Each run's "steps n/m" shows whether the last step was bought.
 function checks.m5balance5()
 	local out = {}
 	local prev = api.balanceOnly
 	api.balanceOnly = "led"
-	local b3, b4, reached, refT, hinT, refN, hinN = 0, 0, 0, 0, 0, 0, 0
+	local ref, b3, b4, refT, hinT, refN, hinN = 0, 0, 0, 0, 0, 0, 0
 	local runs = 5
 	for i = 1, runs do
 		for _, l in checks.m5balance() do
 			table.insert(out, (string.gsub(l, "m5balance/", `m5balance5/run {i} `, 1)))
 		end
+		ref += if last.ref then 1 else 0
 		b3 += if last.b3 then 1 else 0
 		b4 += if last.b4 then 1 else 0
-		reached += if last.hinowaReached then 1 else 0
 		if last.refBoss then
 			refT, refN = refT + last.refBoss, refN + 1
 		end
@@ -211,10 +217,11 @@ function checks.m5balance5()
 	api.balanceOnly = prev
 	local refMean = if refN > 0 then refT / refN else math.huge
 	local hinMean = if hinN > 0 then hinT / hinN else math.huge
-	table.insert(out, line(b3 == runs, "m5balance5/B3", `{b3} of {runs}`))
-	table.insert(out, line(b4 == runs, "m5balance5/B4", `{b4} of {runs}`))
-	table.insert(out, line(reached == runs and refMean < hinMean, "m5balance5/B5",
-		`Homura reached a gate in {reached} of {runs} Hinowa-led runs; mean kill Kaen-led {string.format("%.1f", refMean)} s ({refN} runs), Hinowa-led {string.format("%.1f", hinMean)} s ({hinN} runs)`))
+	table.insert(out, line(ref == runs, "m5balance5/V-B11 reference", `{ref} of {runs}`))
+	table.insert(out, line(b3 == runs, "m5balance5/V-B11 Hinowa-led", `{b3} of {runs}`))
+	table.insert(out, line(b4 == runs, "m5balance5/V-B11 Rare-led", `{b4} of {runs}`))
+	table.insert(out, line(refMean < hinMean, "m5balance5/B5",
+		`mean kill Kaen-led {string.format("%.1f", refMean)} s ({refN} runs), Hinowa-led {string.format("%.1f", hinMean)} s ({hinN} runs)`))
 	return out
 end
 

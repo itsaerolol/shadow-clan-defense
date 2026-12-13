@@ -357,26 +357,97 @@ a.glint(82, 190, 9)
 a.save()
 
 a = Art("mat_pine_cord", "icons")
-for dy, rx in ((60, 82), (28, 88), (-4, 82), (-36, 68)):
-    a.line(ellipse(128, 138 + dy, rx, 28), INK, 40)
-    a.line(ellipse(128, 138 + dy, rx, 28), "#c9a05c", 24)
-    for k in range(18):
-        t = math.pi * 2 * k / 18
-        x, y = 128 + rx * math.cos(t), 138 + dy + 28 * math.sin(t)
-        a.line(f"M{x-5:.0f} {y-9:.0f} L{x+5:.0f} {y+9:.0f}", "#7a5420", 5, op=0.8)
-a.ribbon("M178 98 C206 70 196 40 220 26", "#c9a05c", 14, ink=12)
-for i in range(7):
-    ang = math.radians(150 + i * 17)
-    a.line(f"M62 72 L{62+52*math.cos(ang):.0f} {72+52*math.sin(ang):.0f}", INK, 14)
-    a.line(f"M62 72 L{62+52*math.cos(ang):.0f} {72+52*math.sin(ang):.0f}", "#4fae4a", 6)
+ROPE, ROPE_D, ROPE_L = "#c9a05c", "#7c5320", "#f4d89a"
+
+
+def strands(a, cx, cy, rx, ry, width, n, t0=0.0, t1=math.tau):
+    """Twist lines across a rope ring, dark groove with a light edge beside it."""
+    half = width / 2
+    for k in range(n):
+        t = t0 + (t1 - t0) * k / n
+        o = (cx + (rx + half) * math.cos(t), cy + (ry + half) * math.sin(t))
+        i = (cx + (rx - half) * math.cos(t + 0.24), cy + (ry - half) * math.sin(t + 0.24))
+        m = (cx + rx * math.cos(t + 0.20), cy + ry * math.sin(t + 0.20))
+        d = f"M{o[0]:.1f} {o[1]:.1f} Q{m[0]:.1f} {m[1]:.1f} {i[0]:.1f} {i[1]:.1f}"
+        a.line(d, ROPE_D, 4.5, op=0.9)
+        a.line(f"M{o[0]+5:.1f} {o[1]:.1f} Q{m[0]+5:.1f} {m[1]:.1f} {i[0]+5:.1f} {i[1]:.1f}", ROPE_L, 3, op=0.75)
+
+
+loops = ((196, 82), (172, 88), (146, 86), (120, 76))
+for n, (cy, rx) in enumerate(loops):
+    ry, w = 30, 26
+    if n == len(loops) - 1:
+        a.flat(ellipse(128, cy, rx - 14, ry - 8), "#3a2710")
+    ring = ellipse(128, cy, rx, ry)
+    a.line(ring, INK, w + 14)
+    a.line(ring, ROPE if n % 2 == 0 else "#d4ac66", w)
+    a.line(ellipse(128, cy + 6, rx + 2, ry), "#000", 8, op=0.18)
+    strands(a, 128, cy, rx, ry, w - 3, 30, t0=n * 0.11, t1=math.tau + n * 0.11)
+    a.line(f"M{128-rx+6} {cy-10} Q128 {cy-ry-12} {128+rx-6} {cy-10}", "#fff", 3, op=0.35)
+
+# cord binding that wraps the front of the coil
+for x in (96, 112):
+    a.line(f"M{x} 140 C{x-8} 168 {x-6} 196 {x+4} 222", INK, 17)
+    a.line(f"M{x} 140 C{x-8} 168 {x-6} 196 {x+4} 222", SEAL, 8)
+    a.line(f"M{x-2} 146 C{x-8} 168 {x-7} 192 {x} 212", "#ff8a7a", 2.5, op=0.8)
+
+# loose end with a knot and frayed fibres
+tail = "M190 118 C222 96 196 66 214 46"
+a.line(tail, INK, 32)
+a.line(tail, ROPE, 18)
+for y, x in ((104, 206), (88, 207), (72, 206), (58, 210)):
+    a.line(f"M{x-10} {y+4} Q{x} {y} {x+9} {y-9}", ROPE_D, 4, op=0.9)
+a.line(tail, "#fff", 3, op=0.35)
+a.body(ellipse(214, 46, 17, 14), "#dcb574", "#8a5e24", line=10)
+a.line("M204 40 L224 52 M205 52 L223 40", ROPE_D, 4)
+for dx, dy in ((-14, -24), (-2, -30), (10, -28), (20, -18), (4, -20)):
+    a.line(f"M214 36 L{214+dx} {36+dy}", INK, 11)
+    a.line(f"M214 36 L{214+dx} {36+dy}", ROPE_L, 4.5)
+
+# pine sprig and cone
+for i in range(11):
+    ang = math.radians(132 + i * 13)
+    r = 52 if i % 2 == 0 else 40
+    d = f"M66 90 L{66+r*math.cos(ang):.0f} {90+r*math.sin(ang):.0f}"
+    a.line(d, INK, 13)
+    a.line(d, "#3f9a46" if i % 2 else "#58bd55", 6)
+a.body(ellipse(66, 92, 15, 21), "#a86c36", "#4f2c12", line=10, light=False)
+for y in (80, 90, 100):
+    a.line(f"M55 {y} Q61 {y+8} 66 {y} Q71 {y+8} 77 {y}", "#e0a868", 3, op=0.9)
 a.save()
 
 a = Art("mat_marsh_reed", "icons")
-for x, top, lean in ((86, 36, -26), (110, 20, -10), (136, 26, 6), (160, 44, 24), (124, 58, 16)):
-    a.ribbon(f"M{128+(x-128)*0.35:.0f} 232 Q{x} 150 {x+lean} {top}", "#a8b456", 16, ink=14)
-    a.body(ellipse(x + lean, top + 24, 13, 30), "#b9824c", "#6b4020", line=10, light=False)
-a.body(box(80, 160, 96, 30, 12), "#3c3c48", "#121218")
-a.line("M84 175 H172", SEAL, 8)
+
+
+def reed(a, x, head_y, base_y, stem, head_top, head_bottom):
+    a.ribbon(f"M{x} {base_y} V{head_y+50}", stem, 18, ink=11)
+    a.line(f"M{x-8} {head_y+80} H{x+8} M{x-8} {base_y-34} H{x+8}", "#5f6a22", 4, op=0.85)
+    a.line(f"M{x} {head_y+8} V{head_y-12}", INK, 11)
+    a.line(f"M{x} {head_y+8} V{head_y-12}", "#d8c474", 4)
+    a.body(box(x - 13, head_y, 26, 58, 13), head_top, head_bottom, line=10, light=False)
+    a.line(f"M{x-6} {head_y+11} V{head_y+44}", "#fff", 4, op=0.35)
+    for i in range(9):
+        a.flat(circle(x + (-5, 4, 7)[i % 3], head_y + 9 + i * 5, 1.8), "#3f220c", op=0.8)
+    # the cut end at the bottom: what makes the bundle read as a cylinder
+    a.flat(ellipse(x, base_y, 9, 5), "#e7dc92", line=6)
+    a.flat(ellipse(x, base_y, 3.5, 2), "#8c8a3a")
+
+
+# back row, then front row: every stem upright and parallel
+for x, y in ((90, 34), (120, 22), (150, 30), (176, 40)):
+    reed(a, x, y, 220, "#8a9a3e", "#9c6a38", "#4e2c16")
+for x, y in ((76, 66), (106, 52), (136, 60), (164, 70)):
+    reed(a, x, y, 236, "#b3c25c", "#c48a50", "#6b4020")
+# two cords wrapping the bundle, curved like the side of a cylinder
+for y in (138, 194):
+    band = f"M58 {y} Q124 {y+18} 194 {y} V{y+18} Q124 {y+36} 58 {y+18} Z"
+    a.body(band, "#4a4a58", "#14141a", line=11, light=False)
+    a.line(f"M62 {y+9} Q124 {y+27} 190 {y+9}", SEAL, 6)
+    for i in range(1, 9):
+        x = 58 + i * 15
+        lift = 18 * (1 - ((x - 126) / 68) ** 2) / 2 * 2
+        a.line(f"M{x} {y+lift*0.5+1:.0f} l6 14", "#6a6a7c", 2.5, op=0.8)
+a.body(circle(126, 212, 11), "#ffe588", "#b8760c", line=8, light=False)
 a.save()
 
 a = Art("mat_ember_coal", "icons")
@@ -395,21 +466,123 @@ for x, y in ((196, 66), (52, 82), (216, 98)):
 a.save()
 
 
-def horn(name, colors, mark):
-    a = Art(name, "icons")
-    a.body("M52 226 C36 140 76 66 218 24 C188 70 176 108 172 148 C168 194 140 228 96 236 Z", "#fdf0d0", "#a8884e")
-    a.body("M218 24 C188 42 156 62 134 82 C152 90 170 100 180 110 C190 76 202 50 218 24 Z", *colors, line=10, light=False)
-    a.line("M66 176 C96 192 140 190 168 174 M80 138 C106 150 146 148 176 130", "#7a5a28", 7, op=0.7)
-    a.body("M46 190 C82 212 136 216 170 190 L162 232 C130 248 82 248 54 234 Z", *colors)
-    a.body(circle(108, 222, 17), PAPER, "#cbbb92", line=8, light=False)
+HORN = "M54 228 C34 146 78 70 220 22 C188 68 174 108 170 150 C166 196 140 228 98 238 Z"
+
+
+def band(a, colors, mark):
+    """The shared collar so the four horns read as one family."""
+    a.body("M44 188 C82 212 136 216 172 188 L164 232 C132 250 82 250 52 234 Z", "#e9c174", "#86601f", line=14)
+    a.line("M50 200 C86 222 136 224 166 200", colors[1], 9)
+    a.line("M52 232 C86 244 132 242 160 228", "#fff0c4", 3, op=0.6)
+    for x, y in ((60, 214), (150, 214)):
+        a.body(circle(x, y, 6), "#fff0c4", "#a87a26", line=5, light=False)
+    a.body(circle(108, 222, 20), PAPER, "#cbbb92", line=9, light=False)
     a.flat(mark, colors[1])
-    a.save()
 
 
-horn("mat_horn_earth", EARTH, poly((108, 210), (120, 232), (96, 232)))
-horn("mat_horn_fire", FIRE, "M108 208 C112 216 120 218 120 226 C120 232 115 235 108 235 C101 235 96 232 96 226 C96 220 104 218 108 208 Z")
-horn("mat_horn_wind", WIND, "M98 214 H118 V219 H98 Z M102 222 H122 V227 H102 Z M96 230 H112 V235 H96 Z")
-horn("mat_horn_water", WATER, "M108 208 C114 218 119 222 119 227 C119 233 114 236 108 236 C102 236 97 233 97 227 C97 222 102 218 108 208 Z")
+def clipped(a, d, inner):
+    i = a.uid()
+    a.defs.append(f'<clipPath id="{i}"><path d="{d}"/></clipPath>')
+    a.raw(f'<g clip-path="url(#{i})">')
+    inner()
+    a.raw("</g>")
+
+
+# Fire: charred horn, glowing cracks, a flame off the tip.
+a = Art("mat_horn_fire", "icons")
+a.body("M180 100 C146 90 142 52 164 30 C166 46 176 52 182 46 C176 26 188 10 208 6 C204 20 212 28 220 24 C228 12 240 10 248 14 C236 24 236 38 244 48 C258 72 242 108 214 112 C200 114 186 108 180 100 Z", *FIRE, line=13, light=False)
+a.flat("M192 88 C172 76 174 52 186 42 C186 56 196 62 202 56 C200 44 206 34 218 30 C214 46 232 54 232 74 C230 96 208 100 192 88 Z", "#ffd85a")
+a.body(HORN, "#6a3a30", "#190b0c")
+
+
+def lava():
+    for d in ("M70 196 L96 170 L90 146 L118 128 L112 104 L140 92 L150 70 L184 52",
+              "M96 170 L126 178 L140 160 L162 160", "M118 128 L144 138 L160 120", "M90 146 L70 130 L72 108"):
+        a.line(d, "#ff5a10", 13, op=0.55)
+        a.line(d, "#ff8a1e", 8)
+        a.line(d, "#ffe78a", 3)
+    a.line("M62 170 C62 120 110 76 170 48", "#ffb27a", 5, op=0.45)
+
+
+clipped(a, HORN, lava)
+a.body("M200 52 C188 40 192 20 208 12 C206 24 214 28 220 20 C232 28 238 42 230 54 C222 66 208 62 200 52 Z", *FIRE, line=10, light=False)
+a.flat("M208 48 C202 40 204 30 212 26 C212 34 218 36 222 32 C228 40 228 50 220 54 C216 56 211 53 208 48 Z", "#ffe78a")
+band(a, FIRE, "M108 208 C112 216 121 219 121 228 C121 234 115 237 108 237 C101 237 95 234 95 228 C95 220 104 218 108 208 Z")
+for x, y, r in ((40, 92, 8), (62, 52, 6), (206, 138, 7), (226, 168, 5)):
+    a.body(circle(x, y, r), "#ffe28a", "#ff5a10", line=7, light=False)
+a.save()
+
+# Wind: pale spiralled horn with air curling around it.
+a = Art("mat_horn_wind", "icons")
+a.ribbon("M36 120 C20 92 46 70 68 78 C84 86 78 104 64 100", "#3cd6aa", 15, ink=13)
+a.ribbon("M150 156 C206 152 236 120 222 92 C212 74 190 84 196 100", "#2bb894", 15, ink=13)
+a.body(HORN, "#f2fff9", "#4fae92")
+
+
+def twist():
+    for y in range(58, 210, 28):
+        a.line(f"M20 {y+52} C80 {y+44} 140 {y+4} 214 {y-46}", "#1f8a70", 9, op=0.8)
+        a.line(f"M20 {y+62} C80 {y+54} 140 {y+14} 214 {y-36}", "#ffffff", 5, op=0.75)
+
+
+clipped(a, HORN, twist)
+a.ribbon("M26 170 C78 196 170 162 204 128", "#7ff0cc", 13, ink=12)
+a.ribbon("M46 140 C92 150 140 120 160 104", "#cbffee", 7, ink=10)
+band(a, WIND, "M97 213 H115 C121 213 121 204 114 205 L113 210 C116 209 117 209 115 209 H97 Z M95 219 H121 V224 H95 Z M99 230 H116 C124 230 123 240 115 238 L116 234 C120 235 119 234 116 235 H99 Z")
+a.glint(196, 46, 16)
+a.glint(206, 186, 11)
+a.glint(52, 52, 12)
+a.save()
+
+# Earth: faceted stone horn in layers, with crystals and moss.
+a = Art("mat_horn_earth", "icons")
+ROCK = poly((54, 228), (44, 168), (58, 160), (60, 122), (84, 104), (98, 74), (130, 70), (156, 46), (222, 22), (194, 60), (198, 74), (178, 102), (180, 122), (170, 146), (174, 164), (162, 196), (132, 224), (98, 238))
+for pts in (((160, 150), (206, 116), (214, 156), (176, 178)), ((172, 112), (196, 74), (214, 100), (192, 126))):
+    a.body(poly(*pts), "#ffe9a6", "#c4780e", line=11, light=False)
+    a.line(f"M{pts[0][0]+8} {pts[0][1]-2} L{pts[1][0]-4} {pts[1][1]+10}", "#fff", 4, op=0.8)
+a.body(ROCK, "#dcb878", "#5e3f18")
+for pts, col, op in (
+    (((60, 122), (98, 74), (130, 70), (96, 118)), "#fff1c8", 0.55),
+    (((130, 70), (156, 46), (222, 22), (160, 76)), "#fff1c8", 0.45),
+    (((96, 118), (160, 76), (178, 102), (126, 128)), "#3a2408", 0.30),
+    (((44, 168), (58, 160), (96, 118), (80, 182)), "#3a2408", 0.22),
+    (((126, 128), (178, 102), (170, 146), (120, 176)), "#fff1c8", 0.30),
+    (((80, 182), (120, 176), (162, 196), (98, 214)), "#3a2408", 0.38),
+):
+    a.flat(poly(*pts), col, op=op)
+for d in ("M60 122 L96 118 L160 76 L198 74", "M58 160 L80 182 L126 128 L180 122", "M96 118 L126 128 L120 176 L174 164", "M80 182 L98 214 L162 196"):
+    a.line(d, "#3f2a0c", 6, op=0.85, cap="round")
+a.line("M62 118 L98 78 L128 74 L158 50 L204 30", "#fff6da", 4, op=0.7)
+a.body("M46 180 C56 164 70 176 78 172 C90 168 96 186 86 194 C76 204 56 202 46 180 Z", "#9ad652", "#3d6a18", line=8, light=False)
+a.body(poly((42, 156), (24, 112), (46, 100), (62, 134)), "#ffe9a6", "#c4780e", line=11, light=False)
+a.line("M36 112 L50 136", "#fff", 4, op=0.8)
+band(a, EARTH, poly((108, 209), (122, 234), (94, 234)))
+a.glint(208, 136, 11)
+a.glint(34, 104, 10)
+a.save()
+
+# Water: glassy horn full of waves, with drops around it.
+a = Art("mat_horn_water", "icons")
+for x, y, s in ((212, 122, 1.2), (44, 100, 1.0), (206, 184, 0.7)):
+    a.body(f"M{x} {y-24*s:.0f} C{x+8*s:.0f} {y-8*s:.0f} {x+16*s:.0f} {y} {x+16*s:.0f} {y+8*s:.0f} C{x+16*s:.0f} {y+30*s:.0f} {x-16*s:.0f} {y+30*s:.0f} {x-16*s:.0f} {y+8*s:.0f} C{x-16*s:.0f} {y} {x-8*s:.0f} {y-8*s:.0f} {x} {y-24*s:.0f} Z", *WATER, line=11)
+a.body(HORN, "#d6f0ff", "#1746ac")
+
+
+def waves():
+    for y, col in ((96, "#bfe4ff"), (132, "#8cc4ff"), (168, "#4f8ee8")):
+        d = f"M20 {y+14} C52 {y-20} 80 {y+30} 112 {y} C142 {y-28} 160 {y+10} 200 {y-24} V{y+4} C164 {y+38} 140 {y-2} 112 {y+24} C80 {y+54} 50 {y+6} 20 {y+40} Z"
+        a.flat(d, col, op=0.75)
+        a.line(f"M20 {y+14} C52 {y-20} 80 {y+30} 112 {y} C142 {y-28} 160 {y+10} 200 {y-24}", "#ffffff", 5, op=0.9)
+    for x, y, r in ((92, 160, 6), (112, 146, 3.5), (140, 108, 5), (78, 188, 4), (158, 78, 3)):
+        a.flat(circle(x, y, r), "#eaf7ff", op=0.9)
+
+
+clipped(a, HORN, waves)
+a.line("M64 184 C54 130 100 76 190 40", "#ffffff", 7, op=0.6)
+band(a, WATER, "M108 208 C115 219 121 223 121 229 C121 236 115 239 108 239 C101 239 95 236 95 229 C95 223 101 219 108 208 Z")
+a.glint(192, 46, 17)
+a.glint(60, 60, 10)
+a.save()
 
 
 # ── 9-slice panel frames (512, SliceCenter 96..416) ─────────────────────

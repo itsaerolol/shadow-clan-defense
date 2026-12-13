@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Checks = require(script.Parent.Checks)
 local Shared = ReplicatedStorage.Shared
 local Maps = require(Shared.Maps)
+local Road = require(Shared.Road)
 local MapData = require(Shared.MapData)
 local WaveData = require(Shared.Waves)
 local Oni = require(Shared.Oni)
@@ -26,7 +27,7 @@ function api.lane(mapId: string?)
 	local data = Maps.data(id)
 	local out = { lanes = {}, gates = {} }
 	for _, l in Maps.lanes(data) do
-		table.insert(out.lanes, { id = l.id, length = Maps.length(l.points) })
+		table.insert(out.lanes, { id = l.id, length = l.total })
 	end
 	for _, g in data.gates do
 		table.insert(out.gates, { id = g.id, d = g.d, lane = g.lane or "all" })
@@ -64,24 +65,26 @@ function checks.m6data()
 	table.insert(out, line(#Maps.all == 3 and loads and table.concat(counts, ",") == "12,14,15" and same and Maps.first == "crow_pine_pass",
 		"m6data/D1 registry", `{table.concat(ids, ", ")}; waves {table.concat(counts, ", ")}; MapData and Waves are map 1 {same}; built {#Maps.list}`))
 
-	-- D2 lanes
+	-- D2 lanes (world-pass-spec 2.8): laid from roads, so lengths are road studs (tolerance 0.5).
 	local ember = Maps.data("ember_pass")
 	local el = Maps.lanes(ember)
 	local lens, branches, tailSame = {}, {}, true
 	for _, l in el do
-		table.insert(lens, Maps.length(l.points))
-		local branch = {}
-		for i = 1, 5 do
-			branch[i] = l.points[i]
+		table.insert(lens, l.total :: number)
+		local _, fork = Road.nearest(l :: any, ember.roads.tail.start)
+		table.insert(branches, fork)
+	end
+	for i = 1, #el[1].points do
+		if (i - 1) * (el[1].step :: number) >= 115 then
+			tailSame = tailSame and el[1].points[i] == el[2].points[i]
 		end
-		table.insert(branches, Maps.length(branch))
 	end
-	for i = 0, 3 do
-		tailSame = tailSame and el[1].points[#el[1].points - i] == el[2].points[#el[2].points - i]
+	local function close(a: number, b: number): boolean
+		return math.abs(a - b) <= 0.5
 	end
-	local bamboo = Maps.length(Maps.lanes(Maps.data("bamboo_marsh"))[1].points)
-	table.insert(out, line(#el == 2 and near(lens[1], 200) and near(lens[2], 200) and near(branches[1], 115) and near(branches[2], 115) and tailSame and near(bamboo, 284),
-		"m6data/D2 lanes", `ember lanes {lens[1]}, {lens[2]}; branches {branches[1]}, {branches[2]}; last four points shared {tailSame}; bamboo {bamboo}`))
+	local bamboo = Maps.lanes(Maps.data("bamboo_marsh"))[1].total :: number
+	table.insert(out, line(#el == 2 and close(lens[1], 200) and close(lens[2], 200) and close(branches[1], 115) and close(branches[2], 115) and tailSame and close(bamboo, 284),
+		"m6data/D2 lanes", `ember lanes {lens[1]}, {lens[2]}; branches {string.format("%.2f", branches[1])}, {string.format("%.2f", branches[2])}; shared from the fork {tailSame}; bamboo {bamboo}`))
 
 	-- D4 wave rows
 	local d4, coins, bad = true, {}, {}
@@ -108,7 +111,7 @@ function checks.m6data()
 		end
 		coins[m.id] = sum
 	end
-	d4 = d4 and coins.bamboo_marsh == 7184 and coins.ember_pass == 7782
+	d4 = d4 and coins.bamboo_marsh == 9332 and coins.ember_pass == 10082
 	table.insert(out, line(d4, "m6data/D4 wave rows", `kill coins crow {coins.crow_pine_pass}, bamboo {coins.bamboo_marsh}, ember {coins.ember_pass}; bad rows {#bad} {table.concat(bad, " ")}`))
 
 	-- D5 difficulties and omens

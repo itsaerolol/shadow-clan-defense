@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Match = script.Parent.Parent.Match
 local Enemies = require(Match.Enemies)
 local Towers = require(Match.Towers)
@@ -30,6 +31,7 @@ local Gates = require(Match.Gates)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local HitBatch = require(Match.HitBatch)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
+local WaveData = require(ReplicatedStorage.Shared.Waves) -- map 1: bonuses, timers, boss rows
 
 local ENABLED = RunService:IsStudio()
 
@@ -41,9 +43,19 @@ end
 
 local ctx -- { map, handlers, waves }, from Main
 
+-- The boss group of a map 1 wave (v1-balance-spec 8: checks read numbers from shared).
+local function bossRow(wave: number): any
+	for _, g in WaveData[wave].groups do
+		if g.type == "boss" then
+			return g
+		end
+	end
+	error(`no boss in wave {wave}`)
+end
+
 -- A spot inside the lane's second bend, about 12 studs from two lane segments.
--- A plain valid spot used by the economy checks.
-local SPOT = Vector3.new(-20, 0, -40)
+-- A plain valid spot used by the economy checks: lane d, side and offset (world-pass 2.10).
+local SPOT = Road.beside(MapData.lanes[1], 60, 1, 7)
 
 -- Every legal spot on a 4 stud grid, nearest to `near` first.
 local function spots(near: Vector3?): { Vector3 }
@@ -269,7 +281,7 @@ function checks.waves()
 		return state() == "Break"
 	end, realTime(2))
 	local bonus = coins(p) - before - kills
-	table.insert(out, line(broke and bonus == 60, "waves/A15 clear -> break", `state {state()}, bonus +{bonus}, kill coins {kills}, bank {bank} -> {coins(p)}`))
+	table.insert(out, line(broke and bonus == WaveData[1].bonus, "waves/A15 clear -> break", `state {state()}, bonus +{bonus}, kill coins {kills}, bank {bank} -> {coins(p)}`))
 	local t0 = ctx.waves.clock()
 	local next = waitFor(function()
 		return state() == "Wave" and workspace:GetAttribute("Wave") == 2
@@ -293,10 +305,10 @@ function checks.waves()
 	end
 	local adv = waitFor(function()
 		return startedAt ~= nil
-	end, realTime(50))
+	end, realTime(WaveData[1].timer + 5))
 	ctx.waves.onWaveStart = oldStart
 	local t = (startedAt or ctx.waves.clock()) - w0
-	table.insert(out, line(adv and math.abs(t - 45) < 0.3 and Enemies.count() > 0, "waves/A16 timer", `wave 2 at {string.format("%.2f", t)} s, {Enemies.count()} oni still alive`))
+	table.insert(out, line(adv and math.abs(t - WaveData[1].timer) < 0.3 and Enemies.count() > 0, "waves/A16 timer", `wave 2 at {string.format("%.2f", t)} s, {Enemies.count()} oni still alive`))
 	Enemies.frozen = false
 	return out
 end
@@ -356,17 +368,11 @@ local function lanePoints()
 		return laneSamples
 	end
 	local out = {}
-	local pts = MapData.lane
-	local d = 0
-	for i = 1, #pts - 1 do
-		local a, b = pts[i], pts[i + 1]
-		local len = (b - a).Magnitude
-		for step = 0, len - 0.01, 2 do
-			local dd = d + step
-			local w = if dd >= 60 and dd <= 86 then 3 elseif dd >= 125 and dd <= 151 then 2 else 1
-			table.insert(out, { a + (b - a).Unit * step, w })
-		end
-		d += len
+	local lane = MapData.lanes[1]
+	for d = 0, lane.total - 0.01, 2 do
+		local w = if d >= 60 and d <= 86 then 3 elseif d >= 180 and d <= 206 then 2 else 1
+		local at = Road.pose(lane, d)
+		table.insert(out, { at, w })
 	end
 	laneSamples = out
 	return out
@@ -556,6 +562,7 @@ local function referenceRun(size: number, opts: any?)
 			if e.boss and e.alive then
 				bossNow = true
 				boss.seen = boss.seen or W.clock()
+				boss.d = e.d
 				if e.stopped then
 					boss.reachedGate = true
 				end
@@ -669,29 +676,29 @@ function checks.prewave()
 	local r = api.place(SPOT.X, SPOT.Z, 0, "kaen")
 	local mid = coins(p)
 	local s = api.sell(r.id)
-	return { line(r.ok and s.ok and mid == Config.START_COINS - 250 and coins(p) == Config.START_COINS, "prewave/A25 full refund", `{Config.START_COINS} -> {mid} -> {coins(p)}`) }
+	return { line(r.ok and s.ok and mid == Config.START_COINS - unitDef("kaen").cost and coins(p) == Config.START_COINS, "prewave/A25 full refund", `{Config.START_COINS} -> {mid} -> {coins(p)}`) }
 end
 
 -- (d) Placements on the lane (and inside its clearance) are refused; just outside is allowed.
 function checks.onPath()
 	local p = assert(player(), "no player")
 	api.newMatch()
-	local a, b = MapData.lane[3], MapData.lane[4] -- vertical segment at x = 20
-	local mid = a:Lerp(b, 0.5)
+	local lane = MapData.lanes[1] -- d 198 is the straight into the Inner Gate
 	local clear = MapData.laneWidth / 2 + Config.PLACE.laneClearance
 	local before = coins(p)
 	local out = {}
 	for _, case in
 		{
-			{ "centre", mid.X, false },
-			{ "inside clearance", mid.X + clear - 0.5, false },
-			{ "just outside", mid.X + clear + 0.5, true },
+			{ "centre", 0, false },
+			{ "inside clearance", clear - 0.5, false },
+			{ "just outside", clear + 0.5, true },
 		}
 	do
-		local r = api.place(case[2], mid.Z)
+		local pos = Road.beside(lane, 198, 1, case[2])
+		local r = api.place(pos.X, pos.Z)
 		local want = case[3]
 		local ok = if want then r.ok else (not r.ok and r.reason == "Can't place on the path")
-		table.insert(out, line(ok, `onPath/{case[1]}`, `x {case[2]} -> {if r.ok then "placed" else r.reason}`))
+		table.insert(out, line(ok, `onPath/{case[1]}`, `{case[2]} studs off the lane -> {if r.ok then "placed" else r.reason}`))
 	end
 	local cost = unitDef("kaen").cost
 	table.insert(
@@ -780,7 +787,7 @@ function checks.forged()
 	expect("F2 pos string", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", "here", 0) end)
 	expect("F3 pos NaN", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(0 / 0, 0, 0), 0) end)
 	expect("F4 out of bounds", "OUT_OF_BOUNDS", function() return call(p, "PlaceUnit", "kaen", Vector3.new(9999, 0, 0), 0) end)
-	expect("F5 lane centre", "ON_PATH", function() return call(p, "PlaceUnit", "kaen", MapData.lane[3]:Lerp(MapData.lane[4], 0.5), 0) end)
+	expect("F5 lane centre", "ON_PATH", function() return call(p, "PlaceUnit", "kaen", Road.beside(MapData.lanes[1], 198, 1, 0), 0) end)
 	api.coins(0)
 	expect("F7 no coins", "NO_COINS", function() return call(p, "PlaceUnit", "kaen", good, 0) end)
 	expect("F19 extra arg", "BAD_ARGS", function() return call(p, "PlaceUnit", "kaen", good, 0, string.rep("x", 5000)) end)
@@ -916,8 +923,8 @@ local function watchHits(fn)
 	return hits
 end
 
--- A spot beside the lane's third leg (x = 20, d 100 to 140). Units here reach d about 105 to 135.
-local LANE3 = Vector3.new(27, 0, -30)
+-- A spot outside the Knot: units here reach d about 110 to 130, one pass of the road.
+local LANE3 = Road.beside(MapData.lanes[1], 120, 1, 8)
 
 -- A4 to A8: four units, the wheel, splash, slow, boss slow.
 function checks.units()
@@ -928,7 +935,9 @@ function checks.units()
 	api.coins(5000)
 	local spotsList = spots(Vector3.new(-25, 0, -70))
 	local placed = {}
+	local four = 0
 	for i, id in Units.STARTERS do
+		four += Units.get(id).cost
 		local r = api.place(spotsList[i * 3].X, spotsList[i * 3].Z, 0, id)
 		placed[id] = r
 	end
@@ -939,7 +948,7 @@ function checks.units()
 			elementsOk = false
 		end
 	end
-	table.insert(out, line(#Towers.list == 4 and coins(p) == 5000 - 1300 and elementsOk, "units/A4 place four", `{#Towers.list} units, bank {coins(p)}, elements {elementsOk}`))
+	table.insert(out, line(#Towers.list == 4 and coins(p) == 5000 - four and elementsOk, "units/A4 place four", `{#Towers.list} units, bank {coins(p)}, elements {elementsOk}`))
 
 	-- A5: one Kaen L1, a Gaki of each element held still in range.
 	api.newMatch()
@@ -1122,9 +1131,9 @@ function checks.votes()
 	local ok = call(p, "Vote", "Skip")
 	local gained = coins(p) - before
 	local want = if alive > 0 then math.min(40, left) else 0
-	-- the skipped wave's bonus (70) is paid too
-	table.insert(out, line(opened and ok and workspace:GetAttribute("Wave") == 3 and gained == want + 70, "votes/A17 skip",
-		`opened {opened}, wave {workspace:GetAttribute("Wave")}, +{gained} (early call {want} for {left} s left, plus wave bonus 70)`))
+	local bonus = WaveData[2].bonus -- the skipped wave's bonus is paid too
+	table.insert(out, line(opened and ok and workspace:GetAttribute("Wave") == 3 and gained == want + bonus, "votes/A17 skip",
+		`opened {opened}, wave {workspace:GetAttribute("Wave")}, +{gained} (early call {want} for {left} s left, plus wave bonus {bonus})`))
 
 	-- No skip during wave 12.
 	Debug.gotoWave(12)
@@ -1192,7 +1201,7 @@ function checks.gates()
 			end
 		end
 		return true
-	end, realTime(15))
+	end, realTime(22)) -- the gates are 120 studs of road apart
 	table.insert(out, line(g.broken and moved, "gates/A11 break", `broken {g.broken}, pile at the Inner Gate {moved}`))
 	Debug.killAll()
 
@@ -1218,8 +1227,8 @@ function checks.gates()
 	Debug.damageGate("outer", 1e6)
 	Debug.damageGate("inner", 1e6)
 	local before = workspace:GetAttribute("BaseHP")
-	Debug.spawn("gaki", "Fire", 100, 190)
-	Debug.spawn("dozan", "Fire", 100, 195)
+	Debug.spawn("gaki", "Fire", 100, 230) -- the shrine is at d 245
+	Debug.spawn("dozan", "Fire", 100, 235)
 	waitFor(function()
 		return Enemies.count() == 0
 	end, realTime(8))
@@ -1253,7 +1262,7 @@ function checks.boss()
 	W.onBossWarn, W.onBossSpawned = oldWarn, oldSpawn
 	local gap = if warnAt and spawnAt then spawnAt - warnAt else -1
 	table.insert(out, line(ok and math.abs(gap - Config.BOSS_WARN_SECONDS) <= 0.2, "boss/A19 banner timing", `warn to spawn {string.format("%.2f", gap)} s`))
-	table.insert(out, line(spawned and spawned.hp == 1600 and workspace:GetAttribute("BossName") == "Gan, the Stone Lord" and workspace:GetAttribute("BossMax") == 1600, "boss/Gan",
+	table.insert(out, line(spawned and spawned.hp == bossRow(6).hp and workspace:GetAttribute("BossName") == "Gan, the Stone Lord" and workspace:GetAttribute("BossMax") == bossRow(6).hp, "boss/Gan",
 		`hp {spawned and spawned.hp}, BossName "{workspace:GetAttribute("BossName")}"`))
 	-- A18: watch the vote slot until 35 s into the wave.
 	local skipSeen = false
@@ -1270,7 +1279,7 @@ function checks.boss()
 	local before = coins(p)
 	Enemies.damage(spawned, spawned.hp)
 	gameWait(0.3)
-	table.insert(out, line(coins(p) - before == 250 and workspace:GetAttribute("BossName") == "", "boss/reward", `+{coins(p) - before}, bar cleared {workspace:GetAttribute("BossName") == ""}`))
+	table.insert(out, line(coins(p) - before == bossRow(6).reward and workspace:GetAttribute("BossName") == "", "boss/reward", `+{coins(p) - before}, bar cleared {workspace:GetAttribute("BossName") == ""}`))
 	return out
 end
 
@@ -1333,9 +1342,9 @@ function checks.coop()
 		return gan ~= nil
 	end, realTime(15))
 	W.onBossSpawned = old
-	table.insert(out, line(gan and gan.maxHp == 5200, "coop/M2 boss scaling", `Gan HP {gan and gan.maxHp}`))
+	table.insert(out, line(gan and gan.maxHp == math.floor(bossRow(6).hp * W.bossFactor(4) + 0.5), "coop/M2 boss scaling", `Gan HP {gan and gan.maxHp}`))
 
-	-- M3: kill share. Team of 4, 50 Gaki killed, each bank +182.
+	-- M3: kill share. Team of 4, 50 Gaki killed, each bank gets its share.
 	team(4)
 	local banks = {}
 	for _, e in Roster.list do
@@ -1347,18 +1356,19 @@ function checks.coop()
 		Enemies.damage(e, e.hp)
 	end
 	Enemies.frozen = false
+	local share = 50 * require(ReplicatedStorage.Shared.Oni).types.gaki.reward * math.floor(Config.COOP.killShare[4] * 100 + 0.5) // 100
 	local gains = {}
 	local allOk = true
 	for _, e in Roster.list do
 		local d = coins(e :: any) - banks[e]
 		table.insert(gains, tostring(d))
-		if d ~= 182 then
+		if d ~= share then
 			allOk = false
 		end
 	end
 	table.insert(out, line(allOk, "coop/M3 kill share", `gains {table.concat(gains, ", ")}`))
 
-	-- M4: bonus share. Team of 2, clear wave 1: each +48 from the bonus.
+	-- M4: bonus share. Team of 2, clear wave 1: each gets its share of the bonus.
 	local bots = team(2)
 	api.skipBuild()
 	waitFor(function()
@@ -1382,11 +1392,11 @@ function checks.coop()
 		local d = coins(e :: any) - beforeKill[e]
 		table.insert(bonusGains, tostring(d))
 		-- kill coins at half share: killShare * 0.5 (whole coins, remainders kept)
-		if d - math.floor(killShare * 50 / 100) ~= 48 then
+		if d - math.floor(killShare * 50 / 100) ~= WaveData[1].bonus * math.floor(Config.COOP.bonusShare[2] * 100 + 0.5) // 100 then
 			bonusOk = false
 		end
 	end
-	table.insert(out, line(bonusOk, "coop/M4 bonus share", `gains {table.concat(bonusGains, ", ")} (kills {math.floor(killShare * 50 / 100)} + bonus 48)`))
+	table.insert(out, line(bonusOk, "coop/M4 bonus share", `gains {table.concat(bonusGains, ", ")} (kills {math.floor(killShare * 50 / 100)} + bonus {WaveData[1].bonus * math.floor(Config.COOP.bonusShare[2] * 100 + 0.5) // 100})`))
 
 	-- M5: votes needed 2, 2, 3 for teams of 2, 3, 4.
 	local passAt = {}
@@ -1428,7 +1438,7 @@ function checks.coop()
 
 	-- M8: bot places a Kaen; the player cannot sell it.
 	Debug.setCoins(b7, 1000)
-	local okb = Debug.call(b7, "PlaceUnit", "kaen", Vector3.new(27, 0, -30), 0)
+	local okb = Debug.call(b7, "PlaceUnit", "kaen", LANE3, 0)
 	local bt = Towers.list[#Towers.list]
 	local ok8, code8 = Debug.call(p, "SellUnit", bt.id)
 	table.insert(out, line(okb and not ok8 and code8 == "NOT_OWNER" and bt.model.Parent ~= nil, "coop/M8 ownership", `-> {code8}`))
@@ -1452,8 +1462,8 @@ function checks.coop()
 	-- M10: team of 2, the bot places 2 units, leaves mid wave. Units keep shooting; TeamSize stays 2.
 	local b10 = team(2)[1]
 	Debug.setCoins(b10, 1000)
-	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -30), 0)
-	Debug.call(b10, "PlaceUnit", "kaen", Vector3.new(27, 0, -40), 0)
+	Debug.call(b10, "PlaceUnit", "kaen", LANE3, 0)
+	Debug.call(b10, "PlaceUnit", "kaen", Road.beside(MapData.lanes[1], 130, 1, 8), 0)
 	local mine = {}
 	for _, t in Towers.list do
 		if t.ownerId == Roster.userId(b10) then

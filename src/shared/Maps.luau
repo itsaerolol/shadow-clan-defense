@@ -92,16 +92,51 @@ function M.get(id: any): Map?
 	return if m and m.built then m else nil
 end
 
+-- Samples each lane from its roads once (world-pass-spec 2.2): `lanes[i].points`, `.step`,
+-- `.total`, `.segs`, and `lane` on a one lane map. A lane that fails the turn check never loads.
+local function lay(data: any)
+	local Road = require(script.Parent:WaitForChild("Road") :: ModuleScript)
+	local lanes = data.lanes
+	if not lanes then
+		lanes = { { id = "main", road = data.road } }
+	end
+	for _, l in lanes do
+		local road = l.road
+		if not road.pieces then -- a list of road names, joined end to end
+			road = {}
+			for i, name in l.road do
+				road[i] = data.roads[name]
+			end
+		end
+		local built = Road.build(road)
+		local ok, faults = Road.check(built)
+		if not ok then
+			local f = faults[1]
+			error(`{data.id} lane {l.id}: {#faults} turn check faults, first at d {f.d} ({f.why}, {f.turnDeg} deg, radius {f.radius})`)
+		end
+		l.points, l.step, l.total, l.segs = built.points, built.step, built.total, built.segs
+	end
+	if not data.lanes then
+		data.lanes, data.lane = lanes, lanes[1].points
+	end
+end
+
 -- The map's data and wave table (shared/maps, shared/waves).
+local laid: { [any]: boolean } = {}
 function M.data(id: string): any
-	return require(script.Parent:WaitForChild("maps"):WaitForChild(id) :: ModuleScript)
+	local data = require(script.Parent:WaitForChild("maps"):WaitForChild(id) :: ModuleScript) :: any
+	if not laid[data] then
+		lay(data)
+		laid[data] = true
+	end
+	return data
 end
 function M.waves(id: string): any
 	return require(script.Parent:WaitForChild("waves"):WaitForChild(id) :: ModuleScript)
 end
 
 -- A map's lanes with the defaults filled (m6-spec 3): `lanes`, else one lane "main" from `lane`.
-function M.lanes(data: any): { { id: string, points: { Vector3 } } }
+function M.lanes(data: any): { { id: string, points: { Vector3 }, step: number?, total: number?, segs: any } }
 	if data.lanes then
 		return data.lanes
 	end

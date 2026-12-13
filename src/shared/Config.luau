@@ -1,7 +1,7 @@
 -- Match tunables (scalars). Unit, oni, wave and map data live beside this file:
 -- Units.luau, Oni.luau, Waves.luau, Elements.luau, MapData.luau. See docs/design/m2-spec.md §10.
 return {
-	START_COINS = 500,
+	START_COINS = 650,
 	BASE_HP = 20, -- Clan Shrine, solo. Scales with the oni count factor.
 	SELL_REFUND = 0.5, -- share of everything spent on the unit
 	SELL_REFUND_PREWAVE = 1.0, -- during the start vote (before wave 1)
@@ -175,7 +175,22 @@ return {
 	},
 	REVEAL = { dim = 0.1, unroll = 0.25, slam = 0.9, tag = 1.6, total = 3.2, legendExtra = 0.4, legendTotal = 3.8, batchStagger = 0.12, batchTotal = 3.6, reducedEnd = 0.6 },
 	-- World pass (world-pass-spec 6.0): empty until the roads and motion streams fill them.
-	ROAD = {},
+	-- Winding roads (world-pass-spec 2.4). No lane turns tighter than minRadius.
+	ROAD = {
+		step = 2, -- studs of road between two lane samples
+		minRadius = 12, -- centre line radius of the tightest bend
+		maxTurnDeg = 10, -- most a lane may turn between two samples
+		designRadius = 12.5, -- what layouts aim for
+		gateStraightBefore = 9, -- straight road before a gate line
+		gateStraightAfter = 4,
+		width = 7, -- road strips (laneWidth stays 6 for rules)
+		edgeWidth = 8, -- the dark band under them
+		stripTurnDeg = 12, -- most one road strip may turn
+		kerbEvery = 4, -- studs between kerb stones on each side
+		minCrossDeg = 60, -- a crossing meets at this angle or more
+		crossGateClear = 14, -- studs of road between a crossing and a gate line
+		crossLift = 0.01, -- height step between overlapping strips
+	},
 	-- World motion (world-pass 3.1): the Ambient runner and the small life pools.
 	MOTION = {
 		hz = { mouse = 30, touch = 20 }, -- moves a second
