@@ -164,9 +164,9 @@ function checks.m6lanes()
 	A.scene("Match", "ember_pass", "normal")
 	local warns, spawns = {}, {}
 	local oldWarn, oldSpawned = Waves.onBossWarn, Waves.onBossSpawned
-	Waves.onBossWarn = function(boss, element, spawnsAt)
+	Waves.onBossWarn = function(boss, element, spawnsAt, lane)
 		warns[boss.id] = Waves.clock()
-		oldWarn(boss, element, spawnsAt)
+		oldWarn(boss, element, spawnsAt, lane)
 	end
 	Waves.onBossSpawned = function(e)
 		spawns[e.bossDef.id] = { t = Waves.clock(), e = e }

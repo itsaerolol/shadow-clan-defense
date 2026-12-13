@@ -181,7 +181,7 @@ function Ember.build(parent: Instance, data: any, lanes: { any }, y: number): Ba
 	Clan.torii(folder(art, "Torii"), CFrame.lookAt(foot, foot + dir), 1, PAL.vermilion, M.SmoothPlastic, false)
 	local hut = Clan.shrine(folder(art, "Shrine"), y, data.base.pos)
 
-	-- "Portal" is the folder the spawn and boss effects read (FxWorld.client).
+	-- Every part marked Portal is a rift the spawn and boss effects use (FxWorld.client), each on its lane.
 	Clan.portal(folder(art, "Portal"), west, y)
 	local east = folder(art, "PortalEast")
 	local pts = lanes[2].points

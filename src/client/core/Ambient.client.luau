@@ -13,6 +13,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Motion = require(ReplicatedStorage.Shared.Motion)
+local Maps = require(ReplicatedStorage.Shared.Maps)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Ui = require(script.Parent.Ui)
 local Prefs = require(script.Parent.Prefs)
 
@@ -51,7 +53,16 @@ type Unit = {
 	w: number, -- 0 at rest, 1 moving
 	chosen: boolean,
 	dist: number,
+	slot: number, -- far units move on their slot's tick only
+	last: number, -- when it last moved; 0 at rest
 }
+
+local SLOTS = math.max(1, CFG.slots or 1)
+local nextSlot = 0
+local function slot(): number
+	nextSlot = (nextSlot + 1) % SLOTS
+	return nextSlot
+end
 
 local units: { [any]: Unit } = {}
 local groupOf: { [Instance]: Group } = {}
@@ -229,7 +240,7 @@ local function add(inst: Instance)
 	end
 	local u = units[key]
 	if not u then
-		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0 }
+		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
 		units[key] = u
 	end
 	inst:GetAttributeChangedSignal("Boost"):Connect(function()
@@ -285,7 +296,7 @@ local function addTail(part: Instance)
 		-- Different phase per piece so a row of oni does not wave in step.
 		phase = Motion.phase(part.Position),
 	}
-	units[part] = { key = part, groups = {}, tail = tail, n = 1, tier = Motion.kinds.tail.tier or 3, pos = part.Position, w = 0, chosen = false, dist = 0 }
+	units[part] = { key = part, groups = {}, tail = tail, n = 1, tier = Motion.kinds.tail.tier or 3, pos = part.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
 end
 
 local function removeTail(part: Instance)
@@ -345,6 +356,7 @@ end
 
 local outParts: { BasePart } = {}
 local outCfs: { CFrame } = {}
+local outN = 0
 
 local function apply(u: Unit, t: number)
 	local tail = u.tail
@@ -364,29 +376,44 @@ local function apply(u: Unit, t: number)
 		if g.busy then
 			continue
 		end
-		local clear = g.row.mode == "glint" and g.row.clear
-		for i, p in g.parts do
-			if g.row.adopt then
-				local last = g.wrote[i]
-				if last and (p.Position - last).Magnitude > 0.01 then
-					g.base[i] = p.CFrame
+		local row = g.row
+		local base = g.base
+		if row.adopt or (row.mode == "glint" and row.clear) then
+			local clear = row.mode == "glint" and row.clear
+			for i, p in g.parts do
+				local cf = total * base[i]
+				if row.adopt then
+					local last = g.wrote[i]
+					if last and (p.Position - last).Magnitude > 0.01 then
+						base[i] = p.CFrame
+						cf = total * base[i]
+					end
+					g.wrote[i] = cf.Position
 				end
-				g.wrote[i] = (total * g.base[i]).Position
+				outN += 1
+				outParts[outN] = p
+				outCfs[outN] = cf
+				if clear then
+					p.Transparency = clear[1] + (clear[2] - clear[1]) * u.w * math.max(0, math.sin(t / g.period * TAU + g.phase))
+				end
 			end
-			table.insert(outParts, p)
-			table.insert(outCfs, total * g.base[i])
-			if clear then
-				p.Transparency = clear[1] + (clear[2] - clear[1]) * u.w * math.max(0, math.sin(t / g.period * TAU + g.phase))
+		else
+			-- The common case (trees, banners, grass): no per-part checks.
+			for i, p in g.parts do
+				outN += 1
+				outParts[outN] = p
+				outCfs[outN] = total * base[i]
 			end
 		end
 	end
 end
 
 local function flush()
-	if #outParts > 0 then
+	if outN > 0 then
 		workspace:BulkMoveTo(outParts, outCfs, Enum.BulkMoveMode.FireCFrameChanged)
 		table.clear(outParts)
 		table.clear(outCfs)
+		outN = 0
 	end
 end
 
@@ -398,6 +425,7 @@ local function rest()
 			apply(u, 0)
 		end
 		u.chosen = false
+		u.last = 0
 		for _, g in u.groups do
 			restGlint(g)
 		end
@@ -541,12 +569,130 @@ local function puff(t: number)
 end
 
 ---------------------------------------------------------------------------
+-- Chevrons (moved here from FxWorld, A222): transparency 0.15 to 0.5 over 1.2 s, each step a
+-- little after the last, and a 1 stud slide along the road toward the gate, round its bends. The
+-- slide is off in Low detail and with Reduce motion; the pulse stays (it says which way oni walk).
+-- Updated at CFG.chevronHz, outside the part budget.
+
+local PERIOD = 1.2
+local chevrons: { any } = {} -- { parts, cf, step, d, lane, road?, rel? }
+
+-- The road's frame at distance d, at the chevron's height.
+local function roadFrame(lane: any, d: number, y: number): CFrame
+	local pos, dir = Road.pose(lane, d)
+	local foot = Vector3.new(pos.X, y, pos.Z)
+	return CFrame.lookAt(foot, foot + dir)
+end
+
+-- The lane a chevron group was built on, with each part's place in that frame. nil until the map
+-- id that matches the parts has arrived: the group holds still until then.
+local function onRoad(c: any): any
+	local id = workspace:GetAttribute("MapId")
+	if c.road or not (c.d and Maps.row(id)) then
+		return c.road
+	end
+	for _, lane in Maps.data(id).lanes do
+		if lane.id == c.lane then
+			local frame = roadFrame(lane, c.d, c.cf[1].Position.Y)
+			-- the parts of a V sit 1.1 studs behind its point
+			if (frame.Position - c.cf[1].Position).Magnitude < 2 then
+				c.rel = {}
+				for i, cf in c.cf do
+					c.rel[i] = frame:ToObjectSpace(cf)
+				end
+				c.road = lane
+			end
+		end
+	end
+	return c.road
+end
+
+local function stepChevrons(t: number)
+	if #chevrons == 0 then
+		return
+	end
+	local slide = lively()
+	for _, c in chevrons do
+		local ph = ((t / PERIOD) - c.step * 0.18) % 1
+		local tr = 0.15 + 0.35 * (0.5 - 0.5 * math.cos(ph * 2 * math.pi))
+		local road = slide and onRoad(c)
+		local frame = if road then roadFrame(road, c.d + ph, c.cf[1].Position.Y) else nil
+		for i, p in c.parts do
+			p.Transparency = tr
+			outN += 1
+			outParts[outN] = p
+			outCfs[outN] = if frame then frame * c.rel[i] else c.cf[i]
+		end
+	end
+	flush()
+end
+
+-- Finding them: the match's Art folder, built again on every map change (Map.build keeps the
+-- Match folder and replaces its children).
+local chevronToken = 0
+local function bindChevrons(art: Instance)
+	chevronToken += 1
+	local my = chevronToken
+	chevrons = {}
+	local chev = art:WaitForChild("Chevrons", 10)
+	if not chev or my ~= chevronToken then
+		return
+	end
+	local groups: { [string]: { BasePart } } = {}
+	for _, c in chev:GetChildren() do
+		if c:IsA("BasePart") then
+			local key = `{c:GetAttribute("Set")}:{c:GetAttribute("Step")}`
+			groups[key] = groups[key] or {}
+			table.insert(groups[key], c)
+		end
+	end
+	local found = {}
+	for _, parts in groups do
+		local cfs = {}
+		for i, p in parts do
+			cfs[i] = p.CFrame
+		end
+		table.insert(found, {
+			parts = parts,
+			cf = cfs,
+			step = parts[1]:GetAttribute("Step") or 0,
+			d = parts[1]:GetAttribute("D"),
+			lane = parts[1]:GetAttribute("Lane"),
+		})
+	end
+	chevrons = found
+end
+
+local function watchMatch(match: Instance)
+	match.ChildAdded:Connect(function(c)
+		if c.Name == "Art" then
+			task.spawn(bindChevrons, c)
+		end
+	end)
+	local art = match:FindFirstChild("Art")
+	if art then
+		task.spawn(bindChevrons, art)
+	end
+end
+local match = workspace:FindFirstChild("Match")
+if match then
+	watchMatch(match)
+end
+workspace.ChildAdded:Connect(function(c)
+	if c.Name == "Match" then
+		watchMatch(c)
+	end
+end)
+
+---------------------------------------------------------------------------
 -- The loop
 
 local times: { number } = {} -- ms per tick, the last 300
+local chevAcc, chevMs = 0, 0
 local timeAt = 0
 local writes, fadeRuns = 0, 0
 local acc, fadeAcc, sortAcc, statAcc = 0, 0, math.huge, 0
+local tickN = 0
 local was = true
 
 local function publish()
@@ -563,6 +709,7 @@ local function publish()
 	script:SetAttribute("P95Ms", if n > 0 then sorted[math.max(1, math.ceil(n * 0.95))] else 0)
 	script:SetAttribute("Writes", writes)
 	script:SetAttribute("Fades", fadeRuns)
+	script:SetAttribute("ChevronMs", chevMs)
 end
 
 RunService.Heartbeat:Connect(function(dt)
@@ -575,6 +722,13 @@ RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
 	local t = os.clock()
+
+	chevAcc += dt
+	if chevAcc >= 1 / CFG.chevronHz then
+		chevAcc = 0
+		stepChevrons(t)
+		chevMs = (os.clock() - t) * 1000 -- its own figure: WM1's MeanMs is the ambient budget
+	end
 
 	if fadeAcc >= 1 / CFG.fadeHz then
 		fadeAcc = 0
@@ -611,29 +765,41 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 
 	if acc >= step then
-		local d = math.min(acc, 0.25)
 		acc = 0
+		tickN += 1
 		if on then
 			local max = if touch then CFG.maxParts.touch else CFG.maxParts.mouse
-			local used = 0
+			local near, ease = CFG.nearDistance or math.huge, CFG.easeSeconds
+			local turn = tickN % SLOTS
+			local used, written = 0, 0
 			local t0 = os.clock()
-			local ramp = d / CFG.easeSeconds
 			-- Units going back to rest first: a new one starts only when the budget has room.
+			-- A unit counts in the budget every tick; far ones move only on their slot's tick.
 			for _, u in units do
 				if not u.chosen and u.w > 0 then
-					u.w = math.max(0, u.w - ramp)
 					used += u.n
-					apply(u, t)
+					if u.dist <= near or u.slot == turn then
+						local d = if u.last > 0 then math.min(t - u.last, 0.25) else step
+						u.w = math.max(0, u.w - d / ease)
+						u.last = if u.w > 0 then t else 0
+						apply(u, t)
+						written += u.n
+					end
 				end
 			end
 			for _, u in order do
 				if u.chosen and (u.w > 0 or used + u.n <= max) then
-					u.w = math.min(1, u.w + ramp)
 					used += u.n
-					apply(u, t)
+					if u.dist <= near or u.slot == turn then
+						local d = if u.last > 0 then math.min(t - u.last, 0.25) else step
+						u.w = math.min(1, u.w + d / ease)
+						u.last = t
+						apply(u, t)
+						written += u.n
+					end
 				end
 			end
-			writes += used
+			writes += written
 			flush()
 			timeAt = timeAt % 300 + 1
 			times[timeAt] = (os.clock() - t0) * 1000
