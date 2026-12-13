@@ -9,8 +9,8 @@ local Maps = require(ReplicatedStorage.Shared.Maps)
 local line = Checks.line
 local api, checks = {}, {}
 
--- Art maps checked so far (S8 adds ember_pass).
-local ART = { "crow_pine_pass", "bamboo_marsh" } -- bamboo_marsh: graybox until the world pass; P16 still reads its lighting row
+-- Maps with art.
+local ART = { "crow_pine_pass", "bamboo_marsh", "ember_pass" }
 
 -- artCount: static parts, lights and shadow casters of the map in play (units and oni excluded).
 function api.artCount()

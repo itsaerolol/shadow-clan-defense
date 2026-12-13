@@ -11,8 +11,8 @@ local LightingData = require(ReplicatedStorage.Shared.LightingData)
 local Map = {}
 Map.id = nil :: string?
 Map.data = nil :: any
--- Maps with M3-style art (S7, S8 add theirs). The rest are grayboxed.
-Map.ART = { crow_pine_pass = true }
+-- Maps with M3-style art. A map without art is grayboxed.
+Map.ART = { crow_pine_pass = true, bamboo_marsh = true, ember_pass = true }
 
 local function block(parent, name, size, cf, color, material)
 	local p = Instance.new("Part")
@@ -179,7 +179,7 @@ function Map.build(id: string?)
 	MapArt.applyLighting(if LightingData[id :: string] then id else "map1")
 	if Map.ART[id :: string] then
 		-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
-		shrine = MapArt.build(folder, path, y)
+		shrine = MapArt.build(folder, path, y, data, lanes)
 	else
 		shrine = graybox(folder, data, lanes, y)
 	end
@@ -198,6 +198,7 @@ function Map.build(id: string?)
 		end
 		table.insert(gateViews, buildGate(gateFolder, g, lanePts, y))
 	end
+	MapArt.afterGates(data, gateFolder, y)
 
 	Map.id, Map.data = id, data
 	workspace:SetAttribute("MapId", id)

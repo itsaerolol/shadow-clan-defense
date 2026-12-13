@@ -56,4 +56,11 @@ rows.bamboo_marsh = from("map1", {
 	colorCorrection = { TintColor = C(244, 255, 250) },
 })
 
+-- Ember Pass (m6-spec 5.3, art-direction 2.5): late afternoon, warm ambient, thin ash haze.
+rows.ember_pass = from("map1", {
+	lighting = { ClockTime = 16.8, OutdoorAmbient = C(172, 148, 140) },
+	atmosphere = { Color = C(244, 214, 190), Density = 0.25 },
+	colorCorrection = { TintColor = C(255, 240, 226) },
+})
+
 return rows

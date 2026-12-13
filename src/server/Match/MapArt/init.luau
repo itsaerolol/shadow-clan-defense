@@ -9,6 +9,8 @@ local Common = require(script.Common)
 local Roads = require(script.Roads)
 local Flora = require(script.Flora)
 local Clan = require(script.Clan)
+-- Maps 2 and 3 build themselves: { build(parent, data, lanes, y) -> hut, afterGates? }.
+local OTHER = { bamboo_marsh = require(script.Marsh), ember_pass = require(script.Ember) }
 
 local C = Color3.fromRGB
 local V = Vector3.new
@@ -78,8 +80,14 @@ local BUILD = {
 -- ── Build ──────────────────────────────────────────────────────────────────
 -- Everything except the gates (Map.luau builds those through MapArt.gate).
 -- Returns the hut Part (named "Shrine") and the counts.
-function MapArt.build(parent: Instance, pts: { Vector3 }, y: number)
+function MapArt.build(parent: Instance, pts: { Vector3 }, y: number, data: any?, lanes: { any }?)
 	stats.parts, stats.shadows, stats.lights = 0, 0, 0
+	local other = data and OTHER[data.id]
+	if other then
+		local hut = other.build(parent, data, lanes, y)
+		hut.Parent = parent
+		return hut, stats
+	end
 	local art = folder(parent, "Art")
 	ground(folder(art, "Ground"), y)
 	local pf = folder(art, "Path")
@@ -99,6 +107,14 @@ function MapArt.build(parent: Instance, pts: { Vector3 }, y: number)
 	hut.Parent = parent -- workspace.Match.Shrine for the shrine effects
 	portal(folder(art, "Portal"), pts, y)
 	return hut, stats
+end
+
+-- What a map adds once Map.luau has built its gates.
+function MapArt.afterGates(data: any, gates: Instance, y: number)
+	local other = OTHER[data.id]
+	if other and other.afterGates then
+		other.afterGates(data, gates, y)
+	end
 end
 
 function MapArt.stats()
