@@ -111,6 +111,10 @@ Guard.TEXT = {
 	NO_CHARGE = "No charges left",
 	ALREADY_LIT = "A teammate already lit that one",
 	MAX_TIME = "Lit for two hours already",
+	NOT_LIVE = "Not in the market yet",
+	OWNED = "You already have that",
+	BANK_FULL = "Your stores are full",
+	POLICY = "Not available for your account",
 	ERROR = "Something went wrong. Nothing was spent.",
 }
 

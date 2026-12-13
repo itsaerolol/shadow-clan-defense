@@ -1098,6 +1098,7 @@ stay 0; Studio uses the mock market (fake ids `9100000 + n`).
 | `m7passes` | PS1 (seal, reroll bonus, pass look), PS2, PS3, PS4, PS7's rule |
 | `m7boosts` | BO1, BO2, BO3, BO6 (a fake teammate), lighting refused at results, FG1 and FG3 for `BoostLight` |
 | `m7fair` | `Shop.validate` both ways, the FP1 and FP4 rules on forged rows, FP3, FP4 on shipped data, FP6, FG5, FG6 |
+| `m7catalog` | lobby only: `MarketGet` rows on the mock, `ShopIntent` (BAD_KEY, NOT_LIVE, OWNED as PS6, BANK_FULL), PK1 with the switch forced on, `DevPurchase` for a product and a pass |
 
 By hand (need a match, a bot, a second load or a foreign lock):
 
@@ -1112,7 +1113,7 @@ By hand (need a match, a bot, a second load or a foreign lock):
 | BO12 | `boost light drum`, `rejoin`: `boost state` shows the same `until` |
 | FP1, FP5 | two matches, nothing owned then everything owned and lit: the `snapshot` hook at wave 3 matches |
 | FP2, Roblox services | `grep` in `src/server/Match/`: only `Rewards.luau` reads `Shop`, `Products`, `Boosts` or the market. `MarketplaceService`, `PolicyService`, `AnalyticsService`, `BadgeService` only under `Core/`. Both clean at the commit |
-| PK1, PK3 | need S19's `MarketGet` and `ShopIntent` |
-| RC14 | needs S19's `DevPurchase` |
+| PK3 | `policy fail true`, then `ShopIntent("koban_s")` with `Shop.PAID_KOBAN` on: `POLICY` |
+| RC14 | a Studio Play with `Config.DEV.realStore` and real services is not possible; read `Catalog.devAllowed`: Studio and the mock market only |
 
 Hooks: `boost give <id> <n>`, `boost light <id>`, `boost state`, `boost clear`, `boost team`, `receipts` (the handler's last decisions).

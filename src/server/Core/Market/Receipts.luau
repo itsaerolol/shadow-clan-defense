@@ -179,10 +179,12 @@ function Receipts.process(info: any): Enum.ProductPurchaseDecision
 	return GRANTED
 end
 
--- A key offered for sale right now: in the shop, sold, with a live id (the Market panel; S19).
+-- A key offered for sale right now: in the shop, sold, not retired, with a live id (in Studio
+-- the mock market's fake id counts). Catalog's MarketGet and ShopIntent read it.
 function Receipts.sold(key: string): boolean
 	local row = Shop.byKey[key]
-	return row ~= nil and Shop.sold(row) and Products.byKey[key] ~= nil and Products.byKey[key].id ~= 0
+	local p = Products.byKey[key]
+	return row ~= nil and p ~= nil and not p.retired and Shop.sold(row) and Services.Market.idOf(key) ~= 0
 end
 
 local started = false

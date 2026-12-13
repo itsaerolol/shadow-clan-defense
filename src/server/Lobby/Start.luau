@@ -52,6 +52,7 @@ Lobby.Zones = Zones
 Lobby.Remotes = LobbyRemotes
 LobbyRemotes.start()
 require(Core.Policy).start() -- M5 (m5-spec 6.8): cached, not acted on
+require(Core.Market.Catalog).start() -- M7 Market: MarketGet, ShopIntent, DevPurchase (Studio mock)
 -- M7 boosts (m7-spec 10.6): in the lobby the team is the party.
 table.insert(require(Core.Boosts).teamOf, function(e: Instance): { Instance }
 	local party = Party.of(e)

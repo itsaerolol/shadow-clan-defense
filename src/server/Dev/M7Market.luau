@@ -24,6 +24,7 @@ local Template = require(Core.Profile.Template)
 local Receipts = require(Core.Market.Receipts)
 local Passes = require(Core.Market.Passes)
 local Boosts = require(Core.Boosts)
+local Catalog = require(Core.Market.Catalog)
 
 local line = Checks.line
 local api, checks = {}, {}
@@ -399,7 +400,8 @@ function checks.m7fair()
 				end
 			end
 		end
-		if Receipts.sold(row.key) then
+		local p = Products.byKey[row.key]
+		if Shop.sold(row) and p and p.id ~= 0 then -- real ids only: Studio's mock gives every key one
 			table.insert(live, row.key)
 		end
 	end
@@ -442,4 +444,93 @@ function checks.m7fair()
 	return out
 end
 
-return { api = api, checks = checks, order = { "m7receipts", "m7passes", "m7boosts", "m7fair" } }
+---------------------------------------------------------------------------
+-- The Market's remotes (13.1): MarketGet, ShopIntent, DevPurchase, on the Studio mock.
+
+function checks.m7catalog()
+	local out = {}
+	local function add(ok: boolean, name: string, detail: string)
+		table.insert(out, line(ok, `m7catalog/{name}`, detail))
+	end
+	local M = Services.Market
+	local p = me()
+	local prof = mine()
+	local restore = keep(prof)
+	M.reset()
+	local function call(h: any, ...): (boolean, string?, any)
+		Guard.refill(p)
+		local ok, code, _, data = h(p, ...)
+		return ok, code, data
+	end
+	local getH = assert(Catalog.getHandler, "Catalog not started (lobby place only)")
+
+	local ok, _, data = call(getH)
+	local keys = {}
+	for _, r in data.rows do
+		keys[r.key] = r.kind
+	end
+	add(ok and keys.patron == "pass" and keys.drum_1 == "product" and keys.koban_s == nil and keys.bell_1 == nil and keys.looks_storm == nil and keys.reroll_5 == nil,
+		"MarketGet mock rows", `{#data.rows} rows`)
+
+	local okI, _, dI = call(Catalog.intentHandler, "drum_1")
+	add(okI and dI.kind == "product" and dI.id == M.idOf("drum_1"), "ShopIntent product", `id {dI and dI.id}`)
+	local _, cBad = call(Catalog.intentHandler, "nope")
+	local _, cLive = call(Catalog.intentHandler, "koban_s")
+	add(cBad == "BAD_KEY" and cLive == "NOT_LIVE", "ShopIntent bad and not sold", `{cBad}, {cLive}`)
+
+	M.setOwns(p.UserId, "patron", true)
+	local _, cOwned = call(Catalog.intentHandler, "patron")
+	M.setOwns(p.UserId, "patron", false)
+	Passes.check(p, "patron")
+	add(cOwned == "OWNED", "PS6 owned pass", tostring(cOwned))
+
+	prof.data.shop.boosts.drum = { ["until"] = 0, charges = BoostData.BANK_CAP }
+	local _, cFull = call(Catalog.intentHandler, "drum_1")
+	add(cFull == "BANK_FULL", "bank full", tostring(cFull))
+	table.clear(prof.data.shop.boosts)
+
+	-- PK1 with the switch forced on: a restricted player sees no koban rows and gets POLICY.
+	Shop.PAID_KOBAN = true
+	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", true)
+	local _, _, dR = call(getH)
+	local kobanShown = false
+	for _, r in dR.rows do
+		if r.key == "koban_s" or r.key == "bell_1" then
+			kobanShown = true
+		end
+	end
+	local _, cPol = call(Catalog.intentHandler, "koban_s")
+	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", false)
+	local _, _, dU = call(getH)
+	Shop.PAID_KOBAN = false
+	add(not kobanShown and cPol == "POLICY" and #dU.rows > #dR.rows, "PK1 restricted", `{cPol}, rows {#dR.rows} then {#dU.rows}`)
+
+	-- DevPurchase: a product through the real handler, a pass through the real finish path.
+	local devH = Catalog.devHandler
+	if devH then
+		local before = Boosts.charges(prof.data, "drum")
+		Guard.refill(p)
+		devH(p, "drum_1", true)
+		Guard.refill(p)
+		devH(p, "drum_3", false)
+		local saveGap = Passes.GAP
+		Passes.GAP = 0.05
+		Guard.refill(p)
+		devH(p, "looks_ink", true)
+		local t0 = os.clock()
+		while (Boosts.charges(prof.data, "drum") == before or not Passes.has(prof.data, "looks_ink")) and os.clock() - t0 < 5 do
+			task.wait(0.1)
+		end
+		Passes.GAP = saveGap
+		add(Boosts.charges(prof.data, "drum") == before + 1 and Passes.has(prof.data, "looks_ink"), "DevPurchase", `drum +{Boosts.charges(prof.data, "drum") - before}, ink {Passes.has(prof.data, "looks_ink")}`)
+	else
+		add(false, "DevPurchase", "not created (needs Studio and the mock market)")
+	end
+
+	M.reset()
+	restore()
+	Passes.refresh(p)
+	return out
+end
+
+return { api = api, checks = checks, order = { "m7receipts", "m7passes", "m7boosts", "m7fair", "m7catalog" } }
