@@ -168,6 +168,27 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	local warShown = false
 
+	-- Team boosts lit now (m7-spec 10.6, 12): a seal each beside the WHO title, with minutes left.
+	local BOOST = { drum = { "DRUM", Color3.fromRGB(150, 40, 40) }, wind = { "WIND", Color3.fromRGB(30, 110, 110) }, bell = { "BELL", Color3.fromRGB(150, 110, 20) } }
+	local boostRow = Ui.new("Frame", { Name = "Boosts", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(200, 22), BackgroundTransparency = 1, Parent = who })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = boostRow })
+	local function boostSeals(list: { any })
+		for _, c in boostRow:GetChildren() do
+			if c:IsA("Frame") then
+				c:Destroy()
+			end
+		end
+		for i, b in list do
+			local look = BOOST[b.id]
+			if look then
+				local seal = Ui.new("Frame", { Name = b.id, Size = UDim2.fromOffset(62, 22), BackgroundColor3 = look[2], LayoutOrder = i, Parent = boostRow })
+				Ui.corner(seal, 11)
+				Ui.stroke(seal, T.BRASS, 1, true)
+				Ui.text(seal, { Size = UDim2.fromScale(1, 1), TextSize = 12, Text = `{look[1]} {b.minutes}m` })
+			end
+		end
+	end
+
 	-- Enemy list (playtest G6): who the chosen map sends and what beats each of them. The banner
 	-- button swaps the columns and the bottom row for it, so it has the whole sheet.
 	local foesBtn = Ui.button(sheet, "ENEMIES", B.info[1], B.info[2], { Name = "Enemies", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(150, 56), Position = UDim2.new(1, -146, 0, 2), TextSize = 20, ZIndex = 3 })
@@ -572,6 +593,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			warLine.Text = if wb.ceiling then `Ceiling {wb.ceiling} on {diff.name}` else `No ceiling on {diff.name}`
 		end
 		warBanner.Visible = warShown and not foesOpen
+		boostSeals(s.boosts or {})
 		squadCards()
 	end
 	m.render = render
