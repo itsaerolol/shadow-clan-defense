@@ -123,6 +123,12 @@ function checks.m5traits()
 	do
 		local e = api.dummy("gaki", "Earth", 1000, at(0))
 		local t = towerFor(api.unitAt("okibi", at(-10)))
+		-- One shot, however slow the frame: at timeScale 4 a hitch lets a 1.2 s cooldown fire twice.
+		local once = table.clone(t.unit)
+		once.levels = table.clone(once.levels)
+		once.levels[t.level] = table.clone(once.levels[t.level])
+		once.levels[t.level].cooldown = 1000
+		t.unit = once
 		local burningMid = false
 		local hits = watch(function(h)
 			gameFor(3, function()
