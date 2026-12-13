@@ -356,12 +356,7 @@ function GatePanel.close()
 	disconnect()
 	Ui.setState("panel", false)
 	Ui.audio.play("panelClose")
-	local reduced = Ui.reducedMotion()
-	local seconds = if reduced then 0.1 else 0.14
-	Motion.close(holder, nil, seconds)
-	if not reduced then
-		TweenService:Create(Motion.scaleOf(holder), TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.85 }):Play()
-	end
+	Motion.close(holder, nil, if Ui.reducedMotion() then 0.1 else 0.14, false, 0.85)
 end
 
 function GatePanel.open(model: Model)
@@ -393,6 +388,7 @@ function GatePanel.open(model: Model)
 			GatePanel.close()
 		end
 	end))
+	Motion.restore(holder) -- still closing: draw on resting values, or the fade keeps the old ones
 	refresh(false)
 	local wasVisible = holder.Visible -- still closing: pick up from the scale it has
 	follow()
