@@ -245,4 +245,4 @@ function checks.m5solo()
 	return out
 end
 
-return { api = api, checks = checks, order = {} }
+return { api = api, checks = checks, order = {}, builds = BUILDS }

@@ -978,6 +978,30 @@ then 1.6 (Nightfall 2.0 with it; `m6data/D5` holds the old factors). V-B5 under 
 before wave 8, map 3 Gan 1,400 to 1,200, then its waves 1 and 2 scale to 0.90 and 0.95. V-B10, that starter's Tier 1
 damage by 10% steps. Never: the 200 price, the +30%, the limit of 30.
 
+### Balance and render hooks (branch `v1-hooks`), runs owed
+
+Nothing has been run in Studio. Same two checks first as above (no `[checks]` warning, `start m6gates 4` passes).
+
+| Command | Row | Pass when |
+|---|---|---|
+| `start m6b1 4` | B1 map 1 Normal, S0 | won |
+| `start m6b2 4` | B2 Bamboo Marsh Normal, S0, 5 runs | 5 of 5 won. Note the minutes (spec: 10 to 11.5 at 1x) |
+| `start m6b3 4` | B3 Ember Pass Normal, S1 | won. Note gate coins (a gate fortified) and minutes (11 to 12.5) |
+| `start m6b4 4` | B4 map 1 Hard, S2 | won |
+| `start m6b5 4` | B5 Bamboo Marsh Hard, S2 then S3 | both won, S3 with the shrine at half or more |
+| `start m6b6 4` | B6 Ember Pass Hard, S3 | won |
+| `start m6b7 4`, `m6b8`, `m6b9` | B7 to B9 Nightfall, S4, S4, S5 | won (B9's S4 run is only recorded) |
+| `start m6b10 4` | B10 too early | lost, or won with a broken gate and the shrine under half |
+| `start m6b11 4` | B11 four players, Ember Pass | won, never more than 60 oni alive |
+| `start m6b12 4` | B12 careless, Bamboo Marsh | lost on wave 9 or later |
+
+One cell by hand: `bench S2` (or `bench restore`), then `refrun <mapId> <difficulty> 4`, poll `report`. The `m6b`
+checks bench for themselves and give the profile back.
+
+**VP1** (viewport 666 x 353): `vp1 solo`, then from 20 s in `DevClient vp1 60`. When it ends, `vp1 team`, then
+`DevClient vp1 45`. Each scene runs 90 s. Pass: `pass = true` (900 draw calls and 500k triangles or fewer from both
+cameras, the pile on screen). If the team scene fails, apply v1-balance-spec 4.1's savings in order.
+
 ## v1 merges: what passed and what needs a visible window
 
 All four v1 branches are merged (head `435d33b`). Full suite 379 of 379 after the last merge. Studio's window was

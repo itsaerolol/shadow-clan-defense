@@ -19,6 +19,7 @@
 --   D:Invoke("oniBars")                  -- every live oni has a bar, an icon and a rim in its element
 --   D:Invoke("oniWatch", 20)             -- yields: every oni that spawns in 20 s has them at once
 --   D:Invoke("oniPerf", 3)               -- WO1, WO2: yields about 20 s, draw calls with each layer off
+--   D:Invoke("vp1", 60)                  -- VP1: draw calls and triangles during DevChecks vp1 (45 for team)
 --   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
 --   D:Invoke("oniPool", "report")
 --   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
@@ -588,6 +589,48 @@ function api.oniPerf(seconds: number?)
 	cam.CameraType = oldType
 	local full = r.modes.full
 	r.pass = full.oni >= 55 and full.drawCallsMax <= 900 and full.triangles <= 500000
+	return r
+end
+
+-- VP1: run it 20 s into DevChecks `vp1 solo` (wantOni 60) or `vp1 team` (45), with the viewport
+-- at 666 x 353. Measures the whole scene from A148's camera and from the map's own. Pass: 900
+-- draw calls and 500k triangles or fewer from both, with the pile on screen.
+function api.vp1(wantOni: number?, seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local Maps = require(game:GetService("ReplicatedStorage").Shared.Maps)
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local map = Maps.data(workspace:GetAttribute("MapId") or Maps.first).camera
+	local views = {
+		a148 = { Vector3.new(5, ground, -30), Vector3.new(0, 38, 46) },
+		map = { Vector3.new(map.focus.X, ground, map.focus.Z), map.offset },
+	}
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	local want = wantOni or 60
+	local r: any = { viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, views = {}, pass = true }
+	for name, view in views do
+		local at = CFrame.lookAt(view[1] + view[2], view[1])
+		RunService:BindToRenderStep("Vp1Cam", Enum.RenderPriority.Camera.Value, function()
+			cam.CFrame = at
+		end)
+		task.wait(1.5)
+		local calls, tris = 0, 0
+		local oni = math.huge
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			RunService.RenderStepped:Wait()
+			calls = math.max(calls, Stats.SceneDrawcallCount)
+			tris = math.max(tris, Stats.SceneTriangleCount)
+			oni = math.min(oni, #liveOni())
+		end
+		RunService:UnbindFromRenderStep("Vp1Cam")
+		r.views[name] = { drawCalls = calls, triangles = tris, oni = oni }
+		r.pass = r.pass and oni >= want - 5 and calls <= 900 and tris <= 500000
+	end
+	cam.CameraType = oldType
 	return r
 end
 
