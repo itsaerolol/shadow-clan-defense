@@ -978,6 +978,43 @@ then 1.6 (Nightfall 2.0 with it; `m6data/D5` holds the old factors). V-B5 under 
 before wave 8, map 3 Gan 1,400 to 1,200, then its waves 1 and 2 scale to 0.90 and 0.95. V-B10, that starter's Tier 1
 damage by 10% steps. Never: the 200 price, the +30%, the limit of 30.
 
+### Balance results, 2026-12-13 (fixed owner bot b79b167, main eec541a)
+
+Every seed reads Level 1 (S0) or the squad's own level. Old bot results are void (A353, A354).
+
+| Rule | Result | Note |
+|---|---|---|
+| V-B1 new player wins | PASS 5 of 5, shrine 20/20 | |
+| V-B2 slow hands (spend 0.7) | FAIL 0 of 5, lost waves 6 to 8 | dials 2 to 5 applied below, not yet re-run |
+| V-B3 gentle start | FAIL 0 of 5, outer gate breaks in wave 1 | placement, no dial reaches it: waiting-on-you |
+| V-B4 careless | not re-run | re-run with the new values |
+| V-B5 Bamboo Marsh | PASS 5 of 5 won, gate broke in 5 | Uzu back to 4,200 (the 3,600 dial came from the old bot) |
+| V-B6 Ember, Level 1 | PASS 1 of 5 won, none lost before wave 8 | |
+| V-B7 Ember, Level 5 | FAIL 3 of 5 (need 4) | owner: "fix everything": Ember Uzu 2,000 below, not yet re-run |
+| V-B8 Hard | PASS 5 of 5 won, none clean | |
+| V-B9 Hard, stronger squad | PASS 5 of 5 | |
+| V-B10 even starters | PASS 1.17 (kaen 3.7, soyo 3.9, iwao 3.3, shizuku 2.3) | Iwao 21, Kaen 20 |
+| V-B11 Hinowa-led | not re-run | the spot fix (A352) is merged |
+| suite | 550 passed, 0 failed (before the values below) | |
+
+**Numbers changed today** (old to new). Never touched: the 200 price, the +30%, the limit of 30.
+
+| Number | Old | New | Why |
+|---|---|---|---|
+| Iwao Tier 1 damage | 26 | 21 | V-B10 |
+| Kaen Tier 1 damage | 20 | 18, then back to 20 | 8 checks rest on 20; Iwao alone holds V-B10 |
+| `START_COINS` | 650 | 800, back to 650 | dial 1, did not move V-B2 |
+| Bamboo Marsh Uzu HP | 4,200 | 3,600, back to 4,200 | V-B5 passes at 4,200 with the fixed bot |
+| Map 1 Homura HP | 3,600 | 3,200 | dial 2, V-B2 |
+| Map 1 Gan HP | 1,600 | 1,400 | dial 3, V-B2 |
+| Map 1 HP scale, waves 1 to 4 | 1.00, 1.05, 1.10, 1.20 | 0.85, 0.95, 1.05, 1.15 | dial 4, V-B2 and V-B3 |
+| Normal shrine HP (`Difficulties`, `BASE_HP`) | 20 | 25 | dial 5, V-B2. V-B1 now asks 20 of 25 (80%, as 16 of 20 was) |
+| Ember Pass Uzu HP | 2,400 | 2,000 | V-B7, the owner's go-ahead |
+
+Owed with the new values (one batch): `start v1owner70,v1careless,v1owner 4`, then `start v1ember,v1ember1 4`, then
+`start v1hard 4` (map 1 changes reach Hard). If V-B2 still fails, the written dials are spent: it goes to the owner. If
+V-B4 wins, its own dial (waves 9 to 12) pulls against V-B2, so that is the owner's call too.
+
 ### Balance and render hooks (branch `v1-hooks`), runs owed
 
 Nothing has been run in Studio. Same two checks first as above (no `[checks]` warning, `start m6gates 4` passes).

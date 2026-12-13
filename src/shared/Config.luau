@@ -2,7 +2,7 @@
 -- Units.luau, Oni.luau, Waves.luau, Elements.luau, MapData.luau. See docs/design/m2-spec.md §10.
 return {
 	START_COINS = 650,
-	BASE_HP = 20, -- Clan Shrine, solo. Scales with the oni count factor.
+	BASE_HP = 25, -- Clan Shrine, solo. Scales with the oni count factor.
 	SELL_REFUND = 0.5, -- share of everything spent on the unit
 	SELL_REFUND_PREWAVE = 1.0, -- during the start vote (before wave 1)
 	SHOT_TIME = 0.15, -- seconds from throw to hit

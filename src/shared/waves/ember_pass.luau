@@ -56,7 +56,7 @@ return {
 	} },
 	{ hp = 1.95, timer = 85, bonus = 235, groups = {
 		g("gaki", "Water", 14, 0.9, 0, "west"),
-		{ type = "boss", boss = "uzu", element = "Water", count = 1, gap = 0, delay = 12, hp = 2400, reward = 390, leak = "half", lane = "east", shield = 400, shieldRegenDelay = 4.0 },
+		{ type = "boss", boss = "uzu", element = "Water", count = 1, gap = 0, delay = 12, hp = 2000, reward = 390, leak = "half", lane = "east", shield = 400, shieldRegenDelay = 4.0 },
 		g("tobi", "Water", 8, 1.0, 14, "west"),
 		g("kakeri", "Water", 12, 0.7, 18, "east"),
 		g("dozan", "Water", 2, 4, 22, "west"),
