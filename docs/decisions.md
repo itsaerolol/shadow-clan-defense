@@ -491,6 +491,9 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | MON-2 | Add Luck, 2x coins (2x koban) and 2x speed passes; no VIP. Overrides FP1, FP4, FP5 where they clash | Owner | grill |
 | 2026-12-13 | CM-5 | The lobby DEPLOY button also opens the Clan Map | Owner | grill |
 | 2026-12-13 | CM-6 | One-word names: Crow Pine, Bamboo, Ember; Mossback, Old Pine, Reedbreak, Stillwater, Cinder, Ashfall; region Homeland | Owner | grill |
+| 2026-12-13 | ART-2 | Character proof first (one ninja, one oni): blocky R15 body, painted clothing and face, Roblox-generated head and weapon pieces | Owner | grill |
+| 2026-12-13 | ART-3 | Claude may upload these character images and models to the owner's account, one batch at a time | Owner | grill |
+| 2026-12-13 | TEST-1 | Stop playtesting and stress tests; wire all code first. Compile check only before merging | Owner | chat |
 | 2026-12-13 | A463 | Placed gates, slice S1: the rules are pure in `shared/GateRules`, the dials in `Config.GATES`, and the Clan Gate row lives in `shared/GateRoster` (the data slice adds the other sixteen). Legal stretches from the code match the spec's table on Crow Pine and Marsh; Ember is 16 to 101 and 113 to 188 | Auto | GT-1 |
 | 2026-12-13 | A464 | A recall in the start vote hands each payer their own coins back, so a teammate's fortify never moves to the owner. After the vote the owner gets half of place and fortify coins x HP left, as 4.3 says. A tap on a gate already recalled is `GATE_GONE`, not forged | Auto | GT-1 |
 | 2026-12-13 | A465 | A placed gate is the preset art squeezed to 9.5 studs wide (`Map.gateView`). The ghost is a template the server builds once (`ReplicatedStorage.GateGhost`). In placed mode the map art leaves no gaps or lanterns for preset gates. A and D nudge; the wheel stays with the camera | Auto | GT-1 |
