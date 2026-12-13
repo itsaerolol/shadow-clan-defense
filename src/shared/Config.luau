@@ -164,7 +164,9 @@ return {
 		pickRadius = 44, -- px: a tap this close to a unit selects it
 		gatePick = 30, -- px: a tap this close to a gate's base to ridge line selects it (3.5.1)
 		-- du. The button is 56 tall so it is 44.8 px at the compact floor scale 0.8.
-		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14 },
+		-- beside: du between the gate and a panel moved to its side; hidesGate: what covering the
+		-- gate costs, in du of extra travel, when the panel must move off the HUD.
+		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14, beside = 24, hidesGate = 1000 },
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},

@@ -1038,6 +1038,19 @@ Re-check, 667 x 375 first:
 4. Bug 4: Ninjas, Recruit and Forge are inside the safe area, with CALL, CRAFT and the squad row whole. Also the odds sheet, the gear picker and the materials sheet. In each panel nothing overlaps: the featured ninja card (no flavour line when short), the oath box and the "need more koban" line in Recruit; four need rows with the short summary in Forge; the scrolling detail column in Ninjas.
 5. 1920 x 1080: the three panels look as before.
 
+### Gate panel and HUD overlaps (branch v1-ui-overlap)
+
+Not run in Studio. Build check and a Python model of the placement only (no free spot missed at 667 x 375 or 1920 x 1080).
+
+1. 1920 x 1080, map 1, vote card up: tap each gate from several camera angles. The panel never covers the vote card,
+   the shrine bar, the menu button or the bank list. It may move beside or under the gate.
+2. 667 x 375 under touch: the same, plus the panel stays off the thumbstick and jump areas and BUY takes the tap.
+   The vote card sits on the left while the panel is open.
+3. `GatePanel.debug` (WG7): `panel` does not overlap any `avoid` rect. The list now holds the thumb areas too.
+4. Gate panel open during a boss: it stays off the boss banner and boss bar.
+5. 667 x 375, a ninja's panel open during a boss: the bar and the shrunk banner sit left of the panel.
+6. 667 x 375: force `SaveState = "failing"`. The pill is 420 wide and clear of the vote card and clan plate.
+
 ## v1 merges, 2026-12-12: tested in Studio before the pause
 
 | Merge | Result |

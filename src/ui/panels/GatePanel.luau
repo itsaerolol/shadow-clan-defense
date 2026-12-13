@@ -282,8 +282,84 @@ local function visible(obj: GuiObject): boolean
 	return screen ~= nil and screen.Enabled
 end
 
--- Bottom edge 14 du above the roof. No room up there: it flips under the gate. It slides
--- sideways off the hotbar and the wave banner (`avoid`).
+-- What the panel must not cover, in du from its layer's corner: the `avoid` frames that show,
+-- the menu button, and on touch the thumb reserves (the stick and jump button draw over us).
+local function blocked(at: Vector2, k: number): { any }
+	local rects = {}
+	local function add(x0: number, y0: number, x1: number, y1: number)
+		table.insert(rects, { x0 = (x0 - at.X) / k, y0 = (y0 - at.Y) / k, x1 = (x1 - at.X) / k, y1 = (y1 - at.Y) / k })
+	end
+	local function frame(obj: GuiObject)
+		if visible(obj) then
+			local p, z = obj.AbsolutePosition, obj.AbsoluteSize
+			add(p.X, p.Y, p.X + z.X, p.Y + z.Y)
+		end
+	end
+	for _, obj in avoid do
+		frame(obj)
+	end
+	local menu = Ui.layer("Hud"):FindFirstChild("SystemButton")
+	if menu then
+		frame(menu :: GuiObject)
+	end
+	for _, side in { "Left", "Right" } do
+		local r = Ui.reserve(side)
+		if r then
+			add(r.x0, r.y0, r.x1, r.y1)
+		end
+	end
+	return rects
+end
+
+-- Area of a w x h box (cx its middle, cy its top) that lies on the rects.
+local function covered(cx: number, cy: number, w: number, h: number, rects: { any }): number
+	local sum = 0
+	for _, r in rects do
+		local ow = math.min(cx + w / 2, r.x1) - math.max(cx - w / 2, r.x0)
+		local oh = math.min(cy + h, r.y1) - math.max(cy, r.y0)
+		if ow > 0 and oh > 0 then
+			sum += ow * oh
+		end
+	end
+	return sum
+end
+
+-- The free place nearest (x, y): beside, above or below what is in the way. Hiding the gate
+-- itself (x, roof to foot) costs extra. Nothing free: the place that covers least.
+local function fit(x: number, y: number, w: number, h: number, rects: { any }, screenW: number, screenH: number, gate: any): (number, number)
+	if covered(x, y, w, h, rects) == 0 then
+		return x, y
+	end
+	local minX, minY = w / 2 + 8, 8
+	local maxX, maxY = math.max(minX, screenW - w / 2 - 8), math.max(minY, screenH - h - 8)
+	local xs = { x, gate.x - w / 2 - P.beside, gate.x + w / 2 + P.beside }
+	local ys = { y, gate.roof - P.gap - h, gate.foot + P.gap }
+	for _, r in rects do
+		table.insert(xs, r.x0 - 8 - w / 2)
+		table.insert(xs, r.x1 + 8 + w / 2)
+		table.insert(ys, r.y0 - 8 - h)
+		table.insert(ys, r.y1 + 8)
+	end
+	local bestX, bestY, bestArea, bestMove = x, y, math.huge, math.huge
+	for _, cx0 in xs do
+		local cx = math.clamp(cx0, minX, maxX)
+		for _, cy0 in ys do
+			local cy = math.clamp(cy0, minY, maxY)
+			local area = covered(cx, cy, w, h, rects)
+			local move = math.abs(cx - x) + math.abs(cy - y)
+			if math.abs(cx - gate.x) < w / 2 and cy < gate.foot and cy + h > gate.roof then
+				move += P.hidesGate
+			end
+			if area < bestArea or (area == bestArea and move < bestMove) then
+				bestX, bestY, bestArea, bestMove = cx, cy, area, move
+			end
+		end
+	end
+	return bestX, bestY
+end
+
+-- Bottom edge 14 du above the roof. No room up there: it flips under the gate. Then it moves
+-- off the HUD (`blocked`).
 local function follow()
 	local model = current
 	if not model then
@@ -302,31 +378,15 @@ local function follow()
 	local screenW, screenH = root.AbsoluteSize.X / k, root.AbsoluteSize.Y / k
 	local size = if Ui.compact() then P.compact else P.regular
 	local w, h = size[1], size[2]
-	local x = math.clamp((roofAt.X - at.X) / k, w / 2 + 8, math.max(w / 2 + 8, screenW - w / 2 - 8))
-	local y0 = (roofAt.Y - at.Y) / k - P.gap - h
-	local under = y0 < 8
-	if under then
-		y0 = (footAt.Y - at.Y) / k + P.gap
+	local gate = { x = (roofAt.X - at.X) / k, roof = (roofAt.Y - at.Y) / k, foot = (footAt.Y - at.Y) / k }
+	local x = math.clamp(gate.x, w / 2 + 8, math.max(w / 2 + 8, screenW - w / 2 - 8))
+	local y0 = gate.roof - P.gap - h
+	if y0 < 8 then
+		y0 = gate.foot + P.gap
 	end
 	y0 = math.clamp(y0, 8, math.max(8, screenH - h - 8))
-	for _, obj in avoid do
-		if not visible(obj) then
-			continue
-		end
-		local ox, oy = (obj.AbsolutePosition.X - at.X) / k, (obj.AbsolutePosition.Y - at.Y) / k
-		local ow, oh = obj.AbsoluteSize.X / k, obj.AbsoluteSize.Y / k
-		if x + w / 2 > ox and x - w / 2 < ox + ow and y0 + h > oy and y0 < oy + oh then
-			local left, right = ox - 8 - w / 2, ox + ow + 8 + w / 2
-			local fitsLeft, fitsRight = left >= w / 2 + 8, right <= screenW - w / 2 - 8
-			if fitsLeft and (not fitsRight or x - left <= right - x) then
-				x = left
-			elseif fitsRight then
-				x = right
-			else
-				y0 = math.max(8, oy - h - 8)
-			end
-		end
-	end
+	x, y0 = fit(x, y0, w, h, blocked(at, k), screenW, screenH, gate)
+	local under = y0 >= gate.roof -- the grow-in starts from the edge nearest the gate
 	holder.AnchorPoint = Vector2.new(0.5, if under then 0 else 1)
 	holder.Position = UDim2.fromOffset(x, if under then y0 else y0 + h)
 end
@@ -482,10 +542,10 @@ function GatePanel.debug(): any
 		out.panel = { holder.AbsolutePosition.X, holder.AbsolutePosition.Y, holder.AbsoluteSize.X, holder.AbsoluteSize.Y }
 		out.buttonPx = { buy.AbsoluteSize.X, buy.AbsoluteSize.Y }
 		out.avoid = {}
-		for _, obj in avoid do
-			if visible(obj) then
-				table.insert(out.avoid, { obj.Name, obj.AbsolutePosition.X, obj.AbsolutePosition.Y, obj.AbsoluteSize.X, obj.AbsoluteSize.Y })
-			end
+		local k = Ui.scale()
+		local at = (holder.Parent :: GuiObject).AbsolutePosition
+		for i, r in blocked(at, k) do
+			table.insert(out.avoid, { i, r.x0 * k + at.X, r.y0 * k + at.Y, (r.x1 - r.x0) * k, (r.y1 - r.y0) * k })
 		end
 	end
 	return out

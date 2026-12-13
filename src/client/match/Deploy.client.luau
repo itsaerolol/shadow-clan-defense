@@ -939,6 +939,7 @@ function closePanel()
 	Ui.hidePanel(panel)
 	closeBtn.Visible = false
 	Ui.setState("panel", false)
+	Ui.setState("manage", false)
 end
 
 local function openPanel(model: Model)
@@ -948,6 +949,7 @@ local function openPanel(model: Model)
 	closePanel()
 	selected = model
 	Ui.setState("panel", true)
+	Ui.setState("manage", true)
 	Ui.audio.play("panelOpen")
 	for _, c in portraitHolder:GetChildren() do
 		c:Destroy() -- kept until now, so the closing panel does not lose it first
