@@ -392,3 +392,11 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A274 | Looks have our own names, colours and shape words in `Shared/Cosmetics`; badge ids sit in `Shared/Products.BADGES`, all 0 | Auto | m7-spec 9.5, 10.3 |
 | 2026-12-13 | A275 | Training, Oath and Lore bonuses are already read from the profile in the reward. Team bonuses (boosts, Patron) come from `Progression.teamBonus()`, empty until S15 and S16 | Auto | m7-spec 10.6 |
 | 2026-12-13 | A276 | An Order reroll first keeps one per group. When nothing fits, it takes any row not already listed | Auto | m7-spec 7.3 |
+| 2026-12-13 | A292 | The M7 panels share one frame in `ui/kit/Shell` (Forge chrome, 940 x 530, compact 730 x up to 396, tabs 56 du, one request at a time) | Auto | ui-system 2, m7-spec 12 |
+| 2026-12-13 | A293 | The panels read their state from ProfileSync. `OrdersGet` and `ClanGet` only roll or refresh. After an ok reply a panel marks the change at once and the sync corrects it | Auto | m7-spec 13 |
+| 2026-12-13 | A294 | `RanksGet` data is read as `{ rows = { { rank, userId, name, score, oaths } }, own = { rank, score } }`. `MarketGet` data is `{ rows = { { key, id, kind } } }`, as the market server sends it | Auto | the spec gives no shape for ranks |
+| 2026-12-13 | A295 | Compact belt: six 56 du tiles, gap 5, group gap 10, 366 du. It clears the 190 du thumb reserve at 667 x 375. At 568 x 320 the end tile covers about 18 du of it; the tile takes the touch | Auto | ui-system 4.5 |
+| 2026-12-13 | A296 | The Orders tracker sits at y 72 on a wide screen (y 62 runs under the system button). It says "Orders to claim" when nothing is left to do, and hides before level 2 and in a party | Auto | m7-spec 12 |
+| 2026-12-13 | A297 | The Order reroll button reads "SWAP n", not an arrow glyph | Auto | fonts may lack the glyph |
+| 2026-12-13 | A298 | The Market opens on LOOKS. A pass or boost card needs a live id; a pass look shows once its pass is live or owned. Banked boosts can be lit with no id | Auto | m7-spec 10.4 |
+| 2026-12-13 | A299 | A tap on the clan plate opens Clan HALL, in place of the XP tip. The XP is in HALL | Auto | m7-spec 12 |

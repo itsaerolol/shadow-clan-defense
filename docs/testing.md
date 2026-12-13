@@ -1086,3 +1086,25 @@ Hooks on `DevChecks`: `day`, `policy set|fail`, `analytics dump|clear`, `market 
 Gaps: no real `MarketplaceService`, ordered store, `AnalyticsService`, `BadgeService`, friend list or
 policy call has been made (Studio uses mocks; publishing is the owner's). Their names were read from the
 Roblox reference on 2026-12-13.
+
+## M7 panels: S10, S11, S13, S19 (branch `v1-m7-panels`), not run in Studio
+
+Merge after the server slices (`v1-m7-clan`, the Orders and Ranks server, `v1-m7-market`, `v1-m7-social`).
+Alone, the panels open, but a request says "No answer. Try again." Nothing here has been parsed by Luau, so
+watch Output for errors on lobby join first.
+
+Bridge: `DevLobby:Invoke("m7Dev", { "orders"|"clan"|"market", "open"|"tab"|"close"|"state", tab })` returns
+`{ open, tab, toast, texts, tracker }`. Check at 667 x 375 (touch) and 1920 x 1080, with and without Reduce motion.
+
+1. Belt: NINJAS, RECRUIT, FORGE, a wider gap, ORDERS, CLAN, MARKET. Compact: all six clear the thumbstick and the jump button.
+2. ORDERS, GIFT: seven stamps, TODAY ringed, CLAIM DAY n pays (coins fly, toast), then NEXT IN counts down. The compact strip fits without clipping.
+3. DAILY and WEEKLY: rows show bar, count, reward tiles; CLAIM on a done row; SWAP on an open row (level 7); the bonus row after all are claimed; CLAIM ALL only when something waits. Locked tabs name the level.
+4. CLAN PATH: 18 rows scroll, claimed rows at the bottom, GO opens Recruit, Forge, Ninjas or Training.
+5. Lobby tracker (level 2): first unfinished daily Order, under the koban pill on a wide screen, a small pill at the top right on a phone. Tap opens DAILY. Gone in a party.
+6. CLAN from the tile and from the clan plate. HALL: level, XP, name (level 3: pick two words, SAVE), next three unlocks, Oath Arts after the first Oath. RENEW is off under level 20; at 20 the dialog lists give up, keep, gain.
+7. TRAINING: six tracks, locked ones name the level, a buy lowers koban once and raises the rank once. Short of koban: the price is red and the tap says how much is missing.
+8. RANKS (level 5): three boards, FRIENDS, SERVER, WORLD, your own row pinned. Switching fast never shows the wrong board.
+9. MARKET: with every id 0 and no mock, only LOOKS shows. In Studio with the mock: PASSES and BOOSTS show, TEST buys through `DevPurchase`, OWNED stamps, LIGHT uses one banked boost.
+10. LOOKS: Crest, Title, Dye, Mark; buy one with koban, EQUIP it, tap again to take it off. Text in the 134 du cards is not cut off.
+
+Gaps: no screen has been looked at. Rows, stamps and cards are sized by hand.
