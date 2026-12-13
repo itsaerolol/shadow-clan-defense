@@ -12,6 +12,7 @@ print(`[ShadowClan] boot, role {role}`)
 require(Core.Scene).watch()
 Guard.ready = Save.ready
 Save.start()
+require(Core.Telemetry).start() -- m7-spec 15: before any remote or receipt handler is bound
 require(Core.Settings).start()
 require(Core.Remotes).event("Curtain") -- (on, tip?) server to client (m4-spec 8)
 require(Core.Travel).start() -- CurtainEscape (review M6)

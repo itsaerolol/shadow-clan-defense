@@ -108,6 +108,7 @@ Travel.hooks.escape = function(p: Player)
 	end
 end
 Lobby.Welcome = Welcome
+require(script.Parent.Analytics).start() -- m7-spec 15
 local Place = require(Core.Place)
 if Place.role() == "Lobby" then
 	task.spawn(require(Core.UnitTemplates).build) -- portraits for NINJAS and RECRUIT (M5)
