@@ -43,7 +43,7 @@ local GateHit = event("GateHit") -- (gateId), at most 5 per second per gate
 local GateBroken = event("GateBroken") -- (gateId)
 local GateRebuilt = event("GateRebuilt") -- (gateId, player?)
 local Fortified = event("Fortified") -- (gateId, player?)
-local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt)
+local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt, lane?) lane nil: the first lane
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
 for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction" } do
@@ -164,8 +164,8 @@ Waves.onBonus = function(w, paid)
 		toastTo(who, "reward", `Wave {w} cleared  +{n}`)
 	end
 end
-Waves.onBossWarn = function(boss, element, spawnsAt)
-	BossWarn:FireAllClients(boss.id, element, spawnsAt)
+Waves.onBossWarn = function(boss, element, spawnsAt, lane)
+	BossWarn:FireAllClients(boss.id, element, spawnsAt, lane)
 end
 
 -- The live boss drives BossName, BossElement, BossHP and BossMax for the boss bar.

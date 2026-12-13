@@ -116,6 +116,46 @@ local function kits(accent: Color3, dark: Color3): { [string]: { Piece } }
 	}
 end
 
+-- Tier pieces (world-pass 3.6, W34): posts are cut, so a ninja's Tier shows on the ninja. Each
+-- tier adds to the one before. At most 5 parts at Tier 4. Built by the client (Pose.client) on the
+-- unit in play; `sway` pieces swing like every cloth tail.
+UnitLooks.tiers = {
+	[2] = function(accent: Color3, _dark: Color3): { Piece }
+		return {
+			{ name = "TierTail", on = "Head", size = V(0.16, 1.3, 0.06), at = CFrame.new(0, -0.1, 0.9) * A(rad(-30), 0, 0), color = accent, mat = "Fabric", sway = 10 },
+		}
+	end,
+	[3] = function(_accent: Color3, dark: Color3): { Piece }
+		return {
+			{ name = "TierGuardR", on = "RightUpperArm", fit = true, size = V(1.3, 0.42, 1.25), at = CFrame.new(0.1, 0.42, 0) * A(0, 0, rad(-14)), color = dark, mat = "Metal" },
+			{ name = "TierGuardL", on = "LeftUpperArm", fit = true, size = V(1.3, 0.42, 1.25), at = CFrame.new(-0.1, 0.42, 0) * A(0, 0, rad(14)), color = dark, mat = "Metal" },
+		}
+	end,
+	[4] = function(accent: Color3, _dark: Color3): { Piece }
+		return {
+			{ name = "TierPole", on = "UpperTorso", size = V(0.12, 3.2, 0.12), at = CFrame.new(-0.28, 0.75, 0.62), color = WOOD, mat = "Wood" },
+			{ name = "TierBanner", on = "TierPole", size = V(0.9, 1.3, 0.06), at = CFrame.new(4.2, 0.26, 0), color = accent, mat = "Fabric", sway = 6 },
+		}
+	end,
+}
+UnitLooks.TIER_GOLD = GOLD -- Tier 4 edges the shoulder guards in gold
+
+-- Every tier piece a unit wears at `tier`, and the guard colour at that tier.
+function UnitLooks.tierPieces(element: string, tier: number): { Piece }
+	local accent = Looks.Element[element] or Color3.new(1, 1, 1)
+	local dark = accent:Lerp(Color3.new(0, 0, 0), 0.4)
+	if tier >= 4 then
+		dark = dark:Lerp(GOLD, 0.45)
+	end
+	local out = {}
+	for t = 2, math.min(tier, 4) do
+		for _, p in UnitLooks.tiers[t](accent, dark) do
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
 -- Kit pieces added for a unit (no trim). nil for the four Commons.
 function UnitLooks.kit(unitId: string): { Piece }?
 	local u = Units.get(unitId)

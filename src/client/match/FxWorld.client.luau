@@ -1,10 +1,10 @@
 -- World set pieces (m3-spec S9, art-direction 4.3): portal idle and oni spawn, boss preview
--- and arrival, shrine hit and its lanterns, chevron pulse. Gate effects live in Gates.client,
+-- and arrival, shrine hit and its lanterns. Every rift of the map, each on its lane. The chevron
+-- pulse moved to the Ambient runner (core/Ambient.client). Gate effects live in Gates.client,
 -- the boss death with the other deaths in Fx.client. All client side, no remotes added.
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local FxPool = require(script.Parent.FxPool)
 local Prefs = require(script.Parent.Parent.Core.Prefs)
@@ -30,25 +30,65 @@ local function groundY(): number
 	return workspace:GetAttribute("GroundY") or 0
 end
 
--- Current map pieces, found again whenever the match is rebuilt.
-type Map = {
-	rift: BasePart?,
-	riftColor: Color3,
+-- One rift per lane (Ember Pass has two). `lane` is read from the part, else from the nearest
+-- lane start once the map id has arrived.
+type Rift = {
+	part: BasePart,
+	color: Color3,
 	light: PointLight?,
 	lightBase: number,
 	shards: { { part: BasePart, cf: CFrame } },
 	idle: ParticleEmitter?,
+	lane: string?,
+}
+
+-- Current map pieces, found again whenever the map is rebuilt.
+type Map = {
+	rifts: { Rift },
 	hut: BasePart?,
 	lanterns: { { glow: BasePart, light: PointLight?, color: Color3, transparency: number } },
-	chevrons: { any }, -- { parts, cf, step, d, lane, road?, rel? }
 }
 local map: Map = {
-	riftColor = WHITE,
-	lightBase = 1.2,
-	shards = {},
+	rifts = {},
 	lanterns = {},
-	chevrons = {},
 }
+
+local function laneOf(r: Rift): string?
+	if r.lane then
+		return r.lane
+	end
+	local id = workspace:GetAttribute("MapId")
+	if not Maps.row(id) then
+		return nil
+	end
+	local best, bestD = nil, math.huge
+	for _, lane in Maps.data(id).lanes do
+		local at = Road.pose(lane, 0)
+		local d = Vector3.new(at.X - r.part.Position.X, 0, at.Z - r.part.Position.Z).Magnitude
+		if d < bestD then
+			best, bestD = lane.id, d
+		end
+	end
+	r.lane = best
+	return best
+end
+
+-- The rifts of a lane; nil means the map's first lane (where the server sends a boss with none).
+-- With no match, every rift: better a warning on both than on neither.
+local function riftsFor(lane: string?): { Rift }
+	if not lane then
+		local id = workspace:GetAttribute("MapId")
+		local lanes = if Maps.row(id) then Maps.data(id).lanes else nil
+		lane = lanes and lanes[1] and lanes[1].id
+	end
+	local out = {}
+	for _, r in map.rifts do
+		if lane and laneOf(r) == lane then
+			table.insert(out, r)
+		end
+	end
+	return if #out > 0 then out else map.rifts
+end
 
 ---------------------------------------------------------------------------
 -- Portal idle: a slow swirl on the rift disc. Rate 8, Low detail 4.
@@ -80,25 +120,24 @@ end
 ---------------------------------------------------------------------------
 -- Oni spawn: the rift light goes 1.2 to 3 to 1.2 over 400 ms and a short purple puff.
 
-local lastPuff = -1
-local function spawnFx()
-	local rift, light = map.rift, map.light
-	if not rift then
-		return
-	end
-	if light then
-		run(0.4, function(k)
-			local w = if k < 0.5 then k * 2 else (1 - k) * 2
-			light.Brightness = map.lightBase + (3 - map.lightBase) * w
-		end)
-	end
-	local now = FxPool.now()
-	if now - lastPuff > 0.15 then
-		lastPuff = now
-		emit("smoke", rift.CFrame, 4, {
-			Color = cs(Color3.fromRGB(150, 90, 220), Color3.fromRGB(60, 30, 90)),
-			Size = ns(1.5, 3, 0),
-		})
+local lastPuff: { [BasePart]: number } = {}
+local function spawnFx(lane: string?)
+	for _, r in riftsFor(lane) do
+		local rift, light = r.part, r.light
+		if light then
+			run(0.4, function(k)
+				local w = if k < 0.5 then k * 2 else (1 - k) * 2
+				light.Brightness = r.lightBase + (3 - r.lightBase) * w
+			end)
+		end
+		local now = FxPool.now()
+		if now - (lastPuff[rift] or -1) > 0.15 then
+			lastPuff[rift] = now
+			emit("smoke", rift.CFrame, 4, {
+				Color = cs(Color3.fromRGB(150, 90, 220), Color3.fromRGB(60, 30, 90)),
+				Size = ns(1.5, 3, 0),
+			})
+		end
 	end
 end
 
@@ -106,44 +145,49 @@ end
 -- Boss preview: 10 s before the boss, the shards rise 1 stud and the rift pulses in the
 -- boss element colour every 1.0 s. Ends when the boss arrives.
 
-local preview = { token = 0, active = false }
+local preview = { token = 0, rifts = {} :: { Rift } }
 
-local function shardsTo(lift: number, time: number)
-	for _, s in map.shards do
-		local from = s.part.CFrame
-		local to = s.cf + Vector3.new(0, lift, 0)
-		run(time, function(k)
-			local e = 1 - (1 - k) * (1 - k)
-			s.part.CFrame = from:Lerp(to, e)
-		end)
+local function shardsTo(rifts: { Rift }, lift: number, time: number)
+	for _, r in rifts do
+		for _, s in r.shards do
+			local from = s.part.CFrame
+			local to = s.cf + Vector3.new(0, lift, 0)
+			run(time, function(k)
+				local e = 1 - (1 - k) * (1 - k)
+				s.part.CFrame = from:Lerp(to, e)
+			end)
+		end
 	end
 end
 
 local function endPreview()
 	preview.token += 1
-	if preview.active then
-		preview.active = false
-		shardsTo(0, 0.4)
+	shardsTo(preview.rifts, 0, 0.4)
+	for _, r in preview.rifts do
+		r.part.Color = r.color
 	end
-	if map.rift then
-		map.rift.Color = map.riftColor
-	end
+	preview.rifts = {}
 end
 
-local function bossPreview(element: string, seconds: number?)
-	preview.token += 1
+local function bossPreview(element: string, seconds: number?, lane: string?)
+	endPreview()
 	local my = preview.token
-	preview.active = true
-	shardsTo(1, 0.5)
+	local rifts = riftsFor(lane)
+	preview.rifts = rifts
+	shardsTo(rifts, 1, 0.5)
 	local color = E(element)
 	local dur = math.max(1, seconds or 10)
 	run(dur, function(k)
-		if preview.token ~= my or not map.rift then
+		if preview.token ~= my then
 			return
 		end
 		local t = k * dur
 		local w = 0.5 - 0.5 * math.cos(t * 2 * math.pi) -- one pulse per second
-		map.rift.Color = map.riftColor:Lerp(color, w)
+		for _, r in rifts do
+			if r.part.Parent then
+				r.part.Color = r.color:Lerp(color, w)
+			end
+		end
 	end, function()
 		if preview.token == my then
 			endPreview()
@@ -199,18 +243,19 @@ end
 
 local function bossArrival(model: Model?)
 	endPreview()
-	local rift, light = map.rift, map.light
-	if rift then
-		local c0 = map.riftColor
+	local lane = model and model:GetAttribute("Lane")
+	for _, r in riftsFor(if type(lane) == "string" then lane else nil) do
+		local rift, light = r.part, r.light
+		local c0 = r.color
 		run(0.12, function(k)
 			rift.Color = WHITE:Lerp(c0, k)
 			if light then
-				light.Brightness = if k < 1 then 6 else map.lightBase
+				light.Brightness = if k < 1 then 6 else r.lightBase
 			end
 		end, function()
 			rift.Color = c0
 			if light then
-				light.Brightness = map.lightBase
+				light.Brightness = r.lightBase
 			end
 		end)
 		local g = Vector3.new(rift.Position.X, groundY(), rift.Position.Z)
@@ -269,95 +314,84 @@ workspace:GetAttributeChangedSignal("BaseHP"):Connect(updateLanterns)
 workspace:GetAttributeChangedSignal("BaseMax"):Connect(updateLanterns)
 
 ---------------------------------------------------------------------------
--- Chevrons: transparency 0.15 to 0.5 over 1.2 s, each step a little after the last, and a
--- 1 stud slide along the road toward the gate, round its bends. The slide is off in Low detail
--- and with Reduce motion. Updated at 30 Hz.
-
-local PERIOD = 1.2
-
--- The road's frame at distance d, at the chevron's height.
-local function roadFrame(lane: any, d: number, y: number): CFrame
-	local pos, dir = Road.pose(lane, d)
-	local foot = Vector3.new(pos.X, y, pos.Z)
-	return CFrame.lookAt(foot, foot + dir)
-end
-
--- The lane a chevron group was built on, with each part's place in that frame. nil until the map
--- id that matches the parts has arrived: the group holds still until then.
-local function onRoad(c: any): any
-	local id = workspace:GetAttribute("MapId")
-	if c.road or not (c.d and Maps.row(id)) then
-		return c.road
-	end
-	for _, lane in Maps.data(id).lanes do
-		if lane.id == c.lane then
-			local frame = roadFrame(lane, c.d, c.cf[1].Position.Y)
-			-- the parts of a V sit 1.1 studs behind its point
-			if (frame.Position - c.cf[1].Position).Magnitude < 2 then
-				c.rel = {}
-				for i, cf in c.cf do
-					c.rel[i] = frame:ToObjectSpace(cf)
-				end
-				c.road = lane
-			end
-		end
-	end
-	return c.road
-end
-
-local acc = 0
-RunService.RenderStepped:Connect(function(dt)
-	acc += dt
-	if acc < 1 / 30 then
-		return
-	end
-	acc = 0
-	if #map.chevrons == 0 then
-		return
-	end
-	local slide = not FxPool.low() and not FxPool.reduced()
-	local t = os.clock()
-	for _, c in map.chevrons do
-		local ph = ((t / PERIOD) - c.step * 0.18) % 1
-		local tr = 0.15 + 0.35 * (0.5 - 0.5 * math.cos(ph * 2 * math.pi))
-		local road = slide and onRoad(c)
-		local frame = if road then roadFrame(road, c.d + ph, c.cf[1].Position.Y) else nil
-		for i, p in c.parts do
-			p.Transparency = tr
-			p.CFrame = if frame then frame * c.rel[i] else c.cf[i]
-		end
-	end
-end)
-
----------------------------------------------------------------------------
 -- Finding the pieces
 
-local function bind(match: Instance)
-	local art = match:WaitForChild("Art", 20)
-	if not art then
+-- Map.build keeps the Match folder and builds a new Art folder in it on every map change, so
+-- each new Art is bound again; an older bind still waiting gives way.
+local bindToken = 0
+
+local function addRift(art: Instance, rift: Instance)
+	if not rift:IsA("BasePart") or not rift:GetAttribute("Portal") then
 		return
 	end
-	local portal = art:WaitForChild("Portal", 10)
-	local rift = portal and portal:WaitForChild("Rift", 10) :: BasePart?
-	map.rift = rift
-	map.riftColor = if rift then rift.Color else WHITE
-	map.light = rift and rift:FindFirstChild("PortalLight") :: PointLight?
-	map.lightBase = if map.light then map.light.Brightness else 1.2
-	map.shards = {}
-	if portal then
-		for _, s in portal:GetChildren() do
+	for _, r in map.rifts do
+		if r.part == rift then
+			return
+		end
+	end
+	local light = rift:FindFirstChild("PortalLight") :: PointLight?
+	local lane = rift:GetAttribute("Lane")
+	local r: Rift = {
+		part = rift,
+		color = rift.Color,
+		light = light,
+		lightBase = if light then light.Brightness else 1.2,
+		shards = {},
+		lane = if type(lane) == "string" then lane else nil,
+	}
+	local home = rift.Parent
+	if home and home ~= art then
+		for _, s in home:GetChildren() do
 			if s.Name == "Shard" and s:IsA("BasePart") then
-				table.insert(map.shards, { part = s, cf = s.CFrame })
+				table.insert(r.shards, { part = s, cf = s.CFrame })
 			end
 		end
 	end
-	if rift then
-		map.idle = makeIdle(rift)
+	r.idle = makeIdle(rift)
+	table.insert(map.rifts, r)
+end
+
+local function bind(match: Instance, art: Instance)
+	bindToken += 1
+	local my = bindToken
+	endPreview()
+	map.rifts = {}
+	-- A rift is a part marked Portal: Art/Portal/Rift, Art/PortalEast/Rift, a graybox Portal.
+	-- Ones that replicate later (or a light or shard after its rift) are picked up as they come.
+	art.DescendantAdded:Connect(function(d)
+		if my ~= bindToken then
+			return
+		end
+		if d:IsA("BasePart") and d:GetAttribute("Portal") then
+			addRift(art, d)
+		elseif d.Name == "PortalLight" and d:IsA("PointLight") then
+			for _, r in map.rifts do
+				if r.part == d.Parent and not r.light then
+					r.light, r.lightBase = d, d.Brightness
+				end
+			end
+		elseif d.Name == "Shard" and d:IsA("BasePart") then
+			for _, r in map.rifts do
+				if r.part.Parent == d.Parent then
+					table.insert(r.shards, { part = d, cf = d.CFrame })
+				end
+			end
+		end
+	end)
+	for _, d in art:GetDescendants() do
+		addRift(art, d)
+	end
+	if my ~= bindToken then
+		return
 	end
 
-	map.hut = match:WaitForChild("Shrine", 10) :: BasePart?
-	map.lanterns = {}
+	local hut = match:WaitForChild("Shrine", 10) :: BasePart?
 	local yard = art:WaitForChild("Shrine", 10)
+	if my ~= bindToken then
+		return
+	end
+	map.hut = hut
+	map.lanterns = {}
 	if yard then
 		for _, g in yard:GetChildren() do
 			if g.Name == "LanternGlow" and g:IsA("BasePart") then
@@ -380,31 +414,17 @@ local function bind(match: Instance)
 		end)
 	end
 	updateLanterns()
+end
 
-	map.chevrons = {}
-	local chev = art:WaitForChild("Chevrons", 10)
-	if chev then
-		local groups: { [string]: { BasePart } } = {}
-		for _, c in chev:GetChildren() do
-			if c:IsA("BasePart") then
-				local key = `{c:GetAttribute("Set")}:{c:GetAttribute("Step")}`
-				groups[key] = groups[key] or {}
-				table.insert(groups[key], c)
-			end
+local function watch(match: Instance)
+	match.ChildAdded:Connect(function(c)
+		if c.Name == "Art" then
+			task.spawn(bind, match, c)
 		end
-		for _, parts in groups do
-			local cfs = {}
-			for i, p in parts do
-				cfs[i] = p.CFrame
-			end
-			table.insert(map.chevrons, {
-				parts = parts,
-				cf = cfs,
-				step = parts[1]:GetAttribute("Step") or 0,
-				d = parts[1]:GetAttribute("D"),
-				lane = parts[1]:GetAttribute("Lane"),
-			})
-		end
+	end)
+	local art = match:FindFirstChild("Art") or match:WaitForChild("Art", 20)
+	if art then
+		bind(match, art)
 	end
 end
 
@@ -416,32 +436,37 @@ CollectionService:GetInstanceAddedSignal("Oni"):Connect(function(m: Instance)
 	if m:GetAttribute("Boss") then
 		bossArrival(m)
 	else
-		spawnFx()
+		local lane = m:GetAttribute("Lane")
+		spawnFx(if type(lane) == "string" then lane else nil)
 	end
 end)
 
 Prefs.onChange(function(key)
-	if key == "lowDetail" and map.idle then
-		map.idle.Rate = idleRate()
+	if key == "lowDetail" then
+		for _, r in map.rifts do
+			if r.idle then
+				r.idle.Rate = idleRate()
+			end
+		end
 	end
 end)
 
-remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function(_bossId: string, element: string, spawnsAt: number?)
+remotes:WaitForChild("BossWarn").OnClientEvent:Connect(function(_bossId: string, element: string, spawnsAt: number?, lane: string?)
 	local left = 10
 	if typeof(spawnsAt) == "number" then
 		left = math.clamp(spawnsAt - workspace:GetServerTimeNow(), 1, 12)
 	end
-	bossPreview(element, left)
+	bossPreview(element, left, if type(lane) == "string" then lane else nil)
 end)
 remotes:WaitForChild("BaseHit").OnClientEvent:Connect(shrineHit)
 
 local match = workspace:FindFirstChild("Match")
 if match then
-	task.spawn(bind, match)
+	task.spawn(watch, match)
 end
 workspace.ChildAdded:Connect(function(c)
 	if c.Name == "Match" then
-		task.spawn(bind, c)
+		task.spawn(watch, c)
 	end
 end)
 

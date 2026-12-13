@@ -3,6 +3,7 @@
 -- Bar: billboard 120 x 14 over each gate with the fill, "HP / max" and fortify level pips. It is
 -- always shown: the hammer at its left end says the gate can be tapped, and turns gold when the
 -- player can pay for the next action.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,8 +31,49 @@ workspace:GetAttributeChangedSignal("MapId"):Connect(function()
 	LEVELS = levels()
 end)
 
-local views = {} -- [gateId] = { model, wall, bar, fill, grad, text, pips, hammer }
+local views = {} -- [gateId] = { model, wall, bar, fill, grad, text, pips, hammer, hurt, rest }
 local coachFor: (Instance) -> () -- the one time hint, set up below
+local hurtFor: (any) -> () -- the hurt pose (world-pass 3.5), set up below
+
+-- Each door with its bands, the hinge it turns on and the way that opens it toward the shrine,
+-- plus the main roof's lowest eave, all as the server built them.
+type Door = { door: BasePart, parts: { BasePart }, base: { CFrame }, hinge: CFrame, sign: number }
+local function restPose(model: Model, wall: BasePart): { doors: { Door }, eave: BasePart?, eaveBase: CFrame? }
+	local standing = model:WaitForChild("Standing")
+	local all = standing:GetChildren()
+	local shrine = workspace:FindFirstChild("Match") and workspace.Match:FindFirstChild("Shrine")
+	local into = if shrine then shrine.Position - wall.Position else -wall.CFrame.LookVector
+	into = Vector3.new(into.X, 0, into.Z)
+	local doors = {}
+	for _, d in all do
+		if d.Name == "Door" and d:IsA("BasePart") then
+			local parts, base = { d }, { d.CFrame }
+			for _, b in all do
+				if (b.Name == "Band" or b.Name == "Band2") and b:IsA("BasePart") then
+					local o = d.CFrame:PointToObjectSpace(b.Position)
+					if math.abs(o.X) < 0.2 and math.abs(o.Z) < 0.4 then
+						table.insert(parts, b)
+						table.insert(base, b.CFrame)
+					end
+				end
+			end
+			local sx = if wall.CFrame:PointToObjectSpace(d.Position).X > 0 then 1 else -1
+			local hinge = d.CFrame * CFrame.new(sx * d.Size.X / 2, 0, 0)
+			local test = (hinge * CFrame.Angles(0, math.rad(30), 0) * hinge:Inverse() * d.CFrame).Position
+			table.insert(doors, { door = d, parts = parts, base = base, hinge = hinge, sign = if (test - d.Position):Dot(into) < 0 then -1 else 1 })
+		end
+	end
+	table.sort(doors, function(a, b)
+		return wall.CFrame:PointToObjectSpace(a.door.Position).X < wall.CFrame:PointToObjectSpace(b.door.Position).X
+	end)
+	local eave: BasePart? = nil
+	for _, e in all do
+		if e.Name == "Eave" and e:IsA("BasePart") and (not eave or e.Position.Y < eave.Position.Y) then
+			eave = e
+		end
+	end
+	return { doors = doors, eave = eave, eaveBase = eave and eave.CFrame }
+end
 
 local function healthFill(frac: number)
 	if frac > 0.5 then
@@ -90,6 +132,8 @@ local function build(model: Model)
 		hammer = hammer,
 		hammerScale = hammerScale,
 		gold = false,
+		hurt = 0,
+		rest = restPose(model, wall),
 	}
 	views[id] = v
 
@@ -110,14 +154,30 @@ local function build(model: Model)
 	model.AttributeChanged:Connect(function()
 		refresh()
 		coachFor(model)
+		hurtFor(v)
 	end)
 	refresh()
+	hurtFor(v)
 end
 
 -- The hammer: gold while the player can pay for the next action, with one pulse every 2 s
 -- (Reduce motion: gold, no pulse).
 local LIVE = { Vote = true, Wave = true, Break = true }
+local wispAt = 0
 RunService.Heartbeat:Connect(function()
+	if os.clock() - wispAt >= 3 then
+		wispAt = os.clock()
+		if not FxPool.low() and not FxPool.reduced() then
+			for _, v in views do
+				if v.hurt > 0 then
+					FxPool.emit("smoke", CFrame.new(v.wall.Position + Vector3.new(0, 0.6, 0)), 2, {
+						Color = FxPool.cs(Color3.fromRGB(210, 200, 180)), Size = FxPool.ns(0.6, 1.4, 0), Speed = NumberRange.new(0.5, 1.5),
+						Acceleration = Vector3.new(0, -2, 0), Lifetime = NumberRange.new(1, 1.4),
+					})
+				end
+			end
+		end
+	end
 	local coins = player:GetAttribute("Coins") or 0
 	local live = LIVE[workspace:GetAttribute("MatchState") or ""] == true
 	local beat = os.clock() % 2
@@ -280,6 +340,9 @@ local function ghost(p: BasePart): BasePart
 	for _, ch in c:GetChildren() do
 		ch:Destroy()
 	end
+	for _, tag in c:GetTags() do
+		c:RemoveTag(tag) -- a banner's copy is not the runner's to move
+	end
 	c.Transparency = 0
 	c.Anchored = true
 	c.CanCollide = false
@@ -289,12 +352,104 @@ local function ghost(p: BasePart): BasePart
 	return c
 end
 
+-- Hurt (world-pass 3.5): under 50% HP one door leaf hangs 4 degrees open; under 25% both do and
+-- the low eave drops 0.3. Low detail and Reduce motion keep the doors (Reduce motion sets them at
+-- once). A repair swings them back in 200 ms.
+local HURT_DEG = 4
+local function hurtPose(v, level: number, k: number)
+	for i, d in v.rest.doors do
+		local open = (level >= 2 or (level == 1 and i == 1))
+		local from = d.door:GetAttribute("HurtNow") or 0
+		local to = if open then 1 else 0
+		local w = from + (to - from) * k
+		local r = d.hinge * CFrame.Angles(0, math.rad(HURT_DEG) * d.sign * w, 0) * d.hinge:Inverse()
+		for j, p in d.parts do
+			p.CFrame = r * d.base[j]
+		end
+		if k >= 1 then
+			d.door:SetAttribute("HurtNow", to)
+		end
+	end
+	local eave = v.rest.eave
+	if eave and v.rest.eaveBase then
+		local drop = if level >= 2 then 0.3 else 0
+		local from = eave:GetAttribute("HurtNow") or 0
+		local now = from + (drop - from) * k
+		eave.CFrame = v.rest.eaveBase - Vector3.new(0, if FxPool.low() or FxPool.reduced() then 0 else now, 0)
+		if k >= 1 then
+			eave:SetAttribute("HurtNow", drop)
+		end
+	end
+end
+
+hurtFor = function(v)
+	local hp, max = v.model:GetAttribute("Hp") or 0, math.max(v.model:GetAttribute("Max") or 1, 1)
+	local frac = if v.model:GetAttribute("Broken") then 1 else hp / max
+	local level = if frac < 0.25 then 2 elseif frac < 0.5 then 1 else 0
+	if level == v.hurt then
+		return
+	end
+	v.hurt = level
+	if FxPool.reduced() then
+		hurtPose(v, level, 1)
+	else
+		run(0.2, function(k)
+			hurtPose(v, level, k)
+		end)
+	end
+end
+
 -- Gate break: doors swing 70 degrees inward, a big dust wall at 100, banners drop at 300,
 -- 16 splinters. Hold to 900, gone by 1,000. No ridge tilt: the server hides the roof in the
 -- same frame, so a tilting ridge would float (A67).
+-- Reduce motion: what stood fades out over 300 ms and the rubble fades in. Nothing moves.
+local function gateBreakStill(v)
+	local standing = v.model:FindFirstChild("Standing")
+	local level = v.model:GetAttribute("Level") or 0
+	local copies = {}
+	local list = {}
+	for _, p in (standing and standing:GetChildren() or {}) do
+		local l = p:GetAttribute("FortifyLevel")
+		if p:IsA("BasePart") and (l == nil or level >= l) then
+			table.insert(list, p)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Size.Magnitude > b.Size.Magnitude
+	end)
+	for i = 1, math.min(24, #list) do
+		table.insert(copies, ghost(list[i]))
+	end
+	local rubble = {}
+	for _, p in (v.model:FindFirstChild("Rubble") or Instance.new("Folder")):GetChildren() do
+		if p:IsA("BasePart") then
+			table.insert(rubble, p)
+		end
+	end
+	run(0.3, function(k)
+		for _, c in copies do
+			c.Transparency = k
+		end
+		for _, p in rubble do
+			p.LocalTransparencyModifier = 1 - k
+		end
+	end, function()
+		for _, c in copies do
+			c:Destroy()
+		end
+		for _, p in rubble do
+			p.LocalTransparencyModifier = 0
+		end
+	end)
+end
+
 local function gateBreak(id: string)
 	local v = views[id]
 	if not v then
+		return
+	end
+	if FxPool.reduced() then
+		gateBreakStill(v)
 		return
 	end
 	local into = inward(v)
@@ -347,6 +502,52 @@ local function gateBreak(id: string)
 			end)
 		end)
 	end
+	-- New (world-pass 3.5): the roof splits at the ridge and each half slides out and down, the
+	-- towers sink and lean. Low detail keeps the towers and skips the roof slide.
+	local towerLean = math.rad(6)
+	for _, p in (standing and standing:GetChildren() or {}) do
+		if p:IsA("BasePart") and wasShown(p) then
+			local o = v.wall.CFrame:PointToObjectSpace(p.Position)
+			if (p.Name == "Roof" or p.Name == "Roof2" or p.Name == "Ridge" or p.Name == "Eave" or p.Name == "GoldCap") and not FxPool.low() then
+				local c = ghost(p)
+				table.insert(copies, c)
+				local out = v.wall.CFrame:VectorToWorldSpace(Vector3.new(0, 0, if math.abs(o.Z) < 0.3 then 0 else math.sign(o.Z)))
+				local from = p.CFrame
+				local tip = if o.Z > 0.3 then -1 elseif o.Z < -0.3 then 1 else 0
+				run(0.55, function(k)
+					local e = k * k
+					c.CFrame = (from + out * 1.5 * e - Vector3.new(0, 3 * e, 0)) * CFrame.Angles(math.rad(14) * tip * e, 0, 0)
+				end)
+			elseif p.Name == "Tower" then
+				local c = ghost(p)
+				table.insert(copies, c)
+				local from = p.CFrame
+				local side = if o.X > 0 then -1 else 1
+				run(0.45, function(k)
+					local e = 1 - (1 - k) ^ 2
+					local foot = from * CFrame.new(0, -p.Size.Y / 2, 0)
+					c.CFrame = foot * CFrame.Angles(0, 0, towerLean * side * e) * CFrame.new(0, p.Size.Y / 2 - 2 * e, 0)
+				end)
+			end
+		end
+	end
+	-- Rubble rises 0.5 into place from 500 ms.
+	local rubble = v.model:FindFirstChild("Rubble")
+	local rubbleBase = {}
+	for _, p in (rubble and rubble:GetChildren() or {}) do
+		if p:IsA("BasePart") then
+			rubbleBase[p] = p.CFrame
+			p.CFrame = p.CFrame - Vector3.new(0, 0.5, 0)
+		end
+	end
+	after(0.5, function()
+		run(0.4, function(k)
+			local e = 1 - (1 - k) ^ 3
+			for p, cf in rubbleBase do
+				p.CFrame = cf - Vector3.new(0, 0.5 * (1 - e), 0)
+			end
+		end)
+	end)
 	local at = v.wall.Position
 	FxPool.debris(at - Vector3.new(0, 1, 0), 16, Vector3.new(0.15, 0.8, 0.15), WOOD, NumberRange.new(12, 20), 0.8)
 	after(0.1, function()
@@ -371,6 +572,153 @@ local function gateBreak(id: string)
 	end)
 end
 
+-- Each level's own way in (world-pass 3.5). Low detail: the pop. Reduce motion: a 200 ms fade.
+local function backOut(k: number): number
+	local c1, c3 = 1.70158, 2.70158
+	return 1 + c3 * (k - 1) ^ 3 + c1 * (k - 1) ^ 2
+end
+
+local function pop(pieces: { BasePart })
+	local sizes = {}
+	for i, p in pieces do
+		sizes[i] = p.Size
+	end
+	run(0.2, function(k)
+		local e = backOut(k)
+		for i, p in pieces do
+			p.Size = sizes[i] * (0.6 + 0.4 * e)
+		end
+	end, function()
+		for i, p in pieces do
+			p.Size = sizes[i]
+		end
+	end)
+end
+
+-- Moves each piece by fn(k, rest) over `dur`, then puts it back exactly.
+local function play(pieces: { BasePart }, dur: number, fn: (number, BasePart, CFrame, Vector3) -> ())
+	local cf, size = {}, {}
+	for i, p in pieces do
+		cf[i], size[i] = p.CFrame, p.Size
+	end
+	run(dur, function(k)
+		for i, p in pieces do
+			fn(k, p, cf[i], size[i])
+		end
+	end, function()
+		for i, p in pieces do
+			p.CFrame, p.Size = cf[i], size[i]
+		end
+	end)
+end
+
+local function signature(v, level: number, pieces: { BasePart })
+	if #pieces == 0 then
+		return
+	end
+	if FxPool.reduced() then
+		run(0.2, function(k)
+			for _, p in pieces do
+				p.LocalTransparencyModifier = 1 - k
+			end
+		end)
+		return
+	end
+	if FxPool.low() then
+		pop(pieces)
+		return
+	end
+	local wallCf = v.wall.CFrame
+	if level == 1 then
+		-- Corner plates slam in from 1.5 studs out, 2 white sparks each.
+		play(pieces, 0.12, function(k, p, rest)
+			local out = wallCf:VectorToWorldSpace(Vector3.new(math.sign(wallCf:PointToObjectSpace(rest.Position).X), 0, 0))
+			p.CFrame = rest + out * 1.5 * (1 - k * k)
+		end)
+		after(0.12, function()
+			for _, p in pieces do
+				emit("spark", CFrame.new(p.Position), 2)
+			end
+		end)
+	elseif level == 2 then
+		-- Each band wipes on from the hinge side, 40 ms apart.
+		for i, p in pieces do
+			local side = math.sign(wallCf:PointToObjectSpace(p.Position).X)
+			p.LocalTransparencyModifier = 1
+			after((i - 1) * 0.04, function()
+				p.LocalTransparencyModifier = 0
+				play({ p }, 0.16, function(k, q, rest, size)
+					local w = math.max(k, 0.02)
+					q.Size = Vector3.new(size.X * w, size.Y, size.Z)
+					q.CFrame = rest * CFrame.new(side * size.X * (1 - w) / 2, 0, 0)
+				end)
+			end)
+		end
+	elseif level == 3 then
+		-- The second roof drops from 4 studs up, lands with a dust ring and a 3 degree rock.
+		local centre = Vector3.zero
+		for _, p in pieces do
+			centre += p.Position
+		end
+		centre /= #pieces
+		play(pieces, 0.6, function(k, p, rest)
+			local fall = math.clamp(k / 0.33, 0, 1)
+			local rock = if k > 0.33 then math.rad(3) * math.sin((k - 0.33) / 0.67 * math.pi * 3) * (1 - (k - 0.33) / 0.67) else 0
+			local pivot = CFrame.new(centre) * CFrame.fromAxisAngle(wallCf.LookVector, rock) * CFrame.new(-centre)
+			p.CFrame = pivot * (rest + Vector3.new(0, 4 * (1 - fall * fall), 0))
+		end)
+		after(0.2, function()
+			FxPool.ring(groundAt(v), 2, 8, 0.4, DUST, 0.06, 0)
+			emit("smoke", CFrame.new(centre), 6, { Color = cs(DUST), Size = ns(0.8, 2, 0) })
+		end)
+	elseif level == 4 then
+		-- Lanterns swing in on a 12 degree pendulum that dies over 1.2 s; the light fades up.
+		for _, p in pieces do
+			p:SetAttribute("Busy", true) -- the runner leaves it to this swing
+			task.delay(1.2, function()
+				p:SetAttribute("Busy", nil)
+			end)
+		end
+		play(pieces, 1.2, function(k, p, rest)
+			local a = math.rad(12) * math.cos(k * math.pi * 6) * (1 - k)
+			local hinge = rest * CFrame.new(0, p.Size.Y / 2, 0)
+			p.CFrame = hinge * CFrame.Angles(0, 0, a) * hinge:Inverse() * rest
+		end)
+		for _, p in pieces do
+			local l = p:FindFirstChildOfClass("PointLight")
+			if l then
+				local b = tonumber(l:GetAttribute("Lit")) or l.Brightness -- steady value, not a flicker
+				run(0.3, function(k)
+					l.Brightness = b * k
+				end, function()
+					l.Brightness = b
+				end)
+			end
+		end
+	elseif level == 5 then
+		-- Ridge caps spin once, gold bars flash white, banners sway three times wider for 1 s.
+		local caps, bars = {}, {}
+		for _, p in pieces do
+			table.insert(if p.Name == "GoldCap" then caps else bars, p)
+		end
+		play(caps, 0.4, function(k, p, rest)
+			p.CFrame = rest * CFrame.Angles(0, k * math.pi * 2, 0)
+		end)
+		FxPool.tint(bars, WHITE, 0.2)
+		local standing = v.model:FindFirstChild("Standing")
+		for _, b in (standing and standing:GetChildren() or {}) do
+			if b:IsA("BasePart") and (b.Name == "Banner" or b.Name == "BannerBar" or b.Name == "GoldBar") then
+				b:SetAttribute("Boost", 3)
+				task.delay(1, function()
+					b:SetAttribute("Boost", nil)
+				end)
+			end
+		end
+	else
+		pop(pieces)
+	end
+end
+
 -- Fortify: gold ring 3 to 12 studs, then the new level's pieces pop from 0.6 in 200 ms
 -- (Back Out) with a white flash, and 8 gold sparks.
 local function fortify(id: string)
@@ -388,26 +736,84 @@ local function fortify(id: string)
 				table.insert(pieces, p)
 			end
 		end
-		local sizes = {}
-		for i, p in pieces do
-			sizes[i] = p.Size
-		end
 		FxPool.tint(pieces, WHITE, 0.2)
-		if not FxPool.reduced() then
-			run(0.2, function(k)
-				local c1, c3 = 1.70158, 2.70158
-				local e = 1 + c3 * (k - 1) ^ 3 + c1 * (k - 1) ^ 2 -- Back Out
-				for i, p in pieces do
-					p.Size = sizes[i] * (0.6 + 0.4 * e)
-				end
-			end, function()
-				for i, p in pieces do
-					p.Size = sizes[i]
-				end
-			end)
-		end
+		signature(v, level, pieces)
 		emit("gold", CFrame.new(v.wall.Position + Vector3.new(0, 2, 0)), 8, { Speed = NumberRange.new(10), Lifetime = NumberRange.new(0.4) })
 	end)
+end
+
+-- Rebuild build-up (world-pass 3.5, W24): the real parts are hidden locally and copies rise into
+-- place, bases first, roof last, banners unrolling. 800 ms, at most 30 copies; small pieces wait
+-- hidden and appear when their group lands. Low detail: the flash only. Reduce motion: a fade.
+local BUILD_UP = {
+	{ t0 = 0, t1 = 0.2, how = "rise", names = { Base = true, BaseSlope = true, Joint = true }, copy = { Base = true, BaseSlope = true } },
+	{ t0 = 0.15, t1 = 0.35, how = "rise", names = { Tower = true, CornerPlate = true, GateLantern = true }, copy = { Tower = true } },
+	{ t0 = 0.3, t1 = 0.5, how = "shut", names = { Door = true, Band = true, Band2 = true }, copy = { Door = true } },
+	{ t0 = 0.45, t1 = 0.6, how = "drop", names = { Wall = true, Roof = true, Ridge = true, Eave = true, Roof2 = true, GoldCap = true }, copy = { Wall = true, Roof = true, Roof2 = true, Ridge = true } },
+	{ t0 = 0.55, t1 = 0.8, how = "unroll", names = { Banner = true, BannerBar = true, GoldBar = true }, copy = { Banner = true } },
+}
+
+local function buildUp(v)
+	local parts = shown(v)
+	if FxPool.reduced() then
+		run(0.3, function(k)
+			for _, p in parts do
+				p.LocalTransparencyModifier = 1 - k
+			end
+		end)
+		return
+	end
+	local doors = {}
+	for _, d in v.rest.doors do
+		doors[d.door] = d
+	end
+	local copies = 0
+	for _, step in BUILD_UP do
+		local mine, made = {}, {}
+		for _, p in parts do
+			if step.names[p.Name] then
+				p.LocalTransparencyModifier = 1
+				table.insert(mine, p)
+			end
+		end
+		for _, p in mine do
+			if not step.copy[p.Name] or copies >= 30 then
+				continue
+			end
+			copies += 1
+			local c = ghost(p)
+			table.insert(made, c)
+			local rest, size = p.CFrame, p.Size
+			c.LocalTransparencyModifier = 1
+			after(step.t0, function()
+				c.LocalTransparencyModifier = 0
+				run(step.t1 - step.t0, function(k)
+					if step.how == "rise" then
+						local e = 1 - (1 - k) ^ 3
+						c.CFrame = rest - Vector3.new(0, size.Y * (1 - e), 0)
+					elseif step.how == "shut" then
+						local d = doors[p]
+						local e = 1 - (1 - k) ^ 3
+						c.CFrame = if d then d.hinge * CFrame.Angles(0, math.rad(70) * d.sign * (1 - e), 0) * d.hinge:Inverse() * rest else rest
+					elseif step.how == "drop" then
+						c.CFrame = rest + Vector3.new(0, 2 * (1 - backOut(k)), 0)
+					else -- unroll from the top edge down
+						local h = math.max(size.Y * k, 0.05)
+						c.Size = Vector3.new(size.X, h, size.Z)
+						c.CFrame = rest * CFrame.new(0, (size.Y - h) / 2, 0)
+					end
+				end)
+			end)
+		end
+		after(step.t1, function()
+			for _, p in mine do
+				p.LocalTransparencyModifier = 0
+			end
+			for _, c in made do
+				c:Destroy()
+			end
+		end)
+	end
 end
 
 -- Rebuild: the gate stands again with a white flash, a dust puff and a pale ring.
@@ -415,6 +821,9 @@ local function rebuild(id: string)
 	local v = views[id]
 	if not v then
 		return
+	end
+	if not FxPool.low() then
+		buildUp(v)
 	end
 	FxPool.tint(shown(v), WHITE, 0.3, 0.8)
 	local g = groundAt(v)
@@ -431,9 +840,20 @@ local function tapped(model: Model)
 		return
 	end
 	shaking[id] = true
+	-- Banners and lanterns belong to the Ambient runner; writing them here would fight it.
+	local function swaying(p: Instance): boolean
+		local a: Instance? = p
+		while a and a ~= model do
+			if CollectionService:HasTag(a, "Ambient") then
+				return true
+			end
+			a = a.Parent
+		end
+		return false
+	end
 	local saved = {}
 	for _, p in model:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 1 then
+		if p:IsA("BasePart") and p.Transparency < 1 and not swaying(p) then
 			saved[p] = p.CFrame
 		end
 	end

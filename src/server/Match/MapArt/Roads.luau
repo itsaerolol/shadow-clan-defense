@@ -193,7 +193,7 @@ function Roads.lay(f: Instance, lanes: { any }, y: number, style: Style)
 end
 
 -- Chevron sets: 3 Neon Vs that follow the curve, at the d values in `sets[lane.id]`. The client
--- pulses them and slides each along the road from its `D` (FxWorld).
+-- pulses them and slides each along the road from its `D` (core/Ambient.client).
 function Roads.chevrons(f: Instance, lanes: { any }, sets: { [string]: { number } }, y: number, color: Color3)
 	local set = 0
 	for _, lane in lanes do

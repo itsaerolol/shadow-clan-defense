@@ -1,4 +1,4 @@
--- The one runner for world motion (world-pass 3.1). The server builds anchored parts and tags them
+-- The one runner for world motion (world-pass 3.1), in the match and the lobby (3.8). The server builds anchored parts and tags them
 -- "Ambient" with a Kind (shared/Motion says what may be set); cloth tails on characters are tagged
 -- "Sway" by Rig. This moves the client's copy only, so the rules never see it.
 --
@@ -13,8 +13,10 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Motion = require(ReplicatedStorage.Shared.Motion)
-local Ui = require(script.Parent.Parent.Core.Ui)
-local Prefs = require(script.Parent.Parent.Core.Prefs)
+local Maps = require(ReplicatedStorage.Shared.Maps)
+local Road = require(ReplicatedStorage.Shared.Road)
+local Ui = require(script.Parent.Ui)
+local Prefs = require(script.Parent.Prefs)
 
 local CFG = Config.MOTION
 local TAU = math.pi * 2
@@ -28,6 +30,9 @@ type Group = {
 	pivot: CFrame,
 	parts: { BasePart },
 	base: { CFrame },
+	wrote: { Vector3 }, -- rows with `adopt`: where we last put each part
+	boost: number, -- attribute Boost: a moment of wider swing (a level 5 gate's banners)
+	busy: boolean, -- attribute Busy: another script is moving it, leave it alone
 	amp: number,
 	period: number,
 	phase: number,
@@ -48,7 +53,16 @@ type Unit = {
 	w: number, -- 0 at rest, 1 moving
 	chosen: boolean,
 	dist: number,
+	slot: number, -- far units move on their slot's tick only
+	last: number, -- when it last moved; 0 at rest
 }
+
+local SLOTS = math.max(1, CFG.slots or 1)
+local nextSlot = 0
+local function slot(): number
+	nextSlot = (nextSlot + 1) % SLOTS
+	return nextSlot
+end
 
 local units: { [any]: Unit } = {}
 local groupOf: { [Instance]: Group } = {}
@@ -140,6 +154,10 @@ local function add(inst: Instance)
 	if groupOf[inst] or fades[inst] or not inst:IsDescendantOf(workspace) or not (inst:IsA("BasePart") or inst:IsA("Model")) then
 		return
 	end
+	local also = inst:GetAttribute("Fade")
+	if type(also) == "string" and Motion.kinds[also] then
+		addFade(inst, Motion.kinds[also])
+	end
 	local kind = inst:GetAttribute("Kind")
 	local row = if type(kind) == "string" then Motion.kinds[kind] else nil
 	if not row or row.mode == "tail" then
@@ -169,10 +187,29 @@ local function add(inst: Instance)
 	if #parts == 0 then
 		return
 	end
+	-- If the group this one rides registered first, it took these parts too: give them back.
+	local holder = anc and groupOf[anc]
+	if holder then
+		local mine = {}
+		for _, p in parts do
+			mine[p] = true
+		end
+		for i = #holder.parts, 1, -1 do
+			if mine[holder.parts[i]] then
+				table.remove(holder.parts, i)
+				table.remove(holder.base, i)
+			end
+		end
+		-- `wrote` follows the same index; clear it so adopt rows re-read next tick.
+		table.clear(holder.wrote)
+		refit(unitOf[anc :: Instance])
+	end
 	local pivot = pivotOf(inst)
 	local base = table.create(#parts)
+	-- A late child of a moving group reads a displaced pose: undo the holder's motion.
+	local undo = if holder then holder.total:Inverse() else CFrame.identity
 	for i, p in parts do
-		base[i] = p.CFrame
+		base[i] = undo * p.CFrame
 	end
 	local g: Group = {
 		inst = inst,
@@ -182,6 +219,9 @@ local function add(inst: Instance)
 		pivot = pivot,
 		parts = parts,
 		base = base,
+		wrote = {},
+		boost = tonumber(inst:GetAttribute("Boost")) or 1,
+		busy = inst:GetAttribute("Busy") == true,
 		amp = tonumber(inst:GetAttribute("Amp")) or row.amp or 0,
 		period = tonumber(inst:GetAttribute("Period")) or row.period or 3,
 		phase = (tonumber(inst:GetAttribute("Phase")) or Motion.phase(pivot.Position)) + (tonumber(inst:GetAttribute("Lag")) or 0),
@@ -200,9 +240,15 @@ local function add(inst: Instance)
 	end
 	local u = units[key]
 	if not u then
-		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0 }
+		u = { key = key, groups = {}, n = 0, tier = 5, pos = pivot.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
 		units[key] = u
 	end
+	inst:GetAttributeChangedSignal("Boost"):Connect(function()
+		g.boost = tonumber(inst:GetAttribute("Boost")) or 1
+	end)
+	inst:GetAttributeChangedSignal("Busy"):Connect(function()
+		g.busy = inst:GetAttribute("Busy") == true
+	end)
 	table.insert(u.groups, g)
 	groupOf[inst] = g
 	unitOf[inst] = u
@@ -213,11 +259,7 @@ local function add(inst: Instance)
 end
 
 local function remove(inst: Instance)
-	local f = fades[inst]
-	if f then
-		fades[inst] = nil
-		return
-	end
+	fades[inst] = nil
 	local g, u = groupOf[inst], unitOf[inst]
 	if not g or not u then
 		return
@@ -254,7 +296,7 @@ local function addTail(part: Instance)
 		-- Different phase per piece so a row of oni does not wave in step.
 		phase = Motion.phase(part.Position),
 	}
-	units[part] = { key = part, groups = {}, tail = tail, n = 1, tier = Motion.kinds.tail.tier or 3, pos = part.Position, w = 0, chosen = false, dist = 0 }
+	units[part] = { key = part, groups = {}, tail = tail, n = 1, tier = Motion.kinds.tail.tier or 3, pos = part.Position, w = 0, chosen = false, dist = 0, slot = slot(), last = 0 }
 end
 
 local function removeTail(part: Instance)
@@ -294,13 +336,14 @@ local function motion(g: Group, t: number, w: number): CFrame
 	local row = g.row
 	local at = g.pivot.Position
 	local cycle = t / g.period * TAU + g.phase
-	local amp = w
+	local amp = w * g.boost
 	if row.gust then
 		amp *= Motion.gust(t, at:Dot(windDir), CFG.gustPeriod, CFG.gustSpan)
 	end
 	if row.mode == "swing" then
 		local axis = if row.axis == "x" then g.pivot.XVector elseif row.axis == "y" then g.pivot.YVector elseif row.axis == "z" then g.pivot.ZVector else windAxis
-		return about(at, axis, math.rad(g.amp) * math.sin(cycle) * amp)
+		local swing = if row.out then 0.5 + 0.5 * math.sin(cycle) else math.sin(cycle)
+		return about(at, axis, math.rad(g.amp) * swing * amp)
 	end
 	-- bob and glint: up and down with a little turn.
 	local move = Vector3.new(0, (row.rise or 0) * math.sin(cycle) * amp, 0)
@@ -313,6 +356,7 @@ end
 
 local outParts: { BasePart } = {}
 local outCfs: { CFrame } = {}
+local outN = 0
 
 local function apply(u: Unit, t: number)
 	local tail = u.tail
@@ -329,22 +373,47 @@ local function apply(u: Unit, t: number)
 		local parent = g.anc and groupOf[g.anc]
 		local total = if parent then parent.total * own else own
 		g.total = total
-		local clear = g.row.mode == "glint" and g.row.clear
-		for i, p in g.parts do
-			table.insert(outParts, p)
-			table.insert(outCfs, total * g.base[i])
-			if clear then
-				p.Transparency = clear[1] + (clear[2] - clear[1]) * u.w * math.max(0, math.sin(t / g.period * TAU + g.phase))
+		if g.busy then
+			continue
+		end
+		local row = g.row
+		local base = g.base
+		if row.adopt or (row.mode == "glint" and row.clear) then
+			local clear = row.mode == "glint" and row.clear
+			for i, p in g.parts do
+				local cf = total * base[i]
+				if row.adopt then
+					local last = g.wrote[i]
+					if last and (p.Position - last).Magnitude > 0.01 then
+						base[i] = p.CFrame
+						cf = total * base[i]
+					end
+					g.wrote[i] = cf.Position
+				end
+				outN += 1
+				outParts[outN] = p
+				outCfs[outN] = cf
+				if clear then
+					p.Transparency = clear[1] + (clear[2] - clear[1]) * u.w * math.max(0, math.sin(t / g.period * TAU + g.phase))
+				end
+			end
+		else
+			-- The common case (trees, banners, grass): no per-part checks.
+			for i, p in g.parts do
+				outN += 1
+				outParts[outN] = p
+				outCfs[outN] = total * base[i]
 			end
 		end
 	end
 end
 
 local function flush()
-	if #outParts > 0 then
+	if outN > 0 then
 		workspace:BulkMoveTo(outParts, outCfs, Enum.BulkMoveMode.FireCFrameChanged)
 		table.clear(outParts)
 		table.clear(outCfs)
+		outN = 0
 	end
 end
 
@@ -356,6 +425,7 @@ local function rest()
 			apply(u, 0)
 		end
 		u.chosen = false
+		u.last = 0
 		for _, g in u.groups do
 			restGlint(g)
 		end
@@ -411,6 +481,10 @@ local function baseOf(f: Fade, i: any, current: any): any
 	local wrote = f.wrote[i]
 	if f.base[i] == nil or (wrote ~= nil and current ~= wrote) then
 		f.base[i] = current
+		if typeof(i) == "Instance" and i:IsA("Light") then
+			-- Others read the steady value here, never a flickered one.
+			i:SetAttribute("Lit", current)
+		end
 	end
 	return f.base[i]
 end
@@ -427,6 +501,9 @@ local function fade(f: Fade, t: number, on: boolean)
 			share = 1 + (row.depth or 0.12) * math.clamp(math.noise(step * 0.73, f.phase * 1.7, 0.31) * 2, -1, 1)
 		end
 		for i, p in f.parts do
+			if p:GetAttribute("Busy") then
+				continue -- another script owns it for now; its last value becomes the base
+			end
 			if p.Material == Enum.Material.Neon then
 				local base = baseOf(f, p, p.Transparency)
 				p.Transparency = math.clamp(1 - (1 - base) * share, 0, 1)
@@ -492,12 +569,130 @@ local function puff(t: number)
 end
 
 ---------------------------------------------------------------------------
+-- Chevrons (moved here from FxWorld, A222): transparency 0.15 to 0.5 over 1.2 s, each step a
+-- little after the last, and a 1 stud slide along the road toward the gate, round its bends. The
+-- slide is off in Low detail and with Reduce motion; the pulse stays (it says which way oni walk).
+-- Updated at CFG.chevronHz, outside the part budget.
+
+local PERIOD = 1.2
+local chevrons: { any } = {} -- { parts, cf, step, d, lane, road?, rel? }
+
+-- The road's frame at distance d, at the chevron's height.
+local function roadFrame(lane: any, d: number, y: number): CFrame
+	local pos, dir = Road.pose(lane, d)
+	local foot = Vector3.new(pos.X, y, pos.Z)
+	return CFrame.lookAt(foot, foot + dir)
+end
+
+-- The lane a chevron group was built on, with each part's place in that frame. nil until the map
+-- id that matches the parts has arrived: the group holds still until then.
+local function onRoad(c: any): any
+	local id = workspace:GetAttribute("MapId")
+	if c.road or not (c.d and Maps.row(id)) then
+		return c.road
+	end
+	for _, lane in Maps.data(id).lanes do
+		if lane.id == c.lane then
+			local frame = roadFrame(lane, c.d, c.cf[1].Position.Y)
+			-- the parts of a V sit 1.1 studs behind its point
+			if (frame.Position - c.cf[1].Position).Magnitude < 2 then
+				c.rel = {}
+				for i, cf in c.cf do
+					c.rel[i] = frame:ToObjectSpace(cf)
+				end
+				c.road = lane
+			end
+		end
+	end
+	return c.road
+end
+
+local function stepChevrons(t: number)
+	if #chevrons == 0 then
+		return
+	end
+	local slide = lively()
+	for _, c in chevrons do
+		local ph = ((t / PERIOD) - c.step * 0.18) % 1
+		local tr = 0.15 + 0.35 * (0.5 - 0.5 * math.cos(ph * 2 * math.pi))
+		local road = slide and onRoad(c)
+		local frame = if road then roadFrame(road, c.d + ph, c.cf[1].Position.Y) else nil
+		for i, p in c.parts do
+			p.Transparency = tr
+			outN += 1
+			outParts[outN] = p
+			outCfs[outN] = if frame then frame * c.rel[i] else c.cf[i]
+		end
+	end
+	flush()
+end
+
+-- Finding them: the match's Art folder, built again on every map change (Map.build keeps the
+-- Match folder and replaces its children).
+local chevronToken = 0
+local function bindChevrons(art: Instance)
+	chevronToken += 1
+	local my = chevronToken
+	chevrons = {}
+	local chev = art:WaitForChild("Chevrons", 10)
+	if not chev or my ~= chevronToken then
+		return
+	end
+	local groups: { [string]: { BasePart } } = {}
+	for _, c in chev:GetChildren() do
+		if c:IsA("BasePart") then
+			local key = `{c:GetAttribute("Set")}:{c:GetAttribute("Step")}`
+			groups[key] = groups[key] or {}
+			table.insert(groups[key], c)
+		end
+	end
+	local found = {}
+	for _, parts in groups do
+		local cfs = {}
+		for i, p in parts do
+			cfs[i] = p.CFrame
+		end
+		table.insert(found, {
+			parts = parts,
+			cf = cfs,
+			step = parts[1]:GetAttribute("Step") or 0,
+			d = parts[1]:GetAttribute("D"),
+			lane = parts[1]:GetAttribute("Lane"),
+		})
+	end
+	chevrons = found
+end
+
+local function watchMatch(match: Instance)
+	match.ChildAdded:Connect(function(c)
+		if c.Name == "Art" then
+			task.spawn(bindChevrons, c)
+		end
+	end)
+	local art = match:FindFirstChild("Art")
+	if art then
+		task.spawn(bindChevrons, art)
+	end
+end
+local match = workspace:FindFirstChild("Match")
+if match then
+	watchMatch(match)
+end
+workspace.ChildAdded:Connect(function(c)
+	if c.Name == "Match" then
+		watchMatch(c)
+	end
+end)
+
+---------------------------------------------------------------------------
 -- The loop
 
 local times: { number } = {} -- ms per tick, the last 300
+local chevAcc, chevMs = 0, 0
 local timeAt = 0
 local writes, fadeRuns = 0, 0
 local acc, fadeAcc, sortAcc, statAcc = 0, 0, math.huge, 0
+local tickN = 0
 local was = true
 
 local function publish()
@@ -514,6 +709,7 @@ local function publish()
 	script:SetAttribute("P95Ms", if n > 0 then sorted[math.max(1, math.ceil(n * 0.95))] else 0)
 	script:SetAttribute("Writes", writes)
 	script:SetAttribute("Fades", fadeRuns)
+	script:SetAttribute("ChevronMs", chevMs)
 end
 
 RunService.Heartbeat:Connect(function(dt)
@@ -526,6 +722,13 @@ RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera
 	local camPos = if camera then camera.CFrame.Position else Vector3.zero
 	local t = os.clock()
+
+	chevAcc += dt
+	if chevAcc >= 1 / CFG.chevronHz then
+		chevAcc = 0
+		stepChevrons(t)
+		chevMs = (os.clock() - t) * 1000 -- its own figure: WM1's MeanMs is the ambient budget
+	end
 
 	if fadeAcc >= 1 / CFG.fadeHz then
 		fadeAcc = 0
@@ -562,29 +765,41 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 
 	if acc >= step then
-		local d = math.min(acc, 0.25)
 		acc = 0
+		tickN += 1
 		if on then
 			local max = if touch then CFG.maxParts.touch else CFG.maxParts.mouse
-			local used = 0
+			local near, ease = CFG.nearDistance or math.huge, CFG.easeSeconds
+			local turn = tickN % SLOTS
+			local used, written = 0, 0
 			local t0 = os.clock()
-			local ramp = d / CFG.easeSeconds
 			-- Units going back to rest first: a new one starts only when the budget has room.
+			-- A unit counts in the budget every tick; far ones move only on their slot's tick.
 			for _, u in units do
 				if not u.chosen and u.w > 0 then
-					u.w = math.max(0, u.w - ramp)
 					used += u.n
-					apply(u, t)
+					if u.dist <= near or u.slot == turn then
+						local d = if u.last > 0 then math.min(t - u.last, 0.25) else step
+						u.w = math.max(0, u.w - d / ease)
+						u.last = if u.w > 0 then t else 0
+						apply(u, t)
+						written += u.n
+					end
 				end
 			end
 			for _, u in order do
 				if u.chosen and (u.w > 0 or used + u.n <= max) then
-					u.w = math.min(1, u.w + ramp)
 					used += u.n
-					apply(u, t)
+					if u.dist <= near or u.slot == turn then
+						local d = if u.last > 0 then math.min(t - u.last, 0.25) else step
+						u.w = math.min(1, u.w + d / ease)
+						u.last = t
+						apply(u, t)
+						written += u.n
+					end
 				end
 			end
-			writes += used
+			writes += written
 			flush()
 			timeAt = timeAt % 300 + 1
 			times[timeAt] = (os.clock() - t0) * 1000

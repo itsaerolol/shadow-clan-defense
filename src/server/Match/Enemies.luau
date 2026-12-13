@@ -524,6 +524,17 @@ function Enemies.update(dt: number)
 		elseif e.model:GetAttribute("Stunned") then
 			e.model:SetAttribute("Stunned", false)
 		end
+		if (e.stopped ~= nil) ~= (e.atGate == true) then
+			-- At a gate the walk stands still and the client swings (world-pass 3.7).
+			-- `stopped` holds the gate id while stopped, so test for nil, not true.
+			e.atGate = e.stopped ~= nil
+			e.model:SetAttribute("AtGate", e.atGate)
+			local hum = e.model:FindFirstChildOfClass("Humanoid")
+			local animator = hum and hum:FindFirstChildOfClass("Animator")
+			for _, track in (if animator then animator:GetPlayingAnimationTracks() else {}) do
+				track:AdjustSpeed(if e.atGate then 0 else e.def.animSpeed or (if e.def.brute then 0.8 else 1.1))
+			end
+		end
 		if e.stopped then
 			-- Stopped at a gate: hit it on its own timer. The gate module clears `stopped` when it breaks.
 			e.gateTimer -= dt
