@@ -544,6 +544,7 @@ function Save:touch(profile)
 		e:SetAttribute("ClanLevel", d.clan.level)
 		e:SetAttribute("ClanXp", d.clan.xp)
 		e:SetAttribute("ClanXpNeed", Progress.clanNeed(d.clan.level))
+		e:SetAttribute("Oaths", d.clan.prestige or 0) -- crest rings on plates and results
 	end
 	profile.syncDirty = true
 end

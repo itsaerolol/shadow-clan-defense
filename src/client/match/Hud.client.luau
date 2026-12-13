@@ -478,9 +478,11 @@ local function refreshMine()
 	local crest = Cosmetics.byId[player:GetAttribute("LookCrest") or ""]
 	local title = Cosmetics.byId[player:GetAttribute("LookTitle") or ""]
 	local patron = player:GetAttribute("Patron") == true
+	local oaths = player:GetAttribute("Oaths") or 0
 	minePatron.Visible = patron
-	mine.Visible = crest ~= nil or title ~= nil or patron
-	mineSeal.Visible = crest ~= nil
+	mine.Visible = crest ~= nil or title ~= nil or patron or oaths > 0
+	mineSeal.Visible = crest ~= nil or oaths > 0
+	mineTitle.Position = UDim2.fromOffset(44 + Ui.oathRings(mineSeal, oaths), 8) -- after the Frame sweep above
 	mineTitle.Text = if title then title.name else ""
 	if crest and crest.shape then
 		mineRing.Color = crest.color
@@ -490,6 +492,7 @@ end
 player:GetAttributeChangedSignal("LookCrest"):Connect(refreshMine)
 player:GetAttributeChangedSignal("LookTitle"):Connect(refreshMine)
 player:GetAttributeChangedSignal("Patron"):Connect(refreshMine)
+player:GetAttributeChangedSignal("Oaths"):Connect(refreshMine)
 refreshMine()
 
 local stamp = Ui.new("Frame", { Name = "Stamp", Size = UDim2.fromOffset(220, 64), Position = UDim2.new(0.5, 0, 0, 40), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -6, BackgroundColor3 = T.SEAL, Parent = content })

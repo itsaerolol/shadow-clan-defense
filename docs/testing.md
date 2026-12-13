@@ -1292,3 +1292,10 @@ Check in particular that `Transparency = 1` on the rig parts really lowers `farO
 the next step is to take the humanoid parts out of the client model instead.
 
 If it still fails: lower `maxFull`, then `distance`, then `minPiece` upward to drop more kit.
+
+## Oath rings (branch `v1-m7-rings`), not run in Studio
+
+In the lobby: `oath renew` (after `clan xp 11400`), or set `clan.prestige` and touch, then 6 times over to reach the cap.
+Check at 666 x 353 and 1920: brass rings on the HUD clan plate crest (level number still clear), on the overhead plate
+(no overlap with the level, title or Patron seal), and on the results crest after a match (clear of the title and the
+boxes below). 0 Oaths looks as before. 6 Oaths draws 5 rings. Another player's rings show overhead.

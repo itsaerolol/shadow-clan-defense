@@ -69,12 +69,13 @@ local function refreshClan()
 	local xp = player:GetAttribute("ClanXp") or 0
 	local need = player:GetAttribute("ClanXpNeed") or 150
 	crestText.Text = tostring(lvl)
+	Ui.oathRings(crest, player:GetAttribute("Oaths") or 0, 10)
 	Motion.to(xpFill, "settle", { Size = UDim2.fromScale(math.clamp(xp / math.max(1, need), 0, 1), 1) })
 	local oaths = (ProfileView.data and ProfileView.data.clan and ProfileView.data.clan.prestige) or 0
 	xpText.Text = `{fmt(xp)} / {fmt(need)}{if oaths > 0 and not Ui.compact() then `  Oaths {oaths}` else ""}` -- compact has no room
 	tip.Text = `Clan Level {lvl}. {fmt(xp)} / {fmt(need)} XP`
 end
-for _, a in { "ClanLevel", "ClanXp", "ClanXpNeed" } do
+for _, a in { "ClanLevel", "ClanXp", "ClanXpNeed", "Oaths" } do
 	player:GetAttributeChangedSignal(a):Connect(refreshClan)
 end
 ProfileView.changed:Connect(refreshClan) -- Oaths
