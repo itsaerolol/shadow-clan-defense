@@ -1508,16 +1508,20 @@ At 667 x 375 touch: lobby belt shows all six names whole and UiAudit has no new 
 The owner capped the field at 80, so 120 is no longer the worst case. Today the rule gives 25 full looks on screen at
 80 (28, one fewer per 6 past 60). The number is not changed until it is measured.
 
-Estimate from the rows above, for Full detail at 80 on screen. A full ninja costs about 5.8k triangles more than a far
-one and about 3.6 draw calls. Triangles allow about 28 with 45 oni and about 25 with 60 oni and Tier 4. Draw calls
-cannot be estimated: nothing shows what 40 fewer far ninjas save.
+80 is on the whole field and each player holds at most 30, so 80 needs three players (50 oni) or four (45). The other
+hard case is two players: 60 ninjas and 60 oni.
+
+Estimate from the rows above, for Full detail on screen. A full ninja costs about 5.8k triangles more than a far one
+and about 3.6 draw calls. Triangles allow about 27 at 80 ninjas. At 60 ninjas with 60 oni and Tier 4, today's 28 may
+already be a little over. Draw calls cannot be estimated: nothing shows what fewer far ninjas save.
 
 Run, map 1, viewport 666 x 353, painted HUD up, Low detail off:
 
 1. `run farunits`.
-2. `farfill 80 4 45`, then `D:Invoke("farSweep", { 22, 25, 28, 31, 34 }, 3)`.
-3. `farfill 80 4 60`, the same sweep. This is the field if one player may hold all 80.
+2. `farfill 80 4 50`, then `D:Invoke("farSweep", { 22, 25, 28, 31, 34 }, 3)`.
+3. `farfill 60 4 60`, the same sweep.
 4. `farclear`.
 
 Record every row: `cap`, `drawCallsMax`, `triangles`, `ui2d`, `fullSeen`, `far`, `seen`, `oni`. `fullSeen` should equal
-`cap` while `seen` is 80. The highest row at or under 900 calls and 500k triangles in both runs sets `maxFull.full`.
+`cap` while `seen` is the number filled. The highest row at or under 900 calls and 500k triangles sets the full
+looks at that field size (`maxFull.full` and `crowd`).
