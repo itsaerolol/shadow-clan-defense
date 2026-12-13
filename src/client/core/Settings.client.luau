@@ -2,11 +2,15 @@
 -- Compact: a full sheet on the Panels layer, rows 56 du. Regular: 560 x 530 du centred, rows 64.
 -- Opened by the system button: compact at the right end of the top bar strip, regular at the
 -- top right of the Hud layer. Tap the backdrop or the close seal to close.
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Ui = require(script.Parent.Ui)
 local Prefs = require(script.Parent.Prefs)
+local ProfileView = require(script.Parent.ProfileView)
+local Boosts = require(ReplicatedStorage.Shared.Boosts)
 
 local player = Players.LocalPlayer
 local T = Ui.T
@@ -201,16 +205,79 @@ order += 1
 local team = Ui.new("Frame", { Name = "Team", Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Parent = list })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = team })
 
-local function fillTeam()
+-- The War Banner in this match and who supplied each number (m7-spec 5.4, 12). nil when flat.
+local function bannerLine(): string?
+	local ok, from = pcall(HttpService.JSONDecode, HttpService, workspace:GetAttribute("BannerFrom") or "{}")
+	local parts, any = {}, false
+	for _, track in { { "steel", "Steel" }, { "gates", "Gates" }, { "chest", "Chest" } } do
+		local n = workspace:GetAttribute("Banner" .. track[2]) or 0
+		any = any or n > 0
+		local who = if ok and n > 0 and from[track[1]] then ` ({from[track[1]]})` else ""
+		table.insert(parts, `{track[2]} {n}{who}`)
+	end
+	local ceiling = workspace:GetAttribute("BannerCeiling")
+	return if any then `War Banner: {table.concat(parts, ", ")}.{if ceiling then ` Ceiling {ceiling}.` else ""}` else nil
+end
+
+local fillTeam: () -> ()
+
+-- Banked boosts can be lit mid match (m7-spec 10.4, 10.6). The lobby lights them in the Market.
+local function boostRows(order: number)
+	local state = workspace:GetAttribute("MatchState")
+	local data = ProfileView.data
+	if player:GetAttribute("Scene") ~= "Match" or state == "Won" or state == "Lost" or not data or not data.shop then
+		return 0
+	end
+	local n = 0
+	for _, b in Boosts.list do
+		local row = data.shop.boosts and data.shop.boosts[b.id]
+		if row and (row.charges or 0) > 0 then
+			n += 1
+			local r = Ui.new("Frame", { Name = b.id, Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.3, LayoutOrder = order + n, Parent = team })
+			Ui.corner(r, 8)
+			Ui.text(r, { Text = `{b.name} x{row.charges}`, TextSize = 16, Size = UDim2.new(1, -130, 1, 0), Position = UDim2.fromOffset(12, 0), TextXAlignment = Enum.TextXAlignment.Left })
+			local light = Ui.button(r, "LIGHT", Ui.LIME, Color3.fromRGB(60, 160, 20), { Name = "Light", Size = UDim2.fromOffset(110, 56), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -4, 0.5, 0), TextSize = 18 })
+			local busy = false
+			light.Activated:Connect(function()
+				local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+				local rf = remotes and remotes:FindFirstChild("BoostLight")
+				if busy or not rf then
+					return
+				end
+				busy = true
+				local sent, ok, _, text = pcall(rf.InvokeServer, rf, b.id)
+				busy = false
+				if sent and ok then
+					row.charges = math.max(0, (row.charges or 0) - 1)
+					Ui.toast(`{b.name} is lit for your team`, "team")
+					fillTeam()
+				elseif sent and text then
+					Ui.toast(text, "error")
+				end
+			end)
+		end
+	end
+	return n
+end
+
+function fillTeam()
 	for _, c in team:GetChildren() do
 		if c:IsA("GuiObject") then
 			c:Destroy()
 		end
 	end
 	local list = Players:GetPlayers()
-	teamHeader.Visible = #list > 1
-	team.Visible = #list > 1
-	for i, p in list do
+	local banner = if player:GetAttribute("Scene") == "Match" then bannerLine() else nil
+	if banner then
+		local r = Ui.new("Frame", { Name = "Banner", Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, LayoutOrder = 0, Parent = team })
+		Ui.corner(r, 6)
+		Ui.text(r, { Text = banner, TextSize = 14, TextWrapped = true, TextColor3 = T.color.GOLD, Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	end
+	local boosts = boostRows(100)
+	local shown = #list > 1 or banner ~= nil or boosts > 0
+	teamHeader.Visible = shown
+	team.Visible = shown
+	for i, p in if #list > 1 then list else {} do
 		local r = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, LayoutOrder = i, Parent = team })
 		Ui.corner(r, 6)
 		Ui.text(r, { Text = p.DisplayName, TextSize = 16, Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromOffset(12, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if p == player then Ui.GOLD else Ui.WHITE })
