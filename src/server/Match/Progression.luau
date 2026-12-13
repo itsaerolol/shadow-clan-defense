@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Squad = require(ReplicatedStorage.Shared.Squad)
+local Config = require(ReplicatedStorage.Shared.Config)
+local GateSquad = require(ReplicatedStorage.Shared.GateSquad)
 local Gear = require(ReplicatedStorage.Shared.Gear)
 local Core = script.Parent.Parent.Core
 local Save = require(Core.Save)
@@ -24,6 +26,7 @@ local MatchRewards = require(script.Parent.Rewards) -- boosts and the Blessing (
 local Progression = {}
 
 local Loadout = Remotes.event("Loadout") -- ({ uid, unitId, level, stars } or false, x 5)
+local GateLoadout = Remotes.event("GateLoadout") -- ({ uid, gateId, grade, stars } or false, x 3)
 local MatchResult = Remotes.event("MatchResult") -- (payload, 7.5)
 local Toast = Remotes.event("Toast")
 
@@ -101,7 +104,59 @@ local function payloadOf(p: Player): { any }?
 	return out
 end
 
+-- The gate rack as saved, repaired (gate-system-spec 4.1). The server reads it from the player's
+-- own profile; a player with no profile yet, or a bot, has the Clan Gate.
+local plainRack = Gates.rackOf
+function Gates.rackOf(e: Instance): { any }
+	local prof = Save.of(e)
+	if not prof then
+		return plainRack(e)
+	end
+	local owned = prof.data.gates.owned
+	local slots = GateSquad.repair(prof.data.gates.rack, owned)
+	local out = {}
+	for i = 1, GateSquad.SIZE do
+		local x = owned[slots[i]]
+		out[i] = if x then { uid = slots[i], gateId = x.id, grade = x.grade, stars = x.stars } else false
+	end
+	return out
+end
+
+function Gates.ownPosts(e: Instance): number
+	local prof = Save.of(e)
+	return if prof then prof.data.gates.posts else Config.GATES.posts
+end
+
+function Gates.stat(e: Instance, id: string)
+	local prof = Save.of(e)
+	if prof then
+		prof.data.progress.stats[id] = (prof.data.progress.stats[id] or 0) + 1
+		Save.main:touch(prof)
+	end
+end
+
+function Progression.sendRack(p: Player)
+	if Save.of(p) then
+		GateLoadout:FireClient(p, Gates.rackOf(p))
+		Gates.publish(p) -- GatePosts follows the saved posts
+	end
+end
+
+-- GateLoadoutGet: as LoadoutGet, for a client that connected after the event was fired.
+local rackGet = Guard.wrap("GateLoadoutGet", { args = {}, member = false, profile = true }, function(p: Instance)
+	if not Save.of(p) then
+		return false, "NO_PROFILE"
+	end
+	Gates.publish(p)
+	return true, nil, nil, nil, Gates.rackOf(p)
+end)
+Remotes.func("GateLoadoutGet").OnServerInvoke = function(p: Player)
+	local ok, code, _, data = rackGet(p)
+	return ok, code, data
+end
+
 function Progression.sendLoadout(p: Player)
+	Progression.sendRack(p)
 	local out = payloadOf(p)
 	if not out then
 		return

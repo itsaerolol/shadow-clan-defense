@@ -69,7 +69,7 @@ return {
 	GATE_STOP = { distance = 2.5, rowDepth = 2.5, perRow = 3, rows = 4 },
 	SIDE_OFFSET = 2, -- oni walk -2..+2 studs across the lane (visual only)
 	RATE_LIMIT = { perSecond = 8, burst = 12 }, -- per player, all remotes together
-	BOSS = { slowFactor = 0.5, stunFactor = 0.25 }, -- bosses take half a slow, a quarter of a stun
+	BOSS = { slowFactor = 0.5, stunFactor = 0.25, pushFactor = 0.25 }, -- bosses take half a slow, a quarter of a stun or push
 	HASTE_CAP = 1.5, -- m6-spec 6.2: Tailwind, Swift and any other haste multiply up to this
 	FORGE = { gearCap = 40, stackCap = 9999, minInterval = 0.3 }, -- m6-spec 9, 10.1
 	-- M5 traits (m5-spec 3.3)

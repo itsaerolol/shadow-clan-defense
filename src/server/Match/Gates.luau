@@ -4,10 +4,12 @@
 -- gates; "placed" starts empty and players put their own on the road (Match/GateRequests).
 -- Gate model attributes for the client: GateId, GateName, Hp, Max, NextMax, Level, Broken, Price,
 -- RebuildPrice, Repair; placed gates also Owner (UserId), OwnerName, GateRow, Element, Rarity, D,
--- Lanes, Raising and Refund.
+-- Lanes, Raising, Refund, Grade, Stars and Power. What the powers do: Match/GatePowers.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GateProgress = require(ReplicatedStorage.Shared.GateProgress)
+local GateRoster = require(ReplicatedStorage.Shared.GateRoster)
 local Enemies = require(script.Parent.Enemies)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
@@ -30,6 +32,22 @@ Gates.lanes = {} -- the built lanes of the map in play
 Gates.teamSize = 1
 -- Builds a placed gate's model, unparented: (pos, dir, row) -> { model, show(g) }. Set by Start.
 Gates.build = nil :: any
+-- Set by GatePowers: the powers. These defaults are a plain gate.
+Gates.hitAmount = function(_g, _e, amount: number): number
+	return amount
+end
+Gates.onStruck = function(_g, _e) end
+Gates.onBreaking = function(_g) end
+Gates.onChanged = function() end -- a gate was placed, removed, broken, rebuilt or levelled
+Gates.onPower = function(_g, _kind: string) end -- Flare or Gust fired (the client's effect)
+-- Set by Progression: the player's own posts, rack and lifetime counts.
+Gates.ownPosts = function(_e: Instance): number
+	return G.posts
+end
+Gates.rackOf = function(_e: Instance): { any }
+	return { { uid = "g1", gateId = GateRoster.STARTER, grade = 1, stars = 0 }, false, false }
+end
+Gates.stat = function(_e: Instance, _id: string) end
 
 local LEVELS = 5 -- set from the map or Config in Gates.setup
 local GATE = G.fortify -- levels and growth
@@ -51,7 +69,7 @@ local function prices(first: number, growth: number, n: number): { number }
 end
 
 local function maxAt(g, level: number): number
-	return math.floor((g.data.startHp + level * g.data.fortifyAdd) * Gates.factor * Gates.banner + 0.5)
+	return math.floor((g.data.startHp + level * g.data.fortifyAdd) * (g.mult or 1) * Gates.factor * Gates.banner + 0.5)
 end
 
 -- What recall pays the owner now (4.3). During the start vote it is everything they paid.
@@ -78,6 +96,7 @@ local function sync(g)
 	if g.owner then
 		m:SetAttribute("Raising", g.raiseUntil ~= nil)
 		m:SetAttribute("Refund", Gates.refundFor(g))
+		m:SetAttribute("Power", GateRoster.describe(g.row, g.level))
 	end
 	g.view.show(g)
 end
@@ -163,6 +182,7 @@ function Gates.remove(g)
 	g.model:Destroy()
 	table.remove(Gates.list, table.find(Gates.list, g))
 	Gates.byId[g.id] = nil
+	Gates.onChanged()
 end
 
 -- A new match: preset gates stand again; placed gates are gone and the free gate is back.
@@ -223,8 +243,8 @@ function Gates.owned(userId: number): number
 	return n
 end
 
-function Gates.postsFor(_e: Instance): number
-	return math.min(G.posts, G.share[math.clamp(Gates.teamSize, 1, #G.share)])
+function Gates.postsFor(e: Instance): number
+	return math.min(Gates.ownPosts(e), G.share[math.clamp(Gates.teamSize, 1, #G.share)])
 end
 
 function Gates.freeFor(e: Instance): boolean
@@ -238,7 +258,7 @@ function Gates.publish(e: Instance)
 end
 
 -- The caller has checked the spot, posts and coins and taken `cost` from the bank.
-function Gates.place(by: Instance, spot: any, row: any, cost: number, raising: boolean)
+function Gates.place(by: Instance, spot: any, row: any, cost: number, raising: boolean, own: any?)
 	local uid = Roster.userId(by)
 	nextId += 1
 	local data = { startHp = row.hp, fortifyAdd = row.add, fortifyPrice = row.fortify, rebuildPrice = row.rebuild }
@@ -246,6 +266,9 @@ function Gates.place(by: Instance, spot: any, row: any, cost: number, raising: b
 	local g = record(`g{nextId}`, row.name, data, spot.d, spot.lanes, view)
 	g.pos = spot.pos
 	g.row = row
+	g.grade = own and own.grade or 1
+	g.stars = own and own.stars or 0
+	g.mult = GateProgress.hpMult(g.grade, g.stars)
 	g.owner = uid
 	g.ownerName = Roster.name(by)
 	g.free = not freeUsed[uid]
@@ -262,6 +285,8 @@ function Gates.place(by: Instance, spot: any, row: any, cost: number, raising: b
 	m:SetAttribute("Element", row.element)
 	m:SetAttribute("Rarity", row.rarity)
 	m:SetAttribute("D", spot.d)
+	m:SetAttribute("Grade", g.grade)
+	m:SetAttribute("Stars", g.stars)
 	local ids = {}
 	for id in spot.lanes do
 		table.insert(ids, id)
@@ -275,8 +300,35 @@ function Gates.place(by: Instance, spot: any, row: any, cost: number, raising: b
 	sync(g)
 	m.Parent = folder
 	Gates.publish(by)
+	Gates.onChanged()
 	Gates.onPlaced(g, by)
 	return g
+end
+
+-- A late joiner lowered the share during the vote: the newest gates of anyone over their posts
+-- come back at full refund (4.2). Returns { [userId] = coins }.
+function Gates.trim(entries: { Instance }): { [number]: number }
+	local refunds = {}
+	if workspace:GetAttribute("MatchState") ~= "Vote" then
+		return refunds
+	end
+	for _, e in entries do
+		local uid = Roster.userId(e)
+		local over = Gates.owned(uid) - Gates.postsFor(e)
+		for i = #Gates.list, 1, -1 do
+			if over <= 0 then
+				break
+			end
+			local g = Gates.list[i]
+			if g.owner == uid then
+				for who, n in Gates.recall(g, e) do
+					refunds[who] = (refunds[who] or 0) + n
+				end
+				over -= 1
+			end
+		end
+	end
+	return refunds
 end
 
 -- Takes the gate off the road. Returns { [userId] = coins } to hand back.
@@ -302,6 +354,7 @@ function Gates.update()
 		if g.raiseUntil and Enemies.time >= g.raiseUntil then
 			g.raiseUntil = nil
 			sync(g)
+			Gates.onChanged()
 		end
 	end
 end
@@ -313,15 +366,27 @@ function Gates.damage(g, amount: number)
 		return
 	end
 	g.hp = math.max(0, g.hp - amount)
+	g.lastHit = Enemies.time
 	Gates.onHit(g)
 	if g.hp <= 0 then
 		g.broken = true
+		Gates.onBreaking(g)
 		release(g)
 		sync(g)
+		Gates.onChanged()
 		Gates.onBroken(g)
 	else
 		sync(g)
 	end
+end
+
+-- Mend: HP back, never above max.
+function Gates.heal(g, amount: number)
+	if g.broken or g.hp >= g.max then
+		return
+	end
+	g.hp = math.min(g.max, g.hp + amount)
+	sync(g)
 end
 
 function Gates.fortify(g, by: Instance)
@@ -333,6 +398,7 @@ function Gates.fortify(g, by: Instance)
 	g.hp = g.max
 	g.fortify.cost = fortifyCost(g)
 	sync(g)
+	Gates.onChanged()
 	Gates.onFortified(g, by)
 end
 
@@ -342,6 +408,7 @@ function Gates.rebuildDone(g, by: Instance)
 	g.rebuilds += 1
 	g.rebuild.cost = round10(g.rebuild.cost * GATE.rebuildGrowth)
 	sync(g)
+	Gates.onChanged()
 	Gates.onRebuilt(g, by)
 end
 
@@ -391,7 +458,11 @@ function Gates.onGateHit(e)
 		e.stopped = nil
 		return
 	end
-	Gates.damage(g, e.def.gateHit * (e.gateHitMult or 1))
+	Gates.damage(g, Gates.hitAmount(g, e, e.def.gateHit * (e.gateHitMult or 1)))
+	Gates.onStruck(g, e)
+	if not e.alive then
+		e.stopped = nil -- Thorns killed it: it swings no more
+	end
 end
 
 Enemies.stopAt = Gates.stopAt

@@ -20,6 +20,7 @@ local Waves = require(Match.Waves)
 local Votes = require(Match.Votes)
 local Gates = require(Match.Gates)
 local GateRequests = require(Match.GateRequests)
+local GatePowers = require(Match.GatePowers)
 local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; inert in a live game
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
@@ -32,6 +33,7 @@ local Shot = event("Shot") -- ({ { from, targetModel, element } }), at most FX_B
 local BaseHit = event("BaseHit") -- (pos, amount)
 local Placed = event("Placed") -- (pos)
 local GateHit = event("GateHit") -- (gateId), at most 5 per second per gate
+local GatePower = event("GatePower") -- (gateId, "flare" | "gust")
 local GateBroken = event("GateBroken") -- (gateId)
 local GateRebuilt = event("GateRebuilt") -- (gateId, player?)
 local Fortified = event("Fortified") -- (gateId, player?)
@@ -216,6 +218,10 @@ Waves.onTeamApplied = function(size)
 	Gates.teamSize = size
 	-- Preset gates scale like the oni count. Placed gates grow in number, so each grows less.
 	Gates.applyFactor(if Gates.placed then Config.GATES.teamHp[size] else Waves.countFactor(size))
+	-- A smaller share sends anyone's extra gates back, in full (the vote only).
+	for userId, n in Gates.trim(Roster.list) do
+		Economy.refundId(userId, n)
+	end
 	publishGates()
 end
 Gates.onPlaced = function(g)
@@ -244,8 +250,13 @@ Gates.onFortified = function(g, by)
 	toastAll("team", `{Gates.who(by)} {if g.repaired then "repaired" else "fortified"} the {g.name}`)
 end
 
+Gates.onPower = function(g, kind: string)
+	GatePower:FireAllClients(g.id, kind)
+end
+
 Waves.onReset = function()
 	Gates.reset()
+	GatePowers.reset()
 	Towers.clear()
 	-- The gate mode is read at match start: a change rebuilds the map's gates.
 	if (Config.GATES.mode == "placed") ~= Gates.placed then
@@ -361,6 +372,7 @@ RunService.Heartbeat:Connect(function(dt)
 	if s == "Vote" or s == "Wave" or s == "Break" then
 		Enemies.update(dt)
 		Gates.update()
+		GatePowers.update(dt)
 		Towers.update(dt)
 	end
 	Waves.update(dt)

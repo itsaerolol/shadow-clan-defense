@@ -73,6 +73,7 @@ function GateRequests.act(p: Instance, gateId: string, action: string)
 		end
 	end
 	if g.broken then
+		Gates.stat(p, "gatesRebuilt")
 		Gates.rebuildDone(g, p)
 	else
 		Gates.fortify(g, p)
@@ -89,10 +90,11 @@ function GateRequests.place(p: Instance, slot: number, pos: Vector3)
 	if slot % 1 ~= 0 or slot < 1 or slot > G.rackSlots then
 		return false, "BAD_SLOT", `slot {slot}`
 	end
-	if slot ~= 1 then -- the rack of three comes with the roster; for now slot 1 is the Clan Gate
+	local own = Gates.rackOf(p)[slot] -- the server's copy of the player's rack
+	local row = own and GateRoster.get(own.gateId)
+	if not row then
 		return false, "EMPTY_SLOT", `slot {slot}`, err("EMPTY_SLOT")
 	end
-	local row = GateRoster.get(GateRoster.STARTER)
 	local b = (Map.data and Map.data.bounds) or Config.PLACE.bounds
 	local m = G.snapReach
 	if pos.X < b.minX - m or pos.X > b.maxX + m or pos.Z < b.minZ - m or pos.Z > b.maxZ + m then
@@ -111,7 +113,8 @@ function GateRequests.place(p: Instance, slot: number, pos: Vector3)
 		return false, "NO_COINS", `need {cost} have {Economy.coins(p)}`
 	end
 	p:SetAttribute("GatePaid", (p:GetAttribute("GatePaid") or 0) + cost)
-	local g = Gates.place(p, spot, row, cost, workspace:GetAttribute("MatchState") == "Wave")
+	local g = Gates.place(p, spot, row, cost, workspace:GetAttribute("MatchState") == "Wave", own)
+	Gates.stat(p, "gatesPlaced")
 	return true, nil, nil, nil, g.id
 end
 
