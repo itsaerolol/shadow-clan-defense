@@ -143,12 +143,12 @@ function checks.m6boss()
 	end
 	table.insert(out, line(all80, "m6boss/P11 Gan on Ember Pass", `{#drops} West Gate hits: {table.concat(drops, ", ")} (80 each)`))
 
-	-- P14 co-op scale: 3 bots, Bamboo Marsh wave 14. Uzu HP 13,650, shell 1,950, shrine 56.
+	-- P14 co-op scale: 3 bots, Bamboo Marsh wave 14. Uzu HP 11,700 (3,600 solo), shell 1,950, shrine 56.
 	A.scene("Match", "bamboo_marsh", "normal")
 	H.team(4)
 	local big = Debug.hooks.spawnBoss(14, "uzu")
 	local shrine = workspace:GetAttribute("BaseMax")
-	table.insert(out, line(big.maxHp == 13650 and big.shieldMax == 1950 and shrine == 56, "m6boss/P14 co-op scale",
+	table.insert(out, line(big.maxHp == 11700 and big.shieldMax == 1950 and shrine == 56, "m6boss/P14 co-op scale",
 		`team {workspace:GetAttribute("TeamSize")}: Uzu HP {big.maxHp}, shell {big.shieldMax}, shrine {shrine}`))
 	H.clearBots()
 

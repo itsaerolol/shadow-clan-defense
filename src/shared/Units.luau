@@ -12,7 +12,7 @@ Units.list = {
 		id = "kaen", name = "Kaen", element = "Fire", role = "Striker", rarity = "Common",
 		cost = 200,
 		levels = {
-			{ damage = 18, range = 16, cooldown = 0.90 },
+			{ damage = 20, range = 16, cooldown = 0.90 },
 			{ damage = 30, range = 18, cooldown = 0.80, cost = 200 },
 			{ damage = 45, range = 20, cooldown = 0.70, cost = 350 },
 			{ damage = 68, range = 22, cooldown = 0.60, cost = 650 },
