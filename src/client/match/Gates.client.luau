@@ -963,13 +963,27 @@ FxPool.effects.gateBreak = gateBreak
 FxPool.effects.fortify = fortify
 FxPool.effects.rebuild = rebuild
 
-local function watch(match: Instance)
-	local folder = match:WaitForChild("Gates")
+-- Map.build throws the Gates folder away and makes another, so the Match folder is watched.
+local gates: Instance? = nil
+local function watchGates(folder: Instance)
+	if folder == gates then
+		return
+	end
+	gates = folder
+	table.clear(views) -- the old map's gates are gone, often under the same ids
 	folder.ChildAdded:Connect(function(m)
 		task.spawn(build, m)
 	end)
 	for _, m in folder:GetChildren() do
 		task.spawn(build, m)
 	end
+end
+local function watch(match: Instance)
+	match.ChildAdded:Connect(function(c)
+		if c.Name == "Gates" then
+			watchGates(c)
+		end
+	end)
+	watchGates(match:WaitForChild("Gates"))
 end
 watch(workspace:WaitForChild("Match"))

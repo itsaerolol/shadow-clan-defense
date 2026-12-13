@@ -23,3 +23,10 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
+
+## Owner's answers (2026-12-13, before sleeping)
+
+- M7 meta and social: build all of it. No real prices, ids stay 0.
+- Release prep (icon, thumbnails, description, questionnaire): not tonight. Game only.
+- If Studio stops responding, the tester may force-close and reopen it.
+- Agents may tune balance within the written dials. 200 price, 30% income and limit 30 never change. List every number changed.
