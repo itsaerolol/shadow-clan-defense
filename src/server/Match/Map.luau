@@ -174,7 +174,7 @@ function Map.build(id: string?)
 	MapArt.applyLighting(if LightingData[id :: string] then id else "map1")
 	if Map.ART[id :: string] then
 		-- Art for the whole map (lighting, ground, path, cliffs, dressing, torii, shrine, portal).
-		shrine = MapArt.build(folder, lanes[1], y)
+		shrine = MapArt.build(folder, path, y, data, lanes)
 	else
 		shrine = graybox(folder, data, lanes, y)
 	end

@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MapData = require(ReplicatedStorage.Shared.MapData)
 local Placement = require(ReplicatedStorage.Shared.Placement)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Match = script.Parent.Parent.Match
 local Enemies = require(Match.Enemies)
 local Towers = require(Match.Towers)
@@ -30,7 +31,6 @@ local Gates = require(Match.Gates)
 local Rig = require(script.Parent.Parent.Core.Rig)
 local HitBatch = require(Match.HitBatch)
 local EarlyCall = require(ReplicatedStorage.Shared.EarlyCall)
-local Road = require(ReplicatedStorage.Shared.Road)
 
 local ENABLED = RunService:IsStudio()
 

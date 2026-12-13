@@ -78,10 +78,8 @@ local BUILD = {
 
 -- ── Build ──────────────────────────────────────────────────────────────────
 -- Everything except the gates (Map.luau builds those through MapArt.gate).
--- `lane` is the map's one lane (points on the ground). Returns the hut Part (named "Shrine") and
--- the counts.
-function MapArt.build(parent: Instance, lane: any, y: number)
-	local pts: { Vector3 } = lane.points
+-- Returns the hut Part (named "Shrine") and the counts.
+function MapArt.build(parent: Instance, pts: { Vector3 }, y: number, data: any?, lanes: { any }?)
 	stats.parts, stats.shadows, stats.lights = 0, 0, 0
 	local art = folder(parent, "Art")
 	ground(folder(art, "Ground"), y)
@@ -97,6 +95,7 @@ function MapArt.build(parent: Instance, lane: any, y: number)
 		end
 	end
 	-- Clan torii across the last straight, 5 studs before the shrine (world-pass 2.7).
+	local lane = (lanes :: { any })[1]
 	local at, along = Road.pose(lane, lane.total - 5)
 	local foot = V(at.X, y, at.Z)
 	torii(folder(art, "Torii"), CFrame.lookAt(foot, foot + along), 1, PAL.vermilion, M.SmoothPlastic, false)
