@@ -258,7 +258,8 @@ local function dressing(f: Instance, data: any, y: number)
 		elseif it.kind == "tree" then
 			if it.water then
 				-- a grove in the shallows stands on a mud mound
-				part(f, V(1.35, 5, 5), CFrame.new(it.x, y + RIM_TOP - 0.675, it.z) * DISC, COL.mud, M.Mud, { shape = "Cylinder", name = "Mound", shadow = false })
+				local across = math.max(5, 3.2 * it.scale) -- a tall clump spreads wider
+				part(f, V(1.35, across, across), CFrame.new(it.x, y + RIM_TOP - 0.675, it.z) * DISC, COL.mud, M.Mud, { shape = "Cylinder", name = "Mound", shadow = false })
 				it.y = y + RIM_TOP
 			end
 			Flora.tree(f, it, y, data.id)
