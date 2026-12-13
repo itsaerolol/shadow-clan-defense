@@ -681,7 +681,8 @@ function api.vp1(wantOni: number?, seconds: number?)
 end
 
 -- VP1 and gap 2: draw calls and triangles from the evaluation camera, far builds on and then off.
--- Run after DevChecks `farfill`. Pass line: far builds on, 900 draw calls and 500k triangles or fewer.
+-- Run after DevChecks `farfill`. Pass line: far builds on, 900 draw calls and 500k triangles or fewer,
+-- with ninjas really swapped (`swapped` is counted off the models, not read from the FarUnits script).
 function api.farPerf(seconds: number?)
 	local cam = workspace.CurrentCamera
 	if cam.ViewportSize.X < 3 then
@@ -701,7 +702,29 @@ function api.farPerf(seconds: number?)
 	end
 	local runner = script.Parent.Parent:FindFirstChild("FarUnits", true)
 	local r = { viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, low = Prefs.get("lowDetail") }
-	for _, mode in { { "farOn", false }, { "farOff", true } } do
+	local function swapped(): (number, number)
+		local match = workspace:FindFirstChild("Match")
+		local towers = match and match:FindFirstChild("Towers")
+		local all, far = 0, 0
+		for _, m in (if towers then towers:GetChildren() else {}) do
+			all += 1
+			if m:GetAttribute("Far") then
+				far += 1
+			end
+		end
+		return far, all
+	end
+	-- farfill's oni arrive over about 11 s. Measuring during that reads their arrival as a saving.
+	local last, since, began = -1, os.clock(), os.clock()
+	while os.clock() - since < 2 and os.clock() - began < 30 do
+		local n = #liveOni()
+		if n ~= last then
+			last, since = n, os.clock()
+		end
+		task.wait(0.25)
+	end
+	-- On, off, on again: if the two "on" rows differ much, the scene moved and the gap means little.
+	for _, mode in { { "farOn", false }, { "farOff", true }, { "farOnAgain", false } } do
 		player:SetAttribute("DevNoFar", mode[2])
 		task.wait(5) -- 120 swaps at maxSwaps a check take under 3 s
 		local calls, tris, shadows, dts = {}, {}, {}, {}
@@ -715,12 +738,20 @@ function api.farPerf(seconds: number?)
 		r[mode[1]] = {
 			drawCalls = median(calls), drawCallsMax = calls[#calls], triangles = median(tris), shadowDrawCalls = median(shadows), dtMs = median(dts),
 			far = runner and runner:GetAttribute("Far"), full = runner and runner:GetAttribute("Full"),
+			oni = #liveOni(),
 		}
+		r[mode[1]].swapped, r[mode[1]].towers = swapped()
 	end
 	player:SetAttribute("DevNoFar", nil)
 	RunService:UnbindFromRenderStep("FarPerfCam")
 	cam.CameraType = oldType
-	r.pass = r.farOn.drawCallsMax <= 900 and r.farOn.triangles <= 500000
+	r.loop = {
+		found = runner ~= nil,
+		watched = runner and runner:GetAttribute("Watched"),
+		ready = runner and runner:GetAttribute("Ready"),
+		error = runner and runner:GetAttribute("Error"),
+	}
+	r.pass = r.farOn.swapped > 0 and r.farOff.swapped == 0 and r.farOn.drawCallsMax <= 900 and r.farOn.triangles <= 500000
 	return r
 end
 

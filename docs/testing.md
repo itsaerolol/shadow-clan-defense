@@ -1317,7 +1317,11 @@ Watch Output for `[checks] V1Far` and `FarUnits` errors first: nothing here has 
 
 1. `run farunits` (pure rules: what stays, the cap of 40 / 16, distance slack).
 2. Map 1, viewport 666 x 353. `DevChecks farfill` (120 ninjas at Tier 2, 45 oni). Then `D:Invoke("farPerf", 3)`.
-   Record `farOn` and `farOff`: draw calls, triangles, shadow draw calls, dtMs, far and full counts.
+   Record `farOn`, `farOff` and `farOnAgain`: draw calls, triangles, shadow draw calls, dtMs, oni, `swapped` of
+   `towers`, far and full counts, and the `loop` row. It waits for the oni to finish arriving first (up to 30 s).
+   `swapped` must be above 0 with far builds on and 0 with them off, or the numbers prove nothing. If it is 0:
+   `loop.error` is the Luau error; `watched` 0 means the script never saw the Towers folder; `ready` 0 means no
+   model has an UpperTorso. Send that row.
    Pass (VP1): `farOn` at 900 draw calls and 500k triangles or fewer. Repeat after `D:Invoke("pref", "lowDetail", true)`.
 3. `farfill 30 4 60` is the solo field of VP1. `farclear` when done.
 
