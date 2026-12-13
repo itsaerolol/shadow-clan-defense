@@ -11,7 +11,7 @@ Template.START_KOBAN = 200 -- Aether starts a new player at 200 (R1)
 local function fresh()
 	return {
 		meta = {
-			created = 0, lastSeen = 0, playSeconds = 0, sessions = 0,
+			created = 0, lastSeen = 0, prevSeen = 0, playSeconds = 0, sessions = 0,
 			lastPlace = "", lastBuild = "",
 		},
 		wallet = { koban = Template.START_KOBAN }, -- [currencyId] = whole number

@@ -467,6 +467,7 @@ local Arrival = require(Match.Arrival) -- M4: tickets, RETURN, auto return (m4-s
 Arrival.start()
 Debug.hooks.arrival = Arrival
 require(Match.Analytics).start() -- m7-spec 15: after Progression and Arrival have their hooks
+require(Match.Social).start() -- m7-spec 9.3, 9.5
 
 Arrival.loadMap = loadMap
 Dev.attach({ map = map, handlers = handlers, waves = Waves, loadMap = function(id: string)
