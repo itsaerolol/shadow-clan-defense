@@ -591,6 +591,50 @@ function api.oniPerf(seconds: number?)
 	return r
 end
 
+-- VP1 and gap 2: draw calls and triangles from the evaluation camera, far builds on and then off.
+-- Run after DevChecks `farfill`. Pass line: far builds on, 900 draw calls and 500k triangles or fewer.
+function api.farPerf(seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("FarPerfCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function median(t: { number }): number
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local runner = script.Parent.Parent:FindFirstChild("FarUnits", true)
+	local r = { viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, low = Prefs.get("lowDetail") }
+	for _, mode in { { "farOn", false }, { "farOff", true } } do
+		player:SetAttribute("DevNoFar", mode[2])
+		task.wait(5) -- 120 swaps at maxSwaps a check take under 3 s
+		local calls, tris, shadows, dts = {}, {}, {}, {}
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			table.insert(dts, RunService.RenderStepped:Wait() * 1000)
+			table.insert(calls, Stats.SceneDrawcallCount)
+			table.insert(tris, Stats.SceneTriangleCount)
+			table.insert(shadows, Stats.ShadowsDrawcallCount)
+		end
+		r[mode[1]] = {
+			drawCalls = median(calls), drawCallsMax = calls[#calls], triangles = median(tris), shadowDrawCalls = median(shadows), dtMs = median(dts),
+			far = runner and runner:GetAttribute("Far"), full = runner and runner:GetAttribute("Full"),
+		}
+	end
+	player:SetAttribute("DevNoFar", nil)
+	RunService:UnbindFromRenderStep("FarPerfCam")
+	cam.CameraType = oldType
+	r.pass = r.farOn.drawCallsMax <= 900 and r.farOn.triangles <= 500000
+	return r
+end
+
 -- WO4: over `seconds`, the 64 frames stay, the OniBars instance count stays flat within 20 and the
 -- bar pass averages 0.3 ms or less.
 local poolRun: any = { running = false }
