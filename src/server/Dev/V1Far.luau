@@ -61,6 +61,9 @@ function api.farfill(n: number?, tier: number?, oni: number?)
 	if foes > 0 then
 		Debug.noDamage = true
 		ctx.waves.hold = true
+		-- Starting the match queues wave 1. Held at `foes`, its oni fill the same places as ours
+		-- instead of arriving on top (the 2026-12-13 runs measured 55 to 60 for an asked 45).
+		ctx.waves.capOverride = foes
 		Debug.startMatch()
 		Enemies.clear()
 		local types = { "gaki", "gaki", "gaki", "kakeri", "dozan" }
@@ -84,6 +87,7 @@ function api.farclear()
 	job += 1
 	Debug.noDamage = false
 	A.newMatch()
+	Checks.context().waves.capOverride = nil
 	Checks.context().waves.hold = false
 	return true
 end
