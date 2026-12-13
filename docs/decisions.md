@@ -385,3 +385,7 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | A250 | The chevron pulse and slide moved from `FxWorld` into the runner as A3 wrote them (A222). They run at `chevronHz`, outside the part budget, and report `ChevronMs` apart from `MeanMs`. The slide stops in Low detail and Reduce motion; the pulse stays, since it shows which way oni walk | Auto | world-pass 6.1, A217 |
 | 2026-12-13 | A251 | `BossWarn` gains a fourth argument, the boss's lane (nil: the map's first lane, as the server spawns it). `FxWorld` drives every part marked `Portal`, each on its lane (its `Lane` attribute or the nearest lane start); spawn puffs use the oni's `Lane` | Auto | Ember Pass warnings showed only on the west rift |
 | 2026-12-13 | A252 | `FxWorld` and the runner bind again whenever a new `Art` folder appears in `Match`: `Map.build` keeps the folder and replaces its children on a map change | Auto | effects went quiet after a map change |
+| 2026-12-13 | A320 | Element marks over ninjas show on the nearest 28 (12 in Low detail) | Auto | gap audit F3. A84's next saving; a team can field 120 since A168 |
+| 2026-12-13 | A321 | A shelled oni has a 2 px cyan strip above its bar | Auto | gap audit F1. Ironhide shells were invisible |
+| 2026-12-13 | A322 | Nightfall's red oni eyes are a colour on the `Difficulties` row, set by the server at spawn | Auto | gap audit F2, m6-spec 7.2 |
+| 2026-12-13 | A323 | An oni bar's position is written only when it changes | Auto | gap audit F4, WO4 |

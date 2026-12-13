@@ -43,7 +43,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ---------------------------------------------------------------------------
 -- The pool
 
-type Bar = { root: Frame, disc: Frame, back: Frame, fill: Frame, glyphs: { [string]: Frame }, width: number, height: number }
+type Bar = { root: Frame, disc: Frame, back: Frame, fill: Frame, shell: Frame, glyphs: { [string]: Frame }, width: number, height: number }
 type Oni = {
 	model: Model,
 	head: BasePart,
@@ -55,6 +55,8 @@ type Oni = {
 	d: number, -- studs along its lane, for the draw order
 	cam: number, -- studs to the camera, for the mark budget
 	gone: boolean,
+	x: number?, -- where the bar was last put, so an unmoved bar is not written again (WO4)
+	y: number?,
 }
 
 local free: { Bar } = {}
@@ -78,7 +80,9 @@ for i = 1, PERF.oniBarPool do
 	local back = frame("Back", root, T.health.oniTrack)
 	local fill = frame("Fill", back, Ui.WHITE)
 	fill.Position = UDim2.fromOffset(1, 1)
-	table.insert(free, { root = root, disc = disc, back = back, fill = fill, glyphs = glyphs, width = 0, height = 0 })
+	local shell = frame("Shell", root, T.health.shell) -- a thin strip above the track
+	shell.Visible = false
+	table.insert(free, { root = root, disc = disc, back = back, fill = fill, shell = shell, glyphs = glyphs, width = 0, height = 0 })
 end
 
 -- Status mark rows: two slots of 8 px, lent to the oni nearest the camera.
@@ -114,6 +118,12 @@ local function fillBar(o: Oni)
 	local ratio = math.clamp(hp / math.max(max, 1), 0, 1)
 	bar.fill.Size = UDim2.fromOffset(math.ceil((bar.width - 2) * ratio), bar.height - 2)
 	bar.fill.BackgroundColor3 = if ratio < SIZES.lowHp then T.health.critical[1] else T.element[o.element].bright
+	-- The shell (Uzu, the Ironhide omen) takes the damage first, so without this the bar stands still.
+	local shell, shellMax = o.model:GetAttribute("Shield") or 0, o.model:GetAttribute("ShieldMax") or 0
+	bar.shell.Visible = shell > 0 and shellMax > 0
+	if bar.shell.Visible then
+		bar.shell.Size = UDim2.fromOffset(math.ceil((bar.width - 2) * math.min(shell / shellMax, 1)), SIZES.shell)
+	end
 end
 
 local function sizeBar(o: Oni)
@@ -127,6 +137,7 @@ local function sizeBar(o: Oni)
 	bar.disc.Size = UDim2.fromOffset(s.icon, s.icon)
 	bar.back.Position = UDim2.fromOffset(s.icon, math.floor((s.icon - s.h) / 2))
 	bar.back.Size = UDim2.fromOffset(s.w, s.h)
+	bar.shell.Position = UDim2.fromOffset(s.icon + 1, math.floor((s.icon - s.h) / 2) - SIZES.shell)
 	fillBar(o)
 end
 
@@ -169,6 +180,7 @@ local function lendBar(o: Oni)
 		return -- over the pool: the budget pass hands one out as soon as one is free
 	end
 	o.bar = bar
+	o.x, o.y = nil, nil
 	bar.disc.BackgroundColor3 = T.element[o.element].bright
 	for element, glyph in bar.glyphs do
 		glyph.Visible = element == o.element
@@ -311,9 +323,11 @@ local function attach(model: Instance)
 	model.Destroying:Connect(function()
 		release(o)
 	end)
-	model:GetAttributeChangedSignal("Hp"):Connect(function()
-		fillBar(o)
-	end)
+	for _, name in { "Hp", "Shield", "ShieldMax" } do
+		model:GetAttributeChangedSignal(name):Connect(function()
+			fillBar(o)
+		end)
+	end
 	for _, s in STATUS do
 		model:GetAttributeChangedSignal(s.attr):Connect(function()
 			marks(o)
@@ -460,7 +474,11 @@ RunService:BindToRenderStep("OniBars", Enum.RenderPriority.Camera.Value + 1, fun
 			local v = cam:WorldToViewportPoint(o.head.Position + LIFT)
 			local on = v.Z > 0 and v.X > -60 and v.X < size.X + 60 and v.Y > -20 and v.Y < size.Y + 20
 			if on then
-				bar.root.Position = UDim2.fromOffset(math.floor(v.X + 0.5), math.floor(v.Y + 0.5))
+				local x, y = math.floor(v.X + 0.5), math.floor(v.Y + 0.5)
+				if x ~= o.x or y ~= o.y then
+					o.x, o.y = x, y
+					bar.root.Position = UDim2.fromOffset(x, y)
+				end
 			end
 			if bar.root.Visible ~= on then
 				bar.root.Visible = on

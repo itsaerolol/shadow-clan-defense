@@ -1252,6 +1252,28 @@ task.spawn(function()
 	end)
 end)
 
+-- Twice a second only the marks nearest the camera stay on (A320): each one is its own draw calls.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local cam = workspace.CurrentCamera.CFrame.Position
+		local found = {}
+		for _, gui in marked do
+			local at = typeof(gui) == "Instance" and gui.Adornee
+			if at then
+				table.insert(found, { gui = gui, d = (at.Position - cam).Magnitude })
+			end
+		end
+		table.sort(found, function(a, b)
+			return a.d < b.d
+		end)
+		local cap = if Prefs.get("lowDetail") then Config.PERF.unitMarks.low else Config.PERF.unitMarks.full
+		for i, f in found do
+			f.gui.Enabled = i <= cap
+		end
+	end
+end)
+
 refreshCards()
 
 -- The saved squad (m5-spec 7.4): 5 slots, { uid, unitId, level, stars } or false. Each card is

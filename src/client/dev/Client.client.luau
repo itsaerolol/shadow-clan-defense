@@ -444,6 +444,9 @@ local function barWrong(model: Model, bar: any): string
 	if bar.Back.Fill.BackgroundColor3 ~= (if low then Ui.T.health.critical[1] else bright) then
 		return "fill colour"
 	end
+	if bar.Shell.Visible ~= ((model:GetAttribute("Shield") or 0) > 0) then
+		return "shell strip"
+	end
 	return ""
 end
 

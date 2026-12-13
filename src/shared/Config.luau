@@ -98,8 +98,12 @@ return {
 			regular = { small = { icon = 12, w = 40, h = 5 }, large = { icon = 14, w = 60, h = 7 }, boss = { icon = 14, w = 88, h = 10 } },
 			compact = { small = { icon = 10, w = 32, h = 4 }, large = { icon = 12, w = 48, h = 6 }, boss = { icon = 12, w = 88, h = 10 } },
 			lowHp = 0.3, -- under this share the fill turns red
+			shell = 2, -- px: the shell strip above the track
 		},
 		oniMarks = { full = 20, low = 10 }, -- status marks only on the nearest this many
+		-- Element marks over placed ninjas, nearest the camera first (A320). A team can field 120
+		-- now; 28 is the largest team A148 measured.
+		unitMarks = { full = 28, low = 12 },
 		oniRim = "highlight", -- "highlight": one per element (WO1). "part": the Neon Block fallback
 		oniRimPart = { grow = 1.15, transparency = 0.55 },
 		fullDeathsPerTenth = 6, -- oni deaths with flash, smoke and shrink per 0.1 s; the rest fade (review M2)
