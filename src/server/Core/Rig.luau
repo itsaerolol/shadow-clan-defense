@@ -1,12 +1,18 @@
 --!strict
 -- Builds a character from a Look: stock R15 body from a HumanoidDescription,
 -- then each piece welded on. Server only.
+-- A look with CharacterArt (the character proof, ART-2) also gets painted Shirt and Pants, a
+-- face Decal on a classic head, and generated meshes; each falls back to the Part pieces while
+-- its id is 0 or when its asset fails to load.
 local CollectionService = game:GetService("CollectionService")
+local InsertService = game:GetService("InsertService")
+local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Looks = require(ReplicatedStorage.Shared.Looks)
+local CharacterArt = require(ReplicatedStorage.Shared.CharacterArt)
 
 local Rig = {}
 
@@ -60,6 +66,124 @@ local function addPiece(model: Model, spec: Looks.Piece, made: { [string]: BaseP
 	end
 	part.Parent = model
 	made[spec.name] = part
+end
+
+-- ── Character proof art ──────────────────────────────────────────────────────────────────
+-- Generated meshes: one MeshPart per Model asset, loaded once per server and cloned. false
+-- marks an asset that failed, so it is not asked for again on every spawn.
+local meshCache: { [string]: MeshPart | false } = {}
+local meshLoading: { [string]: boolean } = {}
+Rig.meshLog = {} :: { any } -- { key, ok, err? } for checks
+
+-- A MeshPart from the generator's mesh and texture ids.
+local function fromMesh(mesh: number, texture: number?): MeshPart
+	local uri = `rbxassetid://{mesh}`
+	local ok, part = pcall(function()
+		return (AssetService :: any):CreateMeshPartAsync((Content :: any).fromUri(uri))
+	end)
+	if not ok then
+		part = (AssetService :: any):CreateMeshPartAsync(uri) -- engines before Content
+	end
+	local p = part :: MeshPart
+	if texture and texture ~= 0 then
+		p.TextureID = `rbxassetid://{texture}`
+	end
+	return p
+end
+
+-- A MeshPart out of a Model asset.
+local function fromModel(id: number): MeshPart?
+	local asset = InsertService:LoadAsset(id)
+	local found: MeshPart? = nil
+	for _, d in asset:GetDescendants() do
+		if d:IsA("MeshPart") then
+			found = d:Clone()
+			break
+		end
+	end
+	asset:Destroy()
+	return found
+end
+
+local function meshTemplate(spec: CharacterArt.Mesh): MeshPart?
+	local key = if (spec.mesh or 0) ~= 0 then `m{spec.mesh}/{spec.texture or 0}` else `a{spec.model}`
+	while meshLoading[key] do
+		task.wait()
+	end
+	local cached = meshCache[key]
+	if cached ~= nil then
+		return if cached then cached else nil
+	end
+	meshLoading[key] = true
+	local ok, result = pcall(function(): MeshPart?
+		if (spec.mesh or 0) ~= 0 then
+			return fromMesh(spec.mesh :: number, spec.texture)
+		end
+		return fromModel(spec.model)
+	end)
+	local found: MeshPart? = if ok then result else nil
+	meshCache[key] = found or false
+	meshLoading[key] = nil
+	local err = if not ok then tostring(result) elseif not found then "no MeshPart in the asset" else nil
+	table.insert(Rig.meshLog, { key = key, name = spec.name, ok = found ~= nil, err = err })
+	if err then
+		warn(`[rig] {spec.name} ({key}) did not load ({err}); using the Part pieces`)
+	end
+	return found
+end
+
+local function addMesh(model: Model, spec: CharacterArt.Mesh, template: MeshPart, made: { [string]: BasePart })
+	local parent = made[spec.on] or model:FindFirstChild(spec.on)
+	assert(parent and parent:IsA("BasePart"), `Art mesh {spec.name}: no part named {spec.on}`)
+	local part = template:Clone()
+	local at = spec.at or CFrame.identity
+	part.Name = spec.name
+	if spec.size then
+		part.Size = spec.size
+	end
+	if spec.color then
+		part.Color = spec.color
+	end
+	part.CFrame = parent.CFrame * CFrame.new(parent.Size * at.Position) * at.Rotation
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	for _, c in part:GetChildren() do
+		if c:IsA("JointInstance") or c:IsA("WeldConstraint") then
+			c:Destroy()
+		end
+	end
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = parent
+	weld.Part1 = part
+	weld.Parent = part
+	part.Parent = model
+	made[spec.name] = part
+end
+
+-- Shirt, Pants and the face Decal from image ids. Call after the head swap.
+local function dress(model: Model, art: CharacterArt.Art)
+	if art.shirt ~= 0 then
+		local shirt = Instance.new("Shirt")
+		shirt.ShirtTemplate = `rbxassetid://{art.shirt}`
+		shirt.Parent = model
+	end
+	if art.pants ~= 0 then
+		local pants = Instance.new("Pants")
+		pants.PantsTemplate = `rbxassetid://{art.pants}`
+		pants.Parent = model
+	end
+	local head = model:FindFirstChild("Head")
+	if art.face ~= 0 and head then
+		local face = Instance.new("Decal")
+		face.Name = "face"
+		face.Face = Enum.NormalId.Front
+		face.Texture = `rbxassetid://{art.face}`
+		face.Parent = head
+	end
 end
 
 local function label(model: Model, text: string)
@@ -215,9 +339,13 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 		hum:SetStateEnabled(st, false)
 	end
 	root.Anchored = true
+	local art = look.art
+	local painted = art ~= nil and art.face ~= 0
 	local dynamicHead = model:FindFirstChild("Head")
-	if look.noFace and dynamicHead and dynamicHead:IsA("MeshPart") then
-		classicHead(model, dynamicHead) -- before parenting, so clients never see the old head
+	if (look.noFace or painted) and dynamicHead and dynamicHead:IsA("MeshPart") then
+		-- before parenting, so clients never see the old head. A painted face needs the classic
+		-- head too: the dynamic head's face is in its texture, not a Decal.
+		classicHead(model, dynamicHead)
 	end
 
 	local function place()
@@ -251,6 +379,32 @@ function Rig.spawn(look: Looks.Look, ground: Vector3, facing: number, parent: In
 		addPiece(model, spec, built)
 	end
 	model:SetAttribute("Pieces", #Looks.built(look))
+	if art then
+		dress(model, art)
+		local meshes = 0
+		for _, m in art.meshes do
+			if not CharacterArt.meshLive(m) then
+				continue
+			end
+			local template = meshTemplate(m)
+			if template then
+				addMesh(model, m, template, built)
+				meshes += 1
+			else
+				-- The asset failed: build the Part pieces it stands in for.
+				local want: { [string]: boolean } = {}
+				for _, n in m.replaces do
+					want[n] = true
+				end
+				for _, spec in look.pieces do
+					if want[spec.name] then
+						addPiece(model, spec, built)
+					end
+				end
+			end
+		end
+		model:SetAttribute("Meshes", meshes)
+	end
 
 	if look.scale ~= 1 then
 		model:ScaleTo(look.scale)

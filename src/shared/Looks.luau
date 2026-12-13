@@ -23,6 +23,8 @@
 -- three tones plus skin, no Neon except oni eyes and the boss sigil, at most 14 pieces per
 -- unit or oni and 24 for a boss (counted by a check).
 
+local CharacterArt = require(script.Parent.CharacterArt)
+
 export type Piece = {
 	name: string,
 	on: string,
@@ -57,6 +59,7 @@ export type Look = {
 	wear: { Wear },
 	pieces: { Piece },
 	budget: number,
+	art: CharacterArt.Art?, -- painted clothing, face and generated meshes (shared/CharacterArt)
 }
 
 local C = Color3.fromRGB
@@ -443,7 +446,9 @@ function Looks.oni(typeId: string, label: string, element: string): Look
 	local make = ONI[typeId]
 	assert(make, `Looks.oni: unknown type {typeId}`)
 	assert(Looks.OniSkin[element], `Looks.oni: unknown element {element}`)
-	return make(label, element)
+	local l = make(label, element)
+	l.art = (CharacterArt.oni :: any)[typeId]
+	return l
 end
 
 -- Is this wear slot still empty (so its `unless` fallback pieces build)?
@@ -456,11 +461,13 @@ function Looks.slotEmpty(l: Look, slot: string): boolean
 	return true
 end
 
--- The pieces Rig builds for a look (fallbacks drop out once their slot has an id).
+-- The pieces Rig builds for a look (fallbacks drop out once their slot has an id, and pieces
+-- that live CharacterArt stands in for drop out too).
 function Looks.built(l: Look): { Piece }
 	local out = {}
+	local art = CharacterArt.dropped(l.art)
 	for _, p in l.pieces do
-		if p.unless == nil or Looks.slotEmpty(l, p.unless) then
+		if (p.unless == nil or Looks.slotEmpty(l, p.unless)) and not art[p.name] then
 			table.insert(out, p)
 		end
 	end

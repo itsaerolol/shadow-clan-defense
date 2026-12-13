@@ -493,3 +493,5 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | CM-6 | One-word names: Crow Pine, Bamboo, Ember; Mossback, Old Pine, Reedbreak, Stillwater, Cinder, Ashfall; region Homeland | Owner | grill |
 | 2026-12-13 | ART-2 | Character proof first (one ninja, one oni): blocky R15 body, painted clothing and face, Roblox-generated head and weapon pieces | Owner | grill |
 | 2026-12-13 | ART-3 | Claude may upload these character images and models to the owner's account, one batch at a time | Owner | grill |
+| 2026-12-13 | A396 | Character proof clothing is Shirt and Pants instances made from plain image ids, not catalog clothing: no Robux, no marketplace item. Painted faces need the classic head (the dynamic head's face is in its texture), which also saves about 1,800 triangles a ninja | Auto | ART-2, Rig |
+| 2026-12-13 | A397 | Proof art lives in shared/CharacterArt with every id 0; each id swaps one thing in and drops the Part pieces it stands in for, and a mesh that fails to load builds them back. The painted obi drops the Sash piece, so far ninjas keep only the shoulder pads as their element sign | Auto | ART-2 |
