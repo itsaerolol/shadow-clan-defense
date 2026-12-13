@@ -124,6 +124,10 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local omenList = Ui.new("Frame", { Name = "Omens", BackgroundTransparency = 1, Parent = how })
 	local omenLayout = Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = omenList })
 
+	-- The team feed while this screen is up (m7-spec 11: the party column). TeamFeed fills it; its
+	-- lines stack up from just above the privacy button and fade over the flags.
+	local feedHost = Ui.new("Frame", { Name = "Feed", Position = UDim2.fromOffset(6, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 8, Parent = who })
+
 	-- WHO: four flags, friend bonus, privacy.
 	local flagRow = Ui.new("Frame", { Name = "Flags", Position = UDim2.fromOffset(10, 32), BackgroundTransparency = 1, Parent = who })
 	local flags = {}
@@ -679,6 +683,7 @@ function Mission.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			f.status.Size, f.status.Position = UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 0, 14 + hs + 26)
 		end
 		bonusText.Position, bonusText.Size = UDim2.fromOffset(10, 32 + fh + 6), UDim2.fromOffset(cw[3] - 20, 16)
+		feedHost.Size = UDim2.fromOffset(cw[3] - 12, colH - 66)
 		privacyBtn.Size, privacyBtn.Position = UDim2.fromOffset(if c then 150 else 170, 56), UDim2.fromOffset(10, colH - 62)
 		local card = if c then 50 else 64
 		local by = top + colH + (if c then 14 else 44)

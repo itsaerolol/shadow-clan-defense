@@ -1011,6 +1011,7 @@ function Ui.closeSeal(parent: Instance): TextButton
 			mark.Visible = not loaded
 		end)
 	end
+	Motion.press(b)
 	b.Activated:Connect(function()
 		Audio.play("click")
 	end)
