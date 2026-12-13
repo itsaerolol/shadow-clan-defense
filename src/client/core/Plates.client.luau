@@ -33,10 +33,15 @@ local function draw(p: Player)
 	if crest and crest.shape then
 		Ui.mark(seal, "Crest_" .. crest.shape, 24, crest.color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	end
+	-- No crest, Oath or Patron yet: no empty disc, and the words sit over the head.
+	local bare = not crest and (p:GetAttribute("Oaths") or 0) == 0 and not p:GetAttribute("Patron")
+	seal.Visible = not bare
+	local left = if bare then 22 else 44 + 2 * pad
+	local align = if bare then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
 	local level = `Clan Lv {p:GetAttribute("ClanLevel")}`
-	Ui.text(gui, { Name = "Level", Text = level, TextSize = 16, Position = UDim2.fromOffset(44 + 2 * pad, 4 + pad), Size = UDim2.fromOffset(146, 18), TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(gui, { Name = "Level", Text = level, TextSize = 16, Position = UDim2.fromOffset(left, 4 + pad), Size = UDim2.fromOffset(146, 18), TextXAlignment = align })
 	local title = Cosmetics.byId[p:GetAttribute("LookTitle") or ""]
-	Ui.text(gui, { Name = "Title", Text = if title then title.name else "", TextSize = 14, TextColor3 = Ui.GOLD, Position = UDim2.fromOffset(44 + 2 * pad, 22 + pad), Size = UDim2.fromOffset(146, 18), TextXAlignment = Enum.TextXAlignment.Left })
+	Ui.text(gui, { Name = "Title", Text = if title then title.name else "", TextSize = 14, TextColor3 = Ui.GOLD, Position = UDim2.fromOffset(left, 22 + pad), Size = UDim2.fromOffset(146, 18), TextXAlignment = align })
 	if p:GetAttribute("Patron") then
 		local patron = Ui.hanko(gui, 18, "Star")
 		patron.Position = UDim2.fromOffset(24 + pad, 24 + pad)
