@@ -74,6 +74,24 @@ for _, a in { "ClanLevel", "ClanXp", "ClanXpNeed" } do
 end
 refreshClan()
 
+-- M7: the equipped title sits beside the name, the crest colours the plate's seal edge.
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local crestEdge = crest:FindFirstChildOfClass("UIStroke")
+nameText.RichText = true
+nameText.TextTruncate = Enum.TextTruncate.AtEnd
+local function refreshLook()
+	local title = Cosmetics.byId[player:GetAttribute("LookTitle") or ""]
+	local worn = Cosmetics.byId[player:GetAttribute("LookCrest") or ""]
+	local name = player.DisplayName:gsub("&", "&amp;"):gsub("<", "&lt;")
+	nameText.Text = if title then `{name} <font size="12" color="#FFC430">{title.name}</font>` else name
+	if crestEdge then
+		crestEdge.Color = if worn and worn.color then worn.color else T.PAPER
+	end
+end
+player:GetAttributeChangedSignal("LookTitle"):Connect(refreshLook)
+player:GetAttributeChangedSignal("LookCrest"):Connect(refreshLook)
+refreshLook()
+
 local tipToken = 0
 local function showTip()
 	tipToken += 1

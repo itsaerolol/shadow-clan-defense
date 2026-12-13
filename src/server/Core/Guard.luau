@@ -55,6 +55,10 @@ Guard.FORGED = {
 	BAD_TRACK = true,
 	BAD_ART = true,
 	BAD_NAME = true,
+	-- M7 (m7-spec 13.1): the panels and the feed cannot build these
+	BAD_LOOK = true,
+	NOT_FOR_SALE = true,
+	SELF = true,
 	-- M7 market (m7-spec 13.2): no button can send these
 	BAD_BOOST = true,
 }

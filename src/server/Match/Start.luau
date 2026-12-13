@@ -455,6 +455,7 @@ end
 local Progression = require(Match.Progression) -- M4: saved squad, levels, rewards (m4-spec 7.5, 7.6)
 Progression.start()
 require(Match.Banner).start() -- M7: wraps the roster and wave hooks above
+require(Match.Feed).start() -- M7 (m7-spec 11): wraps Waves hooks after Progression
 Debug.hooks.progression = Progression
 -- world-pass 3.5.1: remember who has been shown the gate coach line.
 local hit = Gates.onHit
