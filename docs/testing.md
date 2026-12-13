@@ -1518,3 +1518,18 @@ Run each at 666 x 353 and at 1920 wide.
 | H6 | Tap a ninja on a phone, then on PC | phone: "strong vs" and one element, no overlap with the rows or buttons. PC: both halves |
 | H7 | `boost give drum 1`, `boost give wind 1`, light both, win | a `+%` tag on unit rows, both tiles, Iron Sand and the map material. Horns have no tag. No tag covers a name |
 | H8 | Phone view, `stressWO2`, `oniPerf 3` | 8 outlines on the nearest oni, `oniBars` passes. Under 500k triangles and 900 draw calls. Record both, and again with `farfill` in Low detail |
+
+## First match tutorial (branch `v1-tutorial`), not run in Studio
+
+Nothing here has run. `rojo build` does not parse Luau, so read the output window first. A fresh mock profile per Play has no
+finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
+
+| # | Do | Pass |
+|---|---|---|
+| TU1 | Fresh profile, start a match | card "1/4" after the curtain, clear of the shrine bar, vote card, hotbar and thumb corners. A tap on the field beside SKIP still works |
+| TU2 | Tap a card, cancel, tap again, place | 2/4 while placing, back to 1/4 on cancel, 3/4 once the ninja stands |
+| TU3 | Upgrade with too few coins, then with enough | the text says to wait for coins, then "Tap your ninja, then UPGRADE". 4/4 after the upgrade. The card clear of the manage panel |
+| TU4 | Tap a gate | "You are ready" for 3 s, then gone. No gate coach line later in that match |
+| TU5 | Fresh profile, SKIP at 2/4, then `rejoin` and start again | gone at once and it does not return. `profile` shows `flags.tutorial` true |
+| TU6 | A profile with one finished match | no card |
+| TU7 | PC with a mouse | "Click" wording. SKIP works |
