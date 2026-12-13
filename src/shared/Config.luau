@@ -176,5 +176,20 @@ return {
 	REVEAL = { dim = 0.1, unroll = 0.25, slam = 0.9, tag = 1.6, total = 3.2, legendExtra = 0.4, legendTotal = 3.8, batchStagger = 0.12, batchTotal = 3.6, reducedEnd = 0.6 },
 	-- World pass (world-pass-spec 6.0): empty until the roads and motion streams fill them.
 	ROAD = {},
-	MOTION = {},
+	-- World motion (world-pass 3.1): the Ambient runner and the small life pools.
+	MOTION = {
+		hz = { mouse = 30, touch = 20 }, -- moves a second
+		fadeHz = 10, -- colour, light and transparency only
+		maxParts = { mouse = 320, touch = 160 }, -- parts moved a tick, at most
+		cullDistance = 110, -- studs from the camera: beyond this things rest
+		sortEvery = 0.5, -- s between choosing what moves
+		easeSeconds = 0.3, -- into and out of motion
+		gustPeriod = 9, -- s for one gust wave
+		gustSpan = 60, -- studs along the wind for one wave length
+		leaves = { full = 6, touch = 4 },
+		birds = { full = 3, touch = 3 },
+		dragonflies = { full = 4, touch = 2 },
+		edgeClear = 14, -- studs from every lane: life stays this far off the road
+		poses = 12, -- rigs posing at once, nearest first
+	},
 }

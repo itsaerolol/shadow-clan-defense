@@ -43,7 +43,7 @@ local function addPiece(model: Model, spec: Looks.Piece, made: { [string]: BaseP
 	part.Massless = true
 
 	if spec.sway then
-		-- A Weld (not a WeldConstraint) so the client can rock it by C0 (Sway.client).
+		-- A Weld (not a WeldConstraint) so the client can rock it by C0 (Ambient.client).
 		local weld = Instance.new("Weld")
 		weld.Name = "SwayWeld"
 		weld.Part0 = parent

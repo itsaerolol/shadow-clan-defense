@@ -22,6 +22,8 @@
 --   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
 --   D:Invoke("oniPool", "report")
 --   D:Invoke("remote", "ForgeCraft", "iron_kunai") -- a lobby remote from the client
+--   D:Invoke("motion")                   -- WM1: groups, parts, meanMs, p95Ms of the Ambient runner
+--   D:Invoke("motion", 3)                -- WM2, WM3: also the CFrame writes made over 3 s (yields)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -634,6 +636,33 @@ function api.remote(name: string, ...)
 	end
 	local ok, code, text, data = (r :: RemoteFunction):InvokeServer(...)
 	return { ok = ok, code = code, text = text, data = data }
+end
+
+-- The Ambient runner publishes its numbers as attributes once a second (world-pass 3.1).
+function api.motion(seconds: number?)
+	local runner = script.Parent.Parent:FindFirstChild("Ambient", true)
+	if not runner then
+		return "no Ambient runner"
+	end
+	local function read()
+		return {
+			groups = runner:GetAttribute("Groups") or 0,
+			parts = runner:GetAttribute("Parts") or 0,
+			meanMs = runner:GetAttribute("MeanMs") or 0,
+			p95Ms = runner:GetAttribute("P95Ms") or 0,
+			writes = runner:GetAttribute("Writes") or 0,
+			fades = runner:GetAttribute("Fades") or 0,
+		}
+	end
+	local before = read()
+	if not seconds then
+		return before
+	end
+	task.wait(seconds)
+	local after = read()
+	after.writesDuring = after.writes - before.writes
+	after.fadesDuring = after.fades - before.fades
+	return after
 end
 
 local bf = Instance.new("BindableFunction")
