@@ -203,7 +203,7 @@ local function runOwner(mapId: string, difficulty: string, opts: any?)
 	local t0 = Enemies.time
 	local nextAct = t0 + rng:NextNumber(WAIT_MIN, WAIT_MAX)
 	local spent, turn, bought, used, full = 0, 0, 0, {}, {}
-	local job: any = nil
+	local gateSpent = 0
 	local fortified, breaks, wasBroken, firstBreak, shrineAt5 = {}, 0, {}, nil, nil
 	local bossLeft = nil
 	local startClock = nil
@@ -300,28 +300,35 @@ local function runOwner(mapId: string, difficulty: string, opts: any?)
 			Debug.call(p, "Vote", "Start")
 		end
 
-		-- A gate job holds the runner on its pad until it is done.
-		if job then
-			if job.done() or Economy.coins(p) <= 0 and job.paid() <= 0 then
-				job = nil
-				moveTo(p, data.spawn)
-			end
-		elseif Enemies.time >= nextAct then
+		-- Gates come first: rebuild a broken one, fortify or repair each once under half HP.
+		if Enemies.time >= nextAct then
+			local paidGate = false
 			for _, g in Gates.list do
-				if not job and g.broken and Economy.coins(p) >= g.rebuild.cost - g.rebuild.paid then
-					job = { pos = g.rebuild.pos, done = function() return not g.broken end, paid = function() return g.rebuild.paid end }
-				elseif not job and not g.broken and not fortified[g.id] and g.hp < g.max * 0.5 and Economy.coins(p) >= g.fortify.cost - g.fortify.paid then
-					fortified[g.id] = true
-					local level = g.level
-					job = { pos = g.fortify.pos, done = function() return g.level > level or g.broken end, paid = function() return g.fortify.paid end }
+				if paidGate then
+					break
+				end
+				local action: string? = nil
+				if g.broken and Economy.coins(p) >= g.rebuild.cost then
+					action = "rebuild"
+				elseif not g.broken and not fortified[g.id] and g.hp < g.max * 0.5 and Economy.coins(p) >= g.fortify.cost then
+					action = if g.model:GetAttribute("Repair") then "repair" else "fortify"
+				end
+				if action then
+					local cost = if action == "rebuild" then g.rebuild.cost else g.fortify.cost
+					if A.gate(g.id, action, p).ok then
+						paidGate = true
+						if action ~= "rebuild" then
+							fortified[g.id] = true
+						end
+						gateSpent += cost
+					end
 				end
 			end
-			if job then
-				moveTo(p, job.pos)
+			if paidGate then
 				nextAct = Enemies.time + rng:NextNumber(WAIT_MIN, WAIT_MAX)
 			else
-				local earned = spent + Economy.coins(p)
-				if not opts.spend or spent < opts.spend * earned then
+				local earned = spent + gateSpent + Economy.coins(p)
+				if not opts.spend or spent + gateSpent < opts.spend * earned then
 					local wantUpgrade = atLimit() or (bought % 4 == 3 and oldestTierOne() ~= nil)
 					local did = if wantUpgrade then upgradeOne() else placeOne()
 					if did then

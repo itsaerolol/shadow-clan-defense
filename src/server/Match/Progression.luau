@@ -121,6 +121,7 @@ end
 Progression.lastLoadout = {} :: { [number]: any } -- [userId] = last payload sent (checks read it)
 
 function Progression.newMatch()
+	cur.gateTip = false
 	cur.id = HttpService:GenerateGUID(false)
 	table.clear(cur.sold)
 	table.clear(cur.team)
@@ -201,6 +202,22 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		end
 	end
 	return result
+end
+
+-- The gate coach line shows once, in a player's first match (world-pass 3.5.1). The client shows
+-- it; this keeps it from showing again.
+function Progression.gateTip()
+	if cur.gateTip then
+		return
+	end
+	cur.gateTip = true
+	for _, e in Roster.list do
+		local prof = Save.of(e)
+		if prof and not prof.data.flags.gateTip and (prof.data.progress.stats.matches or 0) == 0 then
+			prof.data.flags.gateTip = true
+			Save.main:touch(prof)
+		end
+	end
 end
 
 -- Arrival narrows this to the ticket's members (review M5).

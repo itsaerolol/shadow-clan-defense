@@ -1,8 +1,8 @@
 -- Gates in the path (m2-spec §8). Oni stop at a standing gate in rows and hit it until it breaks.
--- Each gate has a fortify pad (adds max HP and heals; a repair pad after level 5) and a rebuild pad
--- that shows while it is broken. Pads are paid by standing on them; partial payment stays.
--- Gate model attributes for the client: GateId, GateName, Hp, Max, Level, Broken, Price, Paid,
--- RebuildPrice, RebuildPaid, Repair.
+-- Fortify adds max HP and heals (a repair only, after level 5). A broken gate is rebuilt.
+-- Both are bought from the gate panel: see Match/GateRequests.
+-- Gate model attributes for the client: GateId, GateName, Hp, Max, NextMax, Level, Broken, Price,
+-- RebuildPrice, Repair.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -47,11 +47,8 @@ local function sync(g)
 	m:SetAttribute("Broken", g.broken)
 	m:SetAttribute("Repair", g.level >= LEVELS)
 	m:SetAttribute("Price", g.fortify.cost)
-	m:SetAttribute("Paid", g.fortify.paid)
 	m:SetAttribute("RebuildPrice", g.rebuild.cost)
-	m:SetAttribute("RebuildPaid", g.rebuild.paid)
-	g.fortify.active = not g.broken
-	g.rebuild.active = g.broken
+	m:SetAttribute("NextMax", math.floor((g.data.startHp + math.min(g.level + 1, LEVELS) * g.data.fortifyAdd) * Gates.factor + 0.5))
 	g.view.show(g)
 end
 
@@ -82,50 +79,13 @@ function Gates.setup(views, mapData)
 			model = views[i].model,
 			lastHitFx = 0,
 		}
-		g.fortify = {
-			pos = Vector3.new(data.fortifyPad.X, views[i].ground, data.fortifyPad.Z),
-			cost = 0,
-			paid = 0,
-			active = true,
-			kind = "fortify",
-			gate = g,
-		}
-		g.rebuild = {
-			pos = Vector3.new(data.rebuildPad.X, views[i].ground, data.rebuildPad.Z),
-			cost = 0,
-			paid = 0,
-			active = false,
-			kind = "rebuild",
-			gate = g,
-		}
-		g.fortify.onComplete = function(_pad, by)
-			Gates.fortify(g, by)
-		end
-		-- After the last level the pad only repairs: a full gate has nothing to buy.
-		g.fortify.skip = function()
-			return g.level >= LEVELS and g.hp >= g.max
-		end
-		g.rebuild.onComplete = function(_pad, by)
-			Gates.rebuildDone(g, by)
-		end
-		g.fortify.draw = function()
-			sync(g)
-		end
-		g.rebuild.draw = g.fortify.draw
+		g.fortify = { cost = 0 } -- price of the next fortify (or repair)
+		g.rebuild = { cost = 0 }
 		g.model:SetAttribute("GateId", g.id)
 		g.model:SetAttribute("GateName", g.name)
 		table.insert(Gates.list, g)
 		Gates.byId[g.id] = g
 	end
-end
-
-function Gates.pads()
-	local out = {}
-	for _, g in Gates.list do
-		table.insert(out, g.fortify)
-		table.insert(out, g.rebuild)
-	end
-	return out
 end
 
 function Gates.reset()
@@ -136,9 +96,7 @@ function Gates.reset()
 		table.clear(g.queue)
 		g.max = maxFor(g)
 		g.hp = g.max
-		g.fortify.paid = 0
 		g.fortify.cost = fortifyCost(g)
-		g.rebuild.paid = 0
 		g.rebuild.cost = g.data.rebuildPrice
 		sync(g)
 	end
@@ -186,7 +144,6 @@ function Gates.fortify(g, by: Instance)
 		g.max = maxFor(g)
 	end
 	g.hp = g.max
-	g.fortify.paid = 0
 	g.fortify.cost = fortifyCost(g)
 	sync(g)
 	Gates.onFortified(g, by)
@@ -196,7 +153,6 @@ function Gates.rebuildDone(g, by: Instance)
 	g.broken = false
 	g.hp = g.max
 	g.rebuilds += 1
-	g.rebuild.paid = 0
 	g.rebuild.cost = round10(g.rebuild.cost * GATE.rebuildGrowth)
 	sync(g)
 	Gates.onRebuilt(g, by)

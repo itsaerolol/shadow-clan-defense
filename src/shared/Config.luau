@@ -23,11 +23,8 @@ return {
 		killShare = { 1, 0.5, 0.34, 0.26 },
 		bonusShare = { 1, 0.8, 0.75, 0.7 },
 	},
-	CAPS = { total = { 14, 10, 8, 7 } }, -- units per player, by team size
+	TEAM_LIMIT = 30, -- ninjas on the field per player, any team size (v1 grill Q2)
 
-	-- One chunk per tick; the tick starts at `first` and shrinks by `accel` down to `min`.
-	PAY = { first = 0.09, min = 0.03, accel = 0.85, stepOnDelay = 0.15, chunk = 10 },
-	PAD_SIZE = 8, -- pad square side; placement keeps this far from a pad centre
 	GATE_CLEAR = 5, -- placement keeps this far from a gate
 
 	PLACE = { laneClearance = 2.0, unitSpacing = 3.0, bounds = { minX = -70, maxX = 50, minZ = -100, maxZ = 40 } },
@@ -42,19 +39,21 @@ return {
 	STUN_IMMUNE = 3.0, -- seconds an oni cannot be stunned after a stun ends
 	BURN_TICK = 0.5, -- a burn deals burn x tick every tick
 	HITS_PER_SECOND = 10, -- Hits batches sent to clients
-	-- Shot and Pay effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one
-	-- batch are dropped (visual only). Pay: one batch per 1/payPerSecond s with coins per player.
-	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, payPerSecond = 8, maxHits = 24 }, -- maxHits: per Hits batch (m3 review M1)
+	-- Shot effects go out in batches too (m2-spec 11.3). Shots beyond maxShots in one batch are
+	-- dropped (visual only).
+	FX_BATCH = { shotsPerSecond = 20, maxShots = 20, maxHits = 24 }, -- maxHits: per Hits batch (m3 review M1)
 	-- Seconds a dead oni or a sold unit stays for its client effect before the server destroys
 	-- it (m3-spec 6.1). The oni stops and no longer counts the moment it dies.
 	DEATH_LINGER = { normal = 0.4, brute = 0.6, boss = 1.1, leak = 0.1 },
 	SELL_LINGER = 0.3,
 	FIRST_SHOT = 0.3, -- seconds from placing to the first throw
 	MAX_SHOTS_PER_FRAME = 3, -- a unit with a very short cooldown catches up at most this many
-	GATE_BAR_RADIUS = 30, -- studs; gate HP bars show within this distance
+	-- The gate as a tap target (world-pass 3.5.3): the dip and door rattle on a tap, the coins that
+	-- fly on an accepted one, and the one time coach line.
+	GATE_TAP = { dip = 0.15, rattle = 2, seconds = 0.12, coins = 6, coinsLow = 3, flight = 0.25, fill = 0.3, coachBelow = 0.7, coachSeconds = 4 },
 
 	-- Dev only (Studio tests, see docs/testing.md). Leave at 1: the server
-	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns, pad ticks.
+	-- ignores it outside Studio. Scales match time: timers, spawns, movement, cooldowns.
 	-- startScene: where a Dev build Play starts, "Lobby" or "Match" (m4-spec 3.4). `scene Match` moves a
 	-- player into the match; the scripted checks do that first.
 	-- realStore: Studio talks to the real data store `Profiles_studio` (needs API access, owner step 4).
@@ -125,6 +124,26 @@ return {
 		shutdownWait = 25, -- of the 30 the platform gives
 		syncEvery = 1, -- ProfileSync at most this often
 	},
+	-- UI motion (ui-v2 section 5): the bubblyui spring presets as damping ratio and frequency (Hz,
+	-- mass 1). Seconds for the tweens. Reduce motion uses `fade` only.
+	UI_MOTION = {
+		presets = {
+			morph = { ratio = 0.82, freq = 2.17 }, -- a surface opening from its button
+			settle = { ratio = 0.88, freq = 2.47 }, -- a container changing size
+			rise = { ratio = 0.80, freq = 2.60 }, -- rows and tiles entering
+			pop = { ratio = 0.50, freq = 4.50 }, -- a pressed control springing back
+			stamp = { ratio = 0.50, freq = 3.37 }, -- badges, seals, counters
+			hop = { ratio = 0.55, freq = 2.68 }, -- a portrait reacting
+			cheer = { ratio = 0.50, freq = 2.53 }, -- victory, a Legendary
+			gate = { ratio = 0.80, freq = 3.57 }, -- the gate panel growing out of its gate (response 0.28 s)
+		},
+		exit = 0.16, dismiss = 0.18, fade = 0.18,
+		press = 0.06, pressScale = 0.96,
+		openFrom = 0.92, closeTo = 0.96,
+		stagger = 0.03, staggerCap = 12, staggerFrom = 0.2,
+		count = 0.2,
+		shine = 0.55, shineEvery = 4,
+	},
 		-- Touch and layout numbers (m3-spec 2; review M6).
 	UI = {
 		compactBelow = 500, -- px: compact layout when the shorter screen side is under this
@@ -133,7 +152,9 @@ return {
 		mouseMinScale = 0.6,
 		longPress = 0.4, -- seconds: press and hold a hotbar card for the stat card
 		pickRadius = 44, -- px: a tap this close to a unit selects it
-		gatePick = 30, -- px: the slack around a gate that still counts as a tap on it (world-pass 3.5.1)
+		gatePick = 30, -- px: a tap this close to a gate's base to ridge line selects it (3.5.1)
+		-- du. The button is 56 tall so it is 44.8 px at the compact floor scale 0.8.
+		gatePanel = { regular = { 216, 128 }, compact = { 200, 124 }, button = { 184, 56 }, gap = 14 },
 		toasts = { regular = 4, compact = 2 }, -- toasts on screen at once
 		replyTimeout = 3, -- s: a panel's request with no answer by then shows "No answer" (M5)
 	},

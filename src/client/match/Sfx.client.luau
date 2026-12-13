@@ -56,16 +56,6 @@ remotes:WaitForChild("Placed").OnClientEvent:Connect(function(pos: Vector3)
 	Audio.play("place", pos)
 end)
 
-remotes:WaitForChild("Pay").OnClientEvent:Connect(function(batch)
-	for _, pay in batch do
-		if pay[1] == player then
-			for _ = 1, math.min(pay[3], 3) do
-				Audio.play("padTick")
-			end
-		end
-	end
-end)
-
 remotes:WaitForChild("GateHit").OnClientEvent:Connect(function(id)
 	Audio.play("gateHit", gatePos(id))
 end)
