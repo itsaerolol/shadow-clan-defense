@@ -75,7 +75,7 @@ Each `execute_luau` call has its own `require` cache, so a test cannot set state
 
 `docs/decisions.md` (newest row first), then `docs/v1-grill.md` and `docs/playtest-1.md`, then the specs in `docs/design/`. Some older specs still describe the element loop, preset gates and the old Mission screen.
 
-Gates are being rebuilt as a collectible, player-placed system (`docs/design/gate-system-spec.md`, switched by `Config.GATES.mode`).
+Gates are being rebuilt as a collectible, player-placed system (`docs/design/gate-system-spec.md`). It is not all in `main` yet; once it is, `Config.GATES.mode` switches between preset and placed gates.
 
 ## Writing
 
