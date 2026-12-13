@@ -171,23 +171,7 @@ end
 function UnitLooks.get(unitId: string): Looks.Look
 	local u = assert(Units.get(unitId), `UnitLooks.get: unknown unit {unitId}`)
 	local base = Looks.ninja(u.name, u.element)
-	base.art = (CharacterArt.units :: any)[unitId]
-	if unitId == "kaen" then
-		local keep: { Piece } = {}
-		for _, piece in base.pieces do
-			if piece.name ~= "Headband" and piece.name ~= "BandTailL" and piece.name ~= "BandTailR" and piece.name ~= "Hood" then
-				if piece.name == "KunaiR" then
-					piece.size = V(0.14, 1.05, 0.10)
-					piece.at = CFrame.new(0.72, -0.25, -0.38) * A(0, 0, rad(-18))
-				elseif piece.name == "KunaiL" then
-					piece.size = V(0.14, 1.05, 0.10)
-					piece.at = CFrame.new(-0.72, -0.25, -0.38) * A(0, 0, rad(18))
-				end
-				table.insert(keep, piece)
-			end
-		end
-		base.pieces = keep
-	end
+	Looks.dress(base, (CharacterArt.units :: any)[unitId])
 	local kit = UnitLooks.kit(unitId)
 	if not kit then
 		return base -- M2's Commons keep M3's look
