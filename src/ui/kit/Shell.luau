@@ -134,12 +134,10 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 	local tabs: { [string]: any } = {}
 	local track = Ui.tabTrack(sheet)
 	for _, t in spec.tabs do
-		local b = Ui.new("TextButton", { Name = t.id, Text = t.text, Font = Ui.DISPLAY, TextSize = 18, AutoButtonColor = true, ZIndex = 4, Parent = sheet })
+		local b = Ui.tabButton(sheet, t.id, t.text)
 		Ui.tabStyle(b, false)
-		Ui.corner(b, 8)
-		Ui.motion.press(b)
-		local dot = Ui.new("Frame", { Name = "Badge", Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), BackgroundColor3 = T.SEAL, Visible = false, Parent = b })
-		Ui.corner(dot, 6)
+		local dot = Ui.new("Frame", { Name = "Badge", Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 0.5, -Ui.TAB_H / 2 + 2), BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 5, Parent = b })
+		Ui.corner(dot, 5)
 		tabs[t.id] = { button = b, dot = dot }
 		b.Activated:Connect(function()
 			Ui.audio.play("click")
@@ -164,20 +162,19 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 				table.insert(shown, tabs[t.id].button)
 			end
 		end
-		local x0, gap = if c then 140 else 200, if c then 4 else 8
+		-- Centred on the card, between the title plate and the koban pill with its close seal.
+		local sheetW, gap = if c then 730 else 940, if spec.board or c then 4 else 8
+		local plate = if spec.board then (if c then 200 else 250) else (if c then 140 else 196)
+		local room = 2 * math.min(sheetW / 2 - plate, sheetW / 2 - 198)
+		local w = math.min(if c then 110 else 130, math.floor((room - gap * (#shown - 1)) / #shown))
 		if spec.board then -- the same places as the pair on the Ninjas and Recruit panels
-			x0, gap = if c then 200 else 256, 4
-		end
-		local avail = (if c then 730 else 940) - x0 - 198 -- the pill and the close seal
-		local w = math.min(if c then 110 else 130, math.floor((avail - gap * (#spec.tabs - 1)) / #spec.tabs))
-		if spec.board then
 			w = if c then 104 else 110
 		end
-		local y = if c then 2 else 4
-		Ui.fitTrack(track, x0, y, #shown * w + (#shown - 1) * gap)
+		local width = #shown * w + (#shown - 1) * gap
+		local x0 = math.floor((sheetW - width) / 2)
+		Ui.fitTrack(track, x0, width)
 		for i, b in shown do
-			b.Position, b.Size = UDim2.fromOffset(x0 + (i - 1) * (w + gap), y), UDim2.fromOffset(w, 56)
-			b.TextSize = if w < 100 then 15 else 18
+			b.Position, b.Size = UDim2.fromOffset(x0 + (i - 1) * (w + gap), Ui.TAB_HIT_Y), UDim2.fromOffset(w, 56)
 		end
 	end
 
@@ -326,7 +323,7 @@ function Shell.build(Ui: any, ProfileView: any, scene: string, spec: any)
 			w, h = 730, Ui.panelHeight(sheet.Parent :: GuiObject, 396)
 		end
 		sheet.Size = UDim2.fromOffset(w, h)
-		-- The tabs start right of the plate: 140 and 200, or 200 and 256 on a board.
+		-- A board's plate is wider, for its longer name.
 		Ui.headerFit(header, if spec.board then (if c then 200 else 250) else (if c then 140 else 196), c)
 		placeTabs()
 		local bx = if c then 8 else 16

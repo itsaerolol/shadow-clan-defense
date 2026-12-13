@@ -635,23 +635,42 @@ function Ui.header(sheet: GuiObject, title: string, colors: { Color3 }?, mark: s
 	return plate, label
 end
 
--- The tabs in a panel's title row sit in their own dark track, so they read as one control with a
--- place on the frame. `tabTrack` makes it, `fitTrack` wraps it round tabs at (x, y), `tabStyle`
--- paints one tab: paper when picked, indigo when not.
+-- The tabs in a panel's title row: short pills in one dark track, centred on the card. The button
+-- behind each pill stays 56 du tall (44 px on a phone), so the short look costs no touch size.
+Ui.TAB_Y = 17 -- top of the pills; the track starts under the panel art's gold line
+Ui.TAB_H = 28
+Ui.TAB_HIT_Y = Ui.TAB_Y + Ui.TAB_H / 2 - 28 -- where the buttons go
+
 function Ui.tabTrack(sheet: GuiObject): Frame
 	local track = Ui.new("Frame", { Name = "TabTrack", BackgroundColor3 = Ui.INK, ZIndex = 3, Parent = sheet })
-	Ui.corner(track, 12)
+	Ui.corner(track, 9)
 	Ui.stroke(track, Tokens.color.BRASS, 1.5, true)
 	return track
 end
 
-function Ui.fitTrack(track: Frame, x: number, y: number, width: number)
-	track.Position, track.Size = UDim2.fromOffset(x - 4, y - 2), UDim2.fromOffset(width + 8, 60)
+-- `width` du of tabs starting at x.
+function Ui.fitTrack(track: Frame, x: number, width: number)
+	track.Position, track.Size = UDim2.fromOffset(x - 3, Ui.TAB_Y - 3), UDim2.fromOffset(width + 6, Ui.TAB_H + 6)
 end
 
+function Ui.tabButton(sheet: GuiObject, name: string, text: string): (TextButton, TextLabel)
+	local b = Ui.new("TextButton", { Name = name, Text = text, TextTransparency = 1, BackgroundTransparency = 1, AutoButtonColor = false, ZIndex = 4, Parent = sheet })
+	local pill = Ui.new("TextLabel", { Name = "Pill", Text = text, Font = Ui.DISPLAY, TextScaled = true, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, Ui.TAB_H), ZIndex = 4, Parent = b })
+	Ui.corner(pill, 6)
+	Ui.new("UITextSizeConstraint", { MaxTextSize = 16, MinTextSize = 10, Parent = pill })
+	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), Parent = pill })
+	b:GetPropertyChangedSignal("Text"):Connect(function()
+		pill.Text = b.Text
+	end)
+	Ui.motion.press(b)
+	return b, pill
+end
+
+-- Paper when picked, indigo when not.
 function Ui.tabStyle(b: TextButton, on: boolean)
-	b.BackgroundColor3 = if on then Tokens.color.PAPER else Tokens.button.indigoOff[1]
-	b.TextColor3 = if on then Tokens.color.INK else Tokens.color.PAPER
+	local pill = b:FindFirstChild("Pill") :: TextLabel
+	pill.BackgroundColor3 = if on then Tokens.color.PAPER else Tokens.button.indigoOff[1]
+	pill.TextColor3 = if on then Tokens.color.INK else Tokens.color.PAPER
 end
 
 -- `width` du of the panel's title row, lower in compact. The title shrinks rather than clips.
