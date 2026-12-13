@@ -14,6 +14,7 @@ local Shop = require(ReplicatedStorage.Shared.Shop)
 local BoostData = require(ReplicatedStorage.Shared.Boosts)
 local Orders = require(ReplicatedStorage.Shared.Orders)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local Recruit = require(ReplicatedStorage.Shared.Recruit)
 local Core = ServerScriptService.Server.Core
 local Services = require(Core.Services)
 local Save = require(Core.Save)
@@ -496,21 +497,30 @@ function checks.m7catalog()
 	-- PK1: a restricted player sees no koban pack and gets POLICY.
 	local was = Shop.PAID_KOBAN
 	Shop.PAID_KOBAN = true
+	-- The policy gated rows: three koban packs, 2x Koban and Luck. 2x Speed is not one.
 	local function packs(data: any): number
 		local n = 0
 		for _, r in data.rows do
-			if string.sub(r.key, 1, 6) == "koban_" then
+			if Shop.policyGated(Shop.byKey[r.key]) then
 				n += 1
 			end
 		end
 		return n
+	end
+	local function has(data: any, key: string): boolean
+		for _, r in data.rows do
+			if r.key == key then
+				return true
+			end
+		end
+		return false
 	end
 	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", true)
 	local _, _, dR = call(getH)
 	local _, cPol = call(Catalog.intentHandler, "koban_s")
 	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", false)
 	local _, _, dU = call(getH)
-	add(packs(dR) == 0 and cPol == "POLICY" and packs(dU) == 3, "PK1 restricted", `{cPol}, packs {packs(dR)} then {packs(dU)}`)
+	add(packs(dR) == 0 and has(dR, "speed_2x") and cPol == "POLICY" and packs(dU) == 5, "PK1 restricted", `{cPol}, gated rows {packs(dR)} then {packs(dU)}`)
 
 	-- PK3: a failed lookup counts as restricted.
 	Services.Policy.fail(true)
@@ -562,4 +572,93 @@ function checks.m7catalog()
 	return out
 end
 
-return { api = api, checks = checks, order = { "m7receipts", "m7passes", "m7boosts", "m7fair", "m7catalog" } }
+---------------------------------------------------------------------------
+-- The owner's passes (MON-2, A460 to A462): Luck, 2x Koban, 2x Speed, on the Studio mock. Dev
+-- place (it uses both the lobby's recruit and the match's speed).
+
+function checks.m7paid()
+	local out = {}
+	local function add(ok: boolean, name: string, detail: string)
+		table.insert(out, line(ok, `m7paid/{name}`, detail))
+	end
+	local M = Services.Market
+	local p = me()
+	local prof = mine()
+	local restore = keep(prof)
+	local sceneWas = p:GetAttribute("Scene")
+	M.reset()
+
+	local stray = Shop.validate({ { key = "patron", effects = { { kind = "match_speed" } } } }, true)
+	local bare = Shop.validate({ { key = "luck", tab = "passes", effects = { { kind = "luck" } } } }, true)
+	add(not stray and not bare and (Shop.validate()), "each override on its own row only", `stray {stray}, unflagged luck {bare}`)
+
+	local fine, txt = true, {}
+	for _, id in Recruit.TABLE_IDS do
+		local base, up = Recruit.TABLES[id], Recruit.weightsOf(id, true)
+		local sum = 0
+		for _, w in up do
+			sum += w
+			fine = fine and w >= 0
+		end
+		fine = fine and sum == Recruit.TOTAL and up.Legendary >= base.Legendary
+		table.insert(txt, `{id} E {up.Epic} L {up.Legendary}`)
+	end
+	add(fine and Recruit.weightsOf("standard", true).Legendary == 450, "luck weights", table.concat(txt, ", "))
+
+	-- The odds the server sends are the holder's, and never the boosted ones when restricted.
+	local RecruitServer = require(ServerScriptService.Server.Lobby.Recruit)
+	p:SetAttribute("Scene", "Lobby")
+	local function get(): any
+		Guard.refill(p)
+		local _, _, _, data = RecruitServer.getHandler(p)
+		return data
+	end
+	local function shows(state: any, lucky: boolean): boolean
+		local want = Recruit.oddsList(state.next, state.scrollId, lucky)
+		for i, o in want do
+			if math.abs(o.bp - state.odds[i].bp) > 1e-9 then
+				return false
+			end
+		end
+		return state.lucky == lucky
+	end
+	M.setOwns(p.UserId, "luck", true)
+	local holder = get()
+	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", true)
+	local restricted = get()
+	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", false)
+	M.setOwns(p.UserId, "luck", false)
+	local plain = get()
+	add(shows(holder, true) and shows(restricted, false) and shows(plain, false), "luck odds shown", `holder {holder.lucky}, restricted {restricted.lucky}, none {plain.lucky}`)
+
+	local function grant(double: boolean): (any, any)
+		local d = Template.new()
+		local result = Rewards.grant(d, { matchId = pid(), mapId = "crow_pine_pass", difficultyId = "normal", wavesCleared = 12, waveMax = 12, won = true, friends = 0, placed = {}, playtime = 500, kobanDouble = double })
+		return result, d
+	end
+	local one, d1 = grant(false)
+	local two, d2 = grant(true)
+	add(two.koban == one.koban * 2 and two.passKoban == one.koban and d2.wallet.koban - d1.wallet.koban == one.koban
+		and d2.lifetime.paidKoban == one.koban and (d1.lifetime.paidKoban or 0) == 0, "2x koban", `{one.koban} then {two.koban}, paid {d2.lifetime.paidKoban}`)
+
+	local Speed = require(ServerScriptService.Server.Match.Speed)
+	Speed.reset()
+	local okNo, codeNo = Speed.request(p, true)
+	M.setOwns(p.UserId, "speed_2x", true)
+	local okYes = Speed.request(p, true)
+	local fast = workspace:GetAttribute("MatchSpeed")
+	local inWave, inVote = Speed.steps("Wave"), Speed.steps("Vote")
+	M.setOwns(p.UserId, "speed_2x", false)
+	Passes.check(p, "speed_2x")
+	Speed.recheck({ p })
+	add(not okNo and codeNo == "NO_PASS" and okYes and fast == 2 and inWave == 2 and inVote == 1 and workspace:GetAttribute("MatchSpeed") == 1,
+		"2x speed", `no pass {codeNo}, on {fast}, steps wave {inWave} vote {inVote}, last holder gone {workspace:GetAttribute("MatchSpeed")}`)
+
+	M.reset()
+	restore()
+	Passes.refresh(p)
+	p:SetAttribute("Scene", sceneWas)
+	return out
+end
+
+return { api = api, checks = checks, order = { "m7receipts", "m7passes", "m7boosts", "m7fair", "m7catalog", "m7paid" } }

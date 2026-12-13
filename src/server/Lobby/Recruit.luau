@@ -10,6 +10,7 @@ local Services = require(Core.Services)
 local Collection = require(Core.Collection)
 local Quests = require(Core.Quests)
 local Policy = require(Core.Policy)
+local Passes = require(Core.Market.Passes)
 local Schema = require(Core.Profile.Schema)
 local Template = require(Core.Profile.Template)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
@@ -35,14 +36,23 @@ local function pityOf(d: any): { oath: number, legend: number }
 	return { oath = p.oath or 0, legend = p.legend or 0 }
 end
 
--- The RecruitGet data for a profile at a time.
-function RecruitServer.state(d: any, now: number?): any
+-- The Luck pass changes this player's odds: never for one whose paid random items are
+-- restricted. Yields (the policy lookup, then Roblox's answer on the pass).
+local function luckyFor(e: Instance): boolean
+	if e:IsA("Player") and Policy.paidRandomRestricted(e) then
+		return false
+	end
+	return (Passes.check(e, "luck"))
+end
+
+-- The RecruitGet data for a profile at a time. lucky: the odds are the Luck pass's.
+function RecruitServer.state(d: any, now: number?, lucky: boolean?): any
 	local t = now or Services.Clock.now()
 	local scrollId, element, endsAt = Recruit.scrollAt(t)
 	local pity = pityOf(d)
 	local nextTable = Recruit.tableFor(pity, d.flags)
 	local odds = {}
-	for _, o in Recruit.oddsList(nextTable, scrollId) do
+	for _, o in Recruit.oddsList(nextTable, scrollId, lucky) do
 		table.insert(odds, { unitId = o.unitId, bp = o.bp })
 	end
 	return {
@@ -57,6 +67,7 @@ function RecruitServer.state(d: any, now: number?): any
 		legendSize = Recruit.LEGEND_SIZE,
 		next = nextTable,
 		odds = odds,
+		lucky = lucky == true,
 		koban = d.wallet.koban or 0,
 	}
 end
@@ -76,7 +87,7 @@ local function rarityOf(name: string): string?
 end
 
 -- One result: a forced entry if queued (counters still move), else a roll on the table.
-local function rollOne(tableId: string, scrollId: string): (string, string)
+local function rollOne(tableId: string, scrollId: string, lucky: boolean): (string, string)
 	local f = table.remove(RecruitServer.forced, 1)
 	if f then
 		local u = Units.get(f)
@@ -88,11 +99,11 @@ local function rollOne(tableId: string, scrollId: string): (string, string)
 			return Recruit.pick(RecruitServer.rng, r, scrollId), r
 		end
 	end
-	return Recruit.roll(RecruitServer.rng, tableId, scrollId)
+	return Recruit.roll(RecruitServer.rng, tableId, scrollId, lucky)
 end
 
 -- Steps 2 to 7 of 11.2. Returns ok, code, detail, text, data. Never yields.
-local function apply(e: Instance, prof: any, scrollId: string, count: number)
+local function apply(e: Instance, prof: any, scrollId: string, count: number, lucky: boolean)
 	local d = prof.data
 	local price = Recruit.PRICE[count]
 	-- 2: roll every result on a working copy of the counters
@@ -101,7 +112,7 @@ local function apply(e: Instance, prof: any, scrollId: string, count: number)
 	local rolls = {}
 	for _ = 1, count do
 		local tableId = Recruit.tableFor(pity, flags)
-		local id, rarity = rollOne(tableId, scrollId)
+		local id, rarity = rollOne(tableId, scrollId, lucky)
 		table.insert(rolls, { id = id, rarity = rarity, tableId = tableId })
 		Recruit.advance(pity, rarity)
 		flags.firstCall = true
@@ -159,7 +170,7 @@ local function apply(e: Instance, prof: any, scrollId: string, count: number)
 	-- 7: checkpoint and sync
 	Save.main:touch(prof)
 	Save.main:enqueue(prof, "checkpoint")
-	return true, nil, nil, nil, { results = results, spent = price, wallet = d.wallet.koban, state = RecruitServer.state(d, now) }
+	return true, nil, nil, nil, { results = results, spent = price, wallet = d.wallet.koban, state = RecruitServer.state(d, now, lucky) }
 end
 
 function RecruitServer.get(e: Instance)
@@ -170,7 +181,12 @@ function RecruitServer.get(e: Instance)
 	if not prof then
 		return false, "NO_PROFILE"
 	end
-	return true, nil, nil, nil, RecruitServer.state(prof.data)
+	local lucky = luckyFor(e)
+	prof = Save.of(e) -- the pass check yields
+	if not prof then
+		return false, "NO_PROFILE"
+	end
+	return true, nil, nil, nil, RecruitServer.state(prof.data, nil, lucky)
 end
 
 function RecruitServer.call(e: Instance, scrollId: string, count: number)
@@ -189,6 +205,7 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	if bought and e:IsA("Player") and (bought.data.lifetime.paidKoban or 0) > 0 and Policy.paidRandomRestricted(e) then
 		return false, "POLICY", "paid koban", "Calls with bought koban are not available for your account. Every ninja can still be earned by play."
 	end
+	local lucky = luckyFor(e) -- yields, so before the checks below and the in-flight flag
 	local t = os.clock()
 	if inFlight[e] or (lastCall[e] and t - lastCall[e] < RecruitServer.FLOOR) then
 		return false, "BUSY"
@@ -216,7 +233,7 @@ function RecruitServer.call(e: Instance, scrollId: string, count: number)
 	-- 1 and 8: the in-flight flag around the frame that applies the call
 	inFlight[e] = true
 	lastCall[e] = t
-	local okCall, ok, a, b, c, data = pcall(apply, e, prof, scrollId, count)
+	local okCall, ok, a, b, c, data = pcall(apply, e, prof, scrollId, count, lucky)
 	inFlight[e] = nil -- always cleared, even if apply threw before its own pcall
 	if not okCall then
 		warn(`[recruit] user {Guard.roster.userId(e)} call threw: {ok}`)

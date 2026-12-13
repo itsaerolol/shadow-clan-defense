@@ -121,6 +121,7 @@ return {
 	["recruit.next.standard"] = "Next call: standard odds",
 	["recruit.next.oath"] = "Next call: Oath sealed, Epic or better",
 	["recruit.next.legend"] = "Next call: Legend Oath, Legendary",
+	["recruit.lucky"] = "%s (with your Luck Pass)",
 	["recruit.table.standard"] = "Standard call",
 	["recruit.table.oath"] = "Oath call: the 10th without an Epic or better",
 	["recruit.table.legend"] = "Legend Oath call: the 50th without a Legendary",

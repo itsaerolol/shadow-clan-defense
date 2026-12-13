@@ -651,6 +651,8 @@ These are rules for data, checked by a test (FP1 to FP4).
 
 How FP1 is enforced: every catalog row has an `effects` table, and each effect has a `kind` from a fixed list: `reward_bonus`, `boost_charges`, `look_bundle`, `reroll`, `seal`. `Shop.validate()` fails if any row has another kind, or a `reward_bonus` on a field outside `{ clanXp, unitXp, iron, mapMat }` (plus `koban` only when `PAID_KOBAN` is true). `Match/` never requires `Shop`, `Passes` or `Boosts`, except `Match/Rewards` at match end. A grep proves it.
 
+MON-2 (the owner's passes) overrides FP1, FP4 and FP5 for `luck`, `koban_2x` and `speed_2x` only: `Shop.validate()` allows each new effect kind on its own row and nowhere else. `Match/Speed` requires `Shop` and `Passes`, the one exception to the grep rule. Best times are counted in match seconds, so speed does not improve them.
+
 ### 10.3 Candidates
 
 Price is blank on purpose [R2 A2]. "Build" says what M7 builds. The owner picks which go live.
@@ -662,6 +664,9 @@ Price is blank on purpose [R2 A2]. "Build" says what M7 builds. The owner picks 
 | `patron` | Clan Patron | A Patron seal on the plate, overhead and results. Patron's Blessing: when a Patron is on the team, the **whole team** gets +10% clan XP and unit XP (one Patron counts, more do not stack). +1 free Order reroll a day. Looks: crest "Golden Crow", title "Patron", deploy mark "Gold Ring" | ok. Rewards and looks only | yes | |
 | `looks_ink` | Ink Master Looks | 4 crests, 3 scarf dyes, 2 deploy marks, 2 titles | ok. Looks | yes | |
 | `looks_storm` | Storm Looks | a second bundle of the same size, for a later season | ok. Looks | data only | |
+| `luck` | Luck | Epic weight x1.25 and Legendary x1.5 on the holder's calls (`Recruit.LUCK`), guarantees unchanged. Every odds screen shows the holder's real numbers. Hidden and never applied where paid random items are restricted | overrides FP4, FP5 (MON-2) | yes, id 0 | |
+| `koban_2x` | 2x Koban | double koban from match rewards (not match cash, not the level stipend). The extra counts as paid koban (10.9). Hidden where paid random items are restricted | overrides FP1, FP4 (MON-2) | yes, id 0 | |
+| `speed_2x` | 2x Speed | the match at 2x in waves and breaks. Server held; any holder in the match switches it; everyone sees it; off when the last holder leaves and on a new match | overrides FP1 (MON-2) | yes, id 0 | |
 | `presets` | Strategist's Scrolls | 5 squad presets | ok. Comfort. Needs the presets screen M5 left out [R2 M5-19] | no | |
 | `swift` | Swift Council | lets the team vote for x1.5 match speed | unclear. It changes the match for everyone. Needs a speed system and a phone test | no | |
 

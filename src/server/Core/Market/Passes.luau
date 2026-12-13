@@ -5,6 +5,9 @@
 --   patron      the seal (attribute Patron), the Blessing (Match/Rewards), one more Order reroll
 --               a day (rerollBonus), the patron looks
 --   looks_*     the right to wear that pass's looks
+--   luck        better call odds (Lobby/Recruit), never for a restricted player
+--   koban_2x    double match reward koban (Match/Rewards)
+--   speed_2x    the match speed switch (Match/Speed; attribute Speed2x shows the button)
 -- Checked on join and again at each use that matters: match end (Match/Rewards refreshes it each
 -- wave), an Order reroll and equipping a pass look (callers use `check`).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,11 +41,14 @@ local function userIdOf(entry: Instance): number
 	return Save.userIdOf(entry)
 end
 
+-- Passes the client is told about by an attribute on the player.
+local FLAGS = { patron = "Patron", speed_2x = "Speed2x" }
+
 local function setCached(prof: any, key: string, owned: boolean)
 	local was = prof.data.shop.passes[key] == true
 	prof.data.shop.passes[key] = if owned then true else nil
-	if key == "patron" and prof.entry and prof.entry.Parent then
-		prof.entry:SetAttribute("Patron", owned)
+	if FLAGS[key] and prof.entry and prof.entry.Parent then
+		prof.entry:SetAttribute(FLAGS[key], owned)
 	end
 	if was ~= owned then
 		Save.main:touch(prof)
@@ -83,7 +89,9 @@ function Passes.refresh(entry: Instance)
 	end
 	local prof = Save.of(entry)
 	if prof and entry.Parent then
-		entry:SetAttribute("Patron", Passes.has(prof.data, "patron"))
+		for key, attribute in FLAGS do
+			entry:SetAttribute(attribute, Passes.has(prof.data, key))
+		end
 	end
 end
 

@@ -21,6 +21,10 @@ local rows: { Row } = {
 	{ key = "koban_m", kind = "product", id = 0, bundle = { koban = 3500 } },
 	{ key = "koban_l", kind = "product", id = 0, bundle = { koban = 8000 } },
 	{ key = "reroll_5", kind = "product", id = 0, bundle = { rerolls = 5 } },
+	-- The owner's passes (MON-2). Kept at the end so the older mock ids do not move.
+	{ key = "luck", kind = "pass", id = 0 },
+	{ key = "koban_2x", kind = "pass", id = 0 },
+	{ key = "speed_2x", kind = "pass", id = 0 },
 }
 
 P.list = rows

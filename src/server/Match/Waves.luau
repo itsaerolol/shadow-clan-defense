@@ -86,6 +86,7 @@ local function syncTimer()
 		set("TimerEnds", 0)
 	end
 end
+Waves.sync = syncTimer -- the match speed changed: the clients' countdown follows at once
 
 local function setState(s: string)
 	state = s
