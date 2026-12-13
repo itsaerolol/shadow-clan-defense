@@ -96,9 +96,9 @@ function checks.cmparty()
 	local first = party and party.island
 	leaveAll(p)
 	local prof = setProgress(p, `{C}/normal`, `{B}/normal`)
-	prof.data.ledger.last = { matchId = "t12", islandId = "crow_hollow", shown = true }
+	prof.data.ledger.last = { matchId = "t12", islandId = "crow_mossback", shown = true }
 	party = create()
-	add(first == C and party ~= nil and party.island == "crow_hollow" and party.map == C, "T12 default pick", `fresh {first}, last played {party and party.island}`)
+	add(first == C and party ~= nil and party.island == "crow_mossback" and party.map == C, "T12 default pick", `fresh {first}, last played {party and party.island}`)
 	leaveAll(p)
 
 	-- T13 pick: ok, the arena follows, a ready flag clears.
@@ -133,7 +133,7 @@ function checks.cmparty()
 	Party.setDifficulty(party, "hard")
 	local before = party.difficulty
 	Party.setIsland(party, "crow_mossback")
-	add(before == "hard" and party.difficulty == "normal", "T15 difficulty carry", `{before} on Crow, {party.difficulty} on Mossback`)
+	add(before == "hard" and party.difficulty == "hard", "T15 side difficulty", `{before} on Crow, {party.difficulty} on Mossback`)
 
 	-- T16 the nodes the leader's profile gives.
 	local view = Party.view(party)
@@ -149,8 +149,8 @@ function checks.cmparty()
 	for _, list in { open, near, fog, wonNormal } do
 		table.sort(list)
 	end
-	add(count == 9 and table.concat(open, ",") == "bamboo_marsh,crow_hollow,crow_mossback,crow_pine_pass"
-		and table.concat(near, ",") == "ember_pass,marsh_ford,marsh_still" and table.concat(fog, ",") == "ember_ash,ember_run"
+	add(count == 6 and table.concat(open, ",") == "bamboo_marsh,crow_mossback,crow_pine_pass"
+		and table.concat(near, ",") == "ember_pass,marsh_ford" and table.concat(fog, ",") == "ember_run"
 		and table.concat(wonNormal, ",") == C and view.island == "crow_mossback" and view.islandName == "Mossback",
 		"T16 state fields", `{count} nodes; open {table.concat(open, " ")}; near {table.concat(near, " ")}; fog {table.concat(fog, " ")}; won {table.concat(wonNormal, " ")}`)
 

@@ -103,6 +103,7 @@ function MapArrival.play(m: any, arrival: any, done: (() -> ())?)
 		-- New paths draw from the played node; fog lifts.
 		if #opened > 0 and at(if reduced then 0.1 else A.paths) then
 			beat("paths")
+			m.reveal()
 			for i, id in opened do
 				task.delay(if reduced then 0 else (i - 1) * A.pathStagger, function()
 					if not alive() then
@@ -110,7 +111,6 @@ function MapArrival.play(m: any, arrival: any, done: (() -> ())?)
 					end
 					local path, n = m.paths[id], m.nodes[id]
 					if path then
-						path.faint.Visible = false
 						path.brush.Visible = true
 						if not reduced then
 							path.brush.Size = UDim2.fromOffset(0, path.thick)
@@ -127,23 +127,6 @@ function MapArrival.play(m: any, arrival: any, done: (() -> ())?)
 							local stamp = Ui.motion.scaleOf(n.newTag)
 							stamp.Scale = 1.8
 							Ui.motion.to(stamp, "stamp", { Scale = 1 })
-						end
-					end
-					-- The islands behind the new one come out of the fog.
-					for _, child in Islands.children(id) do
-						local c = m.nodes[child.id]
-						if c then
-							MapNode.apply(Ui, c, m.viewOf(child.id))
-							if not reduced and not c.fog.Visible then
-								c.fog.Visible = true
-								tween(c.fog, 0.4, { GroupTransparency = 1 })
-								task.delay(0.4, function()
-									if mine == running then
-										c.fog.Visible = false
-										c.fog.GroupTransparency = 0.1
-									end
-								end)
-							end
 						end
 					end
 				end)
@@ -177,7 +160,6 @@ function MapArrival.play(m: any, arrival: any, done: (() -> ())?)
 		for _, n in m.nodes do
 			n.stampScale.Scale = 1
 			n.stamp.Rotation = -8
-			n.fog.GroupTransparency = 0.1
 			Ui.motion.scaleOf(n.cell).Scale = 1
 			Ui.motion.scaleOf(n.newTag).Scale = 1
 		end

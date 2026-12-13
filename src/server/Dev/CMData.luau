@@ -32,24 +32,18 @@ local function won(...): any
 	return out
 end
 
-local function cellsClear(fw: number, fh: number, cw: number, ch: number, home: number): (boolean, string)
-	local rects = { { id = "home", x = 0.05 * fw - home / 2, y = 0.5 * fh - home / 2, w = home, h = home } }
+local function cellsClear(k: number, midY: number, cw: number, ch: number): (boolean, string)
+	local placed = {}
 	for _, x in Islands.list do
-		local cx, cy = Islands.cell(x.at, fw, fh, cw, ch)
-		table.insert(rects, { id = x.id, x = cx - cw / 2, y = cy - ch / 2, w = cw, h = ch })
-	end
-	for i, a in rects do
-		if a.x < 0 or a.y < 0 or a.x + a.w > fw or a.y + a.h > fh then
-			return false, `{a.id} leaves the {fw}x{fh} field`
-		end
-		for j = i + 1, #rects do
-			local b = rects[j]
-			if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h then
-				return false, `{a.id} overlaps {b.id} at {fw}x{fh}`
+		local cx, cy = Islands.cell(x.at, k, midY)
+		for _, other in placed do
+			if math.abs(cx - other.x) < cw and math.abs(cy - other.y) < ch then
+				return false, `{x.id} overlaps {other.id}`
 			end
 		end
+		table.insert(placed, { id = x.id, x = cx, y = cy })
 	end
-	return true, `clear at {fw}x{fh}`
+	return true, "clear"
 end
 
 function checks.cmdata()
@@ -87,7 +81,7 @@ function checks.cmdata()
 			table.insert(bad, `{x.id}: unlock cycle`)
 		end
 	end
-	table.insert(out, line(#Islands.list == 9 and mains == 3 and #bad == 0, "cmdata/T1 registry", `{#Islands.list} islands, {mains} main; {table.concat(bad, "; ")}`))
+	table.insert(out, line(#Islands.list == 6 and mains == 3 and #bad == 0, "cmdata/T1 registry", `{#Islands.list} islands, {mains} main; {table.concat(bad, "; ")}`))
 
 	-- T2 omens
 	bad = {}
@@ -112,7 +106,7 @@ function checks.cmdata()
 		end
 	end
 	local moss = table.concat(Islands.omens("crow_mossback", "nightfall"), ",")
-	table.insert(out, line(#bad == 0 and moss == "ironhide,swift,siege", "cmdata/T2 omens", `mossback nightfall {moss}; {table.concat(bad, "; ")}`))
+	table.insert(out, line(#bad == 0 and moss == "ironhide", "cmdata/T2 omens", `mossback nightfall {moss}; {table.concat(bad, "; ")}`))
 
 	-- T3 unlock regression: the three map ids answer as before (expected values typed here).
 	local C, B, E = "crow_pine_pass", "bamboo_marsh", "ember_pass"
@@ -160,11 +154,11 @@ function checks.cmdata()
 			table.insert(open, x.id)
 		end
 	end
-	table.insert(out, line(ids(open) == ids({ C, "crow_mossback", "crow_hollow", B }), "cmdata/T4 side unlock", ids(open)))
+	table.insert(out, line(ids(open) == ids({ C, "crow_mossback", B }), "cmdata/T4 side unlock", ids(open)))
 
 	-- T5 no overlap at both sizes
-	local a, why1 = cellsClear(852, 536, 150, 132, 40)
-	local b, why2 = cellsClear(464, 216, 84, 66, 40)
+	local a, why1 = cellsClear(1, 310, 150, 132)
+	local b, why2 = cellsClear(0.52, 120, 84, 66)
 	table.insert(out, line(a and b, "cmdata/T5 nodes fit", `{why1}; {why2}`))
 
 	-- T6 one row adds an island; a new map row yields its main island

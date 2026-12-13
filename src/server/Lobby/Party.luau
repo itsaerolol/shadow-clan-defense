@@ -173,7 +173,7 @@ local function choose(party: any, islandId: string, diffId: string)
 	local id = if Progress.mapOpen(maps, islandId) then islandId else Party.furthest(maps)
 	party.island, party.map = id, (Islands.get(id) :: any).map
 	local d = Difficulties.get(diffId)
-	party.difficulty = if d and Progress.unlocked(maps, id, d) then diffId else "normal"
+	party.difficulty = if d and Progress.unlocked(maps, id, d) then diffId else ((Islands.get(id) :: any).diff or "normal")
 end
 
 -- Every node as the leader's profile sees it (clan-map-spec 7.1). `near`: not open, and the
@@ -349,7 +349,7 @@ function Party.create(e: Instance, gateId: string?, preset: { island: string, di
 		ready = {},
 		island = island,
 		map = (Islands.get(island) :: any).map,
-		difficulty = if preset then preset.difficulty else "normal",
+		difficulty = if preset then preset.difficulty else ((Islands.get(island) :: any).diff or "normal"),
 		privacy = if gateId then "Open" else "Friends",
 		state = "Forming",
 		invites = {},

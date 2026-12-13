@@ -163,6 +163,9 @@ task.spawn(function()
 	local seen = false -- a prompt has been on screen
 	while not over and first ~= false do
 		task.wait(0.2)
+		if over then
+			break -- SKIP landed during the wait: draw nothing more, or the card comes back dead
+		end
 		local state = workspace:GetAttribute("MatchState")
 		local live = player:GetAttribute("Scene") == "Match" and (state == "Vote" or state == "Wave" or state == "Break")
 		if seen and (state == "Won" or state == "Lost") then

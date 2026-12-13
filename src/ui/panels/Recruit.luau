@@ -393,7 +393,11 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 
 	function panel.tapMini(unitId: string)
 		local nin = Ui.panels and Ui.panels.ninjas
-		if nin then
+		local mine = false -- NINJAS only holds owned ninjas
+		for _, x in (ProfileView.data and ProfileView.data.units.owned or {}) do
+			mine = mine or x.id == unitId
+		end
+		if nin and mine then
 			panel.close()
 			nin.open()
 			nin.tapCard(unitId)

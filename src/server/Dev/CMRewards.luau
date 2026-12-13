@@ -50,18 +50,18 @@ function checks.cmrewards()
 
 	-- T8 a side island.
 	local d2 = Template.new()
-	local s = run(d2, { islandId = "crow_mossback" })
+	local s = run(d2, { islandId = "crow_mossback", difficultyId = "hard" })
 	local last = d2.ledger.last
-	add(s.koban - s.firstClear == 660 and s.firstClear == 330 and wins(d2, "crow_mossback", "normal") == 1 and d2.progress.maps.crow_pine_pass == nil
-		and d2.items.stacks.horn_earth == 2 and last.islandId == "crow_mossback" and last.bundle ~= nil and last.bundle.mats.horn_earth == 2
-		and last.waves == 12 and last.firstClear == 330,
-		"T8 side island", `koban {s.koban - s.firstClear} + {s.firstClear}, horns {d2.items.stacks.horn_earth}`)
+	add(s.firstClear == 495 and wins(d2, "crow_mossback", "hard") == 1 and d2.progress.maps.crow_pine_pass == nil
+		and last.islandId == "crow_mossback" and last.bundle ~= nil and last.bundle.mats.cord == 8 and last.bundle.koban == 500
+		and last.waves == 12 and last.firstClear == 495,
+		"T8 side island", `koban {s.koban}, first clear {s.firstClear}`)
 
 	-- T9 the bundle once; a loss pays none.
 	local again = run(d2, { islandId = "crow_mossback", difficultyId = "hard" })
 	local d3 = Template.new()
 	local lost = run(d3, { islandId = "crow_mossback", won = false, wavesCleared = 5 })
-	add(again.bundle == nil and d2.items.stacks.horn_earth == 2 and lost.bundle == nil and d3.items.stacks.horn_earth == nil,
+	add(again.bundle == nil and lost.bundle == nil,
 		"T9 bundle once", `second {again.bundle}, loss {lost.bundle}`)
 
 	-- T10 what a first Normal win opens.
@@ -70,7 +70,7 @@ function checks.cmrewards()
 	local opened = table.clone(d4.ledger.last.opened)
 	table.sort(opened)
 	run(d4)
-	add(table.concat(opened, ",") == "bamboo_marsh,crow_hollow,crow_mossback" and #d4.ledger.last.opened == 0,
+	add(table.concat(opened, ",") == "bamboo_marsh,crow_mossback" and #d4.ledger.last.opened == 0,
 		"T10 opened", `{table.concat(opened, ",")}; again {#d4.ledger.last.opened}`)
 
 	-- T11 a bad island id falls back to the arena's main island.

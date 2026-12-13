@@ -69,7 +69,7 @@ local function pickFor(data: any, unseen: any, hint: any): (string, string)
 	local id = pick or Party.furthest(maps)
 	local played = unseen and unseen.difficultyId or hint.diff
 	local row = Difficulties.byId[played]
-	return id, if row and Progress.unlocked(maps, id, row) then played else "normal"
+	return id, if row and Progress.unlocked(maps, id, row) then played else ((Islands.get(id) :: any).diff or "normal")
 end
 
 local function back(e: Instance, hint: any)

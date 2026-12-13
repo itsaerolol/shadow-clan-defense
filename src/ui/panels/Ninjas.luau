@@ -1,5 +1,5 @@
--- NINJAS (m5-spec 8, ui-system 4.6): the squad strip on top, detail left, grid right. All 16
--- ninjas show; unowned ones are locked silhouettes. Every squad change is one LoadoutSet and the
+-- NINJAS (m5-spec 8, ui-system 4.6): the squad strip on top, detail left, grid right. It is the
+-- player's inventory: only owned ninjas show. Every squad change is one LoadoutSet and the
 -- panel draws the reply's slots, never a guess. Panel id stays "ninjas" (M4's belt and tests).
 -- Taps only: no drag, no long press. Every tappable is at least 56 du (44 px at s 0.8).
 local Players = game:GetService("Players")
@@ -314,14 +314,13 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		for i = 1, Rarity.MAX_STARS do
 			starList[i] = Ui.mark(stars, "Star", 12, T.GREY, { LayoutOrder = i })
 		end
-		local lock = Ui.mark(c, "Lock", 28, T.GREY, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.4, 0), ZIndex = 4 })
 		local seal = Ui.new("Frame", { Name = "InSquad", Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Rotation = 5, BackgroundColor3 = T.SEAL, ZIndex = 4, Parent = c })
 		Ui.corner(seal, 6)
 		local sealText = Ui.text(seal, { Size = UDim2.fromScale(1, 1), Text = "1", Font = Ui.DISPLAY, TextSize = 14, ZIndex = 5 })
 		local dot = Ui.new("Frame", { Name = "New", Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -30, 0, 8), BackgroundColor3 = T.SEAL, ZIndex = 4, Parent = c })
 		Ui.corner(dot, 6)
 		Ui.motion.press(c)
-		local card = { button = c, stroke = stroke, vp = vp, disc = disc, name = name, lv = lv, stars = starList, starsFrame = stars, lock = lock, seal = seal, sealText = sealText, dot = dot, unit = unit }
+		local card = { button = c, stroke = stroke, vp = vp, disc = disc, name = name, lv = lv, stars = starList, starsFrame = stars, seal = seal, sealText = sealText, dot = dot, unit = unit }
 		c.Activated:Connect(function()
 			Ui.hop(vp)
 			panel.tapCard(unit.id)
@@ -337,12 +336,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local sel = st.selected == unit.id
 		card.stroke.Color = if sel then T.PAPER else tone.bright
 		card.stroke.Thickness = if sel then 3 else 2.5
-		local locked = x == nil
-		card.vp.ImageColor3 = if locked then T.INK else Ui.WHITE
-		card.vp.ImageTransparency = if locked then 0.15 else 0
-		card.lock.Visible = locked
 		card.lv.Text = if x then `LV {x.level}` else ""
-		card.starsFrame.Visible = not locked
 		for i, m in card.stars do
 			Ui.tintMark(m, if x and i <= (x.stars or 0) then T.GOLD else T.GREY)
 		end
@@ -352,13 +346,15 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		card.dot.Visible = isNew(unit.id)
 	end
 
-	-- Owned first in sort order, then unowned in collection order (8.2).
+	-- Owned ninjas only, in sort order.
 	local function order(): { any }
-		local own, rest = {}, {}
+		local own = {}
 		for i, u in Units.list do
 			if st.filter == "ALL" or u.element == st.filter then
 				local _, x = instOf(u.id)
-				table.insert(if x then own else rest, { u = u, x = x, i = i })
+				if x then
+					table.insert(own, { u = u, x = x, i = i })
+				end
 			end
 		end
 		local mode = SORTS[st.sort]
@@ -389,9 +385,6 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		end)
 		local out = {}
 		for _, r in own do
-			table.insert(out, r.u)
-		end
-		for _, r in rest do
 			table.insert(out, r.u)
 		end
 		return out
@@ -454,6 +447,13 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 
 	local function renderDetail()
 		local unit = st.selected and Units.get(st.selected)
+		local uid, x = nil, nil
+		if unit then
+			uid, x = instOf(unit.id)
+		end
+		if not x then
+			unit = nil -- not owned (or the sync is still on its way): nothing to show
+		end
 		body.Visible = unit ~= nil
 		action.Visible = unit ~= nil
 		hint.Visible = unit == nil
@@ -466,7 +466,6 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			help.Text = ""
 			return
 		end
-		local uid, x = instOf(unit.id)
 		local tone = Ui.T.element[unit.element]
 		pGrad.Color = ColorSequence.new(tone.dark, T.PANEL)
 		if dPortrait == nil or dPortrait:GetAttribute("Unit") ~= unit.id then
@@ -476,7 +475,6 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			dPortrait = Ui.portrait(pFrame, unit.id, { Name = "Vp", Size = UDim2.fromScale(1, 1) })
 			dPortrait:SetAttribute("Unit", unit.id)
 		end
-		dPortrait.ImageColor3 = if x then Ui.WHITE else T.INK
 		dName.Text = unit.name
 		for _, ch in dPips:GetChildren() do
 			if ch:IsA("GuiObject") then
@@ -525,9 +523,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local nextTier = unit.levels[st.tier + 1]
 		dPrice.Text = `Place {unit.cost}.` .. (if nextTier then ` Tier {st.tier + 1} for {nextTier.cost}.` else " Top tier.") .. ``
 		help.Text = ""
-		if not x then
-			setAction("RECRUIT", "info")
-		elseif slotOf(uid) then
+		if slotOf(uid) then
 			setAction("BENCH", "steel")
 		elseif emptySlot() then
 			setAction("ADD TO SQUAD", "go")
@@ -535,7 +531,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			setAction("SQUAD FULL", "disabled")
 			help.Text = Strings["squad.swapHelp"]
 		end
-		if st.locked and x then
+		if st.locked then
 			setAction(action.Text, "disabled")
 			help.Text = Strings["squad.locked"]
 		end
@@ -548,16 +544,11 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		if not data() then
 			return
 		end
-		for _, u in Units.list do
-			if not cards[u.id] then
-				makeCard(u)
-			end
-		end
-		local list = order()
 		local shown = {}
-		for i, u in list do
+		for i, u in order() do
 			shown[u.id] = true
-			cards[u.id].button.LayoutOrder = i
+			local card = cards[u.id] or makeCard(u)
+			card.button.LayoutOrder = i
 		end
 		for id, c in cards do
 			c.button.Visible = shown[id] == true
@@ -764,17 +755,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 			return
 		end
 		local uid = instOf(unit.id)
-		if not uid then
-			local rec = Ui.panels and Ui.panels.recruit
-			if rec then
-				panel.close()
-				rec.open()
-			else
-				Ui.toast("Recruit opens soon", "info")
-			end
-			return
-		end
-		if st.locked then
+		if not uid or st.locked then
 			return
 		end
 		local cur = table.clone(slots())
@@ -969,7 +950,7 @@ function Ninjas.build(Ui: any, ProfileView: any, scene: string)
 		local list = order()
 		for _, u in list do
 			local c = cards[u.id]
-			table.insert(grid_, { id = u.id, locked = c and c.lock.Visible, seal = c and c.seal.Visible and c.sealText.Text or nil, new = c and c.dot.Visible, w = c and Ui.restingSize(c.button).X })
+			table.insert(grid_, { id = u.id, seal = c and c.seal.Visible and c.sealText.Text or nil, new = c and c.dot.Visible, w = c and Ui.restingSize(c.button).X })
 		end
 		local squadIds = {}
 		for i = 1, Squad.SIZE do
