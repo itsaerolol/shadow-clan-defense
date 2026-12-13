@@ -442,10 +442,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end)
 		return b
 	end
-	for _, r in Ranks.BOARDS do
+	-- The boards scroll in their own row, so another board needs no new place.
+	local boardStrip = Ui.new("ScrollingFrame", { Name = "Boards", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = ranks })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), Parent = boardStrip })
+	for i, r in Ranks.BOARDS do
 		boardButtons[r.id] = pickButton(r.id, string.upper(r.name), function()
 			board = r.id
 		end)
+		boardButtons[r.id].LayoutOrder, boardButtons[r.id].Parent = i, boardStrip
 	end
 	for _, sc in SCOPES do
 		scopeButtons[sc.id] = pickButton(sc.id, sc.text, function()
@@ -507,13 +511,13 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		doRenew.Position, notNow.Position = UDim2.fromOffset(20, oh - 64), UDim2.fromOffset(230, oh - 64)
 
 		local boardW, scopeW = if c then 108 else 134, if c then 74 else 100
-		for i, r in Ranks.BOARDS do
-			local b = boardButtons[r.id]
-			b.Size, b.Position = UDim2.fromOffset(boardW, 56), UDim2.fromOffset((i - 1) * (boardW + 6), 0)
+		for _, b in boardButtons do
+			b.Size = UDim2.fromOffset(boardW, 56)
 		end
+		boardStrip.Size = UDim2.fromOffset(w - #SCOPES * (scopeW + 6) - 2, 58)
 		for i, sc in SCOPES do
 			local b = scopeButtons[sc.id]
-			b.Size, b.Position = UDim2.fromOffset(scopeW, 56), UDim2.fromOffset(w - (4 - i) * (scopeW + 6) + 6, 0)
+			b.Size, b.Position = UDim2.fromOffset(scopeW, 56), UDim2.fromOffset(w - (#SCOPES + 1 - i) * (scopeW + 6) + 6, 0)
 		end
 		rankList.Position, rankList.Size = UDim2.fromOffset(0, 78), UDim2.fromOffset(w, h - 78 - 48)
 	end
