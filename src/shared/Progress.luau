@@ -66,8 +66,9 @@ function Progress.friendBonus(friends: number): number
 end
 
 -- One match's reward (m4-spec 7.1, m6-spec 7.4). f: the difficulty's reward factor. m: the map's
--- reward factor (1 on map 1). Nothing when no wave was cleared.
-function Progress.reward(wavesCleared: number, won: boolean, f: number, friends: number, m: number?)
+-- reward factor (1 on map 1). Nothing when no wave was cleared. bonus (m7-spec 10.6): extra
+-- shares { koban, clanXp, unitXp }, added to the friend bonus and never multiplied with it.
+function Progress.reward(wavesCleared: number, won: boolean, f: number, friends: number, m: number?, bonus: any?)
 	f *= m or 1
 	if wavesCleared <= 0 then
 		return { koban = 0, kobanBase = 0, clanXp = 0, unitXp = 0, friendBonus = 0 }
@@ -75,13 +76,14 @@ function Progress.reward(wavesCleared: number, won: boolean, f: number, friends:
 	local R = Progress.RATES
 	local w = if won then 1 else 0
 	local base = (R.koban.wave * wavesCleared + R.koban.win * w) * f
-	local bonus = Progress.friendBonus(friends)
+	local friend = Progress.friendBonus(friends)
+	local extra = bonus or {}
 	return {
-		koban = round(base * (1 + bonus)),
+		koban = round(base * (1 + friend + (extra.koban or 0))),
 		kobanBase = round(base),
-		clanXp = round((R.clanXp.wave * wavesCleared + R.clanXp.win * w) * f),
-		unitXp = round((R.unitXp.wave * wavesCleared + R.unitXp.win * w) * f),
-		friendBonus = bonus,
+		clanXp = round((R.clanXp.wave * wavesCleared + R.clanXp.win * w) * f * (1 + (extra.clanXp or 0))),
+		unitXp = round((R.unitXp.wave * wavesCleared + R.unitXp.win * w) * f * (1 + (extra.unitXp or 0))),
+		friendBonus = friend,
 	}
 end
 
