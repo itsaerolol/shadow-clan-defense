@@ -408,6 +408,19 @@ local function rankedSpots(range: number)
 	return out
 end
 
+-- A ninja that targets Strongest is the boss killer: its spot must reach every row where oni
+-- stop at the Outer Gate (Gates.stopAt), or a boss standing there is out of its range (A352).
+local function reachesStopRows(v: Vector3, range: number): boolean
+	local cfg = Config.GATE_STOP
+	for row = 0, cfg.rows - 1 do
+		local at = Road.pose(MapData.lanes[1], MapData.gates[1].d - cfg.distance - row * cfg.rowDepth)
+		if Vector2.new(at.X - v.X, at.Z - v.Z).Magnitude > range then
+			return false
+		end
+	end
+	return true
+end
+
 local function unitSpots(): { Vector3 }
 	local o = {}
 	for _, t in Towers.list do
@@ -429,8 +442,9 @@ local function refStep(r): boolean
 			return false
 		end
 		local others = unitSpots()
-		for _, c in rankedSpots(def.levels[1].range) do
-			if Placement.check(c[1], others) then
+		local range = def.levels[1].range
+		for _, c in rankedSpots(range) do
+			if (def.target ~= "Strongest" or reachesStopRows(c[1], range)) and Placement.check(c[1], others) then
 				local ok, code = Debug.call(r.e, "PlaceUnit", s[2], c[1], 0)
 				if ok then
 					table.insert(r.units[s[2]], newest().id)
