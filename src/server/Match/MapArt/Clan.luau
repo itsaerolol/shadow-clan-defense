@@ -135,15 +135,14 @@ local function stoneLantern(f: Instance, pos: Vector3, y: number): BasePart
 	return glow
 end
 
--- A clan banner on a pole (art-direction 2.6, clan props). `at` is the foot.
+-- A clan banner on a pole (art-direction 2.6, clan props). `at` is the foot. It hangs still: the
+-- swaying cloths put map 1 over its motion time (WM1).
 local function banner(f: Instance, at: Vector3)
 	part(f, V(0.35, 8, 0.35), CFrame.new(at + V(0, 4, 0)), PAL.beam, M.Wood, { name = "BannerPole" })
 	part(f, V(2.6, 0.2, 0.2), CFrame.new(at + V(0, 7.6, 0)), PAL.beam, M.Wood, { name = "BannerBar", shadow = false })
 	local top = CFrame.new(at + V(0, 7.5, -0.25))
-	local cloth = part(f, V(2.2, 4.2, 0.08), top * CFrame.new(0, -2.1, 0), PAL.vermilion, M.Fabric, { name = "BannerCloth" })
-	ambient(cloth, "cloth", top)
-	local band = part(f, V(2.22, 0.6, 0.1), top * CFrame.new(0, -1.2, 0), PAL.paper, M.Fabric, { name = "BannerBand", shadow = false })
-	ambient(band, "cloth", top)
+	part(f, V(2.2, 4.2, 0.08), top * CFrame.new(0, -2.1, 0), PAL.vermilion, M.Fabric, { name = "BannerCloth" })
+	part(f, V(2.22, 0.6, 0.1), top * CFrame.new(0, -1.2, 0), PAL.paper, M.Fabric, { name = "BannerBand", shadow = false })
 end
 
 -- A spear rack: two posts, two rails and four spears leaning in it.

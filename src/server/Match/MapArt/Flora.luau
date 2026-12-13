@@ -14,7 +14,11 @@ local part, DISC, PAL = Common.part, Common.DISC, Common.PAL
 local function pebble(f: Instance, it, y: number)
 	local rng = Random.new(math.floor(it.x * 31 + it.z * 17))
 	local s = it.scale
-	part(f, V(s, s * 0.8, s * 0.9), CFrame.new(it.x, y + s * 0.2, it.z) * CFrame.Angles(rad(rng:NextNumber(0, 360)), rad(it.rot), rad(rng:NextNumber(0, 360))), if rng:NextNumber() < 0.3 then (it.colors and it.colors[2] or PAL.rock2) else (it.colors and it.colors[1] or PAL.rock1), M.SmoothPlastic, { name = "Pebble", shadow = false })
+	local cf = CFrame.new(it.x, y + s * 0.2, it.z) * CFrame.Angles(rad(rng:NextNumber(0, 360)), rad(it.rot), rad(rng:NextNumber(0, 360)))
+	local tone = if rng:NextNumber() < 0.3 then (it.colors and it.colors[2] or PAL.rock2) else (it.colors and it.colors[1] or PAL.rock1)
+	-- A wedge, not a block: a turned block still reads as a loose cube.
+	local kind = if rng:NextNumber() < 0.6 then "Wedge" else "CornerWedge"
+	part(f, V(s, s * 0.8, s * 0.9), cf, tone, M.SmoothPlastic, { kind = kind, name = "Pebble", shadow = false })
 end
 
 -- The tree a dressing item asks for (shared/Trees). `variant` is the data's; a `tree` with none
