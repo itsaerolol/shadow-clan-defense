@@ -213,9 +213,9 @@ function M.roster(id: string): { Foe }
 end
 
 -- Oni elements a map shows on the Mission screen (m4-spec 5.3): every element in its wave
--- table, in wheel order.
-local WHEEL = { "Fire", "Wind", "Earth", "Water" }
+-- table, in Elements.LIST order.
 function M.elements(id: string): { string }
+	local Elements = require(script.Parent:WaitForChild("Elements") :: ModuleScript)
 	local seen = {}
 	local function scan(t: any, depth: number)
 		if type(t) ~= "table" or depth > 6 then
@@ -232,7 +232,7 @@ function M.elements(id: string): { string }
 		scan(M.waves(id), 0)
 	end
 	local out = {}
-	for _, e in WHEEL do
+	for _, e in Elements.LIST do
 		if seen[e] then
 			table.insert(out, e)
 		end
