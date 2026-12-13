@@ -251,7 +251,9 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 			local see = Ui.button(f, "ODDS", B.steel[1], B.steel[2], { Name = "Odds", Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -112), TextSize = 18 })
 			see.Activated:Connect(function()
 				s.request("RecruitGet", {}, function(state)
-					odds.open(state)
+					if Ui.panelOpen(s.sheet) then -- not if the Market closed while it asked
+						odds.open(state)
+					end
 				end)
 			end)
 			priceButton(f, row.key, "", { Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -56), TextSize = 20 })

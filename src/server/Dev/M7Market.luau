@@ -525,7 +525,10 @@ function checks.m7catalog()
 	prof.data.lifetime.paidKoban = 1000
 	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", true)
 	local kobanWas = prof.data.wallet.koban
+	local sceneWas = p:GetAttribute("Scene") -- DevChecks runs as Match; a call is a lobby request
+	p:SetAttribute("Scene", "Lobby")
 	local _, cCall = call(RecruitServer.callHandler, "scroll_fire", 1)
+	p:SetAttribute("Scene", sceneWas)
 	Services.Policy.set(p.UserId, "ArePaidRandomItemsRestricted", false)
 	prof.data.lifetime.paidKoban = paidWas
 	add(cCall == "POLICY" and prof.data.wallet.koban == kobanWas, "PK2 call refused", `{cCall}, koban {kobanWas} to {prof.data.wallet.koban}`)
