@@ -138,6 +138,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		Ui.stroke(c, tone.bright, 2, true)
 		Ui.gradient(c, tone.dark, T.PANEL, 90)
 		local vp = Ui.portrait(c, u.id, { Name = "Portrait", Size = UDim2.new(1, 0, 1, -14) })
+		Ui.glint(c, u.rarity, 1)
 		local pipRow = Ui.new("Frame", { Name = "Pips", Size = UDim2.new(1, 0, 0, 10), Position = UDim2.new(0, 3, 1, -13), BackgroundTransparency = 1, ZIndex = 3, Parent = c })
 		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 1), Parent = pipRow })
 		for i = 1, Rarity.rank[u.rarity] do

@@ -1533,3 +1533,16 @@ finished match, so the card shows. Run at 666 x 353 and at 1920 wide.
 | TU5 | Fresh profile, SKIP at 2/4, then `rejoin` and start again | gone at once and it does not return. `profile` shows `flags.tutorial` true |
 | TU6 | A profile with one finished match | no card |
 | TU7 | PC with a mouse | "Click" wording. SKIP works |
+
+## Motion gaps: lobby leaves, Ember brazier, travel curtain, card glints (branch `v1-motion-gaps`), not run in Studio
+
+| Check | How | Pass |
+|---|---|---|
+| ML1 lobby leaves | In the lobby, Full detail, Reduce motion off: `Client.Lobby.Life.DevLobbyLife:Invoke()` a few times over 10 s | `leaves` 1 to 6 (4 on touch), `on` true. Low detail or Reduce motion: `leaves` 0. In a Dev build match it stays 0 (the match's Life runs) |
+| ML2 Ember brazier | Ember Pass, look at the Last Gate | three flame blades in each bowl sway with the wind and flicker; the fire disc flickers. Break the gate: flames gone with the gate; rebuild: back and moving. No new lights (map still 10) |
+| ML3 WM1 on map 3 | `DevClient motion` near the Last Gate | under 0.5 ms mean, 1.0 p95 (6 more parts, tier 1) |
+| ML4 travel curtain | Lobby to mission and back (`DevCurtain show`, or a real travel) | a dark slash sweeps in from the left (0.3 s), the title fades in and grows, the seal slams at +1.0 s, then the enso and tip. Going down the slash leaves to the right and the world shows. Reduce motion: 0.2 s cross-fades, no slash, no slam |
+| ML5 first join | Join the lobby | title fades and grows, seal slams from 1.8 at +1.0 s; going down uses the slash |
+| ML6 teleport still | A real teleport | the picture shown during the teleport has the title, seal, enso and tip, no slash |
+| ML7 card glints | Squad grid, Recruit pool, match hotbar | Legendary cards sweep gold about every 2.4 s, Epic lilac about every 5 s, never all at once; Rare and Common never. Reduce motion: none. Low detail: half as often |
+| ML8 portrait hop | Tap a squad grid card; pick a hotbar card | the portrait jumps 8 du and springs back. Reduce motion: no jump |

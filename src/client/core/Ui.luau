@@ -192,6 +192,9 @@ function Ui.reducedMotion(): boolean
 	return ok and v == true
 end
 Motion.reduced = Ui.reducedMotion
+Motion.lowDetail = function(): boolean
+	return require(script.Parent.Prefs).get("lowDetail") == true
+end
 
 -- Instance builder: Ui.new("Frame", { Size = ..., Parent = ... }).
 function Ui.new(class: string, props: { [string]: any }?): any
@@ -516,6 +519,23 @@ end
 -- A slow light sweep for the one main action on a screen.
 function Ui.shine(b: GuiObject)
 	Motion.shine(b)
+end
+
+-- Idle glint on an Epic or Legendary unit card; nothing for other rarities. `z` sits the band
+-- under the card's labels.
+function Ui.glint(card: GuiObject, rarity: string, z: number?)
+	if rarity == "Legendary" then
+		Motion.glint(card, rarity, Color3.fromRGB(255, 236, 170), z)
+	elseif rarity == "Epic" then
+		Motion.glint(card, rarity, Color3.fromRGB(236, 214, 255), z)
+	end
+end
+
+-- A portrait reacting: a little jump that springs home (the `hop` preset).
+function Ui.hop(portrait: GuiObject?)
+	if portrait then
+		Motion.hop(portrait)
+	end
 end
 
 -- Lacquer plate: the black panel body with a brass inner rim and a coloured outline.
@@ -1034,5 +1054,6 @@ end
 
 -- The loading curtain (m4-spec 8): adopts the first-frame ScreenGui from ReplicatedFirst.
 Ui.curtain = require(UIFolder:WaitForChild("kit"):WaitForChild("Curtain"))
+Ui.curtain.reduced = Ui.reducedMotion
 
 return Ui
