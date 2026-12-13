@@ -35,6 +35,7 @@ local cur = {
 	sold = {} :: { [number]: { [string]: number } }, -- [userId][uid] = damage of sold units
 	team = {} :: { number }, -- user ids when wave 1 started (friend bonus)
 	bosses = {} :: { string }, -- element of each boss killed this match (M6 horns)
+	bossWaves = {} :: { number }, -- the wave of each, in the same order (Endless horns)
 	friends = {} :: { [number]: number }, -- [userId] = friends in the team, looked up at wave 1 (7.1)
 	granted = {} :: { [number]: boolean },
 	present = {} :: { [number]: boolean }, -- [userId] = joined this match's roster (review M2)
@@ -192,6 +193,7 @@ function Progression.newMatch()
 	table.clear(cur.sold)
 	table.clear(cur.team)
 	table.clear(cur.bosses)
+	table.clear(cur.bossWaves)
 	table.clear(cur.friends)
 	table.clear(cur.granted)
 	table.clear(cur.present)
@@ -292,6 +294,8 @@ function Progression.grant(entry: Instance, won: boolean, playtime: number?)
 		fortifies = cur.fortifies[uid] or 0,
 		tainted = tainted(),
 		bosses = table.clone(cur.bosses),
+		mode = workspace:GetAttribute("Mode"),
+		bossWaves = table.clone(cur.bossWaves),
 		bossKills = #cur.bosses,
 		team = Progression.teamBonus(),
 		kobanDouble = MatchRewards.kobanDouble(prof.data),
@@ -359,6 +363,7 @@ function Progression.start()
 		cur.slain += 1
 		if e.boss then
 			table.insert(cur.bosses, e.element)
+			table.insert(cur.bossWaves, e.wave or 1)
 		end
 	end
 	local prevFortified = Gates.onFortified

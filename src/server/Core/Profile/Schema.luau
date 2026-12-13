@@ -225,6 +225,7 @@ function Schema.validate(d: any): (boolean, string?)
 		local week = d.progress.weekly
 		need(type(week) == "table" and isInt(week.week, 0) and isInt(week.honor, 0), "progress.weekly")
 		need(type(d.progress.lb) == "table", "progress.lb")
+		need(type(d.progress.endless) == "table" and isInt(d.progress.endless.best, 0), "progress.endless")
 		need(type(d.ledger.mail) == "table" and #d.ledger.mail <= CAPS.mail, "ledger.mail")
 		need(type(d.inbox) == "table", "inbox")
 	end)
@@ -324,6 +325,7 @@ function Schema.repairMeta(d: any, note: (string) -> ()): number
 	int(week, "week", nil, "progress.weekly.week")
 	int(week, "honor", nil, "progress.weekly.honor")
 	tbl(d.progress, "lb", "progress.lb")
+	int(tbl(d.progress, "endless", "progress.endless"), "best", nil, "progress.endless.best")
 	trim(tbl(d.ledger, "mail", "ledger.mail"), CAPS.mail, "ledger.mail")
 	return n
 end
