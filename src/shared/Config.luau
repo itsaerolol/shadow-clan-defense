@@ -126,6 +126,11 @@ return {
 		welcomeWait = 20, -- the lobby waits this long for an arrival's profile before the welcome
 	},
 	DEV = { timeScale = 1, startScene = "Lobby", realStore = false, realTravel = false },
+	-- Clan Map (clan-map-spec 1.6). sideFactor: a side island's reward factor over its arena's.
+	-- arrival: the return payoff's beats, seconds after the curtain is off (9.1).
+	CLAN_MAP = { sideFactor = 0.10, peekSeconds = 3, arrival = { glow = 0.6, stamp = 0.6, paths = 1.0, pathEach = 0.5, pathStagger = 0.12, koban = 1.0 } },
+	-- Pre-battle screen (5, 7.4). swap: squad changes on that screen.
+	MUSTER = { holdSeconds = 20, orbitDegPerSec = 6, fov = 50, exitArm = 3, swap = true },
 	-- Phone budget (m3-spec 7.2). maxOniAlive: the wave spawner waits while this many are alive,
 	-- by team size: each player character costs what about 3 to 5 oni do, so a full team gets
 	-- 45 (7.4 fix 6, m3 review H1, A82).

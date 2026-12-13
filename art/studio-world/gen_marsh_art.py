@@ -41,7 +41,7 @@ TORII_BACK = 5  # studs before the shrine along the lane
 KEEP_OUT = [(15, 38, 17), (SPAWN[0], SPAWN[1], 8), (-47.70, -87.16, 10), (15, 21, 9)]  # yard, spawn, portal, torii
 # Landmarks (world-pass 4.4): the north bank by the portal and the south bank east of the shrine,
 # each leaning out over the water (`rot` 270 leans +Z, 90 leans -Z).
-PINES = [(-32.5, -69, 270), (39, 30, 90)]
+PINES = [(-22, -69, 270), (39, 30, 90)]  # clear of the portal road: at x -32 it hid the hero there
 # Bamboo on the bank corners (x, z, variant) and then on mud mounds in the water (variants).
 CORNERS = [(-62, -97, "A"), (47, -97, "A"), (-63, -73, "B"), (47, -75, "A"), (-62, 38, "A"), (48, 17, "B")]
 MOUNDS = ["A", "B", "C", "B", "C", "B"]
@@ -205,7 +205,8 @@ def main():
             x, z = rng.uniform(-65, 50), rng.uniform(-62, 8)
             if (in_water(x, z, 3.5) and MAIN.dist(x, z) > 10 and not on_isle_or_bar(x, z, 5) and clear(x, z, 3)
                     and off_docks(x, z, 4) and off_fences(x, z, 4) and d.apart(x, z, 14, ("tree",))):
-                d.add("tree", x, z, variant=variant, scale=tall(x, z), water=True)
+                by_portal = x < -40 and z < -30  # in front of the portal road from the match camera
+                d.add("tree", x, z, variant=variant, scale=1 if by_portal else tall(x, z), water=True)
                 break
         else:
             raise SystemExit(f"no room for a {variant} mound")

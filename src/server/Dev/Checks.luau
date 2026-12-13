@@ -1614,6 +1614,7 @@ end
 local stressJob = { running = false, text = "" }
 local stressCap: number? = nil -- set by stressWO2 for the run it starts
 local stressScene: any = nil -- set by vp1 for the run it starts: { team, each, tier }
+local stressTypes: { string }? = nil -- set by stressProof: the oni types the run spawns
 -- R1 to R5: the tests the M2 review asked for (docs/reviews/m2-review.md).
 function checks.review()
 	local p = assert(player(), "no player")
@@ -1727,6 +1728,8 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 	stressCap = nil
 	local scene = stressScene
 	stressScene = nil
+	local onlyTypes = stressTypes
+	stressTypes = nil
 	task.spawn(function()
 		local ok, err = pcall(function()
 			clearBots()
@@ -1822,7 +1825,7 @@ function api.stress(oni: number?, units: number?, seconds: number?, damage: stri
 				end
 			end
 			local done = heartbeatSampler()
-			local types = { "gaki", "gaki", "gaki", "gaki", "gaki", "gaki", "kakeri", "kakeri", "kakeri", "dozan" }
+			local types = onlyTypes or { "gaki", "gaki", "gaki", "gaki", "gaki", "gaki", "kakeri", "kakeri", "kakeri", "dozan" }
 			local elements = { "Fire", "Wind", "Earth", "Water" }
 			local spawned, maxAlive = 0, 0
 			local kills0 = workspace:GetAttribute("Kills") or 0
@@ -1886,6 +1889,17 @@ function api.vp1(which: string?)
 	local team = which == "team"
 	stressScene = { team = if team then 4 else 1, each = 30, tier = if team then 2 else 4 }
 	return api.stress(if team then 45 else 60, if team then 120 else 30, 90, "off", if team then 3 else 0)
+end
+
+-- Character proof (ART-2): 80 Kaen (the ninja cap, PF-1) and 60 gaki, for draw calls and
+-- triangles with the painted clothing and generated meshes. 120 s by default.
+function api.stressProof(seconds: number?)
+	if stressJob.running then
+		return "already running"
+	end
+	stressCap = 60
+	stressTypes = { "gaki" }
+	return api.stress(60, 80, seconds or 120, "off", 3, "kaen")
 end
 
 function api.stressReport()
@@ -2100,7 +2114,7 @@ function api.help()
 		.. " | checks: "
 		.. table.concat(ORDER, ",")
 		.. " | long (not in all): reference, coopReference (8 to 10 real min each at timeScale 1), oniCap"
-		.. " | stress oni units seconds, stressWO2 (60 oni alive, for DevClient oniPerf), stressReport"
+		.. " | stress oni units seconds, stressWO2 (60 oni alive, for DevClient oniPerf), stressProof (80 Kaen, 60 gaki), stressReport"
 		.. " | vp1 solo|team (render scene, then DevClient vp1 60|45) | bench S0..S5|restore, refrun map difficulty [timeScale], start m6b1..m6b12 [timeScale]"
 end
 
@@ -2148,7 +2162,7 @@ function Checks.attach(context)
 	end
 	ctx = context
 	for _, m in script.Parent:GetChildren() do
-		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "M7" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 2) == "Gt" or string.sub(m.Name, 1, 5) == "World") then
+		if m:IsA("ModuleScript") and (string.sub(m.Name, 1, 2) == "M4" or string.sub(m.Name, 1, 2) == "M5" or string.sub(m.Name, 1, 2) == "M6" or string.sub(m.Name, 1, 2) == "M7" or string.sub(m.Name, 1, 2) == "V1" or string.sub(m.Name, 1, 2) == "CM" or string.sub(m.Name, 1, 2) == "Gt" or string.sub(m.Name, 1, 5) == "World") then
 			local ok, mod = pcall(require, m)
 			if ok then
 				Checks.extend(mod)

@@ -179,6 +179,24 @@ local function cliffs(f: Instance, y: number, bounds: any?, tones: { Color3 }?)
 		{ a = V(x1, 0, z1), b = V(x0, 0, z1), out = V(0, 0, 1) },
 		{ a = V(x0, 0, z1), b = V(x0, 0, z0), out = V(-1, 0, 0) },
 	}
+	-- The build bounds are 8 studs inside the ring line. A turned or leaning part that reaches
+	-- past CLEAR is pushed back out, so nothing stands where the hero walks.
+	local CLEAR = 7.5
+	local function keepOut(p: BasePart, line: Vector3, out: Vector3)
+		local h = p.Size / 2
+		local reach = -math.huge
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local corner = p.CFrame * V(sx * h.X, sy * h.Y, sz * h.Z)
+					reach = math.max(reach, -(corner - line):Dot(out))
+				end
+			end
+		end
+		if reach > CLEAR then
+			p.CFrame += out * (reach - CLEAR)
+		end
+	end
 	local blocks = 0
 	for si, s in sides do
 		local len = (s.b - s.a).Magnitude
@@ -200,17 +218,20 @@ local function cliffs(f: Instance, y: number, bounds: any?, tones: { Color3 }?)
 			local tilt = CFrame.Angles(rad(-rng:NextNumber(4, 12)), rad(turn * rng:NextNumber(12, 22)), rad(rng:NextNumber(-4, 4)))
 			local tone = if blocks % 2 == 0 then grey else blue
 			local core = part(f, V(w, h, depth), face * tilt, tone, M.SmoothPlastic, { name = "Cliff", collide = true })
+			keepOut(core, s.a, s.out)
 			-- A wedge on top breaks the skyline.
 			local ww = w * rng:NextNumber(0.5, 0.8)
 			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), top, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop" })
 			-- Art-direction 2.4 asks 6 to 9 parts per 40 studs: a sloped foot and a buttress on the
-			-- inner face. Both stay inside the 8 stud margin between the ring line and the bounds, and
-			-- stand on the untilted frame. Local -Z is toward the play area.
+			-- inner face. Both stand on the untilted frame and only dress the core, which is what stops
+			-- the hero: no collision, so no ledge or notch to catch on. Local -Z is toward the play area.
 			local other = if tone == blue then grey else blue
 			local fw, fh, fd = w * rng:NextNumber(0.6, 0.9), h * rng:NextNumber(0.28, 0.5), rng:NextNumber(6, 8)
-			part(f, V(fw, fh, fd), face * CFrame.new(rng:NextNumber(-0.2, 0.2) * w, (fh - h) / 2 + 0.5, -depth / 2 - (fd / 2 - 2.5)) * CFrame.Angles(0, rad(rng:NextNumber(-28, 28)), 0), other, M.SmoothPlastic, { kind = "Wedge", name = "CliffFoot", shadow = false, collide = true })
+			local foot = part(f, V(fw, fh, fd), face * CFrame.new(rng:NextNumber(-0.2, 0.2) * w, (fh - h) / 2 + 0.5, -depth / 2 - (fd / 2 - 2.5)) * CFrame.Angles(0, rad(rng:NextNumber(-28, 28)), 0), other, M.SmoothPlastic, { kind = "Wedge", name = "CliffFoot", shadow = false })
+			keepOut(foot, s.a, s.out)
 			local bw, bh = w * rng:NextNumber(0.34, 0.5), h * rng:NextNumber(0.35, 0.62)
-			part(f, V(bw, bh, bw * 0.8), face * CFrame.new(turn * rng:NextNumber(0.3, 0.45) * w, (bh - h) / 2 - 1, -depth / 2 + 3) * CFrame.Angles(rad(rng:NextNumber(8, 18)), rad(turn * rng:NextNumber(30, 48)), rad(-turn * rng:NextNumber(6, 16))), if blocks % 3 == 0 then top else other, M.SmoothPlastic, { name = "CliffFacet", shadow = false, collide = true })
+			local facet = part(f, V(bw, bh, bw * 0.8), face * CFrame.new(turn * rng:NextNumber(0.3, 0.45) * w, (bh - h) / 2 - 1, -depth / 2 + 3) * CFrame.Angles(rad(rng:NextNumber(8, 18)), rad(turn * rng:NextNumber(30, 48)), rad(-turn * rng:NextNumber(6, 16))), if blocks % 3 == 0 then top else other, M.SmoothPlastic, { name = "CliffFacet", shadow = false })
+			keepOut(facet, s.a, s.out)
 			d += w * 0.75
 		end
 	end

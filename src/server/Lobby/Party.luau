@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local L = require(ReplicatedStorage.Shared.LobbyData)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Training = require(ReplicatedStorage.Shared.Training)
 local BoostData = require(ReplicatedStorage.Shared.Boosts)
@@ -29,6 +30,9 @@ Party.byUser = {} :: { [number]: string } -- [userId] = party id
 Party.entries = {} :: { [number]: Instance } -- [userId] = player or bot, for everyone in a party
 Party.cooldown = {} :: { [number]: number } -- [userId] = clock time a gate may trigger again
 Party.inviteSent = {} :: { [string]: number } -- [sender .. ":" .. target] = clock time, pruned on leave
+-- clan-map-spec 7.2: what a return still owes a player, sent with their next PartyState only.
+Party.arrivals = {} :: { [number]: any } -- [userId] = arrival
+Party.lastArrival = {} :: { [number]: any } -- [userId] = the arrival last sent (checks read it)
 -- Travel to the match (S12). nil: START is refused NO_TRAVEL.
 Party.travel = nil :: ((party: any) -> (boolean, string?))?
 -- Whether a START can travel now, and the text when not ("The pass is in use" in Dev, 9.4).
@@ -135,7 +139,57 @@ local function unlockedFor(party: any): { [string]: boolean }
 	local data = profileOf(party.leader)
 	local out = {}
 	for _, d in Difficulties.list do
-		out[d.id] = data ~= nil and Progress.unlocked(data.progress.maps, party.map, d)
+		out[d.id] = data ~= nil and Progress.unlocked(data.progress.maps, party.island, d)
+	end
+	return out
+end
+
+Party.furthest = Progress.furthest
+
+-- A new party's pick (clan-map-spec 2 F2): the leader's last played island if it is open.
+local function defaultPick(data: any): string
+	if not data then
+		return Islands.first
+	end
+	local last = data.ledger.last
+	if last and Progress.mapOpen(data.progress.maps, last.islandId) then
+		return last.islandId
+	end
+	return Party.furthest(data.progress.maps)
+end
+
+local function islandName(party: any): string
+	return ((Islands.get(party.island) or Islands.get(Islands.first)) :: any).name
+end
+
+-- Puts the party on `islandId` if the leader has it open, else on their furthest main island,
+-- and keeps the difficulty only if it is unlocked there.
+local function choose(party: any, islandId: string, diffId: string)
+	local data = profileOf(party.leader)
+	if not data then
+		return
+	end
+	local maps = data.progress.maps
+	local id = if Progress.mapOpen(maps, islandId) then islandId else Party.furthest(maps)
+	party.island, party.map = id, (Islands.get(id) :: any).map
+	local d = Difficulties.get(diffId)
+	party.difficulty = if d and Progress.unlocked(maps, id, d) then diffId else "normal"
+end
+
+-- Every node as the leader's profile sees it (clan-map-spec 7.1). `near`: not open, and the
+-- island that opens it is.
+local function nodesFor(data: any): { [string]: any }
+	local maps = data and data.progress.maps or {}
+	local out = {}
+	for _, x in Islands.list do
+		local open = data ~= nil and Progress.mapOpen(maps, x.id)
+		local won = {}
+		local rows = maps[x.id]
+		for _, d in Difficulties.list do
+			local row = rows and rows[d.id]
+			won[d.id] = row ~= nil and (row.wins or 0) > 0
+		end
+		out[x.id] = { open = open, near = not open and x.unlock ~= nil and Progress.mapOpen(maps, x.unlock), won = won }
 	end
 	return out
 end
@@ -165,7 +219,7 @@ local function syncGate(party: any?, gateId: string?)
 	m:SetAttribute("LeaderName", if leader then nameOf(leader) else "")
 	m:SetAttribute("Privacy", party.privacy)
 	m:SetAttribute("Difficulty", (Difficulties.get(party.difficulty) or Difficulties.byId.normal).name)
-	m:SetAttribute("MapName", (Maps.get(party.map) or Maps.list[1]).name)
+	m:SetAttribute("MapName", islandName(party))
 	m:SetAttribute("PartyId", party.id)
 end
 
@@ -225,6 +279,7 @@ function Party.view(party: any): any
 		id = party.id, gate = party.gate, leader = party.leader, members = members, boosts = boosts,
 		banner = Training.banner(team, diff.id), -- { steel, gates, chest, from, ceiling? }
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
+		island = party.island, islandName = islandName(party), nodes = nodesFor(leaderData),
 		difficulty = diff.id, difficultyName = diff.name, privacy = party.privacy, state = party.state,
 		reformed = party.reformed == true,
 		departIn = if party.departEnds then math.max(0, party.departEnds - Clock.now()) else nil, max = P.size, unlocked = unlockedFor(party), mapsOpen = mapsOpen, canStart = Party.canStart(party),
@@ -245,8 +300,18 @@ function Party.send(party: any?, only: Instance?)
 	end
 	local payload = party and Party.view(party)
 	for _, e in targets do
+		local uid = uidOf(e)
+		local mine = payload
+		local arrival = payload and Party.arrivals[uid]
+		if arrival then
+			mine = table.clone(payload)
+			mine.arrival = arrival
+			Party.arrivals[uid] = nil
+			Party.lastArrival[uid] = arrival
+			e:SetAttribute("MapPending", nil)
+		end
 		if e:IsA("Player") then
-			PartyState:FireClient(e, payload)
+			PartyState:FireClient(e, mine)
 		end
 	end
 end
@@ -272,16 +337,19 @@ function Party.canStart(party: any): (boolean, string?)
 	return true, nil
 end
 
-function Party.create(e: Instance, gateId: string?): any
+function Party.create(e: Instance, gateId: string?, preset: { island: string, difficulty: string }?): any
 	local uid = uidOf(e)
+	local prof = Save.of(e)
+	local island = if preset then preset.island else defaultPick(prof and prof.data)
 	local party = {
 		id = HttpService:GenerateGUID(false),
 		gate = gateId,
 		leader = uid,
 		members = { uid },
 		ready = {},
-		map = Maps.first,
-		difficulty = "normal",
+		island = island,
+		map = (Islands.get(island) :: any).map,
+		difficulty = if preset then preset.difficulty else "normal",
 		privacy = if gateId then "Open" else "Friends",
 		state = "Forming",
 		invites = {},
@@ -384,6 +452,12 @@ function Party.leave(e: Instance, why: string?): boolean
 		party.leader = party.members[1]
 		party.ready[party.leader] = nil
 		party.leaderActed = Clock.now()
+		-- clan-map-spec 8: the map is the new leader's. A pick they have not opened moves.
+		local was = party.island
+		choose(party, party.island, party.difficulty)
+		if party.island ~= was then
+			table.clear(party.ready)
+		end
 		local lead = entryOf(party.leader)
 		toast(party, "team", string.format(Strings["party.leaderPassed"], if lead then nameOf(lead) else "Someone"))
 	end
@@ -400,22 +474,50 @@ local function clearReady(party: any)
 	table.clear(party.ready)
 end
 
-function Party.setMap(party: any, mapId: string): (boolean, string?)
-	if not Maps.get(mapId) then
+function Party.setIsland(party: any, islandId: string): (boolean, string?)
+	local island = Islands.get(islandId)
+	if not island then
 		return false, "BAD_MAP"
 	end
 	local data = profileOf(party.leader)
-	if not (data and Progress.mapOpen(data.progress.maps, mapId)) then
+	if not (data and Progress.mapOpen(data.progress.maps, islandId)) then
 		return false, "LOCKED" -- m6-spec 7.1, U1
 	end
-	party.map = mapId
-	if not unlockedFor(party)[party.difficulty] then
-		party.difficulty = "normal" -- the new map's harder seals are not won yet
-	end
+	local new = party.island ~= islandId
+	choose(party, islandId, party.difficulty)
 	clearReady(party)
 	party.leaderActed = Clock.now()
 	changed(party)
+	if new then
+		local lead = entryOf(party.leader)
+		local text = string.format(Strings["clanmap.picked"], if lead then nameOf(lead) else "Someone", island.name)
+		for _, uid in party.members do
+			local m = entryOf(uid)
+			if uid ~= party.leader and m and m:IsA("Player") then
+				Toast:FireClient(m, "team", text)
+			end
+		end
+	end
 	return true, nil
+end
+
+-- PartySetMap: an arena id picks its main island.
+function Party.setMap(party: any, mapId: string): (boolean, string?)
+	local island = Islands.of(mapId)
+	if not island then
+		return false, "BAD_MAP"
+	end
+	return Party.setIsland(party, island.id)
+end
+
+-- The old leader landed after the party re-formed (clan-map-spec 7.2): they lead again.
+function Party.lead(party: any, uid: number, islandId: string, diffId: string)
+	party.leader = uid
+	party.ready[uid] = nil
+	party.leaderActed = Clock.now()
+	choose(party, islandId, diffId)
+	clearReady(party)
+	changed(party)
 end
 
 function Party.setDifficulty(party: any, id: string): (boolean, string?)
@@ -575,7 +677,7 @@ function Party.invite(party: any, from: Instance, target: Instance?): (boolean, 
 	party.invites[tid] = now + P.inviteSeconds
 	local diff = Difficulties.get(party.difficulty) or Difficulties.byId.normal
 	if target:IsA("Player") then
-		PartyInvited:FireClient(target, party.id, nameOf(from), (Maps.get(party.map) or Maps.list[1]).name, diff.name, party.invites[tid])
+		PartyInvited:FireClient(target, party.id, nameOf(from), islandName(party), diff.name, party.invites[tid])
 	else
 		target:SetAttribute("Invited", party.id)
 	end
@@ -646,6 +748,7 @@ function Party.forget(e: Instance)
 	Party.leave(e, "gone")
 	local uid = uidOf(e)
 	Party.cooldown[uid] = nil
+	Party.arrivals[uid], Party.lastArrival[uid] = nil, nil
 	for _, party in Party.list do
 		party.invites[uid] = nil
 	end

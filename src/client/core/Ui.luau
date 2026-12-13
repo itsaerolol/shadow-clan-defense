@@ -865,16 +865,17 @@ end
 -- ── Panels that open over the game (ui-v2 sections 2.9 and 5) ─────────────
 local Lighting = game:GetService("Lighting")
 local motionConfig = require(game:GetService("ReplicatedStorage").Shared.Config).UI_MOTION
-local modals: { [string]: string } = {} -- [key] = the scene it covers
+local modals: { [string]: { scene: string, noBlur: boolean } } = {} -- [key] = what it covers
 local blur: BlurEffect? = nil
 local blurTween: Tween? = nil
 local function applyModal()
 	local scene = Players.LocalPlayer:GetAttribute("Scene")
-	local on = false
-	for _, s in modals do
-		on = on or s == scene
+	local on, blurred = false, false
+	for _, x in modals do
+		on = on or x.scene == scene
+		blurred = blurred or (x.scene == scene and not x.noBlur)
 	end
-	if on and not blur then
+	if blurred and not blur then
 		local b = Instance.new("BlurEffect")
 		b.Name = "PanelBlur"
 		b.Size = 0
@@ -885,7 +886,7 @@ local function applyModal()
 		if blurTween then
 			blurTween:Cancel()
 		end
-		local t = TweenService:Create(blur, TweenInfo.new(motionConfig.blurTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = if on then motionConfig.blur else 0 })
+		local t = TweenService:Create(blur, TweenInfo.new(motionConfig.blurTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = if blurred then motionConfig.blur else 0 })
 		blurTween = t
 		t:Play()
 	end
@@ -893,9 +894,10 @@ local function applyModal()
 end
 Players.LocalPlayer:GetAttributeChangedSignal("Scene"):Connect(applyModal)
 
--- A panel that covers its scene: the world blurs and the bottom HUD steps aside (state "modal").
-function Ui.modal(key: string, scene: string, on: boolean)
-	modals[key] = if on then scene else nil
+-- A panel that covers its scene: the world blurs (unless `noBlur`) and the bottom HUD steps aside
+-- (state "modal").
+function Ui.modal(key: string, scene: string, on: boolean, noBlur: boolean?)
+	modals[key] = if on then { scene = scene, noBlur = noBlur == true } else nil
 	applyModal()
 end
 

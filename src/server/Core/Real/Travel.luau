@@ -33,8 +33,8 @@ local function players(entries: { Instance }): { Player }
 	return out
 end
 
-local function curtain(list: { Player }, on: boolean)
-	Travel.curtain(list :: any, on)
+local function curtain(list: { Player }, on: boolean, card: any?)
+	Travel.curtain(list :: any, on, card)
 end
 
 local function failed(p: Player, why: string)
@@ -116,7 +116,7 @@ function Real.toMatch(trip: any): (boolean, string?)
 	if #list == 0 then
 		return false, "NO_PLAYERS"
 	end
-	curtain(list, true)
+	curtain(list, true, if trip.island then { kind = "island", id = trip.island } else nil)
 	task.wait(C.curtainLead)
 	Travel.refresh(trip)
 	list = players(trip.entries)
@@ -144,7 +144,7 @@ function Real.toLobby(entries: { Instance }, hint: any): number
 	if #list == 0 or Config.PLACES.lobby == 0 then
 		return 0
 	end
-	curtain(list, true)
+	curtain(list, true, { kind = "map" })
 	task.wait(C.curtainLead)
 	local options = Instance.new("TeleportOptions")
 	options:SetTeleportData(hint)

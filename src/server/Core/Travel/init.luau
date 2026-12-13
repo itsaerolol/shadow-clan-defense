@@ -14,6 +14,7 @@ export type Ticket = {
 	id: string,
 	party: string,
 	map: string,
+	island: string?, -- the Clan Map node (clan-map-spec 7.3); v stays 1
 	diff: string,
 	leader: number,
 	members: { number },
@@ -25,6 +26,7 @@ export type Ticket = {
 export type Trip = {
 	party: string,
 	map: string,
+	island: string?,
 	diff: string,
 	leader: number,
 	entries: { Instance },
@@ -63,6 +65,7 @@ function Travel.ticket(trip: Trip): Ticket
 		id = HttpService:GenerateGUID(false),
 		party = trip.party,
 		map = trip.map,
+		island = trip.island,
 		diff = trip.diff,
 		leader = trip.leader,
 		members = members,
@@ -73,12 +76,17 @@ end
 
 -- The curtain (m4-spec 8), through one place so the server knows whose curtain is up (review M6).
 Travel.curtainUp = {} :: { [Player]: number } -- [player] = os.clock() when it went up
-function Travel.curtain(entries: { Instance }, on: boolean)
+-- card (clan-map-spec 7.3): { kind = "island", id } or { kind = "map" }, what the curtain shows.
+Travel.lastCard = nil :: any -- checks read it
+function Travel.curtain(entries: { Instance }, on: boolean, card: any?)
 	local Remotes = require(script.Parent.Remotes)
+	if on then
+		Travel.lastCard = card
+	end
 	for _, e in entries do
 		if e:IsA("Player") and e.Parent then
 			Travel.curtainUp[e :: Player] = if on then os.clock() else nil
-			Remotes.event("Curtain"):FireClient(e, on)
+			Remotes.event("Curtain"):FireClient(e, on, nil, card)
 		end
 	end
 end

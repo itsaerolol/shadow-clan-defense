@@ -45,7 +45,8 @@ local flipped = false -- phones: the hotbar shows gate cards
 local coachUntil = 0
 
 local function live(): boolean
-	return player:GetAttribute("Scene") == "Match" and LIVE[workspace:GetAttribute("MatchState") or ""] == true
+	-- Not on the pre-battle screen: no ghost, no keys and no coach line over it.
+	return player:GetAttribute("Scene") == "Match" and player:GetAttribute("Mustering") ~= true and LIVE[workspace:GetAttribute("MatchState") or ""] == true
 		and workspace:GetAttribute("GateMode") == "placed"
 end
 

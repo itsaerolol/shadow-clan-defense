@@ -85,6 +85,7 @@ Party.travel = function(party: any): (boolean, string?)
 	return Travel.toMatch({
 		party = party.id,
 		map = party.map,
+		island = party.island,
 		diff = party.difficulty,
 		leader = party.leader,
 		entries = entries,

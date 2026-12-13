@@ -65,3 +65,19 @@ The field is now capped at 80 ninjas (PF-1), under the 120 these draw calls were
 If Studio checks are allowed again: part counts and shadow casters on all three maps; sky showing between turned cliff
 blocks; a cliff foot inside the build bounds; bamboo hiding the road or an isle; the hero catching on rock skirts or
 the edge of a land round; lava streaks floating above their pools.
+
+## After the tester's last run (main 7a3eec0, taken before the order; 1920 captures)
+
+It passed `m6art`, `farPerf` on map 1, WO2 and WM1 on map 3, and found no way out of any map at eye level. Fixed from
+it, built with `rojo build`, not run:
+
+- The hero snagged on a cliff foot in the Marsh's west channel. No cliff part now reaches into the build bounds, and
+  the feet and buttresses have no collision.
+- WM1 on map 1 failed (0.52 to 0.55 ms mean, limit 0.5; p95 1.08 to 1.21, limit 1.0). The two yard banners now hang
+  still. That is 4 of the 9 new motion groups, so it may not be enough on its own.
+- The Marsh pine by the portal hid the hero. Moved 10 studs east. Reed Gate spots in D3 go from 60 to 57 (limit 45).
+- Bamboo hid part of the far road. The two water clumps by the portal road are back to their first height.
+- Pebbles read as loose cubes. They are wedges now, one part each as before.
+
+Seen in the captures and left as is: from high overhead the cliff ring reads as tumbled blocks. From the match camera
+it reads as rock.

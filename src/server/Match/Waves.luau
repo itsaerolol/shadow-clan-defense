@@ -11,11 +11,13 @@ local MapData = require(ReplicatedStorage.Shared.MapData) -- the map in play (Wa
 local Enemies = require(script.Parent.Enemies)
 local Difficulties = require(ReplicatedStorage.Shared.Difficulties)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local Economy = require(script.Parent.Economy)
 local Roster = require(script.Parent.Roster)
 
 local Waves = {}
 Waves.hold = false -- Studio tests: freeze the start vote timer
+Waves.muster = false -- the pre-battle screen holds it (Match/Muster)
 Waves.gathering = false -- M4: the team is still arriving (Arrival); the start vote stays closed (review M1)
 Waves.onStateChanged = function(_state: string) end
 Waves.onWaveStart = function(_wave: number) end
@@ -124,7 +126,10 @@ Waves.onTeamApplied = function(_size: number) end
 -- Omens of the map and difficulty in play (m6-spec 7.3): the `Omens` attribute ("swift,siege")
 -- and the set Enemies reads at spawn and on its tick.
 function Waves.applyOmens()
-	local ids = Maps.omens(workspace:GetAttribute("MapId") or Maps.first, workspace:GetAttribute("Difficulty") or "normal")
+	local mapId = workspace:GetAttribute("MapId") or Maps.first
+	local island = Islands.get(workspace:GetAttribute("IslandId"))
+	local id = if island and island.map == mapId then island.id else mapId
+	local ids = Islands.omens(id, workspace:GetAttribute("Difficulty") or "normal")
 	table.clear(Enemies.omens)
 	for _, id in ids do
 		Enemies.omens[id] = true
@@ -295,6 +300,22 @@ function Waves.rows(): any
 	return WaveData
 end
 
+-- The Clan Map node in play (clan-map-spec 7.3). An id that does not sit on the loaded map falls
+-- back to that map's main island.
+function Waves.applyIsland()
+	local mapId = workspace:GetAttribute("MapId") or Maps.first
+	local island = Islands.get(workspace:GetAttribute("IslandId"))
+	if not island or island.map ~= mapId then
+		island = Islands.of(mapId)
+	end
+	if island then
+		set("IslandId", island.id)
+		set("IslandName", island.name)
+		set("Theme", island.theme or "")
+	end
+	set("MapName", if island and island.kind ~= "main" then island.name else MapData.name)
+end
+
 -- A new match, in the start vote.
 function Waves.reset()
 	Enemies.clear()
@@ -313,7 +334,7 @@ function Waves.reset()
 	set("WaveMax", #WaveData)
 	set("Kills", 0)
 	set("Playtime", 0)
-	set("MapName", MapData.name)
+	Waves.applyIsland()
 	Waves.applyOmens()
 	Waves.onReset()
 	Waves.applyTeam()
@@ -363,7 +384,7 @@ function Waves.update(dt: number)
 		syncTimer()
 	end
 	if state == "Vote" then
-		if Waves.hold then
+		if Waves.hold or Waves.muster then
 			timerEnd = clock + Config.START_VOTE_SECONDS
 		elseif timerEnd and clock >= timerEnd then
 			Waves.startWave(1)
