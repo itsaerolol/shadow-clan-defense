@@ -10,17 +10,19 @@ Builders hand finished branches straight to the tester. The tester sends failure
 | 1 | Run every check owed on main, screenshots | m2-build (tester) | | |
 | 2 | Map 1 to 3 balance test games, turn dials if a rule fails | tester | 1 | |
 | 3 | M6 acceptance (S14, S15) and world performance (WS10) | tester | 2, 4 | |
-| 4 | Test commands for maps 2 and 3 and the render scene | v1-balance | | |
-| 5 | M7 base: data, services, rewards (S1 to S3) | v1-forge-sounds | | |
-| 6 | Clan level, training, war banner, renew the oath (S4 to S7) | v1-balance | 4, 5 | |
-| 7 | Daily gift, orders, ranks boards (S8, S9, S12) | v1-roads | 5 | |
-| 8 | Shop receipts, passes, boosts, fair play (S14 to S16, S22), all ids 0 | v1-world | 5 | |
-| 9 | Clan, orders, ranks, market panels (S10, S11, S13, S19) | v1-gates-limit | 6, 7 | |
-| 10 | Team feed, looks, social, analytics (S17, S18, S20, S21) | v1-map-art, v1-forge-sounds | 5 | |
-| 11 | Gate panel no longer covers the vote card | v1-gates-limit | | |
-| 12 | Gap audit: every ask and spec against the code | v1-readability | | |
+| 4 | Test commands for maps 2 and 3 and the render scene | v1-balance | | built, not merged or run |
+| 5 | M7 base: data, services, rewards (S1 to S3) | v1-forge-sounds | | built, not merged or run |
+| 6 | Clan level, training, war banner, renew the oath (S4 to S7) | v1-balance | 4, 5 | built, not merged or run |
+| 7 | Daily gift, orders, ranks boards (S8, S9, S12) | v1-roads | 5 | built, not merged or run |
+| 8 | Shop receipts, passes, boosts, fair play (S14 to S16, S22), all ids 0 | v1-world | 5 | built, not merged or run |
+| 9 | Clan, orders, ranks, market panels (S10, S11, S13, S19) | v1-gates-limit | 6, 7 | built, not merged or run |
+| 10 | Team feed, looks, social, analytics (S17, S18, S20, S21) | v1-map-art, v1-forge-sounds | 5 | built, not merged or run |
+| 11 | Gate panel no longer covers the vote card | v1-gates-limit | | built, not merged or run |
+| 12 | Gap audit: every ask and spec against the code | v1-readability | | built, not merged or run |
 | 13 | Fix what the tester and the audit find | owner of the area | 1, 12 | |
 | 14 | M7 acceptance (S23), final screenshots, show-and-tell | tester, coordinator | all | |
+
+Now: v1-forge-sounds is joining the 13 branches into `v1-integrate`; the tester runs balance games.
 
 Owner-only: upload 49 UI images, publish places and send ids, phone test, listen to sounds, real product prices.
 
