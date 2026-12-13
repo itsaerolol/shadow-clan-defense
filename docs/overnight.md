@@ -32,3 +32,5 @@ Owner-only: upload 49 UI images, publish places and send ids, phone test, listen
 - Release prep (icon, thumbnails, description, questionnaire): not tonight. Game only.
 - If Studio stops responding, the tester may force-close and reopen it.
 - Agents may tune balance within the written dials. 200 price, 30% income and limit 30 never change. List every number changed.
+
+Note for the morning: Studio was reopened around 6 am and the Rojo panel came up empty, so the tester ran from a rebuilt copy of the place. Check which file is open before saving.
