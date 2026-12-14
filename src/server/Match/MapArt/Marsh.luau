@@ -225,9 +225,9 @@ local function rim(f: Instance, it: any, y: number)
 	local s = it.scale
 	local tone = if it.tone == 2 then COL.rock2 else COL.rock1
 	local cf = CFrame.new(it.x, y - 0.35, it.z) * CFrame.Angles(0, rad(it.rot), 0)
-	part(f, V(s, s * 0.45, s * 0.6), cf * CFrame.Angles(rad(rng:NextNumber(-10, 10)), rad(rng:NextNumber(-20, 20)), rad(rng:NextNumber(-10, 10))), tone, M.SmoothPlastic, { name = "RimRock", shadow = false })
+	part(f, V(s, s * 0.45, s * 0.6), cf * CFrame.Angles(rad(rng:NextNumber(-10, 10)), rad(rng:NextNumber(-20, 20)), rad(rng:NextNumber(-10, 10))), tone, M.SmoothPlastic, { name = "RimRock", stone = true, shadow = false })
 	local side = if rng:NextNumber() < 0.5 then -1 else 1
-	part(f, V(s * 0.6, s * 0.34, s * 0.5), cf * CFrame.new(side * s * 0.55, -s * 0.06, rng:NextNumber(-0.3, 0.3) * s) * CFrame.Angles(0, rad(side * 90 + rng:NextNumber(-30, 30)), 0), if tone == COL.rock1 then COL.rock2 else COL.rock1, M.SmoothPlastic, { kind = "Wedge", name = "RimRock", shadow = false })
+	part(f, V(s * 0.6, s * 0.34, s * 0.5), cf * CFrame.new(side * s * 0.55, -s * 0.06, rng:NextNumber(-0.3, 0.3) * s) * CFrame.Angles(0, rad(side * 90 + rng:NextNumber(-30, 30)), 0), if tone == COL.rock1 then COL.rock2 else COL.rock1, M.SmoothPlastic, { kind = "Wedge", name = "RimRock", stone = true, shadow = false })
 end
 
 local function lily(f: Instance, it: any, y: number)

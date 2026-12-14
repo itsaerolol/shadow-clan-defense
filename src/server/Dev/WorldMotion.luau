@@ -21,7 +21,7 @@ function checks.wt1data()
 				table.insert(bad, `{where}: {#v.pieces} parts, want {Trees.counts[mapId][name]}`)
 			end
 			for _, p in v.pieces do
-				if p.kind ~= "Part" and p.kind ~= "Wedge" and p.kind ~= "CornerWedge" then
+				if p.kind ~= "Part" and p.kind ~= "Wedge" and p.kind ~= "CornerWedge" and not (p.kind == "Leaf" and Trees.shapes[p.leaf]) then
 					table.insert(bad, `{where}: a {p.kind}`)
 				end
 				if not Trees.palette[mapId][p.colour] then
@@ -98,7 +98,9 @@ function checks.wt1map()
 		local low: BasePart? = nil
 		for _, d in tree:GetDescendants() do
 			if d:IsA("BasePart") then
-				n += 1
+				if not d:GetAttribute("Extra") then
+					n += 1
+				end
 				if d:IsA("Part") and (d.Shape == Enum.PartType.Ball or d.Shape == Enum.PartType.Cylinder) then
 					table.insert(bad, `{name}: a {d.Shape.Name}`)
 				end

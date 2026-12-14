@@ -18,7 +18,7 @@ local function pebble(f: Instance, it, y: number)
 	local tone = if rng:NextNumber() < 0.3 then (it.colors and it.colors[2] or PAL.rock2) else (it.colors and it.colors[1] or PAL.rock1)
 	-- A wedge, not a block: a turned block still reads as a loose cube.
 	local kind = if rng:NextNumber() < 0.6 then "Wedge" else "CornerWedge"
-	part(f, V(s, s * 0.8, s * 0.9), cf, tone, M.SmoothPlastic, { kind = kind, name = "Pebble", shadow = false })
+	part(f, V(s, s * 0.8, s * 0.9), cf, tone, M.SmoothPlastic, { kind = kind, name = "Pebble", stone = true, shadow = false })
 end
 
 -- The tree a dressing item asks for (shared/Trees). `variant` is the data's; a `tree` with none
