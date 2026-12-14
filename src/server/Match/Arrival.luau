@@ -135,6 +135,19 @@ function Arrival.occupied(): boolean
 	return false
 end
 
+-- The stale-ticket test in check: the arriving entry never counts against itself. Mock travel
+-- flips Scene to Match before the check runs, so the traveller is already rostered then.
+-- Counting him would keep the last match's ticket and refuse every fresh trip after a lobby
+-- return as "another ticket".
+local function occupiedPast(entry: Instance): boolean
+	for _, e in Roster.list do
+		if e ~= entry and e:GetAttribute("Scene") == "Match" then
+			return true
+		end
+	end
+	return false
+end
+
 local function matchSpawn(): CFrame
 	for _, s in workspace:GetChildren() do
 		if s:IsA("SpawnLocation") then
@@ -272,7 +285,7 @@ function Arrival.check(entry: Instance, data: any): boolean
 	local t, full = ticketOf(data)
 	-- QL-1: a returner only ever joins the match they left, never starts one.
 	local back = type(t) == "table" and t.rejoin == true
-	if Arrival.ticket and not Arrival.occupied() and not (back and t.id == Arrival.ticket.id) then
+	if Arrival.ticket and not occupiedPast(entry) and not (back and t.id == Arrival.ticket.id) then
 		Arrival.ticket = nil -- the last match emptied: this is a new server (9.5 "it closes on its own")
 	end
 	-- A1, published only: the same game, and a reserved server.
