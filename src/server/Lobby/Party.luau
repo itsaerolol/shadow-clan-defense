@@ -174,6 +174,9 @@ local function choose(party: any, islandId: string, diffId: string)
 	party.island, party.map = id, (Islands.get(id) :: any).map
 	local d = Difficulties.get(diffId)
 	party.difficulty = if d and Progress.unlocked(maps, id, d) then diffId else ((Islands.get(id) :: any).diff or "normal")
+	if party.mode == "endless" then -- Endless runs a map, never a side island, with no difficulty
+		party.island, party.difficulty = party.map, "normal"
+	end
 end
 
 -- Every node as the leader's profile sees it (clan-map-spec 7.1). `near`: not open, and the
@@ -206,7 +209,7 @@ local function syncGate(party: any?, gateId: string?)
 		m:SetAttribute("Count", 0)
 		m:SetAttribute("LeaderName", "")
 		m:SetAttribute("Privacy", "Open")
-		m:SetAttribute("Difficulty", "Normal")
+		m:SetAttribute("Difficulty", if m:GetAttribute("Endless") then Strings["endless.name"] else "Normal")
 		m:SetAttribute("PartyId", "")
 		return
 	end
@@ -218,7 +221,7 @@ local function syncGate(party: any?, gateId: string?)
 	m:SetAttribute("Max", P.size)
 	m:SetAttribute("LeaderName", if leader then nameOf(leader) else "")
 	m:SetAttribute("Privacy", party.privacy)
-	m:SetAttribute("Difficulty", (Difficulties.get(party.difficulty) or Difficulties.byId.normal).name)
+	m:SetAttribute("Difficulty", if party.mode == "endless" then Strings["endless.name"] else (Difficulties.get(party.difficulty) or Difficulties.byId.normal).name)
 	m:SetAttribute("MapName", islandName(party))
 	m:SetAttribute("PartyId", party.id)
 end
@@ -276,7 +279,7 @@ function Party.view(party: any): any
 		end
 	end
 	return {
-		id = party.id, gate = party.gate, leader = party.leader, members = members, boosts = boosts,
+		id = party.id, gate = party.gate, mode = party.mode, leader = party.leader, members = members, boosts = boosts,
 		banner = Training.banner(team, diff.id), -- { steel, gates, chest, from, ceiling? }
 		map = party.map, mapName = (Maps.get(party.map) or Maps.list[1]).name,
 		island = party.island, islandName = islandName(party), nodes = nodesFor(leaderData),
@@ -341,7 +344,12 @@ function Party.create(e: Instance, gateId: string?, preset: { island: string, di
 	local uid = uidOf(e)
 	local prof = Save.of(e)
 	local island = if preset then preset.island else defaultPick(prof and prof.data)
+	local mode = if gateId and L.gate(gateId).endless then "endless" else nil
+	if mode then -- the map of that pick: its main island is open whenever a side island is
+		island = (Islands.get(island) :: any).map
+	end
 	local party = {
+		mode = mode,
 		id = HttpService:GenerateGUID(false),
 		gate = gateId,
 		leader = uid,
@@ -522,7 +530,7 @@ end
 
 function Party.setDifficulty(party: any, id: string): (boolean, string?)
 	local d = Difficulties.get(id)
-	if not d then
+	if not d or party.mode == "endless" then
 		return false, "BAD_DIFF"
 	end
 	if not unlockedFor(party)[id] then
@@ -677,7 +685,7 @@ function Party.invite(party: any, from: Instance, target: Instance?): (boolean, 
 	party.invites[tid] = now + P.inviteSeconds
 	local diff = Difficulties.get(party.difficulty) or Difficulties.byId.normal
 	if target:IsA("Player") then
-		PartyInvited:FireClient(target, party.id, nameOf(from), islandName(party), diff.name, party.invites[tid])
+		PartyInvited:FireClient(target, party.id, nameOf(from), islandName(party), if party.mode == "endless" then Strings["endless.name"] else diff.name, party.invites[tid])
 	else
 		target:SetAttribute("Invited", party.id)
 	end

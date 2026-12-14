@@ -34,7 +34,13 @@ local function controls(on: boolean)
 		GuiService.TouchControlsEnabled = on
 	end)
 	pcall(function()
-		local module = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")) :: any
+		-- Never wait here: some Studio setups have no PlayerModule, and the screen must still open.
+		local scripts = player:FindFirstChild("PlayerScripts")
+		local found = scripts and scripts:FindFirstChild("PlayerModule")
+		if not found then
+			return
+		end
+		local module = require(found) :: any
 		local c = module:GetControls()
 		if on then
 			c:Enable()

@@ -47,7 +47,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			gates.open()
 		end
 	end)
-	local timer = Ui.text(sheet, { Name = "Timer", Text = "", TextSize = 15, TextColor3 = T.MUTE, Size = UDim2.fromOffset(220, 20), AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Right })
+	local timer = Ui.text(sheet, { Name = "Timer", Text = "", TextSize = 15, TextColor3 = T.MUTE, Size = UDim2.fromOffset(220, 20), AnchorPoint = Vector2.new(1, 0), TextXAlignment = Enum.TextXAlignment.Center })
 	local pill = Ui.new("Frame", { Name = "Koban", Size = UDim2.fromOffset(140, 34), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = T.INK, Parent = sheet })
 	Ui.corner(pill, 17)
 	Ui.koban(pill, 18, UDim2.fromOffset(8, 8))
@@ -110,7 +110,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local legendText = Ui.text(oath, { Name = "Legend", Text = "", TextSize = 13, TextColor3 = Ui.RARITY.Legendary, TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- ── Buttons ───────────────────────────────────────────────────────────────
-	local oddsBtn = Ui.button(sheet, "ODDS", B.steel[1], B.steel[2], { Name = "OddsButton", TextSize = 18 })
+	local oddsBtn = Ui.button(sheet, "ODDS", B.indigo[1], B.indigo[2], { Name = "OddsButton", TextSize = 18 })
 	local call1 = Ui.button(sheet, "CALL 1   100", B.gold[1], B.gold[2], { Name = "Call1", TextSize = 20 })
 	local call5 = Ui.button(sheet, "CALL 5   450", B.gold[1], B.gold[2], { Name = "Call5", TextSize = 20 })
 	local firstTag = Ui.new("Frame", { Name = "FirstTag", Size = UDim2.fromOffset(150, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 4), Rotation = -3, BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 5, Parent = call1 })
@@ -240,7 +240,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		local price = Recruit.PRICE[count]
 		b.Text = `CALL {count}   {price}`
 		local can = koban() >= price and not st.busy
-		local c = if st.busy then B.steel elseif can then B.gold else B.disabled
+		local c = if st.busy then B.inkOff elseif can then B.gold else B.disabled
 		Ui.setButtonColors(b, c[1], c[2])
 		b:SetAttribute("Kind", if st.busy then "busy" elseif can then "gold" else "disabled")
 		b.AutoButtonColor = can
@@ -457,10 +457,9 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			local oathY = if short then 146 else 160
 			sheet.Size = UDim2.fromOffset(730, h)
 			Ui.headerFit(header, 200, true)
-			placeSides(200, 0, 104)
-			-- Two short lines: the side tabs take the room the one-line timer had.
-			timer.Position, timer.Size, timer.TextSize = UDim2.new(1, -216, 0, 10), UDim2.fromOffset(100, 34), 13
-			timer.TextWrapped = true
+			placeSides(730, 104)
+			timer.Position, timer.Size, timer.TextSize = UDim2.fromOffset(336, btnY + 18), UDim2.fromOffset(204, 20), 14 -- beside ODDS
+			timer.TextWrapped = false
 			pill.Position = UDim2.new(1, -72, 0, 10)
 			scroll.Position, scroll.Size = UDim2.fromOffset(14, 58), UDim2.fromOffset(222, h - 134)
 			sPortraitFrame.Position, sPortraitFrame.Size = UDim2.fromOffset(11, 10), UDim2.fromOffset(200, portrait)
@@ -497,8 +496,8 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
 			Ui.headerFit(header, 250, false)
-			placeSides(256, 4, 110)
-			timer.Position, timer.Size, timer.TextSize = UDim2.new(1, -230, 0, 22), UDim2.fromOffset(220, 20), 15
+			placeSides(940, 110)
+			timer.Position, timer.Size, timer.TextSize = UDim2.fromOffset(460, 478), UDim2.fromOffset(294, 20), 15 -- beside ODDS
 			timer.TextWrapped = false
 			pill.Position = UDim2.new(1, -76, 0, 14)
 			scroll.Position, scroll.Size = UDim2.fromOffset(24, 76), UDim2.fromOffset(300, 360)

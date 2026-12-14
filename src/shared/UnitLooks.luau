@@ -171,7 +171,7 @@ end
 function UnitLooks.get(unitId: string): Looks.Look
 	local u = assert(Units.get(unitId), `UnitLooks.get: unknown unit {unitId}`)
 	local base = Looks.ninja(u.name, u.element)
-	base.art = (CharacterArt.units :: any)[unitId]
+	Looks.dress(base, (CharacterArt.units :: any)[unitId])
 	local kit = UnitLooks.kit(unitId)
 	if not kit then
 		return base -- M2's Commons keep M3's look

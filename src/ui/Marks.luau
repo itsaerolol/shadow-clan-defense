@@ -59,6 +59,8 @@ Marks.shapes = {
 	-- Locked card (ui-system 2.4) and the empty slot's plus.
 	Lock = { bar(4, 10, 16, 12, 0, 2), bar(7, 3, 3, 10, 0, 1), bar(14, 3, 3, 10, 0, 1), bar(7, 2, 10, 3, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } },
 	Plus = { bar(10, 3, 4, 18, 0, 2), bar(3, 10, 18, 4, 0, 2) },
+	-- The party leader's badge (EN-1 sheet): three points on a band.
+	Crown = { diamond(5, 9, 6), diamond(12, 6, 7), diamond(19, 9, 6), bar(3, 10, 18, 7, 0, 1), bar(3, 19, 18, 3, 0, 1) },
 	-- M6 forge: the belt's hammer, the two gear slots and the materials (m6-spec 9.2, 9.3).
 	Hammer = { bar(3, 3, 13, 8, 45, 2), bar(12, 10, 4, 14, -45, 1) },
 	Kunai = { diamond(14, 8, 9), bar(6, 12, 4, 8, 45, 1), circle(2, 17, 6), { kind = "circle", x = 3.5, y = 18.5, w = 3, h = 3, cut = true } },

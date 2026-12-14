@@ -204,6 +204,26 @@ task.delay(if arriving then 0 else 1.0, function()
 	end)
 end)
 
+-- The loading sting (Shared.Sounds `loading`), once, as the seal lands. Shared may still be
+-- replicating this early, so it waits off the main thread; too late for the curtain, it is dropped.
+task.spawn(function()
+	local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+	local row = require(shared:WaitForChild("Sounds")).loading
+	local sting = Instance.new("Sound")
+	sting.Name = "LoadingSting"
+	sting.SoundId = row.id
+	sting.Volume = row.volume
+	sting.Parent = game:GetService("SoundService")
+	game:GetService("ContentProvider"):PreloadAsync({ sting })
+	if not gui:GetAttribute("SealAt") then
+		gui:GetAttributeChangedSignal("SealAt"):Wait()
+	end
+	if gui.Enabled then
+		sting:Play()
+		gui:SetAttribute("StingAt", os.clock())
+	end
+end)
+
 -- The enso turns while the curtain is up (the kit keeps it turning after it adopts the gui).
 RunService.Heartbeat:Connect(function(dt)
 	if gui.Enabled then

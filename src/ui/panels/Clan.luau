@@ -82,7 +82,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local xpFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(110, 190, 255), Parent = xpTrack })
 	Ui.corner(xpFill, 5)
 	local xpText = Ui.text(hall, { Name = "Xp", TextSize = 14, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
-	local nameBtn = Ui.button(hall, "", B.steel[1], B.steel[2], { Name = "ClanName", TextSize = 17 })
+	local nameBtn = Ui.button(hall, "", B.indigo[1], B.indigo[2], { Name = "ClanName", TextSize = 17 })
 	local oathText = Ui.text(hall, { Name = "Oaths", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local renewBtn = Ui.button(hall, "RENEW THE OATH", B.danger[1], B.danger[2], { Name = "Renew", TextSize = 18 })
 	local hallList = scroller(hall, "HallList")
@@ -114,7 +114,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		xpText.Text = `{Shell.commas(clan.xp or 0)} / {Shell.commas(need)} XP`
 		local named = Shell.unlocked(d, "clan_name")
 		nameBtn.Text = ClanNames.label(clan.name) or `{player.DisplayName}'s Clan`
-		s.enable(nameBtn, named and not s.busy, "steel")
+		s.enable(nameBtn, named and not s.busy, "indigo")
 		oathText.Text = `Oaths {prestige} . Marks {clan.marks or 0} . koban +{math.floor(Oath.kobanBonus(prestige) * 100 + 0.5)}%`
 		local can = Shell.unlocked(d, "oath") and level >= Oath.MIN_LEVEL
 		s.enable(renewBtn, can and not s.busy, "danger")
@@ -176,7 +176,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	local preview = Ui.text(nameBox, { Name = "Preview", Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 6), Font = Ui.DISPLAY, TextSize = 20, Text = "" })
 	local firstList = scroller(nameBox, "First")
 	local secondList = scroller(nameBox, "Second")
-	local cancelName = Ui.button(nameBox, "CANCEL", B.steel[1], B.steel[2], { Name = "Cancel", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
+	local cancelName = Ui.button(nameBox, "CANCEL", B.paper[1], B.paper[2], { Name = "Cancel", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
 	local saveName = Ui.button(nameBox, "SAVE", B.go[1], B.go[2], { Name = "Save", Size = UDim2.fromOffset(190, 56), TextSize = 22 })
 	local pick = { first = "crow", second = "pine" }
 	local wordButtons = { first = {}, second = {} } :: any
@@ -239,7 +239,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 	Ui.text(oathBox, { Name = "Title", Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 6), Font = Ui.DISPLAY, TextSize = 24, Text = "RENEW THE OATH?" })
 	local oathScroll = scroller(oathBox, "Terms")
 	oathScroll.ZIndex = 12
-	local notNow = Ui.button(oathBox, "NOT NOW", B.steel[1], B.steel[2], { Name = "NotNow", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
+	local notNow = Ui.button(oathBox, "NOT NOW", B.paper[1], B.paper[2], { Name = "NotNow", Size = UDim2.fromOffset(190, 56), TextSize = 20 })
 	local doRenew = Ui.button(oathBox, "RENEW", B.danger[1], B.danger[2], { Name = "Confirm", Size = UDim2.fromOffset(190, 56), TextSize = 22 })
 	local oathLevel = 0
 
@@ -442,10 +442,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		end)
 		return b
 	end
-	for _, r in Ranks.BOARDS do
+	-- The boards scroll in their own row, so another board needs no new place.
+	local boardStrip = Ui.new("ScrollingFrame", { Name = "Boards", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), Parent = ranks })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), Parent = boardStrip })
+	for i, r in Ranks.BOARDS do
 		boardButtons[r.id] = pickButton(r.id, string.upper(r.name), function()
 			board = r.id
 		end)
+		boardButtons[r.id].LayoutOrder, boardButtons[r.id].Parent = i, boardStrip
 	end
 	for _, sc in SCOPES do
 		scopeButtons[sc.id] = pickButton(sc.id, sc.text, function()
@@ -506,14 +510,14 @@ function Panel.build(Ui: any, ProfileView: any, scene: string)
 		-- The destructive choice on the left, the safe one on the right (ui-system 2.15).
 		doRenew.Position, notNow.Position = UDim2.fromOffset(20, oh - 64), UDim2.fromOffset(230, oh - 64)
 
-		local boardW, scopeW = if c then 126 else 150, if c then 94 else 110
-		for i, r in Ranks.BOARDS do
-			local b = boardButtons[r.id]
-			b.Size, b.Position = UDim2.fromOffset(boardW, 56), UDim2.fromOffset((i - 1) * (boardW + 6), 0)
+		local boardW, scopeW = if c then 108 else 134, if c then 74 else 100
+		for _, b in boardButtons do
+			b.Size = UDim2.fromOffset(boardW, 56)
 		end
+		boardStrip.Size = UDim2.fromOffset(w - #SCOPES * (scopeW + 6) - 2, 58)
 		for i, sc in SCOPES do
 			local b = scopeButtons[sc.id]
-			b.Size, b.Position = UDim2.fromOffset(scopeW, 56), UDim2.fromOffset(w - (4 - i) * (scopeW + 6) + 6, 0)
+			b.Size, b.Position = UDim2.fromOffset(scopeW, 56), UDim2.fromOffset(w - (#SCOPES + 1 - i) * (scopeW + 6) + 6, 0)
 		end
 		rankList.Position, rankList.Size = UDim2.fromOffset(0, 78), UDim2.fromOffset(w, h - 78 - 48)
 	end

@@ -43,7 +43,7 @@ return game.ServerStorage.DevChecks:Invoke("run", "all")
 
 Each `execute_luau` call has its own `require` cache, so a test cannot set state on a live module directly. Go through `DevChecks`.
 
-**Playtesting is paused** (`docs/decisions.md` TEST-1, 2026-12-13). Build and compile-check only, until the owner asks for testing again.
+**The owner playtests** (`docs/decisions.md` TEST-2). Build, compile-check and look at your own feature once in Studio. No balance runs or stress tests until the owner asks.
 
 ## Architecture
 
@@ -61,11 +61,17 @@ Each `execute_luau` call has its own `require` cache, so a test cannot set state
 
 **The world is built by code** (`server/Match/MapArt`, `server/Lobby/World`, `server/Core/Rig`). `places/dev.rbxlx` supplies the saved baseplate, spawn and lighting. It can also hold stale copies of old scripts, which have broken gates before (`docs/playtest-1.md`).
 
+## Studio windows
+
+At most two Roblox Studio windows open at once, across every agent and session (owner). Close yours as soon as the check is done.
+
 ## Rules that are easy to break
 
 - Elements are opposed pairs, never a loop (Fire and Water, Wind and Earth): 1.5x on the opposite, 0.75x on the same, else 1x. Use `shared/Elements`. A new element arrives with its pair.
 - Ninja limits: 30 per player, 80 on the whole field.
 - Touch first: targets of 44 px or more, fitting 667 x 375 as well as 1920 x 1080.
+- Lists of content (maps, ninjas, gates, players, rewards) are built from data and scroll or wrap for any count. No fixed item counts, widths divided by a number, or per-item positions.
+- A role or state on a name (leader, ready) is a symbol badge, never a word stacked with the name.
 - Frame budget on the stress scene: 900 draw calls and 500k triangles.
 - The owner declined: defense posts, step-on gate pads, picking coins off the ground, art styles A to G, Blender models. Do not bring them back.
 - Never publish places, spend Robux, create products or set prices. Those go in `docs/waiting-on-you.md`. Uploading this game's own images and models needs no approval.

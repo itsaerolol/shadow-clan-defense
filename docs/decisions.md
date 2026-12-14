@@ -526,3 +526,29 @@ Choices made during the build. Owner decisions are marked **Owner**. Choices mad
 | 2026-12-13 | CM-11 | Forge opens from the map beside Ninjas | Owner | grill |
 | 2026-12-13 | CM-12 | No side panel on the Clan Map. Enemy heads float above each island. The picked mission's name, stacked difficulty seals, omens and spoils run down a rail on the right edge with no box (a phone splits it in two columns); the map pans so nothing hides under it. The title and koban sit in the top bar row beside Roblox's buttons, the "i" (enemy list) and a red X (leave) in the top right corner. Squad, swap, forge, party, privacy and START sit in one band along the bottom. The fog keeps Bad North's method (a soft mask of explored ground held against cloud noise, drawn into an EditableImage; a reveal opens pockets round the new islands, then the shore follows) but not its look: a solid anti-aliased line along the edge, flat fog inside, and a very faint drifting texture. The owner dropped Bad North's hatching and volume | Owner | screenshot review |
 | 2026-12-13 | UI-1 | The Ninjas panel is the player's inventory: only owned ninjas show, no locked silhouettes. Replaces M5-16 | Owner | screenshot review |
+| 2026-12-13 | RD-1 | Raids are the endgame: up to 8 players, 10 to 15 minutes, a very long path with 2 or 3 roads that join, up to 5 gates, the world changing mid-level. Design only, nothing built (`design/raid-spec.md`) | Owner | raid side chat |
+| 2026-12-13 | RD-2 | Three holds (frost, thaw, ember) and a giant walking boss (the favourite), with waves from side roads | Owner | "I like 3 the most" |
+| 2026-12-13 | RD-3 | World events change the fight. A weekly raid, the same for everyone, with a leaderboard. Not picked: three roads with separate crews, fusing gates | Owner | raid side chat |
+| 2026-12-13 | RD-4 | Rally flag and Fall back are on the concept map. The relocation design is not final | Owner | "Yes, add them" |
+| 2026-12-13 | TEST-2 | The owner plays and the agents fix. Agents still run no balance or stress tests | Owner | grill |
+| 2026-12-13 | TEST-3 | Each builder checks its own new feature once in Studio before handing it over | Auto | owner: do not show unfinished work |
+| 2026-12-13 | PUB-1 | Publishing waits until much later | Owner | grill |
+| 2026-12-13 | RD-5 | Raids are built after the first release | Owner | grill |
+| 2026-12-13 | RD-6 | Raid gates: 5 standing, shared by the whole team | Owner | grill |
+| 2026-12-13 | RD-7 | Raid prizes: raid-only looks and titles, coins and forge materials, a raid-only ninja or gate | Owner | grill |
+| 2026-12-13 | MV-1 | Every level: a Move button on a ninja beside Upgrade and Sell, and a rally flag. Flag only: no Fall back, no Pack up | Owner | "just flag. and thats a mechanic for all levels" |
+| 2026-12-13 | MV-2 | Both move by smoke bomb. The ninja raises the right hand and throws it down (no thrown object, about 0.4 s), vanishes in smoke and appears in smoke at the new spot | Owner | grill |
+| 2026-12-13 | MV-3 | Moving is free with a short wait. The flag moves only your own ninjas: All or one element | Owner | grill |
+| 2026-12-13 | ART-5 | Fix flat cliffs and slab trees now, before the first play | Owner | grill |
+| 2026-12-13 | AU-1 | Find or make the gong, demon roar, loading sting and wind. Do not come back to the owner until they exist | Owner | grill |
+| 2026-12-13 | QL-1 | Build rejoin after disconnect, next wave preview, an auto skip toggle and Endless mode | Owner | grill |
+| 2026-12-13 | EN-1 | Endless has its own gate in the courtyard. Only the deploy gate opens the Clan Map | Owner | grill |
+| 2026-12-13 | EN-2 | Endless gives materials and coins, more materials than coins. Best farm in the game by a small margin, an excellent source of XP, with a leaderboard | Owner | grill |
+| 2026-12-13 | MON-3 | The Fortune Bell stays unsold | Owner | grill |
+| 2026-12-13 | MON-4 | Players where paid random rolls are banned cannot roll at all, with earned koban either. They choose at a fixed price | Owner | grill |
+| 2026-12-13 | MON-5 | Luck and 2x Koban passes are not sold on the web. Luck strength stays | Owner | grill |
+| 2026-12-13 | MON-6 | Claude suggests pack and pass prices, the owner approves and sets them | Owner | grill |
+| 2026-12-13 | A474 | Endless pays per cleared wave (`Config.ENDLESS.per`): koban 168, iron 10, map material 1.85, unit XP 80, clan XP 43, 4 horns per boss; waves 1 to 10 pay 0.6 of that, Crow Pine 0.9 and Bamboo 0.95. For a 25 wave Ember run of about 21 minutes (an estimate, not measured) that is koban 10,100 an hour against 9,300 for the best mission farm (Ember, side island, Nightfall, solo), iron 600 against 533, coal 111 against 99, horns 57 against 56, unit XP 4,800 against 3,100 and clan XP 2,580 against 1,700. No win bonus, first clear or island reward. Boosts, friends and passes apply as usual | Auto | EN-2 |
+| 2026-12-13 | A475 | Endless waves (`shared/Endless`): the map's authored waves, the last one on a 60 s timer, then its last four come round without their bosses, oni HP x1.15 a wave from the last authored HP, and every 6th wave brings the map's next boss. A wave counts once no oni of it or of an earlier wave is left, so calling waves early adds nothing. An oni that reached the shrine counts as gone, as in a mission | Auto | EN-2 |
+| 2026-12-13 | A476 | An Endless run is Normal difficulty on a map's main island, with no difficulty picker or omens. One board, Best Endless wave, across all maps; its sheet shows it to everyone, without the clan level 5 lock on the Ranks tab. A dev tainted run does not set a best | Auto | EN-2 |
+| 2026-12-13 | A477 | The Endless gate (violet, three torii) stands on the west side of the courtyard. After a run the party lands in the courtyard with a toast, not on the Clan Map | Auto | EN-1 |
