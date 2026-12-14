@@ -97,7 +97,7 @@ function checks.lobby()
 		arcsOk = arcsOk and arcs == L.RING_ARCS
 		marksOk = marksOk and marks == 4
 	end
-	table.insert(out, line(Config.DEV.startScene == "Lobby" and gatesOk == 3 and arcsOk and marksOk, "lobby/L1 world", `start {Config.DEV.startScene}, gates {gatesOk}/3 Empty, arcs {arcsOk}, marks {marksOk}`))
+	table.insert(out, line(Config.DEV.startScene == "Lobby" and gatesOk == #L.GATES and arcsOk and marksOk, "lobby/L1 world", `start {Config.DEV.startScene}, gates {gatesOk}/{#L.GATES} Empty, arcs {arcsOk}, marks {marksOk}`))
 
 	api.scene("Lobby")
 	task.wait(0.2)
