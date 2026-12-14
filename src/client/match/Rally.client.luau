@@ -7,7 +7,7 @@ local COLOR = Ui.T.element.Fire.bright
 local function ringFor(model: Model)
 	local ring: Part? = nil
 	local function refresh()
-		local on = model:GetAttribute("Rallied") == true and not model:GetAttribute("Sold")
+		local on = model:GetAttribute("Rallied") == true and not model:GetAttribute("Sold") and not model:GetAttribute("Moving")
 		if on and not ring then
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not root then
@@ -33,6 +33,10 @@ local function ringFor(model: Model)
 	end
 	model:GetAttributeChangedSignal("Rallied"):Connect(refresh)
 	model:GetAttributeChangedSignal("Sold"):Connect(refresh)
+	-- The ring is rebuilt where the ninja lands (deferred: the model has moved by then).
+	model:GetAttributeChangedSignal("Moving"):Connect(function()
+		task.defer(refresh)
+	end)
 	refresh()
 end
 

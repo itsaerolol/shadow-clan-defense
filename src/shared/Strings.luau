@@ -335,6 +335,18 @@ return {
 	["clanmap.reward.koban"] = "%s koban",
 	["clanmap.reward.rerolls"] = "%d Order rerolls",
 	["curtain.preparing"] = "Preparing %s",
+	-- Moving ninjas (MV-1): the Move button and the rally flag
+	["move.button"] = "MOVE",
+	["move.wait"] = "Wait %d s",
+	["move.tap"] = "Tap a spot to move",
+	["move.keys"] = "[CLICK] MOVE    [R] TURN    [Q] CANCEL",
+	["flag.button"] = "FLAG",
+	["flag.all"] = "ALL",
+	["flag.tap"] = "Tap a road",
+	["code.MOVING"] = "That ninja is moving",
+	["code.OFF_ROAD"] = "Tap on a road",
+	["code.NO_NINJAS"] = "No ninja to move",
+	["code.NO_ROOM"] = "No room there",
 	["curtain.toMap"] = "Returning to the Clan Map",
 	-- Endless (EN-1, EN-2)
 	["endless.title"] = "ENDLESS",

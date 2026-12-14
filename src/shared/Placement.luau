@@ -157,6 +157,50 @@ function Placement.check(a: any, b: any, c: any?): (boolean, string?, string?)
 	return true, nil, nil
 end
 
+-- Is `pos` a road the rally flag can take (MV-1)? A little off the edge still counts.
+function Placement.onRoad(map: any, pos: Vector3): boolean
+	return (Placement.laneDistance(map, pos)) <= Config.MOVE.flagReach
+end
+
+-- Up to `count` legal spots around `point`, nearest first, each clear of `others` and of each
+-- other by the placing rules (the rally flag). Fewer than `count` when the ground runs out.
+function Placement.around(map: any, point: Vector3, others: { Vector3 }, count: number): { Vector3 }
+	local step, radius = Config.MOVE.flagStep, Config.MOVE.flagRadius
+	local reach = math.floor(radius / step)
+	local tries = {}
+	for i = -reach, reach do
+		for j = -reach, reach do
+			local d = math.sqrt(i * i + j * j) * step
+			if d <= radius then
+				table.insert(tries, { d = d, i = i, j = j })
+			end
+		end
+	end
+	-- i and j break ties, so the same flag gives the same spots every time.
+	table.sort(tries, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
+		end
+		if a.i ~= b.i then
+			return a.i < b.i
+		end
+		return a.j < b.j
+	end)
+	local taken = table.clone(others)
+	local spots = {}
+	for _, c in tries do
+		if #spots >= count then
+			break
+		end
+		local pos = point + Vector3.new(c.i * step, 0, c.j * step)
+		if (Placement.check(map, pos, taken)) then
+			table.insert(taken, pos)
+			table.insert(spots, pos)
+		end
+	end
+	return spots
+end
+
 function Placement.unit(id: any)
 	return Units.get(id)
 end

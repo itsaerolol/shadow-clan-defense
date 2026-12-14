@@ -168,7 +168,8 @@ local cards = {}
 local slots = {} -- every hotbar slot: { card, key }
 local startPlacing -- forward
 local showPreview, hidePreview -- forward
-local placing = nil -- { unit, ghost, standY, ring, highlight, facing, pos, valid, code, busy, slot }
+local placing = nil -- { unit, ghost, standY, ring, highlight, facing, pos, valid, code, busy, slot, move, conn }
+-- move: the ninja a Move ghost is for (MV-1), else nil (a new ninja from the hotbar).
 local refreshPlaceBtn, layoutPlacing -- forward
 
 -- M6 gear (m6-spec 10.3): the charm's range per ninja, from the Loadout payload. Display only.
@@ -462,13 +463,18 @@ end
 
 -- ── Placement ghost ────────────────────────────────────────────────────────
 
-local function otherPositions(): { Vector3 }
+-- Where a ninja stands, or is on its way to (MV-1).
+local function spotOf(m: Model): Vector3
+	return m:GetAttribute("Moving") or m:GetPivot().Position
+end
+
+local function otherPositions(except: Instance?): { Vector3 }
 	local out = {}
 	local f = towersFolder()
 	if f then
 		for _, m in f:GetChildren() do
-			if m:IsA("Model") and not m:GetAttribute("Sold") then
-				table.insert(out, m:GetPivot().Position)
+			if m:IsA("Model") and m ~= except and not m:GetAttribute("Sold") then
+				table.insert(out, spotOf(m))
 			end
 		end
 	end
@@ -520,7 +526,7 @@ local hint = Ui.text(Ui.layer("Hud", "Match"), {
 })
 
 function refreshPlaceBtn()
-	if not placing then
+	if not placing or placing.move then
 		return
 	end
 	local label, good
@@ -549,8 +555,18 @@ end
 
 function layoutPlacing()
 	local on = placing ~= nil
+	local moving = placing ~= nil and placing.move ~= nil
+	local mouse = Ui.input() == "Mouse"
 	cluster.Visible = on and Ui.input() == "Touch"
-	hint.Visible = on and Ui.input() == "Mouse" and not Ui.compact() and Prefs.get("keyHints")
+	-- A move has no confirm button: the tap on a legal spot moves. X still cancels.
+	placeBtn.Visible = not moving
+	if mouse then
+		hint.Text = if moving then Strings["move.keys"] else "[CLICK] PLACE    [R] TURN    [Q] CANCEL"
+		hint.Visible = on and not Ui.compact() and Prefs.get("keyHints")
+	else
+		hint.Text = Strings["move.tap"]
+		hint.Visible = moving
+	end
 	hint.Position = UDim2.new(0.5, 0, 1, -(bottom.Size.Y.Offset + 16))
 end
 Ui.onInput(function()
@@ -569,9 +585,9 @@ end)
 -- Too close (Aether teardown 7, feel only): a red disc under each ninja in the way. Its radius is
 -- the spacing rule, so the ghost is too close while its middle is on a disc.
 local nearDiscs: { BasePart } = {}
-local function markTooClose(pos: Vector3?)
+local function markTooClose(pos: Vector3?, except: Instance?)
 	local n = 0
-	for _, o in if pos then otherPositions() else {} do
+	for _, o in if pos then otherPositions(except) else {} do
 		local at = pos :: Vector3
 		if Vector2.new(at.X - o.X, at.Z - o.Z).Magnitude < Config.PLACE.unitSpacing then
 			n += 1
@@ -595,7 +611,7 @@ local function setGhost(pos: Vector3)
 		return
 	end
 	placing.pos = pos
-	local ok, code = Placement.check(mapInPlay(), pos, otherPositions())
+	local ok, code = Placement.check(mapInPlay(), pos, otherPositions(placing.move))
 	placing.valid = ok
 	placing.code = code
 	local color = if placing.valid then GHOST_OK else GHOST_BAD
@@ -603,12 +619,15 @@ local function setGhost(pos: Vector3)
 	Ui.tintRing(placing.ring, if placing.valid then Ui.WHITE else GHOST_BAD)
 	placing.ghost:PivotTo(CFrame.new(pos + Vector3.new(0, placing.standY, 0)) * CFrame.Angles(0, placing.facing, 0))
 	placing.ring:PivotTo(CFrame.new(pos))
-	markTooClose(pos)
+	markTooClose(pos, placing.move)
 	refreshPlaceBtn()
 end
 
 local function stopPlacing()
 	if placing then
+		if placing.conn then
+			placing.conn:Disconnect()
+		end
 		placing.ghost:Destroy()
 		placing.ring:Destroy()
 		placing = nil
@@ -626,8 +645,30 @@ local function rotate()
 	end
 end
 
+-- The Move ghost's confirm: a legal spot sends the ninja there (the server checks again).
+local function confirmMove()
+	local mine = placing
+	if not mine.valid then
+		local _, _, reason = Placement.check(mapInPlay(), mine.pos, otherPositions(mine.move))
+		Ui.toast(reason or "Can't place here")
+		return
+	end
+	mine.busy = true
+	local ok, reason = remotes.MoveUnit:InvokeServer(mine.move:GetAttribute("TowerId"), mine.pos, mine.facing)
+	mine.busy = false
+	if not ok then
+		Ui.toast(reason or "Can't place here")
+	elseif placing == mine then
+		stopPlacing()
+	end
+end
+
 local function confirm()
 	if not placing or placing.busy then
+		return
+	end
+	if placing.move then
+		confirmMove()
 		return
 	end
 	if teamFull() then -- the server refuses it too
@@ -673,12 +714,13 @@ cancelBtn.Activated:Connect(stopPlacing)
 local selected -- forward: closes the manage panel when placing starts
 local closePanel
 
-function startPlacing(unit)
+-- `move`: the ghost of one of your ninjas on the field, instead of a new one from the hotbar.
+function startPlacing(unit, move: Model?)
 	if not live() then
 		return
 	end
 	Ui.setState("gatePlacing", false) -- one ghost at a time
-	if placing and placing.unit == unit then
+	if placing and placing.unit == unit and not placing.move and not move then
 		stopPlacing()
 		return
 	end
@@ -690,7 +732,7 @@ function startPlacing(unit)
 	end
 	Ui.audio.play("hotbarSelect")
 	for _, d in cards do
-		if d.unit == unit then
+		if d.unit == unit and not move then
 			Ui.hop(d.portrait)
 		end
 	end
@@ -715,7 +757,11 @@ function startPlacing(unit)
 		Parent = ghost,
 	})
 	ghost.Parent = workspace
-	local ring = Ui.rangeRing(reach(unit), workspace)
+	local ring = Ui.rangeRing(if move then move:GetAttribute("Range") or reach(unit) else reach(unit), workspace)
+	local facing = 0
+	if move then
+		facing = select(2, move:GetPivot():ToOrientation())
+	end
 
 	placing = {
 		unit = unit,
@@ -723,20 +769,31 @@ function startPlacing(unit)
 		standY = ghost:GetAttribute("StandY") or 0,
 		ring = ring,
 		highlight = highlight,
-		slot = slotOf(unit.id),
-		facing = 0,
+		slot = if move then nil else slotOf(unit.id),
+		facing = facing,
 		valid = false,
 		busy = false,
+		move = move,
 	}
 	-- Start on the ground under the screen point (50%, 42%); if that ray misses the map,
 	-- 8 studs in front of the hero (m3-spec 2.5 step 1). Taps then move it.
-	local v = camera.ViewportSize
-	local start = groundHit(camera:ViewportPointToRay(v.X * 0.5, v.Y * 0.42))
-	local b = Config.PLACE.bounds
-	if not start or start.X < b.minX or start.X > b.maxX or start.Z < b.minZ or start.Z > b.maxZ then
-		local char = player.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		start = if root then root.Position + root.CFrame.LookVector * 8 else Vector3.zero
+	local start: Vector3?
+	if move then
+		start = move:GetPivot().Position -- a Move ghost starts on its ninja
+		placing.conn = move.AncestryChanged:Connect(function()
+			if not move:IsDescendantOf(workspace) then
+				stopPlacing()
+			end
+		end)
+	else
+		local v = camera.ViewportSize
+		start = groundHit(camera:ViewportPointToRay(v.X * 0.5, v.Y * 0.42))
+		local b = Config.PLACE.bounds
+		if not start or start.X < b.minX or start.X > b.maxX or start.Z < b.minZ or start.Z > b.maxZ then
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			start = if root then root.Position + root.CFrame.LookVector * 8 else Vector3.zero
+		end
 	end
 	setGhost(Vector3.new(start.X, workspace:GetAttribute("GroundY") or 0, start.Z))
 	Ui.setState("placing", true)
@@ -847,6 +904,7 @@ local vTotal = Ui.text(right, { Size = UDim2.fromOffset(140, 18), Position = UDi
 local upgradeBtn = Ui.button(right, "UPGRADE", Ui.LIME, Color3.fromRGB(60, 160, 20), { Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 22 })
 local targetBtn = Ui.button(right, "TARGET", Color3.fromRGB(60, 120, 255), Color3.fromRGB(170, 60, 230), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(0, 206), TextSize = 16 })
 local sellBtn = Ui.button(right, "SELL", Color3.fromRGB(250, 60, 110), Color3.fromRGB(200, 20, 60), { Size = UDim2.fromOffset(132, 40), Position = UDim2.fromOffset(140, 206), TextSize = 20 })
+local moveBtn = Ui.button(right, Strings["move.button"], Ui.T.button.gold[1], Ui.T.button.gold[2], { Name = "Move", Size = UDim2.fromOffset(88, 40), Position = UDim2.fromOffset(92, 206), TextSize = 18 })
 
 -- Teammate's unit: stats show, the three buttons hide, one line names the owner (m3-spec 2.6).
 local ownerLine = Ui.text(right, { Name = "Owner", Size = UDim2.fromOffset(272, 40), Position = UDim2.fromOffset(0, 160), TextSize = 16, TextColor3 = Color3.fromRGB(190, 190, 200), Visible = false })
@@ -855,8 +913,9 @@ local ownerLine = Ui.text(right, { Name = "Owner", Size = UDim2.fromOffset(272, 
 local closeBtn = Ui.closeSeal(Ui.layer("Panels", "Match"))
 closeBtn.Visible = false
 
--- Regular: ui-system 4.3, 440 x 262 du at left centre. Compact: 320 x 206 du at top right,
--- no portrait, four stat rows, UPGRADE, TARGET, SELL in one row of 96 x 56 du (44 px at s 0.8).
+-- Regular: ui-system 4.3, 440 x 262 du at left centre, TARGET, MOVE, SELL under UPGRADE.
+-- Compact: 320 x 206 du at top right, no portrait, four stat rows, UPGRADE, TARGET, MOVE, SELL in
+-- one row of 71 x 56 du (44 px at s 0.8).
 local statRows = { levelRow, vDamage.Parent :: Frame, vRange.Parent :: Frame, vCooldown.Parent :: Frame }
 local function layoutPanel()
 	local compact = Ui.compact()
@@ -878,9 +937,10 @@ local function layoutPanel()
 		for i, r in statRows do
 			r.Size, r.Position = UDim2.fromOffset(296, 20), UDim2.fromOffset(0, (i - 1) * 21) -- room for the matchup line
 		end
-		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(0, 104), 15
-		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(100, 104), 14
-		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(96, 56), UDim2.fromOffset(200, 104), 15
+		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(71, 56), UDim2.fromOffset(0, 104), 15
+		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(71, 56), UDim2.fromOffset(75, 104), 12
+		moveBtn.Size, moveBtn.Position, moveBtn.TextSize = UDim2.fromOffset(71, 56), UDim2.fromOffset(150, 104), 15
+		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(71, 56), UDim2.fromOffset(225, 104), 15
 		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(296, 56), UDim2.fromOffset(0, 104)
 	else
 		panel.Size, panel.AnchorPoint, panel.Position = UDim2.fromOffset(440, 262), Vector2.new(0, 0.5), UDim2.new(0, 16, 0.5, 0)
@@ -891,8 +951,9 @@ local function layoutPanel()
 		end
 		-- 50 du keeps 44 px at the touch floor scale 0.88 (Tablet); 40 du was 35 px (m3 review M5).
 		upgradeBtn.Size, upgradeBtn.Position, upgradeBtn.TextSize = UDim2.fromOffset(272, 50), UDim2.fromOffset(0, 142), 22
-		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(132, 50), UDim2.fromOffset(0, 196), 16
-		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(132, 50), UDim2.fromOffset(140, 196), 20
+		targetBtn.Size, targetBtn.Position, targetBtn.TextSize = UDim2.fromOffset(88, 50), UDim2.fromOffset(0, 196), 14
+		moveBtn.Size, moveBtn.Position, moveBtn.TextSize = UDim2.fromOffset(88, 50), UDim2.fromOffset(92, 196), 18
+		sellBtn.Size, sellBtn.Position, sellBtn.TextSize = UDim2.fromOffset(88, 50), UDim2.fromOffset(184, 196), 17
 		ownerLine.Size, ownerLine.Position = UDim2.fromOffset(272, 50), UDim2.fromOffset(0, 142)
 	end
 end
@@ -917,6 +978,23 @@ local function stat(now: number, nextV: number?): string
 		return fmt(now)
 	end
 	return `{fmt(now)} <font color="#dddddd">&gt;</font> <font color="#9dff5a">{fmt(nextV)}</font>`
+end
+
+-- MOVE counts its wait down, greyed, per ninja (MV-3).
+local moveGrey: boolean? = nil
+local function refreshMove()
+	if not selected then
+		return
+	end
+	local left = math.ceil((selected:GetAttribute("MoveAt") or 0) - workspace:GetServerTimeNow())
+	local word = Strings["move.button"]
+	moveBtn.Text = if left > 0 then `{word}{if Ui.compact() then "\n" else " "}{left}` else word
+	local grey = left > 0
+	if grey ~= moveGrey then
+		moveGrey = grey
+		local colors = if grey then Ui.T.button.disabled else Ui.T.button.gold
+		Ui.setButtonColors(moveBtn, colors[1], colors[2])
+	end
 end
 
 local function refreshPanel()
@@ -980,16 +1058,17 @@ local function refreshPanel()
 	targetBtn.Text = `TARGET\n{string.upper(selected:GetAttribute("Target") or "First")}`
 	local share = if workspace:GetAttribute("MatchState") == "Vote" then Config.SELL_REFUND_PREWAVE else Config.SELL_REFUND
 	sellBtn.Text = `SELL  {math.floor((selected:GetAttribute("Spent") or 0) * share)}`
-	upgradeBtn.Visible, targetBtn.Visible, sellBtn.Visible = mine, mine, mine
+	upgradeBtn.Visible, targetBtn.Visible, sellBtn.Visible, moveBtn.Visible = mine, mine, mine, mine
+	refreshMove()
 	ownerLine.Visible = not mine
 	if not mine then
 		local owner = Players:GetPlayerByUserId(selected:GetAttribute("Owner") or 0)
 		ownerLine.Text = `{if owner then owner.DisplayName else "A teammate"}'s unit`
 	end
 	if Ui.compact() then
-		upgradeBtn.Text = if nxt then `UP {nxt.cost}` else "MAX"
+		upgradeBtn.Text = if nxt then `UP\n{nxt.cost}` else "MAX"
 		targetBtn.Text = string.upper(selected:GetAttribute("Target") or "First")
-		sellBtn.Text = `SELL {math.floor((selected:GetAttribute("Spent") or 0) * share)}`
+		sellBtn.Text = `SELL\n{math.floor((selected:GetAttribute("Spent") or 0) * share)}`
 	end
 
 	if range ~= selRange then
@@ -998,7 +1077,9 @@ local function refreshPanel()
 		end
 		selRange = range
 		selRing = Ui.rangeRing(range, workspace)
-		local p = selected:GetPivot().Position
+	end
+	if selRing then -- follows a moving ninja
+		local p = spotOf(selected)
 		selRing:PivotTo(CFrame.new(p.X, workspace:GetAttribute("GroundY") or 0, p.Z))
 	end
 end
@@ -1056,6 +1137,7 @@ end
 -- Keep the close button pinned to the panel's top-right corner (it lives outside the CanvasGroup).
 RunService.RenderStepped:Connect(function()
 	if closeBtn.Visible then
+		refreshMove()
 		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
 		local root = closeBtn.Parent :: GuiObject
 		local k = Ui.scale()
@@ -1090,6 +1172,18 @@ targetBtn.Activated:Connect(function()
 end)
 sellBtn.Activated:Connect(function()
 	request(remotes.SellUnit)
+end)
+moveBtn.Activated:Connect(function()
+	local model = selected
+	if not model or model:GetAttribute("Moving") then
+		return
+	end
+	local left = (model:GetAttribute("MoveAt") or 0) - workspace:GetServerTimeNow()
+	if left > 0 then
+		Ui.toast(Strings["move.wait"]:format(math.ceil(left)))
+		return
+	end
+	startPlacing(Placement.unit(model:GetAttribute("UnitId")), model)
 end)
 closeBtn.Activated:Connect(closePanel)
 
@@ -1172,7 +1266,7 @@ end
 -- Mouse hover: the gate under the pointer lights up (3.5.1). Touch has the tap.
 RunService.RenderStepped:Connect(function()
 	local model: Model? = nil
-	if Ui.input() == "Mouse" and not placing and not Ui.state.gatePlacing and player:GetAttribute("Scene") == "Match" and live() then
+	if Ui.input() == "Mouse" and not placing and not Ui.state.gatePlacing and not Ui.state.flagging and player:GetAttribute("Scene") == "Match" and live() then
 		local at = UserInputService:GetMouseLocation() - game:GetService("GuiService"):GetGuiInset()
 		if not GatePanel.covers(at) then
 			local _, gate = targetAt(at)
@@ -1208,7 +1302,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			request(remotes.UpgradeUnit)
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-		if Ui.state.gatePlacing then -- GatePlace's ghost takes the click
+		if Ui.state.flagging then -- the rally flag takes the click (Flag.client)
+			Ui.hooks.flagTap(Vector2.new(input.Position.X, input.Position.Y))
+		elseif Ui.state.gatePlacing then -- GatePlace's ghost takes the click
 			Ui.hooks.gateConfirm()
 		elseif placing then
 			confirm()
@@ -1224,6 +1320,10 @@ local function tapScreen(p: Vector2)
 	if Ui.inReserve(p) then
 		return "reserve"
 	end
+	if Ui.state.flagging then
+		Ui.hooks.flagTap(p)
+		return "flag"
+	end
 	if Ui.state.gatePlacing then -- the tap moves GatePlace's ghost
 		return Ui.hooks.gateTap(p)
 	end
@@ -1231,8 +1331,11 @@ local function tapScreen(p: Vector2)
 		local hit = groundHit(camera:ScreenPointToRay(p.X, p.Y))
 		if hit then
 			setGhost(hit)
+			if placing.move then -- one tap moves; a bad spot says why
+				task.spawn(confirm)
+			end
 		end
-		return if placing.pos then { placing.pos.X, placing.pos.Z } else nil
+		return if placing and placing.pos then { placing.pos.X, placing.pos.Z } else nil
 	end
 	selectAt(p)
 	local gate = GatePanel.current()

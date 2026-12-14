@@ -28,6 +28,19 @@ return {
 
 	GATE_CLEAR = 5, -- placement keeps this far from a gate (preset gates only)
 
+	-- Moving ninjas (MV-1 to MV-3): the Move button and the rally flag. Seconds are real seconds,
+	-- so 2x Speed does not shorten them.
+	MOVE = {
+		seconds = 0.4, -- the smoke bomb throw: the ninja leaves when it ends and attacks nothing till then
+		wait = 6, -- per ninja, after its Move button
+		flagWait = 15, -- per player, after a flag
+		flagReach = 10, -- studs: a flag this far from a lane's centre still means that road
+		flagRadius = 30, -- studs around the flag searched for spots
+		flagStep = 1, -- studs between the spots tried
+		puffsPerFrame = 4, -- smoke puffs started each frame, so a whole army costs no spike
+		puffParticles = 14, -- half that in Low detail
+	},
+
 	-- Gates (gate-system-spec). mode: "placed", players put their own gates on the road. "preset"
 	-- keeps the map files' gates, the way back for one release.
 	GATES = {
