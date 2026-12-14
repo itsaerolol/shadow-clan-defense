@@ -1203,6 +1203,9 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	Ui.layer("Topbar"):GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	layout()
 
+	-- No-op until the peek feature lands with the merge (main's handler calls it).
+	local function closePeek() end
+
 	local departToken = 0
 	local lastIsland: string? = nil
 	remotes:WaitForChild("PartyState").OnClientEvent:Connect(function(state)
