@@ -173,6 +173,7 @@ function PartyStandees.new()
 					model = nil
 				end
 			end
+			print("PSDBG loaded", uid, ok, model ~= nil)
 			pending[uid] = nil
 			if model then
 				templates[uid] = model
@@ -217,6 +218,7 @@ function PartyStandees.new()
 			seat += 1
 			local dark = mem == nil
 			local copy = mem and templates[mem.userId] or silhouette
+			print("PSDBG stand", seat, mem ~= nil, copy ~= nil)
 			if not copy then
 				return
 			end
