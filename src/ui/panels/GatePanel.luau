@@ -141,7 +141,7 @@ local title = Ui.text(sheet, { Name = "Title", Font = Ui.DISPLAY, TextSize = 18,
 local levelText = Ui.text(sheet, { Name = "Level", TextSize = 13, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 9), Size = UDim2.fromOffset(80, 14), TextXAlignment = Enum.TextXAlignment.Right })
 local pipRow = Ui.new("Frame", { Name = "Pips", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 28), Size = UDim2.fromOffset(80, 6), BackgroundTransparency = 1, Parent = sheet })
 -- A teammate's gate says whose it is.
-local ownerText = Ui.text(sheet, { Name = "Owner", TextSize = 13, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(160, 14), TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Visible = false })
+local ownerText = Ui.fitName(Ui.text(sheet, { Name = "Owner", TextSize = 13, Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(160, 14), TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Visible = false }), 10)
 Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 5), Parent = pipRow })
 
 local track = Ui.new("Frame", { Name = "HpBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52), BackgroundColor3 = T.color.INK, Parent = sheet })

@@ -68,7 +68,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local sPortraitFrame = Ui.new("Frame", { Name = "Portrait", BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = scroll })
 	Ui.corner(sPortraitFrame, 8)
 	local sGrad = Ui.gradient(sPortraitFrame, T.PANEL_HI, T.PANEL, 90)
-	local sName = Ui.text(scroll, { Name = "Name", Text = "", Font = Ui.DISPLAY, TextSize = 26, TextColor3 = T.INK, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left })
+	local sName = Ui.fitName(Ui.text(scroll, { Name = "Name", Text = "", Font = Ui.DISPLAY, TextSize = 26, TextColor3 = T.INK, NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left }), 14)
 	local sMeta = Ui.new("Frame", { Name = "Meta", BackgroundTransparency = 1, Parent = scroll })
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3), VerticalAlignment = Enum.VerticalAlignment.Center, Parent = sMeta })
 	local sRarity = Ui.text(scroll, { Name = "Rarity", Text = "LEGENDARY", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = Ui.RARITY.Legendary, TextXAlignment = Enum.TextXAlignment.Right })
@@ -77,7 +77,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		rs.Color, rs.Thickness = T.INK, 1.6
 	end
 	local sFlavour = Ui.text(scroll, { Name = "Flavour", Text = "", TextSize = 14, TextColor3 = T.INK, NoStroke = true, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top })
-	local sEpic = Ui.text(scroll, { Name = "Epic", Text = "", TextSize = 13, TextColor3 = Color3.fromRGB(90, 70, 110), NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left })
+	local sEpic = Ui.fitName(Ui.text(scroll, { Name = "Epic", Text = "", TextSize = 13, TextColor3 = Color3.fromRGB(90, 70, 110), NoStroke = true, TextXAlignment = Enum.TextXAlignment.Left }), 10)
 	local sOwned = Ui.new("Frame", { Name = "Owned", Size = UDim2.fromOffset(84, 26), BackgroundColor3 = T.PAPER, Visible = false, ZIndex = 3, Parent = scroll })
 	Ui.corner(sOwned, 6)
 	Ui.stroke(sOwned, T.SEAL, 2, true)
@@ -104,7 +104,11 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		local stroke = Ui.stroke(s, T.LINE, 2, true)
 		stamps[i] = { frame = s, stroke = stroke }
 	end
-	local oathCount = Ui.text(oath, { Name = "Count", Text = "0 / 10", Font = Ui.DISPLAY, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
+	-- The stamps are a meter, not targets: a longer oath draws them closer, never past the count.
+	local function stampPitch(wide: number, d: number, room: number): number
+		return math.min(wide, (room - d) // math.max(1, #stamps - 1))
+	end
+	local oathCount = Ui.text(oath, { Name = "Count", Text = `0 / {Recruit.OATH_SIZE}`, Font = Ui.DISPLAY, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right })
 	local oathText = Ui.text(oath, { Name = "Rule", Text = Strings["recruit.oath"], TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
 	local legendTrack = Ui.new("Frame", { Name = "LegendTrack", BackgroundColor3 = Color3.fromRGB(40, 40, 46), Parent = oath })
 	Ui.corner(legendTrack, 4)
@@ -577,9 +581,10 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			poolGrid.FillDirectionMaxCells = 1
 			poolGrid.CellSize = UDim2.fromOffset(60, 72)
 			oath.Position, oath.Size = UDim2.fromOffset(246, oathY), UDim2.fromOffset(476, if short then btnY - 24 - oathY else 124)
-			stampRow.Position, stampRow.Size = UDim2.fromOffset(10, if short then 6 else 8), UDim2.fromOffset(10 * 34, 28)
+			local pitch = stampPitch(34, 28, 340)
+			stampRow.Position, stampRow.Size = UDim2.fromOffset(10, if short then 6 else 8), UDim2.fromOffset(#stamps * pitch, 28)
 			for i, s in stamps do
-				s.frame.Size, s.frame.Position = UDim2.fromOffset(28, 28), UDim2.fromOffset((i - 1) * 34, 0)
+				s.frame.Size, s.frame.Position = UDim2.fromOffset(28, 28), UDim2.fromOffset((i - 1) * pitch, 0)
 			end
 			oathCount.Position, oathCount.Size = UDim2.fromOffset(356, if short then 6 else 8), UDim2.fromOffset(110, 28)
 			oathText.Position, oathText.Size = UDim2.fromOffset(10, if short then 36 else 42), UDim2.fromOffset(456, 18)
@@ -630,9 +635,10 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			poolGrid.FillDirectionMaxCells = 8
 			poolGrid.CellSize = UDim2.fromOffset(62, 76)
 			oath.Position, oath.Size = UDim2.fromOffset(340, 272), UDim2.fromOffset(584, 140)
-			stampRow.Position, stampRow.Size = UDim2.fromOffset(12, 12), UDim2.fromOffset(10 * 46, 40)
+			local pitch = stampPitch(46, 40, 456)
+			stampRow.Position, stampRow.Size = UDim2.fromOffset(12, 12), UDim2.fromOffset(#stamps * pitch, 40)
 			for i, s in stamps do
-				s.frame.Size, s.frame.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset((i - 1) * 46, 0)
+				s.frame.Size, s.frame.Position = UDim2.fromOffset(40, 40), UDim2.fromOffset((i - 1) * pitch, 0)
 			end
 			oathCount.Position, oathCount.Size = UDim2.fromOffset(470, 18), UDim2.fromOffset(100, 28)
 			oathText.Position, oathText.Size = UDim2.fromOffset(12, 60), UDim2.fromOffset(560, 20)

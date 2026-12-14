@@ -55,9 +55,11 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 	Ui.corner(grid, 10)
 	local cells = Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(134, 156), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = grid })
 	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), Parent = grid })
+	local slotRow = Ui.strip(looks, 8, nil, { Name = "Slots" }) -- one per slot, then it scrolls
 	local slotButtons = {}
 	for i, id in Cosmetics.SLOTS do
-		local b = Ui.new("TextButton", { Name = id, Text = SLOT_TEXT[id] or string.upper(id), Size = UDim2.fromOffset(130, 56), Position = UDim2.fromOffset((i - 1) * 138, 0), Font = Ui.DISPLAY, TextSize = 17, AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, TextColor3 = T.STEEL, Parent = looks })
+		local b = Ui.new("TextButton", { Name = id, Text = SLOT_TEXT[id] or string.upper(id), Size = UDim2.fromOffset(130, 56), LayoutOrder = i, Font = Ui.DISPLAY, TextSize = 17, AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, TextColor3 = T.STEEL, Parent = slotRow })
+		Ui.fitName(b)
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
 		slotButtons[id] = b
@@ -199,7 +201,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 				Ui.mark(a, "Pip", 56, GOLD, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, T.PANEL_LO)
 			end
 			local y = art + 14
-			Ui.text(f, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, y), Font = Ui.DISPLAY, TextSize = 19, Text = row.name })
+			Ui.fitName(Ui.text(f, { Size = UDim2.new(1, -12, 0, 24), Position = UDim2.fromOffset(6, y), Font = Ui.DISPLAY, TextSize = 19, Text = row.name }))
 			local text = if row.key == "luck" then luckText() else row.text or ""
 			if gated then
 				oddsButton(f, row.key == "luck", { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 1, -112), TextSize = 18 })
@@ -236,7 +238,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 			local f = card(boosts, boost.id, i)
 			local h = bh - 10
 			Ui.mark(f, BOOST_MARK[boost.id] or "Pip", 24, GOLD, { Position = UDim2.fromOffset(8, 10) }, T.PANEL_HI)
-			Ui.text(f, { Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(38, 8), Font = Ui.DISPLAY, TextSize = 18, Text = boost.name, TextXAlignment = Enum.TextXAlignment.Left })
+			Ui.fitName(Ui.text(f, { Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(38, 8), Font = Ui.DISPLAY, TextSize = 18, Text = boost.name, TextXAlignment = Enum.TextXAlignment.Left }))
 			local tag = Ui.new("Frame", { Size = UDim2.fromOffset(116, 20), Position = UDim2.fromOffset(8, 36), BackgroundColor3 = TEAM, Parent = f })
 			Ui.corner(tag, 6)
 			Ui.text(tag, { Size = UDim2.fromScale(1, 1), Font = Ui.DISPLAY, TextSize = 14, Text = "WHOLE TEAM" })
@@ -278,7 +280,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 			local f = card(boosts, row.key, 100 + i)
 			local h = bh - 10
 			Ui.koban(f, 24, UDim2.fromOffset(8, 10))
-			Ui.text(f, { Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(38, 8), Font = Ui.DISPLAY, TextSize = 18, Text = row.name, TextXAlignment = Enum.TextXAlignment.Left })
+			Ui.fitName(Ui.text(f, { Size = UDim2.new(1, -44, 0, 26), Position = UDim2.fromOffset(38, 8), Font = Ui.DISPLAY, TextSize = 18, Text = row.name, TextXAlignment = Enum.TextXAlignment.Left }))
 			Ui.text(f, { Name = "Amount", Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 40), Font = Ui.DISPLAY, TextSize = 22, TextColor3 = GOLD, Text = `+{Shell.commas(amount)} koban` })
 			Ui.text(f, { Size = UDim2.new(1, -16, 0, math.max(30, h - 196)), Position = UDim2.fromOffset(8, 70), Text = "Koban calls ninjas at random. It also pays for looks, the Forge and Training.", TextSize = 14, TextColor3 = T.MUTE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
 			oddsButton(f, false, { Size = UDim2.new(1, -12, 0, 52), Position = UDim2.new(0, 6, 1, -112), TextSize = 18 })
@@ -448,10 +450,10 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, odds: any)
 		local cw = if c then 134 else 176
 		cells.CellSize = UDim2.fromOffset(cw, 156)
 		local chip = if c then 130 else 150
-		for i, id in Cosmetics.SLOTS do
+		for _, id in Cosmetics.SLOTS do
 			slotButtons[id].Size = UDim2.fromOffset(chip, 56)
-			slotButtons[id].Position = UDim2.fromOffset((i - 1) * (chip + 8), 0)
 		end
+		Ui.fitStrip(slotRow, 0, 0, math.min(#Cosmetics.SLOTS * (chip + 8) - 8, w), 56)
 	end
 	s.onOpen = function()
 		s.fetch("MarketGet", {}, function(reply)

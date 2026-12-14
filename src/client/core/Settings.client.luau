@@ -284,7 +284,7 @@ function fillTeam()
 	for i, p in if #list > 1 then list else {} do
 		local r = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.45, LayoutOrder = i, Parent = team })
 		Ui.corner(r, 6)
-		Ui.text(r, { Text = p.DisplayName, TextSize = 16, Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.fromOffset(12, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if p == player then Ui.GOLD else Ui.WHITE })
+		Ui.text(r, { Text = p.DisplayName, TextTruncate = Enum.TextTruncate.AtEnd, TextSize = 16, Size = UDim2.new(0.6, -12, 1, 0), Position = UDim2.fromOffset(12, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if p == player then Ui.GOLD else Ui.WHITE })
 		Ui.text(r, { Text = tostring(p:GetAttribute("Coins") or 0), TextSize = 16, Size = UDim2.new(0.4, -12, 1, 0), Position = UDim2.fromScale(0.6, 0), TextXAlignment = Enum.TextXAlignment.Right })
 	end
 end
