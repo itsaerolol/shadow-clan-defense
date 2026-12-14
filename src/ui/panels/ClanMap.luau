@@ -110,7 +110,8 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local field = Ui.new("Frame", { Name = "Field", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = sheet })	local top = Ui.new("Frame", { Name = "Top", BackgroundTransparency = 1, ZIndex = 2, Parent = sheet })
 	local topScale = Ui.new("UIScale", { Name = "Fit", Parent = top })
 	-- The black bottom bar, as in the reference.
-	local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), BackgroundColor3 = C(4, 4, 6), BorderSizePixel = 0, Active = true, ZIndex = 2, Parent = sheet })
+	local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0, Active = true, ZIndex = 2, Parent = sheet })
+	Ui.gradient(band, C(18, 18, 22), C(4, 4, 6), 90)
 	local bandScale = Ui.new("UIScale", { Name = "Fit", Parent = band })
 	local page = Ui.new("Frame", { ZIndex = 3, Name = "Page", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Parent = sheet })
 	local pageScale = Ui.new("UIScale", { Name = "Fit", Parent = page })
@@ -163,16 +164,22 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	-- Layout after the owner's reference: a black panel, a green banner across its top, a group list,
 	-- a mission list, the picked mission's preview with DIFFICULTY and REWARDS under it, and wide
 	-- START and CLOSE buttons. Built at 760x580 du and scaled to its rect; a phone scales it down.
-	local panel = Ui.new("Frame", { Name = "Panel", BackgroundColor3 = PANEL_BG, BackgroundTransparency = 0.04, BorderSizePixel = 0, ZIndex = 4, Parent = sheet })
+	local panel = Ui.new("Frame", { Name = "Panel", AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.04, BorderSizePixel = 0, ZIndex = 4, Parent = sheet })
+	Ui.gradient(panel, C(28, 28, 34), C(11, 11, 15), 90)
 	Ui.corner(panel, 12)
-	Ui.stroke(panel, C(70, 70, 82), 2, true)
+	Ui.stroke(panel, C(120, 128, 145), 2, true)
 	local panelScale = Ui.new("UIScale", { Name = "Fit", Parent = panel })
 	local panelInner = Ui.new("Frame", { Name = "Inner", Size = UDim2.fromOffset(760, 580), BackgroundTransparency = 1, Parent = panel })
 	local panelInnerScale = Ui.new("UIScale", { Parent = panelInner })
 	-- The banner: green, tilted, overlapping the panel's top edge.
 	local banner = Ui.new("Frame", { Name = "Banner", Size = UDim2.fromOffset(360, 64), Position = UDim2.fromOffset(196, -30), Rotation = -3, BackgroundColor3 = Ui.WHITE, ZIndex = 5, Parent = panelInner })
-	Ui.gradient(banner, C(130, 240, 80), C(18, 180, 70), 0)
+	Ui.gradient(banner, C(150, 255, 110), C(16, 190, 80), 25)
 	Ui.corner(banner, 8)
+	-- Diagonal sheen stripes across the banner, under the title.
+	banner.ClipsDescendants = true
+	for i, sx in { 120, 170, 220 } do
+		Ui.new("Frame", { Name = `Stripe{i}`, Size = UDim2.fromOffset(22, 90), Position = UDim2.fromOffset(sx, -13), Rotation = 24, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.72, Parent = banner })
+	end
 	Ui.stroke(banner, C(10, 40, 20), 2, true)
 	Ui.mark(banner, "Swap", 34, Ui.WHITE, { Name = "Swap", Position = UDim2.fromOffset(22, 15) }, C(40, 200, 90))
 	Ui.text(banner, { Name = "Title", Size = UDim2.fromOffset(200, 64), Position = UDim2.fromOffset(66, 0), Font = Ui.DISPLAY, TextSize = 34, TextXAlignment = Enum.TextXAlignment.Left, Text = Strings["clanmap.party"] })
@@ -180,12 +187,24 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local dot = Ui.new("Frame", { Name = `Dot{i}`, Size = UDim2.fromOffset(5, 5), Position = UDim2.fromOffset(272 + (i % 5) * 17, 14 + (i // 5) * 17), BackgroundColor3 = Ui.WHITE, BackgroundTransparency = 0.45, Parent = banner })
 		Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = dot })
 	end
+	-- A bordered section box inside the panel, as in the reference: its own shade, a light
+	-- edge, so each part of the panel reads as a section within the section.
+	local function sectionBox(name: string, x: number, y: number, w: number, h: number)
+		local f = Ui.new("Frame", { Name = name, Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Ui.WHITE, Parent = panelInner })
+		Ui.gradient(f, C(42, 42, 50), C(17, 17, 21), 90)
+		Ui.corner(f, 8)
+		Ui.stroke(f, C(92, 98, 114), 1, true)
+		return f
+	end
+	sectionBox("GroupBox", 8, 42, 190, 198)
 	-- Mission groups (the reference's mode list): the main line and the side missions.
 	local groupSel = "main"
+	local groupTouched = false -- the player tapped a group; stop following the picked mission
 	local groupBtns: { [string]: any } = {}
 	for i, g in { { "main", Strings["clanmap.mainGroup"], Strings["clanmap.mainGroupSub"] }, { "side", Strings["clanmap.sideGroup"], Strings["clanmap.sideGroupSub"] } } do
 		local b = Ui.new("TextButton", { Name = `Group{g[1]}`, Text = "", AutoButtonColor = false, BackgroundColor3 = C(26, 26, 30), Size = UDim2.fromOffset(178, 88), Position = UDim2.fromOffset(14, 48 + (i - 1) * 98), ZIndex = 2, Parent = panelInner })
 		Ui.corner(b, 8)
+		Ui.gradient(b, C(255, 255, 255), C(172, 178, 194), 90)
 		local stroke = Ui.stroke(b, T.LINE, 1, true)
 		Ui.motion.press(b)
 		local title = Ui.text(b, { Name = "Title", Size = UDim2.fromOffset(166, 24), Position = UDim2.fromOffset(10, 8), Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left, Text = g[2] })
@@ -195,6 +214,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local id = g[1]
 		b.Activated:Connect(function()
 			groupSel = id
+			groupTouched = true
 			listSig = ""
 			if m.state then
 				m.render()
@@ -215,8 +235,10 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		Ui.gradient(top, look.skyA, look.skyB, 90)
 		local sun = Ui.new("Frame", { Name = "Sun", Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(W - 44, 10), BackgroundColor3 = C(255, 240, 180), BackgroundTransparency = 0.25, Parent = top })
 		local c1 = Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = sun })
-		local ground = Ui.new("Frame", { Name = "Ground", Size = UDim2.new(1, 0, 0, h * 0.4), Position = UDim2.fromOffset(0, h * 0.62), BackgroundColor3 = look.ground, Parent = parent })
-		local hill = Ui.new("Frame", { Name = "Hill", Size = UDim2.fromOffset(W * 0.7, h * 0.3), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(W * 0.35, h * 0.64), Rotation = -4, BackgroundColor3 = look.hill, Parent = parent })
+		local ground = Ui.new("Frame", { Name = "Ground", Size = UDim2.new(1, 0, 0, h * 0.4), Position = UDim2.fromOffset(0, h * 0.62), BackgroundColor3 = Ui.WHITE, Parent = parent })
+		Ui.gradient(ground, look.ground, look.ground:Lerp(C(8, 20, 10), 0.55), 90)
+		local hill = Ui.new("Frame", { Name = "Hill", Size = UDim2.fromOffset(W * 0.7, h * 0.3), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(W * 0.35, h * 0.64), Rotation = -4, BackgroundColor3 = Ui.WHITE, Parent = parent })
+		Ui.gradient(hill, look.hill, look.hill:Lerp(C(8, 20, 10), 0.5), 90)
 		Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = hill })
 		for i, fx in { 0.25, 0.62, 0.82 } do
 			local tx = W * fx
@@ -229,8 +251,13 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			Ui.corner(seg, 3)
 		end
 		if nameText then
-			local shade = Ui.new("Frame", { Name = "Shade", Size = UDim2.new(1, 0, 0, h * 0.45), Position = UDim2.fromOffset(0, h * 0.55), BackgroundColor3 = C(6, 10, 8), BackgroundTransparency = 0.45, Parent = parent })
-			Ui.gradient(shade, C(6, 10, 8), C(6, 10, 8), 90)
+			-- A fade into the name at the bottom, transparent at the top of the shade.
+			local shade = Ui.new("Frame", { Name = "Shade", Size = UDim2.new(1, 0, 0, h * 0.45), Position = UDim2.fromOffset(0, h * 0.55), BackgroundColor3 = C(6, 10, 8), Parent = parent })
+			local sg = Instance.new("UIGradient")
+			sg.Color = ColorSequence.new(C(6, 10, 8), C(6, 10, 8))
+			sg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.25) })
+			sg.Rotation = 90
+			sg.Parent = shade
 		end
 		return parent
 	end
@@ -241,11 +268,14 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		ScrollBarThickness = 4, ScrollBarImageColor3 = T.PAPER, ZIndex = 2, Parent = panelInner,
 	})
 	Ui.corner(missionList, 8)
+	Ui.gradient(missionList, C(255, 255, 255), C(168, 174, 190), 90)
+	Ui.stroke(missionList, C(92, 98, 114), 1, true)
 	local listSig = ""
 	-- Detail column.
 	local detailX = 434
 	local previewFrame = Ui.new("Frame", { Name = "Preview", BackgroundColor3 = Ui.WHITE, Size = UDim2.fromOffset(312, 150), Position = UDim2.fromOffset(detailX, 48), ZIndex = 2, Parent = panelInner })
 	Ui.corner(previewFrame, 8)
+	Ui.stroke(previewFrame, C(228, 233, 242), 2, true)
 	local previewScene = Ui.new("Frame", { Name = "Scene", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1, ClipsDescendants = true, Parent = previewFrame })
 	Ui.corner(previewScene, 8)
 	local previewName = Ui.text(previewFrame, { Name = "Name", Size = UDim2.new(1, -16, 0, 32), Position = UDim2.fromOffset(10, 104), Font = Ui.DISPLAY, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 3 })
@@ -256,6 +286,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	infoBtn.ZIndex = 4
 	local backIcon = Ui.mark(infoBtn, "Close", 24, Ui.WHITE, centred({ Name = "Icon", ZIndex = 5, Visible = false }), B.steel[2])
 	infoBtn.Position = UDim2.fromOffset(312 - 46, 8)
+	sectionBox("DifficultyBox", detailX - 6, 200, 324, 96)
 	local diffLabel = Ui.text(panelInner, { Name = "DifficultyLabel", Size = UDim2.fromOffset(200, 18), Position = UDim2.fromOffset(detailX, 208), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = Strings["clanmap.difficulty"] })
 	local sealRow = Ui.new("Frame", { Name = "Seals", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, SEAL + 18), Position = UDim2.fromOffset(detailX, 228), Parent = panelInner })
 	local seals = {}
@@ -263,6 +294,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local color = SEALS[d.seal] or T.STEEL
 		local b = Ui.new("TextButton", { Name = d.id, Text = "", AutoButtonColor = false, BackgroundColor3 = color, Size = UDim2.fromOffset(SEAL, SEAL), Parent = sealRow })
 		Ui.corner(b, 8)
+		Ui.gradient(b, C(255, 255, 255), C(160, 166, 182), 90)
 		local stroke = Ui.stroke(b, Ui.INK, 2, true)
 		local sc = Ui.motion.scaleOf(b)
 		Ui.motion.press(b, function()
@@ -277,12 +309,14 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local lock = Ui.mark(b, "Lock", 22, Ui.WHITE, centred({ Name = "Lock", Visible = false, ZIndex = 4 }), color)
 		seals[d.id] = { button = b, stroke = stroke, scale = sc, pips = pips, lock = lock, oni = oni, order = i }
 	end
+	sectionBox("RewardsBox", detailX - 6, 300, 324, 90)
 	local rewardLabel = Ui.text(panelInner, { Name = "RewardsLabel", Size = UDim2.fromOffset(200, 18), Position = UDim2.fromOffset(detailX, 306), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = Strings["clanmap.rewards"] })
 	local spoilRow = Ui.new("Frame", { Name = "Spoils", BackgroundTransparency = 1, Position = UDim2.fromOffset(detailX, 328), Parent = panelInner })
 	-- A dark reward box: an icon, then a number.
 	local function spoilChip(name: string, order: number, width: number): (Frame, TextLabel)
 		local f = Ui.new("Frame", { Name = name, Size = UDim2.fromOffset(width, 52), BackgroundColor3 = C(22, 22, 27), LayoutOrder = order, Parent = spoilRow })
 		Ui.corner(f, 8)
+		Ui.gradient(f, C(255, 255, 255), C(172, 178, 194), 90)
 		Ui.stroke(f, C(70, 70, 82), 1, true)
 		local v = Ui.text(f, { Name = "Value", Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 28), Font = Ui.DISPLAY, TextSize = 16, Text = "0" })
 		return f, v
@@ -293,14 +327,17 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local xpChip, spoilXp = spoilChip("ClanXp", 2, 74)
 	local xpBadge = Ui.new("Frame", { Name = "XpBadge", Size = UDim2.fromOffset(28, 22), Position = UDim2.fromOffset(6, 3), BackgroundColor3 = C(40, 84, 220), Parent = xpChip })
 	Ui.corner(xpBadge, 5)
+	Ui.gradient(xpBadge, C(255, 255, 255), C(160, 166, 182), 90)
 	Ui.text(xpBadge, { Size = UDim2.fromScale(1, 1), Text = "XP", Font = Ui.DISPLAY, TextSize = 12 })
 	local ironChip, spoilIron = spoilChip("Iron", 3, 70)
 	Items.material(Ui, ironChip, "iron", 26, nil, { Position = UDim2.fromOffset(8, 3) })
 	-- A side mission's one-time prize: the gold tag, its koban and its forge material.
 	local prizeChip = Ui.new("Frame", { Name = "Prize", Size = UDim2.fromOffset(0, 52), BackgroundColor3 = C(70, 52, 14), BackgroundTransparency = 0.1, Visible = false, Parent = spoilRow })
 	Ui.corner(prizeChip, 8)
+	Ui.gradient(prizeChip, C(255, 255, 255), C(190, 175, 140), 90)
 	Ui.stroke(prizeChip, T.GOLD, 1, true)
 	local prizeFor = ""
+	sectionBox("OmensBox", detailX - 6, 392, 324, 80)
 	local omenLabel = Ui.text(panelInner, { Name = "OmensLabel", Size = UDim2.fromOffset(200, 18), Position = UDim2.fromOffset(detailX, 398), Font = Ui.DISPLAY, TextSize = 13, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = Strings["clanmap.omens"] })
 	local omenRow = Ui.new("Frame", { Name = "Omens", BackgroundTransparency = 1, Position = UDim2.fromOffset(detailX, 420), Parent = panelInner })
 	-- Panel footer buttons are made with the band below (START shares the band's logic).
@@ -315,8 +352,8 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	local backBtn = Ui.button(band, Strings["clanmap.back"], B.steel[1], B.steel[2], { Name = "Back", TextSize = 18 })
 	local squadRow = strip("Squad")
-	local changeBtn = iconButton(band, "Change", "Swap", B.steel)
-	local forgeBtn = iconButton(band, "Forge", "Hammer", B.steel)
+	local changeBtn = iconButton(band, "Change", "Swap", B.indigo)
+	local forgeBtn = iconButton(band, "Forge", "Hammer", B.indigo)
 	local reasonText = Ui.text(band, { Name = "Reason", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "" })
 	local privacyBtn, unlockIcon = iconButton(band, "Privacy", "Unlock", B.steel)
 	local lockIcon = Ui.mark(privacyBtn, "Lock", 24, Ui.WHITE, centred({ Name = "Icon", ZIndex = 3, Visible = false }), B.steel[2])
@@ -326,6 +363,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	local startBtn = Ui.button(panelInner, "START", B.go[1], B.go[2], { Name = "Start", TextSize = 30, Size = UDim2.fromOffset(356, 62), Position = UDim2.fromOffset(14, 496) })
 	Ui.shine(startBtn)
 	local closeBtn = Ui.button(panelInner, Strings["clanmap.close"], B.danger[1], B.danger[2], { Name = "Close", TextSize = 26, Size = UDim2.fromOffset(356, 62), Position = UDim2.fromOffset(390, 496) })
+	Ui.shine(closeBtn)
 	Ui.mark(closeBtn, "Close", 26, Ui.WHITE, { Name = "CloseMark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(40, 31), ZIndex = 4 }, B.danger[2])
 
 	-- ── Enemy list (playtest G6), behind the "i" ────────────────────────────
@@ -339,6 +377,12 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		ScrollBarThickness = 4, ScrollBarImageColor3 = T.PAPER, Parent = foes,
 	})
 	local foesScale = Ui.new("UIScale", { Parent = foesList })
+	-- The panel (and its "i") hides while the list is up, so the list carries its own close.
+	local foesCloseBtn = iconButton(foes, "FoesClose", "Close", B.steel)
+	foesCloseBtn.AnchorPoint = Vector2.new(1, 0)
+	foesCloseBtn.Position = UDim2.new(1, -8, 0, 6)
+	foesCloseBtn.Size = UDim2.fromOffset(38, 38)
+	foesCloseBtn.ZIndex = 8
 	local foesOpen = false
 
 	-- A chip: the oni's element over the element it is weak to (Elements.weakTo).
@@ -464,12 +508,18 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			end
 			local row = Ui.new("TextButton", { Name = island.id, Text = "", AutoButtonColor = false, BackgroundColor3 = C(24, 24, 29), Size = UDim2.fromOffset(200, 92), Position = UDim2.fromOffset(6, y), ZIndex = 2, Parent = missionList })
 			Ui.corner(row, 8)
+			Ui.gradient(row, C(255, 255, 255), C(170, 176, 192), 90)
 			local stroke = Ui.stroke(row, C(70, 70, 82), 1, true)
 			Ui.motion.press(row)
 			local thumb = Ui.new("Frame", { Name = "Thumb", Size = UDim2.fromOffset(200, 56), BackgroundColor3 = Ui.WHITE, Parent = row })
 			Ui.corner(thumb, 8)
 			preview(thumb, island, 56, nil, 200)
-			local shade = Ui.new("Frame", { Name = "Shade", Size = UDim2.fromOffset(200, 20), Position = UDim2.fromOffset(0, 36), BackgroundColor3 = C(6, 10, 8), BackgroundTransparency = 0.45, Parent = row })
+			local shade = Ui.new("Frame", { Name = "Shade", Size = UDim2.fromOffset(200, 20), Position = UDim2.fromOffset(0, 36), BackgroundColor3 = C(6, 10, 8), Parent = row })
+			local sg = Instance.new("UIGradient")
+			sg.Color = ColorSequence.new(C(6, 10, 8), C(6, 10, 8))
+			sg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.25) })
+			sg.Rotation = 90
+			sg.Parent = shade
 			local nameT = Ui.text(row, { Name = "Name", Size = UDim2.fromOffset(150, 20), Position = UDim2.fromOffset(8, 34), Font = Ui.DISPLAY, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 3 })
 			local sub = Ui.text(row, { Name = "Sub", Size = UDim2.fromOffset(110, 16), Position = UDim2.fromOffset(8, 72), TextSize = 12, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "", ZIndex = 2 })
 			local waves = Ui.text(row, { Name = "Waves", Size = UDim2.fromOffset(80, 16), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromOffset(192, 72), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, Text = "", ZIndex = 2 })
@@ -787,8 +837,12 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			province = island.province
 			listSig = ""
 		end
-		-- The group follows the picked mission unless the player tapped a group.
-		if island and not held and island.kind ~= groupSel then
+		-- The group follows the picked mission unless the player tapped a group. An
+		-- arrival (held) owns the group again, so the payoff shows the island just played.
+		if held then
+			groupTouched = false
+		end
+		if island and not held and not groupTouched and island.kind ~= groupSel then
 			groupSel = island.kind
 			listSig = ""
 		end
@@ -985,7 +1039,8 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local rectW = viewW * (if compact then 0.67 else 0.585)
 		local innerScale = math.min(rectW / 760, availH / 580)
 		local panelW, panelH = 760 * innerScale, 580 * innerScale
-		place(panel, viewW - 14 - panelW, availTop + (availH - panelH) / 2, panelW, panelH)
+		panel.Position = UDim2.new(1, -14, 0, availTop + (availH - panelH) / 2)
+		panel.Size = UDim2.fromOffset(panelW, panelH)
 		panelInnerScale.Scale = innerScale
 		-- Black bar: BACK, squad chips, swap, forge, the hint, privacy, INVITE PLAYERS, JOIN PARTY.
 		local bh = P.band
@@ -1192,6 +1247,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	changeBtn.Activated:Connect(actions.change)
 	forgeBtn.Activated:Connect(actions.forge)
 	infoBtn.Activated:Connect(actions.enemies)
+	foesCloseBtn.Activated:Connect(actions.enemies)
 	for id, sd in seals do
 		sd.button.Activated:Connect(function()
 			actions.difficulty(id)
