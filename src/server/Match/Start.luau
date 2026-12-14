@@ -26,6 +26,7 @@ local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; in
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
 local Remotes = require(script.Parent.Parent.Core.Remotes) -- shared with Core and Lobby (M4)
+local Settings = require(script.Parent.Parent.Core.Settings)
 local remotes = Remotes.folder()
 -- Reused by name: in a place with both halves the lobby already made Toast.
 local event, func = Remotes.event, Remotes.func
@@ -338,6 +339,11 @@ Waves.onSkipWindow = function(open)
 		end
 	else
 		Votes.close("Skip")
+	end
+end
+Settings.onSet = function(_entry, key)
+	if key == "autoSkip" then
+		Votes.standingChanged()
 	end
 end
 Votes.onPass = function(kind)

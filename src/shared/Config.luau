@@ -125,6 +125,7 @@ return {
 	-- mock-able clock.
 	TRAVEL = {
 		curtainLead = 0.35, -- the curtain covers before anyone moves (9.1 step 1)
+		rejoinSeconds = 300, -- QL-1: "Return to mission" is offered this long after a disconnect
 		tries = 5, -- TeleportAsync attempts, retryGap apart (9.1 step 3)
 		retryGap = 1,
 		gatherSeconds = 20, -- the match waits this long for every ticket member (9.1 step 7)
@@ -271,6 +272,8 @@ return {
 	RECRUIT = {
 		floor = 0.5, -- s between calls per player (11.2 Rate)
 		lateReply = 15, -- s: a call reply this late still plays its reveal (review L3)
+		-- MON-4: restricted players pick a ninja at a fixed price instead of calling (as gates, 9.5).
+		choose = { Common = 150, Rare = 400, Epic = 1200, Legendary = 4000 },
 	},
 	REVEAL = { dim = 0.1, unroll = 0.25, slam = 0.9, tag = 1.6, total = 3.2, legendExtra = 0.4, legendTotal = 3.8, batchStagger = 0.12, batchTotal = 3.6, reducedEnd = 0.6 },
 	-- World pass (world-pass-spec 6.0): empty until the roads and motion streams fill them.

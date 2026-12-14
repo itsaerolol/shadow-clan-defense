@@ -11,6 +11,7 @@ local Services = require(Core.Services)
 local Remotes = require(Core.Remotes)
 local Scene = require(Core.Scene)
 local Save = require(Core.Save)
+local Rejoin = require(Core.Rejoin)
 
 local C = Config.TRAVEL
 local Mock = {}
@@ -111,6 +112,7 @@ function Mock.toMatch(trip: any): (boolean, string?)
 		JoinData.set(Travel.userIdOf(e), if Mock.dropTicket then nil else ticket)
 	end
 	Mock.dropTicket = false
+	Rejoin.remember(trip.entries, `mock-{ticket.id}`, ticket)
 	for _, e in trip.entries do
 		leave(e)
 	end
@@ -122,6 +124,26 @@ function Mock.toMatch(trip: any): (boolean, string?)
 				task.spawn(arrive, e)
 			end
 		end
+	end
+	return true, nil
+end
+
+-- QL-1. The match here may still be running with others, so there is no matchFree test.
+function Mock.rejoin(e: Instance, _server: string, ticket: any): (boolean, string?)
+	curtain({ e }, true, if ticket.island then { kind = "island", id = ticket.island } else nil)
+	task.wait(C.curtainLead)
+	local ok, tries = teleport()
+	note("rejoin", 1, ok, tries)
+	if not ok or not e.Parent then
+		curtain({ e }, false)
+		return false, "TRAVEL_FAILED"
+	end
+	Services.JoinData.set(Travel.userIdOf(e), ticket)
+	Rejoin.spend(e)
+	leave(e)
+	Scene.set(e, "Match")
+	if Travel.hooks.arriveMatch(e, Services.JoinData.get(e :: any)) then
+		task.spawn(arrive, e)
 	end
 	return true, nil
 end
@@ -141,6 +163,7 @@ function Mock.toLobby(entries: { Instance }, hint: any): number
 	task.wait(C.curtainLead)
 	note("toLobby", #list, true, 1)
 	for _, e in list do
+		Rejoin.clear(e) -- a deliberate way out (QL-1)
 		leave(e)
 		Services.JoinData.set(Travel.userIdOf(e), nil)
 	end

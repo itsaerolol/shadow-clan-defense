@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local Core = script.Parent.Parent
 local Remotes = require(Core.Remotes)
+local Rejoin = require(Core.Rejoin)
 
 local C = Config.TRAVEL
 local Real = {}
@@ -125,15 +126,46 @@ function Real.toMatch(trip: any): (boolean, string?)
 	end
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
-	options:SetTeleportData(Travel.ticket(trip))
+	local ticket = Travel.ticket(trip)
+	options:SetTeleportData(ticket)
+	-- Before the teleport: the profile's last write in this server is the one that carries it.
+	Rejoin.remember(list, options.ReservedServerId, ticket)
 	local ok, err = teleport(Config.PLACES.match, list, options)
 	if not ok then
 		warn(`[travel] to match failed after {C.tries} tries: {err}`)
+		for _, p in list do
+			Rejoin.clear(p)
+		end
 		curtain(list, false)
 		return false, "TRAVEL_FAILED"
 	end
 	if trip.onDepart then
 		trip.onDepart()
+	end
+	return true, nil
+end
+
+-- QL-1: back into the reserved server the player dropped from.
+function Real.rejoin(e: Instance, server: string, ticket: any): (boolean, string?)
+	local free, why = Real.available()
+	if not free then
+		return false, why
+	end
+	local list = players({ e })
+	if #list == 0 then
+		return false, "NO_PLAYERS"
+	end
+	curtain(list, true, if ticket.island then { kind = "island", id = ticket.island } else nil)
+	task.wait(C.curtainLead)
+	local options = Instance.new("TeleportOptions")
+	options.ReservedServerId = server
+	options:SetTeleportData(ticket)
+	Rejoin.spend(e)
+	local ok, err = teleport(Config.PLACES.match, list, options)
+	if not ok then
+		warn(`[travel] rejoin failed: {err}`)
+		curtain(list, false)
+		return false, "TRAVEL_FAILED"
 	end
 	return true, nil
 end
@@ -146,6 +178,9 @@ function Real.toLobby(entries: { Instance }, hint: any): number
 	end
 	-- An Endless run goes back to the courtyard, not to the Clan Map.
 	curtain(list, true, if hint and hint.mode == "endless" then nil else { kind = "map" })
+	for _, p in list do
+		Rejoin.clear(p) -- a deliberate way out (QL-1)
+	end
 	task.wait(C.curtainLead)
 	local options = Instance.new("TeleportOptions")
 	options:SetTeleportData(hint)

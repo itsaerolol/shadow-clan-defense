@@ -1,7 +1,8 @@
 -- RECRUIT (m5-spec 6, 9; ui-system 4.7): the Calling Scroll with the featured Legendary, all 16
 -- in ALSO ANSWERING, the Oath Card with the Legend Oath bar, ODDS, CALL 1 and CALL 5. The panel
 -- draws from RecruitGet and each call's reply; the result is final on the server before any
--- animation. A late call for an old scroll gets STALE_SCROLL and a refresh.
+-- animation. A late call for an old scroll gets STALE_SCROLL and a refresh. A player restricted
+-- from paid random items gets no calls: they pick a ninja and CHOOSE it at a fixed price (MON-4).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local Units = require(ReplicatedStorage.Shared.Units)
 local Rarity = require(ReplicatedStorage.Shared.Rarity)
 local Recruit = require(ReplicatedStorage.Shared.Recruit)
 local Strings = require(ReplicatedStorage.Shared.Strings)
+local Shell = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("Shell"))
 local GateTabs = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("GateTabs"))
 
 local RecruitPanel = {}
@@ -29,7 +31,8 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local panel = {}
 	-- holdPity, holdNext, holdKoban: what the Oath Card and pill show until the reveal's beats.
-	local st = { state = nil :: any, offset = 0, busy = false, token = 0, lastNext = "", holdPity = nil :: any, holdNext = nil :: string?, holdKoban = nil :: number? }
+	local st = { state = nil :: any, offset = 0, busy = false, token = 0, lastNext = "", holdPity = nil :: any, holdNext = nil :: string?, holdKoban = nil :: number?, pick = nil :: string? }
+	local relayout: () -> () -- set with the layout below; the restricted screen is laid out differently
 	local odds = OddsSheet.build(Ui, scene)
 	panel.odds = odds
 
@@ -116,8 +119,9 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local firstTag = Ui.new("Frame", { Name = "FirstTag", Size = UDim2.fromOffset(150, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 4), Rotation = -3, BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 5, Parent = call1 })
 	Ui.corner(firstTag, 6)
 	Ui.text(firstTag, { Size = UDim2.fromScale(1, 1), Text = Strings["recruit.firstTag"], Font = Ui.DISPLAY, TextSize = 13, ZIndex = 6 })
+	local choose = Ui.button(sheet, Strings["gates.choose"], B.gold[1], B.gold[2], { Name = "Choose", TextSize = 20 })
+	choose.Visible = false
 	local why = Ui.text(sheet, { Name = "Why", Text = "", TextSize = 13, TextColor3 = T.RED, TextXAlignment = Enum.TextXAlignment.Right })
-
 
 	-- ── Helpers ───────────────────────────────────────────────────────────────
 	local function koban(): number
@@ -138,12 +142,15 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	local function serverNow(): number
 		return os.time() + st.offset
 	end
+	local function restricted(): boolean
+		return st.state ~= nil and st.state.restricted == true
+	end
 
 	local function makeMini(u: any)
 		local tone = Ui.T.element[u.element]
 		local c = Ui.new("TextButton", { Name = u.id, Text = "", AutoButtonColor = true, BackgroundColor3 = Ui.WHITE, ClipsDescendants = true, Parent = poolList })
 		Ui.corner(c, 8)
-		Ui.stroke(c, tone.bright, 2, true)
+		local edge = Ui.stroke(c, tone.bright, 2, true)
 		Ui.gradient(c, tone.dark, T.PANEL, 90)
 		local vp = Ui.portrait(c, u.id, { Name = "Portrait", Size = UDim2.new(1, 0, 1, -14) })
 		Ui.glint(c, u.rarity, 1)
@@ -155,16 +162,18 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		local stars = Ui.text(c, { Name = "Stars", Text = "", TextSize = 13, TextColor3 = T.GOLD, Size = UDim2.fromOffset(30, 14), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 })
 		local feat = Ui.new("Frame", { Name = "Featured", Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -3, 0, 3), BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 3, Parent = c })
 		Ui.corner(feat, 6)
+		local price = Ui.text(c, { Name = "Price", Text = "", TextSize = 13, TextColor3 = Ui.RARITY[u.rarity], Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 1, -15), Visible = false, ZIndex = 3 })
 		Ui.motion.press(c)
 		c.Activated:Connect(function()
 			panel.tapMini(u.id)
 		end)
-		minis[u.id] = { button = c, vp = vp, stars = stars, feat = feat }
+		minis[u.id] = { button = c, edge = edge, vp = vp, pips = pipRow, stars = stars, feat = feat, price = price }
 	end
 
 	-- ── Render ────────────────────────────────────────────────────────────────
 	local function renderScroll(state: any)
-		local legId = state and state.featured and state.featured.legendary
+		local closed = restricted()
+		local legId = (closed and st.pick) or (state and state.featured and state.featured.legendary)
 		local u = legId and Units.get(legId)
 		if not u then
 			return
@@ -185,18 +194,25 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			end
 		end
 		Ui.elementDisc(sMeta, u.element, 24, { LayoutOrder = 0 })
-		for i = 1, 4 do
-			Ui.mark(sMeta, "Pip", 12, Ui.RARITY.Legendary, { LayoutOrder = i })
+		for i = 1, Rarity.rank[u.rarity] do
+			Ui.mark(sMeta, "Pip", 12, Ui.RARITY[u.rarity], { LayoutOrder = i })
 		end
+		sRarity.Text = Strings[`rarity.{u.rarity}`] or string.upper(u.rarity)
+		sRarity.TextColor3 = Ui.RARITY[u.rarity]
 		sFlavour.Text = Strings[`flavour.{u.id}`] or ""
-		local epic = state.featured.epic and Units.get(state.featured.epic)
-		sEpic.Text = if epic then string.format(Strings["recruit.featuredEpic"], epic.name) else ""
 		local x = ownedOf(u.id)
+		if closed then
+			sEpic.Text = if x and (x.stars or 0) < Rarity.MAX_STARS then Strings["recruit.ownedCopy"] else ""
+		else
+			local epic = state.featured.epic and Units.get(state.featured.epic)
+			sEpic.Text = if epic then string.format(Strings["recruit.featuredEpic"], epic.name) else ""
+		end
 		sOwned.Visible = x ~= nil
 		sOwnedText.Text = if x then `{x.stars or 0} / {Rarity.MAX_STARS}` else ""
 	end
 
 	local function renderPool(state: any)
+		local closed = restricted()
 		for i, u in Units.list do
 			if not minis[u.id] then
 				makeMini(u)
@@ -206,7 +222,15 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			local x = ownedOf(u.id)
 			m.vp.ImageColor3 = if x then Ui.WHITE else T.INK
 			m.stars.Text = if x and (x.stars or 0) > 0 then `{x.stars}*` else ""
-			m.feat.Visible = state ~= nil and (state.featured.legendary == u.id or state.featured.epic == u.id)
+			m.feat.Visible = not closed and state ~= nil and (state.featured.legendary == u.id or state.featured.epic == u.id)
+			-- Choosing: the price takes the pips' line (its colour is the rarity), stars move up.
+			m.pips.Visible = not closed
+			m.price.Visible = closed
+			m.price.Text = if closed then Shell.commas(state.fixed[u.rarity]) else ""
+			m.stars.AnchorPoint = if closed then Vector2.new(1, 0) else Vector2.new(1, 1)
+			m.stars.Position = if closed then UDim2.new(1, -3, 0, 2) else UDim2.new(1, -3, 1, -1)
+			m.edge.Thickness = if closed and st.pick == u.id then 5 else 2
+			m.edge.Color = if closed and st.pick == u.id then T.PAPER else Ui.T.element[u.element].bright
 		end
 	end
 
@@ -236,17 +260,49 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		st.lastNext = nextT
 	end
 
-	local function setCall(b: TextButton, count: number)
-		local price = Recruit.PRICE[count]
-		b.Text = `CALL {count}   {price}`
-		local can = koban() >= price and not st.busy
+	local function paint(b: TextButton, can: boolean)
 		local c = if st.busy then B.inkOff elseif can then B.gold else B.disabled
 		Ui.setButtonColors(b, c[1], c[2])
 		b:SetAttribute("Kind", if st.busy then "busy" elseif can then "gold" else "disabled")
 		b.AutoButtonColor = can
 	end
 
+	local function setCall(b: TextButton, count: number)
+		local price = Recruit.PRICE[count]
+		b.Text = `CALL {count}   {price}`
+		paint(b, koban() >= price and not st.busy)
+	end
+
+	-- No calls to make: CHOOSE for the picked ninja, ODDS greyed (gate-system-spec 9.5, MON-4).
+	local function renderChoose()
+		local u = st.pick and Units.get(st.pick)
+		choose.Visible = u ~= nil
+		if not u then
+			why.Text = `{Strings["gates.restricted"]}. {Strings["recruit.pick"]}.`
+			return
+		end
+		local price = st.state.fixed[u.rarity]
+		local x = ownedOf(u.id)
+		local maxed = x ~= nil and (x.stars or 0) >= Rarity.MAX_STARS
+		choose.Text = `{Strings["gates.choose"]}   {Shell.commas(price)}`
+		paint(choose, not maxed and koban() >= price and not st.busy)
+		why.Text = if maxed then Strings["recruit.maxed"] elseif koban() < price then string.format(Strings["code.NO_KOBAN"], price) else Strings["gates.restricted"]
+	end
+
 	local function renderButtons()
+		local ready = st.state ~= nil
+		local closed = restricted()
+		call1.Visible, call5.Visible, oath.Visible = ready and not closed, ready and not closed, ready and not closed
+		timer.Visible = not closed
+		local odd = if closed then B.disabled else B.steel
+		Ui.setButtonColors(oddsBtn, odd[1], odd[2])
+		oddsBtn.AutoButtonColor = not closed
+		if closed then
+			firstTag.Visible = false
+			renderChoose()
+			return
+		end
+		choose.Visible = false
 		setCall(call1, 1)
 		setCall(call5, 5)
 		local first = st.state ~= nil and st.state.next == "first"
@@ -268,10 +324,19 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		if type(state) ~= "table" then
 			return
 		end
+		local was = restricted()
 		st.state = state
 		st.offset = (state.now or os.time()) - os.time()
+		if restricted() ~= was then
+			st.pick = nil
+			relayout()
+		end
 		if odds.isOpen() then
-			odds.render(state)
+			if restricted() then
+				odds.close()
+			else
+				odds.render(state)
+			end
 		end
 		render()
 	end
@@ -327,7 +392,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 
 	function panel.call(count: number)
 		local state = st.state
-		if st.busy or not state then
+		if st.busy or not state or restricted() then
 			return
 		end
 		if koban() < Recruit.PRICE[count] then
@@ -391,7 +456,36 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		end)
 	end
 
+	function panel.choose()
+		local u = st.pick and Units.get(st.pick)
+		if st.busy or not restricted() or not u then
+			return
+		end
+		st.busy = true
+		renderButtons()
+		task.spawn(function()
+			local sent, ok, code, text, data = pcall(function()
+				return remotes:WaitForChild("RecruitChoose"):InvokeServer(u.id)
+			end)
+			st.busy = false
+			if sent and ok and type(data) == "table" then
+				panel.lastReply = data
+				panel.reveal(data, 1)
+			else
+				Ui.toast(sent and (text or code) or Strings["code.NO_ANSWER"], "error")
+			end
+			panel.refresh()
+			render()
+		end)
+	end
+
 	function panel.tapMini(unitId: string)
+		if restricted() then
+			st.pick = unitId
+			Ui.audio.play("click")
+			render()
+			return
+		end
 		local nin = Ui.panels and Ui.panels.ninjas
 		local mine = false -- NINJAS only holds owned ninjas
 		for _, x in (ProfileView.data and ProfileView.data.units.owned or {}) do
@@ -405,7 +499,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 	end
 
 	function panel.openOdds()
-		if st.state then
+		if st.state and not restricted() then
 			odds.open(st.state)
 		end
 	end
@@ -417,6 +511,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 		panel.call(5)
 	end)
 	oddsBtn.Activated:Connect(panel.openOdds)
+	choose.Activated:Connect(panel.choose)
 
 	-- The timer, and a refresh at zero (the scroll changed while open).
 	local acc = 0
@@ -447,6 +542,8 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 
 	-- ── Layout: regular 940 x 530, compact 730 x 396 ─────────────────────────
 	local function layout()
+		local closed = restricted()
+		poolTitle.Text = if closed then Strings["recruit.allNinjas"] else "ALSO ANSWERING"
 		local c = Ui.compact()
 		if c then
 			-- h: 396, or less under a phone's insets. Short: a smaller featured portrait without its
@@ -493,6 +590,20 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			oddsBtn.Size, oddsBtn.Position = UDim2.fromOffset(110, 56), UDim2.fromOffset(8, btnY)
 			call1.Size, call1.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(350, btnY)
 			call5.Size, call5.Position = UDim2.fromOffset(180, 56), UDim2.fromOffset(542, btnY)
+			choose.Size, choose.Position = call5.Size, call5.Position
+			why.TextYAlignment = Enum.TextYAlignment.Center
+			if closed then
+				-- The pool takes the oath's room; the notice sits between ODDS and CHOOSE.
+				local poolH = btnY - 56 - 8
+				pool.Size = UDim2.fromOffset(476, poolH)
+				poolList.Position, poolList.Size = UDim2.fromOffset(6, 6), UDim2.fromOffset(464, poolH - 12)
+				poolList.ScrollingDirection = Enum.ScrollingDirection.Y
+				poolList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+				poolGrid.FillDirection = Enum.FillDirection.Horizontal
+				poolGrid.FillDirectionMaxCells = 0 -- as many as fit, then wrap and scroll
+				poolGrid.CellSize = UDim2.fromOffset(70, 80)
+				why.Position, why.Size = UDim2.fromOffset(126, btnY), UDim2.fromOffset(406, 56)
+			end
 		else
 			sheet.Size = UDim2.fromOffset(940, 530)
 			Ui.headerFit(header, 250, false)
@@ -532,8 +643,19 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			oddsBtn.Size, oddsBtn.Position = UDim2.fromOffset(130, 56), UDim2.fromOffset(24, 460)
 			call1.Size, call1.Position = UDim2.fromOffset(220, 56), UDim2.fromOffset(476, 460)
 			call5.Size, call5.Position = UDim2.fromOffset(220, 56), UDim2.fromOffset(704, 460)
+			choose.Size, choose.Position = call5.Size, call5.Position
+			why.TextYAlignment = Enum.TextYAlignment.Center
+			if closed then
+				pool.Size = UDim2.fromOffset(584, 384)
+				poolList.Size = UDim2.fromOffset(570, 352)
+				poolGrid.FillDirectionMaxCells = 0
+				poolGrid.CellSize = UDim2.fromOffset(86, 102)
+				why.Position, why.Size = UDim2.fromOffset(166, 460), UDim2.fromOffset(526, 56)
+				why.TextWrapped = true
+			end
 		end
 	end
+	relayout = layout
 	Ui.onLayout(layout)
 	layout()
 	;(sheet.Parent :: GuiObject):GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -602,6 +724,7 @@ function RecruitPanel.build(Ui: any, ProfileView: any, scene: string, OddsSheet:
 			featured = sName.Text, flavour = sFlavour.Text, epic = sEpic.Text, owned = sOwned.Visible and sOwnedText.Text or nil, featuredMinis = feats,
 			scrollId = st.state and st.state.scrollId, next = st.state and st.state.next, busy = st.busy, results = reveal.isOpen(), lateReplies = panel.lateReplies or 0,
 			small = small, worstPx = math.floor(worst * 10) / 10, scale = s, compact = Ui.compact(),
+			restricted = restricted(), choose = choose.Visible and choose.Text or nil, chooseKind = choose:GetAttribute("Kind"), call1Visible = call1.Visible,
 		}
 	end
 	return panel

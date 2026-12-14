@@ -30,6 +30,7 @@ local api, checks = {}, {}
 local Clock = Services.Clock
 
 -- travel fail <n> | travel delay <s> | travel dropTicket [strict] | travel reset | travel trips
+-- | travel drop (QL-1: what a disconnect does in a mission, without ending the Studio session)
 function api.travel(op: string, a: any)
 	if op == "fail" then
 		Mock.failNext = tonumber(a) or 1
@@ -47,6 +48,15 @@ function api.travel(op: string, a: any)
 		return "reset"
 	elseif op == "trips" then
 		return Mock.trips
+	elseif op == "drop" then
+		local p = assert(Checks.player(), "no player")
+		assert(Scene.get(p) == "Match", "not in a mission")
+		Save.main:leave(p) -- the leave handlers, as PlayerRemoving runs them
+		Scene.set(p, "Lobby")
+		task.spawn(function()
+			Save.main:join(p)
+		end)
+		return "dropped"
 	end
 	error(`travel {op}?`)
 end

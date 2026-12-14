@@ -16,6 +16,7 @@ local values = {
 	feed = true, -- M7: team feed lines
 	title = true, -- M7: show my title
 	partyInvites = "Friends", -- Everyone | Friends | Nobody (m4-spec 5.2)
+	autoSkip = false, -- a standing yes to skipping the wait between waves (QL-1)
 }
 local listeners = {}
 
