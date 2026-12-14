@@ -237,7 +237,8 @@ local function step()
 	script:SetAttribute("Watched", watched)
 	script:SetAttribute("Ready", #models)
 	script:SetAttribute("Seen", shown)
-	local far = if off then {} else FarBuild.choose(items, Prefs.get("lowDetail") == true)
+	local most = player:GetAttribute("DevFarFull") -- farSweep tries caps without a rebuild
+	local far = if off then {} else FarBuild.choose(items, Prefs.get("lowDetail") == true, most)
 	-- The swaps a check can afford go to ninjas on screen first.
 	local swaps, count = 0, 0
 	for _, pass in { true, false } do
@@ -265,6 +266,13 @@ local function step()
 	end
 	script:SetAttribute("Far", count)
 	script:SetAttribute("Full", #models - count)
+	local drawn = 0 -- full and on screen: the ones that cost
+	for i, model in models do
+		if items[i].seen and not units[model].far then
+			drawn += 1
+		end
+	end
+	script:SetAttribute("FullSeen", drawn)
 end
 
 -- An error must not end the loop for good: keep it where farPerf can read it, and go on.

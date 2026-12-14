@@ -21,6 +21,7 @@
 --   D:Invoke("oniWatch", 20)             -- yields: every oni that spawns in 20 s has them at once
 --   D:Invoke("oniPerf", 3)               -- WO1, WO2: yields about 20 s, draw calls with each layer off
 --   D:Invoke("vp1", 60)                  -- VP1: draw calls and triangles during DevChecks vp1 (45 for team)
+--   D:Invoke("farSweep", { 24, 28 })     -- after farfill: draw calls and triangles by full-look count
 --   D:Invoke("triSplit")                 -- WO2: triangles by layer (Art folders, Oni, Towers, Gates)
 --   D:Invoke("oniPool", "start", 30)     -- WO4: 64 frames, instance count, bar pass time
 --   D:Invoke("oniPool", "report")
@@ -763,6 +764,60 @@ function api.farPerf(seconds: number?)
 		error = runner and runner:GetAttribute("Error"),
 	}
 	r.pass = r.farOn.swapped > 0 and r.farOff.swapped == 0 and r.farOn.drawCallsMax <= 900 and r.farOn.triangles <= 500000
+	return r
+end
+
+-- The Full-detail budget by count: draw calls and triangles with `caps` ninjas on screen keeping the
+-- full look, one row each, from farPerf's camera. Run after DevChecks `farfill`, Low detail off.
+-- `ui2d` is the painted HUD's own draw calls; SceneDrawcallCount does not include them.
+function api.farSweep(caps: { number }?, seconds: number?)
+	local cam = workspace.CurrentCamera
+	if cam.ViewportSize.X < 3 then
+		return "no viewport: show the Studio window"
+	end
+	local ground = workspace:GetAttribute("GroundY") or 0
+	local focus = Vector3.new(5, ground, -30)
+	local at = CFrame.lookAt(focus + Vector3.new(0, 38, 46), focus)
+	local oldType = cam.CameraType
+	cam.CameraType = Enum.CameraType.Scriptable
+	RunService:BindToRenderStep("FarPerfCam", Enum.RenderPriority.Camera.Value, function()
+		cam.CFrame = at
+	end)
+	local function median(t: { number }): number
+		table.sort(t)
+		return t[math.max(1, math.ceil(#t / 2))]
+	end
+	local runner = script.Parent.Parent:FindFirstChild("FarUnits", true)
+	local last, since, began = -1, os.clock(), os.clock()
+	while os.clock() - since < 2 and os.clock() - began < 30 do
+		local n = #liveOni()
+		if n ~= last then
+			last, since = n, os.clock()
+		end
+		task.wait(0.25)
+	end
+	local r = { viewport = { cam.ViewportSize.X, cam.ViewportSize.Y }, low = Prefs.get("lowDetail"), rows = {} }
+	for _, cap in caps or { 20, 24, 28, 32, 36 } do
+		player:SetAttribute("DevFarFull", cap)
+		task.wait(5)
+		local calls, tris, ui2d = {}, {}, {}
+		local t0 = os.clock()
+		while os.clock() - t0 < (seconds or 3) do
+			RunService.RenderStepped:Wait()
+			table.insert(calls, Stats.SceneDrawcallCount)
+			table.insert(tris, Stats.SceneTriangleCount)
+			table.insert(ui2d, Stats.UI2DDrawcallCount)
+		end
+		local mid = median(calls) -- sorts `calls`
+		table.insert(r.rows, {
+			cap = cap, drawCalls = mid, drawCallsMax = calls[#calls], triangles = median(tris), ui2d = median(ui2d),
+			fullSeen = runner and runner:GetAttribute("FullSeen"), far = runner and runner:GetAttribute("Far"),
+			seen = runner and runner:GetAttribute("Seen"), oni = #liveOni(),
+		})
+	end
+	player:SetAttribute("DevFarFull", nil)
+	RunService:UnbindFromRenderStep("FarPerfCam")
+	cam.CameraType = oldType
 	return r
 end
 
