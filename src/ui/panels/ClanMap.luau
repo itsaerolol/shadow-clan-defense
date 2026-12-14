@@ -32,8 +32,7 @@ local kit = script.Parent.Parent:WaitForChild("kit")
 local Items = require(kit:WaitForChild("Items"))
 local MapNode = require(kit:WaitForChild("MapNode"))
 local MapArrival = require(kit:WaitForChild("MapArrival"))
-local LobbyBackdrop = require(kit:WaitForChild("LobbyBackdrop"))
-local FriendFigures = require(kit:WaitForChild("FriendFigures"))
+local PartyStandees = require(kit:WaitForChild("PartyStandees"))
 local PartyInvite = require(script.Parent:WaitForChild("PartyInvite"))
 
 local ClanMap = {}
@@ -99,18 +98,16 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		return b, icon
 	end
 
-	-- ── Backdrop: the bright lobby ─────────────────────────────────────────
-	local backdrop = Ui.new("Frame", { Name = "ClanMapLobby", Size = UDim2.fromScale(1, 1), BorderSizePixel = 0, Visible = false, Active = true, Parent = Ui.screen("Backdrop", scene) })
-	LobbyBackdrop.new(Ui, backdrop)
+	-- ── Backdrop: the real 3D lobby shows through ─────────────────────────
+	-- No drawing stands in for it: the sheet is transparent, the world (Crow Pine Hold) is the
+	-- background, and PartyStandees puts the party in it. The frame only catches stray taps.
+	local backdrop = Ui.new("Frame", { Name = "ClanMapLobby", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, Active = true, Parent = Ui.screen("Backdrop", scene) })
 
 	local sheet = Ui.new("Frame", { Name = "ClanMap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = Ui.layer("Panels", scene) })
 	-- The screen bleeds to the real screen edges, past a phone's safe area.
 	Ui.screen("Panels", scene).ClipToDeviceSafeArea = false
-	-- The figures stand on the left over the lobby; the panel holds the picking on the right.
-	local field = Ui.new("Frame", { Name = "Field", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = sheet })
-	local figuresHost = Ui.new("Frame", { Name = "Figures", BackgroundTransparency = 1, ZIndex = 1, Parent = field })
-	local figuresScale = Ui.new("UIScale", { Name = "Fit", Parent = figuresHost })
-	local top = Ui.new("Frame", { Name = "Top", BackgroundTransparency = 1, ZIndex = 2, Parent = sheet })
+	-- The party stands in the 3D lobby on the left (PartyStandees); the panel holds the picking.
+	local field = Ui.new("Frame", { Name = "Field", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = sheet })	local top = Ui.new("Frame", { Name = "Top", BackgroundTransparency = 1, ZIndex = 2, Parent = sheet })
 	local topScale = Ui.new("UIScale", { Name = "Fit", Parent = top })
 	-- The black bottom bar, as in the reference.
 	local band = Ui.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), BackgroundColor3 = C(4, 4, 6), BorderSizePixel = 0, Active = true, ZIndex = 2, Parent = sheet })
@@ -158,8 +155,9 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		end
 	end
 
-	-- ── Standing figures (left) ───────────────────────────────────────────
-	local figures = FriendFigures.new(Ui, figuresHost)
+	-- ── Standing figures in the lobby (left), in 3D ────────────────────────
+	local standees = PartyStandees.new()
+	standees.setVisible(false)
 
 	-- ── The right panel: groups, missions, difficulty, rewards ─────────────
 	-- Layout after the owner's reference: a black panel, a green banner across its top, a group list,
@@ -811,7 +809,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 				friends += 1
 			end
 		end
-		figures.set(members, player.UserId, compact, math.max(0, Config.PARTY.size - #members), function()
+		standees.set(members, player.UserId, Config.PARTY.size, function()
 			actions.openInvites()
 		end, function(uid: number)
 			for _, mem in members do
@@ -913,7 +911,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		foesOpen = on
 		foes.Visible = on
 		panel.Visible = not on
-		figuresHost.Visible = not on
+		standees.setVisible(not on)
 		feedHost.Visible = not on
 		warBanner.Visible = warShown and not on
 		boostRow.Visible = not on and not compact
@@ -947,7 +945,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local scale = Ui.scale()
 		if root and root.AbsoluteSize.X > 1 then
 			fit = math.min(1, root.AbsoluteSize.X / scale / P.w, root.AbsoluteSize.Y / scale / P.h)
-			pageScale.Scale, topScale.Scale, bandScale.Scale, panelScale.Scale, figuresScale.Scale = fit, fit, fit, fit, fit
+			pageScale.Scale, topScale.Scale, bandScale.Scale, panelScale.Scale = fit, fit, fit, fit
 			viewW, viewH = root.AbsoluteSize.X / scale / fit, root.AbsoluteSize.Y / scale / fit
 		end
 		band.Size = UDim2.fromOffset(viewW, P.band)
@@ -989,8 +987,6 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		local panelW, panelH = 760 * innerScale, 580 * innerScale
 		place(panel, viewW - 14 - panelW, availTop + (availH - panelH) / 2, panelW, panelH)
 		panelInnerScale.Scale = innerScale
-		-- The figures stand on the lobby floor to the panel's left.
-		place(figuresHost, 0, availTop, math.max(120, viewW - panelW - 28), availH)
 		-- Black bar: BACK, squad chips, swap, forge, the hint, privacy, INVITE PLAYERS, JOIN PARTY.
 		local bh = P.band
 		local btnH = bh - (if compact then 12 else 20)
@@ -1054,12 +1050,13 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 		lastPicked = nil
 		showFoes(false)
 		Ui.showPanel(sheet, { backdrop = backdrop, scene = scene, home = UDim2.fromScale(0.5, 0.5), render = draw })
+		-- The lobby stays sharp behind the screen (no panel blur), with the party standing in it.
+		Ui.modal(sheet.Name, scene, true, true)
+		standees.setVisible(true)
+		standees.setCamera(true, compact)
 		task.defer(layout)
 		m.open = true
 		if not Ui.reducedMotion() then
-			local home = panel.Position
-			panel.Position = home + UDim2.fromOffset(36 * fit, 0)
-			TweenService:Create(panel, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = home }):Play()
 			local rows: { GuiObject } = {}
 			for _, r in m.missionRows do
 				table.insert(rows, r.frame)
@@ -1071,6 +1068,8 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	end
 	local function closeScreen()
 		m.open = false
+		standees.setCamera(false)
+		standees.setVisible(false)
 		held = nil
 		table.clear(fresh)
 		Ui.hidePanel(sheet)
@@ -1163,9 +1162,13 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 			return false
 		end
 		sheet.Visible = false
+		standees.setCamera(false)
+		standees.setVisible(false)
 		panel.onClose = function()
 			if m.open then
 				sheet.Visible = true
+				standees.setVisible(true)
+				standees.setCamera(true, compact)
 			end
 		end
 		panel.open()
@@ -1259,7 +1262,7 @@ function ClanMap.build(Ui: any, ProfileView: any, remotes: Instance, scene: stri
 	m.band = band
 	m.panel = panel
 	m.panelInner = panelInner
-	m.figuresHost = figuresHost
+	m.standees = standees
 	m.nodes = m.missionRows -- dev checks read rows by island id
 	m.paths = {}
 	m.card = invites.card
