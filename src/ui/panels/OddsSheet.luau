@@ -81,7 +81,7 @@ function OddsSheet.build(Ui: any, scene: string, mode: string?)
 					else
 						Ui.mark(r, x.u.element, 20, Ui.T.element[x.u.element].bright, { Position = UDim2.fromOffset(6, 4), ZIndex = 34 })
 					end
-					Ui.text(r, { Name = "Name", Text = x.u.name, TextSize = 15, Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(if tall then 46 else 34, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 34 })
+					Ui.text(r, { Name = "Name", Text = x.u.name, TextTruncate = Enum.TextTruncate.AtEnd, TextSize = 15, Size = UDim2.new(1, -200, 1, 0), Position = UDim2.fromOffset(if tall then 46 else 34, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 34 })
 					if gates then
 						Ui.text(r, { Name = "Pips", Text = string.rep("◆", Rarity.rank[x.u.rarity]), TextSize = 13, TextColor3 = Ui.RARITY[x.u.rarity], Size = UDim2.new(0, 56, 1, 0), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -108, 0, 0), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 34 })
 					end

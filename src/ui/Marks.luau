@@ -97,4 +97,12 @@ S.Crest_thorn = { diamond(12, 4, 6), diamond(20, 12, 6), diamond(12, 20, 6), dia
 S.Crest_ink = { circle(6, 8, 13), circle(3, 4, 5), circle(17, 17, 4), diamond(12, 8, 8) }
 S.Crest_brush = { bar(3, 9, 18, 5, -30, 2), bar(5, 14, 14, 3, -30, 1) }
 
+-- Clan Map controls (owner, 2026-12-13: symbols over text).
+S.Info = { circle(9.5, 2.5, 5), bar(10, 9, 4, 11, 0, 1), bar(7, 9, 5, 3, 0, 1), bar(7, 18, 10, 3, 0, 1) }
+S.Swap = {
+	bar(3, 6, 15, 3, 0, 1), bar(13.5, 3.6, 7, 3, 38, 1), bar(13.5, 8.4, 7, 3, -38, 1),
+	bar(6, 15, 15, 3, 0, 1), bar(3.5, 12.6, 7, 3, -38, 1), bar(3.5, 17.4, 7, 3, 38, 1),
+}
+S.Unlock = { bar(4, 11, 16, 11, 0, 2), bar(14, 2, 3, 11, 0, 1), bar(7, 1, 10, 3, 0, 1), bar(7, 1, 3, 5, 0, 1), { kind = "bar", x = 11, y = 14, w = 2, h = 5, rot = 0, r = 0, cut = true } }
+
 return Marks

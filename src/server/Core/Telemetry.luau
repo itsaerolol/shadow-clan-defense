@@ -147,6 +147,8 @@ local function sink(remote: string, args: { any }): string?
 		return "gate_post"
 	elseif remote == "GateChoose" then
 		return "gate_choose"
+	elseif remote == "RecruitChoose" then
+		return "recruit_choose"
 	end
 	return nil
 end
@@ -192,7 +194,7 @@ local function after(e: Instance, remote: string, args: { any }, before: any, re
 		return
 	end
 	money(e, remote, args, before, data, result)
-	if remote == "RecruitCall" then
+	if remote == "RecruitCall" or remote == "RecruitChoose" then
 		Telemetry.step(e, "first_call")
 	elseif remote == "LoadoutSet" then
 		for _, uid in data.loadout.slots do
@@ -219,7 +221,7 @@ local function after(e: Instance, remote: string, args: { any }, before: any, re
 end
 
 local WATCHED = {
-	RecruitCall = true, LoadoutSet = true, PlaceUnit = true, GiftClaim = true, OrderClaim = true, OrderClaimAll = true,
+	RecruitCall = true, RecruitChoose = true, LoadoutSet = true, PlaceUnit = true, GiftClaim = true, OrderClaim = true, OrderClaimAll = true,
 	InboxClaim = true, TrainBuy = true, ArtBuy = true, OathRenew = true, OrderReroll = true, BoostLight = true,
 	ForgeCraft = true, ForgeTemper = true, LooksBuy = true, MarketGet = true, ShopIntent = true,
 	GateCall = true, GateChoose = true, GateReinforce = true, GatePostBuy = true,

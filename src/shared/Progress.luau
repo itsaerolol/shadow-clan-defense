@@ -126,6 +126,11 @@ function Progress.unlocked(maps: any, mapId: string, diff: { unlock: string? }):
 	if not Progress.mapOpen(maps, mapId) then
 		return false
 	end
+	-- A side mission has one fixed difficulty, open as soon as the mission is.
+	local island = require(script.Parent.Islands).get(mapId)
+	if island and island.diff then
+		return (diff :: any).id == island.diff
+	end
 	if not diff.unlock then
 		return true
 	end

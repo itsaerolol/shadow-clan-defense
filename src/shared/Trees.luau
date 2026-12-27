@@ -1,5 +1,8 @@
--- Trees as data (world-pass 4): every variant is a list of blocks and wedges, in studs around the
--- tree's foot, with the motion groups they belong to. No Ball and no Cylinder in any tree (4.1).
+-- Trees as data (world-pass 4): every variant is a list of pieces, in studs around the tree's foot,
+-- with the motion groups they belong to. No Ball and no Cylinder in any tree (4.1).
+-- Trunks and branches are blocks. Foliage is our own leaf clumps (shared/SceneryLeaves.rbxm, baked by
+-- art/v1/scenery); each leaf piece carries the Part pieces it stands in for, which are built instead
+-- when its clump is not there.
 -- +X of a tree is its lean: a variant with `downwind` is turned so +X points down the wind.
 --
 -- Trees.get(mapId, variant)  -> variant data. Letters are per map (4.2); the landmarks have names:
@@ -26,6 +29,8 @@ export type Piece = {
 	cast: boolean,
 	group: string?,
 	collide: boolean?,
+	leaf: string?, -- a shape in M.shapes, looked up in shared/SceneryLeaves by M.leafName
+	parts: { any }?, -- what to build when that clump is not there
 }
 export type Group = { kind: string, pivot: CFrame, amp: number?, lag: number?, parent: string? }
 export type Variant = { pieces: { Piece }, groups: { [string]: Group }, order: { string }, downwind: boolean?, landmark: boolean? }
@@ -38,16 +43,19 @@ M.palette = {
 		trunk = C(112, 74, 50), trunkRed = C(130, 70, 48),
 		leafShade = C(56, 136, 60), leafSun = C(150, 206, 60),
 		pine = C(44, 118, 66), pineTop = C(150, 206, 60),
+		crownLow = C(72, 160, 66), crownHigh = C(150, 208, 62), needle = C(60, 150, 82),
 	},
 	bamboo_marsh = {
 		trunk = C(86, 70, 58), trunkRed = C(104, 72, 56),
 		stalk = C(148, 190, 84), leaf = C(120, 176, 72),
 		pine = C(74, 128, 96), pineTop = C(120, 176, 72),
+		needle = C(92, 160, 112),
 	},
 	ember_pass = {
 		trunk = C(60, 44, 36), trunkRed = C(84, 46, 34), ash = C(92, 86, 96),
 		leafShade = C(214, 84, 48), leafSun = C(232, 170, 60),
 		pine = C(150, 58, 40), pineTop = C(232, 170, 60),
+		crownLow = C(226, 82, 44), crownHigh = C(250, 164, 54), needle = C(196, 70, 42),
 	},
 } :: { [string]: { [string]: Color3 } }
 
@@ -89,11 +97,42 @@ end
 
 -- A leaf tuft: two thin wedges making one point, hinged on the inner edge. `at` is the hinge, its
 -- -Z pointing out from the clump.
-local function tuft(v: Variant, name: string, at: CFrame, colour: string, parent: string?)
-	group(v, name, "tuft", at, nil, nil, parent)
+local function tuftParts(v: Variant, name: string, at: CFrame, colour: string)
 	for _, side in { 1, -1 } do
 		add(v, "Tuft", "Wedge", V(0.2, 0.7, 1.4), at * CF(side * 0.35, 0, -0.7) * ANG(0, 0, rad(-90 * side)), colour, "SmoothPlastic", false, name)
 	end
+end
+
+-- ── The leaf clumps ────────────────────────────────────────────────────────
+-- Each shape's own size in studs, as art/v1/scenery/foliage.luau builds it: the ratio it keeps.
+M.shapes = {
+	clumpA = V(1.155, 0.589, 0.969),
+	clumpB = V(1.175, 0.587, 1.039),
+	pad = V(1.173, 0.403, 0.728),
+	sprig = V(1.324, 0.286, 0.785),
+} :: { [string]: Vector3 }
+
+-- The clump's name in shared/SceneryLeaves: its colours are baked in, one per map colour.
+function M.leafName(mapId: string, shape: string, colour: string): string
+	return `{shape}_{mapId}_{colour}`
+end
+
+-- One leaf piece. `recipe` writes the Part pieces it replaces into the list it is given.
+local function leafPiece(v: Variant, name: string, shape: string, size: Vector3, cf: CFrame, colour: string, cast: boolean, groupName: string?, recipe: (Variant) -> ())
+	local p = add(v, name, "Leaf", size, cf, colour, "SmoothPlastic", cast, groupName)
+	p.leaf = shape
+	local stand = { pieces = {}, groups = {}, order = {} }
+	recipe(stand)
+	p.parts = stand.pieces
+end
+
+-- A foliage clump `w` studs wide, in either of the two shapes, turned by `yaw`.
+local function foliage(v: Variant, rng: Random, shape: string, centre: Vector3, w: number, colour: string, partColour: string, cast: boolean, groupName: string)
+	local natural = M.shapes[shape]
+	local at = CF(centre) * ANG(0, rad(rng:NextNumber(0, 360)), 0) * ANG(rad(rng:NextNumber(-7, 7)), 0, rad(rng:NextNumber(-7, 7)))
+	leafPiece(v, "Leaves", shape, natural * (w / natural.X), at, colour, cast, groupName, function(stand)
+		clump(stand, rng, centre, w * 0.86, partColour, groupName)
+	end)
 end
 
 -- A hinge on a clump's edge: `centre` of the clump, `out` studs toward the angle `deg`.
@@ -105,71 +144,84 @@ end
 
 local CANOPY_AMP = { 1.5, 2.2, 3.0 } -- degrees, lowest clump first (3.2)
 
-local function canopy(v: Variant, rng: Random, i: number, top: Vector3, centre: Vector3, w: number, colour: string): string
+local function canopy(v: Variant, rng: Random, i: number, top: Vector3, shape: string, centre: Vector3, w: number, colour: string, partColour: string): string
 	local name = "c" .. i
 	group(v, name, "canopy", CF(top), CANOPY_AMP[i], (i - 1) * 0.5)
-	clump(v, rng, centre, w, colour, name)
+	foliage(v, rng, shape, centre, w, colour, partColour, i < 3, name)
 	return name
 end
 
+-- A tuft of loose leaves that flutters about its hinge.
+local function tuft(v: Variant, name: string, at: CFrame, colour: string, partColour: string, parent: string?, k: number?)
+	group(v, name, "tuft", at, nil, nil, parent)
+	local scale = k or 1.25
+	local size = M.shapes.sprig * scale
+	leafPiece(v, "Tuft", "sprig", size, at * CF(0, 0, -size.Z / 2), colour, false, name, function(stand)
+		tuftParts(stand, name, at, partColour)
+	end)
+end
+
+-- A branch from one point to another.
+local function bough(v: Variant, from: Vector3, to: Vector3, width: number)
+	add(v, "Branch", "Part", V(width, width, (to - from).Magnitude), CF((from + to) / 2, to), "trunk", "Wood", false)
+end
+
 -- ── Broadleaf (variants A, B, C) ───────────────────────────────────────────
--- A: a crown of three clumps. 23 parts.
+-- A: a crown of three clumps held apart on boughs, so the sky shows between them. 11 pieces.
 local function crown(): Variant
 	local v = new()
 	local rng = Random.new(41)
 	local at, foot = limb(v, CF(0, 0, 0), 1.4, 2.6, "trunk")
 	foot.collide = true
-	at = limb(v, at * ANG(0, 0, rad(11)), 1.1, 2.0, "trunk")
-	local fork = at
-	at = limb(v, at * ANG(0, 0, rad(-20)), 0.9, 1.6, "trunk")
-	for k, deg in { 35, 215 } do
-		add(v, "Branch", "Part", V(0.55, 2.4, 0.55), CF(fork.Position) * ANG(0, rad(deg), 0) * ANG(rad(55 + k * 5), 0, 0) * CF(0, 1.2, 0), "trunk", "Wood", false)
-	end
+	at = limb(v, at * CF(0, -0.2, 0) * ANG(0, 0, rad(12)), 1.1, 2.4, "trunk")
+	local fork = at.Position
+	at = limb(v, at * CF(0, -0.2, 0) * ANG(0, 0, rad(-24)), 0.9, 2.2, "trunk")
 	local top = at.Position
-	local spots = { { V(-0.3, 0.5, 0.2), 6.2, "leafShade" }, { V(1.5, 2.1, -0.7), 4.8, "leafSun" }, { V(-0.4, 3.3, 0.6), 3.5, "leafSun" } }
-	for i, s in spots do
-		local centre = top + s[1]
-		local name = canopy(v, rng, i, top, centre, s[2], s[3])
-		local deg = ({ 160, 20, 290 })[i]
-		tuft(v, "t" .. i, edge(centre, deg, s[2] * 0.52, 0), "leafSun", name)
-	end
+	local low, mid, high = fork + V(-3.0, 1.2, 0.7), top + V(1.5, 0.7, -0.6), top + V(-0.6, 2.7, 0.3)
+	bough(v, fork, low + V(0.6, -0.2, 0), 0.55)
+	bough(v, top - V(0, 0.4, 0), high + V(0, -0.3, 0), 0.6)
+	local c1 = canopy(v, rng, 1, top, "clumpB", low, 6.5, "crownLow", "leafShade")
+	local c2 = canopy(v, rng, 2, top, "clumpA", mid, 8.0, "crownLow", "leafShade")
+	local c3 = canopy(v, rng, 3, top, "clumpA", high, 6.2, "crownHigh", "leafSun")
+	tuft(v, "t1", edge(low, 165, 2.1, -0.2), "crownHigh", "leafSun", c1)
+	tuft(v, "t2", edge(mid, 15, 2.6, -0.4), "crownHigh", "leafSun", c2)
+	tuft(v, "t3", edge(high, 285, 2.0, -0.2), "crownHigh", "leafSun", c3)
 	return v
 end
 
--- B: two clumps pushed down the wind. 19 parts.
+-- B: the crown pushed down the wind, two tiers. 10 pieces.
 local function leaned(): Variant
 	local v = new()
 	v.downwind = true
 	local rng = Random.new(53)
 	local at, foot = limb(v, CF(0, 0, 0) * ANG(0, 0, rad(-6)), 1.4, 2.5, "trunk")
 	foot.collide = true
-	at = limb(v, at * ANG(0, 0, rad(-14)), 1.1, 2.0, "trunk")
-	local fork = at
-	at = limb(v, at * ANG(0, 0, rad(-12)), 0.85, 1.7, "trunk")
-	for k, deg in { 60, -110 } do
-		add(v, "Branch", "Part", V(0.5, 2.2, 0.5), CF(fork.Position) * ANG(0, rad(deg), 0) * ANG(rad(55 + k * 4), 0, 0) * CF(0, 1.1, 0), "trunk", "Wood", false)
-	end
+	at = limb(v, at * CF(0, -0.2, 0) * ANG(0, 0, rad(-14)), 1.1, 2.4, "trunk")
+	local fork = at.Position
+	at = limb(v, at * CF(0, -0.2, 0) * ANG(0, 0, rad(-14)), 0.85, 2.2, "trunk")
 	local top = at.Position
-	local low, high = top + V(1.2, 0.5, 0), top + V(2.7, 1.9, 0.4)
-	local c1 = canopy(v, rng, 1, top, low, 5.4, "leafShade")
-	local c2 = canopy(v, rng, 2, top, high, 4.0, "leafSun")
-	tuft(v, "t1", edge(low, 10, 2.8, 0), "leafSun", c1)
-	tuft(v, "t2", edge(high, -35, 2.1, 0), "leafSun", c2)
-	tuft(v, "t3", edge(high, 55, 2.1, 0.2), "leafSun", c2)
+	local low, high = fork + V(2.9, 0.6, -0.4), top + V(1.3, 1.4, 0.3)
+	bough(v, fork, low + V(-0.6, -0.2, 0), 0.55)
+	bough(v, top - V(0, 0.4, 0), high + V(-0.3, -0.3, 0), 0.55)
+	local c1 = canopy(v, rng, 1, top, "clumpB", low, 6.7, "crownLow", "leafShade")
+	local c2 = canopy(v, rng, 2, top, "clumpA", high, 8.0, "crownHigh", "leafSun")
+	tuft(v, "t1", edge(low, 10, 2.2, -0.2), "crownHigh", "leafSun", c1)
+	tuft(v, "t2", edge(high, -35, 2.6, -0.3), "crownHigh", "leafSun", c2)
+	tuft(v, "t3", edge(high, 125, 2.5, -0.2), "crownHigh", "leafSun", c2)
 	return v
 end
 
--- C: a sapling. 11 parts.
-local function sapling(colourLow: string, colourHigh: string): Variant
+-- C: a sapling. 4 pieces.
+local function sapling(colourLow: string, colourHigh: string, partLow: string, partHigh: string): Variant
 	local v = new()
 	local rng = Random.new(67)
-	local at, foot = limb(v, CF(0, 0, 0) * ANG(0, 0, rad(7)), 0.75, 3.6, "trunk")
+	local at, foot = limb(v, CF(0, 0, 0) * ANG(0, 0, rad(7)), 0.75, 4.0, "trunk")
 	foot.collide = true
 	local top = at.Position
-	local low, high = top + V(0, 0.3, 0), top + V(-0.5, 1.6, 0.3)
-	canopy(v, rng, 1, top, low, 3.4, colourLow)
-	local c2 = canopy(v, rng, 2, top, high, 2.5, colourHigh)
-	tuft(v, "t1", edge(high, 40, 1.35, 0), colourHigh, c2)
+	local low, high = top + V(0.3, 0.2, 0), top + V(-0.4, 1.7, 0.3)
+	canopy(v, rng, 1, top, "clumpB", low, 5.0, colourLow, partLow)
+	local c2 = canopy(v, rng, 2, top, "clumpA", high, 4.0, colourHigh, partHigh)
+	tuft(v, "t1", edge(high, 40, 1.2, -0.1), colourHigh, partHigh, c2, 0.9)
 	return v
 end
 
@@ -213,10 +265,7 @@ local function arms(v: Variant, tops: { CFrame }): { Vector3 }
 end
 
 -- A cloud pad: a long flat block, a wedge at each end, a smaller second step off centre.
-local function pad(v: Variant, i: number, pivot: Vector3, centre: Vector3, long: number, wide: number, yaw: number, tilt: number)
-	local name = "p" .. i
-	group(v, name, "pad", CF(pivot), nil, (i - 1) * 0.4)
-	local at = CF(centre) * ANG(0, rad(yaw), 0) * ANG(rad(tilt), 0, 0)
+local function padParts(v: Variant, name: string, at: CFrame, long: number, wide: number)
 	add(v, "Pad", "Part", V(long, 0.8, wide), at, "pine", "LeafyGrass", true, name)
 	for _, side in { 1, -1 } do
 		-- The wedge lies on its side (its X is up) so the end of the pad comes to a slant.
@@ -224,6 +273,15 @@ local function pad(v: Variant, i: number, pivot: Vector3, centre: Vector3, long:
 		add(v, "PadEnd", "Wedge", V(0.8, wide, 1.5), at * CF(side * (long / 2 + 0.75), 0, 0) * turn, "pine", "SmoothPlastic", false, name)
 	end
 	add(v, "PadStep", "Part", V(long * 0.55, 0.6, wide * 0.65), at * CF(long * 0.12, 0.68, -wide * 0.08) * ANG(0, rad(12), 0), "pineTop", "LeafyGrass", false, name)
+end
+
+local function pad(v: Variant, i: number, pivot: Vector3, centre: Vector3, long: number, wide: number, yaw: number, tilt: number)
+	local name = "p" .. i
+	group(v, name, "pad", CF(pivot), nil, (i - 1) * 0.4)
+	local at = CF(centre) * ANG(0, rad(yaw), 0) * ANG(rad(tilt), 0, 0)
+	leafPiece(v, "Pad", "pad", V(long * 1.45, long * 0.44, wide * 1.55), at * CF(0, long * 0.08, 0), "needle", i % 2 == 1, name, function(stand)
+		padParts(stand, name, at, long, wide)
+	end)
 end
 
 local function pine(lean: number?): Variant
@@ -245,13 +303,16 @@ local function pine(lean: number?): Variant
 	end
 	for i, pi in { 1, 3, 5 } do
 		local p = places[pi]
-		tuft(v, "t" .. i, edge(p.at, ({ 60, 130, -70 })[i], p.wide * 0.55, 0), "pineTop", "p" .. pi)
+		tuft(v, "t" .. i, edge(p.at, ({ 60, 130, -70 })[i], p.wide * 0.55, 0), "needle", "pineTop", "p" .. pi)
 	end
 	if lean then
 		-- The marsh pine leans over the water: the whole tree tips toward +X about its foot.
 		local tip = ANG(0, 0, rad(-lean))
 		for _, p in v.pieces do
 			p.cf = tip * p.cf
+			for _, stand in p.parts or {} do
+				stand.cf = tip * stand.cf
+			end
 		end
 		for _, g in v.groups do
 			g.pivot = tip * g.pivot
@@ -289,7 +350,7 @@ local function snag(): Variant
 		add(v, "BareBranch", "Part", V(0.35, b.len, 0.35), frame * CF(0, b.len / 2, 0), "trunk", "Wood", false, "b" .. i)
 	end
 	local tip = (CF(fork) * ANG(0, rad(20), 0) * ANG(rad(55), 0, 0) * CF(0, 2.8, 0)).Position
-	tuft(v, "t1", edge(tip, 60, 0, 0), "leafSun", "b1")
+	tuft(v, "t1", edge(tip, 60, 0, 0), "crownHigh", "leafSun", "b1")
 	return v
 end
 
@@ -328,16 +389,16 @@ local PAIR = { { -0.4, 0, 7.4, 12, 180, 5 }, { 0.5, 0.2, 6.6, 14, 10, 4 } }
 -- ── The table ──────────────────────────────────────────────────────────────
 local broadleafPine = pine()
 M.maps = {
-	crow_pine_pass = { A = crown(), B = leaned(), C = sapling("leafShade", "leafSun"), meadow_pine = broadleafPine },
+	crow_pine_pass = { A = crown(), B = leaned(), C = sapling("crownLow", "crownHigh", "leafShade", "leafSun"), meadow_pine = broadleafPine },
 	bamboo_marsh = { A = bamboo(TALL, 2), B = bamboo(YOUNG, 1), C = bamboo(PAIR, 2), marsh_pine = pine(8) },
-	ember_pass = { A = leaned(), B = snag(), C = sapling("leafSun", "leafSun"), ember_pine = broadleafPine, dead_tree = deadTree() },
+	ember_pass = { A = leaned(), B = snag(), C = sapling("crownHigh", "crownHigh", "leafSun", "leafSun"), ember_pine = broadleafPine, dead_tree = deadTree() },
 } :: { [string]: { [string]: Variant } }
 
--- Part counts per variant (4.2), for check WT1.
+-- Piece counts per variant, for check WT1. A leaf mesh is one piece.
 M.counts = {
-	crow_pine_pass = { A = 23, B = 19, C = 11, meadow_pine = 35 },
-	bamboo_marsh = { A = 28, B = 15, C = 8, marsh_pine = 35 },
-	ember_pass = { A = 19, B = 9, C = 11, ember_pine = 35, dead_tree = 13 },
+	crow_pine_pass = { A = 11, B = 10, C = 4, meadow_pine = 17 },
+	bamboo_marsh = { A = 28, B = 15, C = 8, marsh_pine = 17 },
+	ember_pass = { A = 10, B = 8, C = 4, ember_pine = 17, dead_tree = 13 },
 }
 
 function M.get(mapId: string, variant: string): Variant
@@ -376,10 +437,28 @@ function M.build(parent: Instance, mapId: string, variant: string, base: CFrame,
 		m.Parent = if g.parent then models[g.parent] else tree
 		models[name] = m
 	end
-	for _, p in v.pieces do
-		makePart(if p.group then models[p.group] else tree, p.size * s, base * scaled(p.cf, s), palette[p.colour], (Enum.Material :: any)[p.material], {
-			kind = p.kind, name = p.name, shadow = p.cast, collide = p.collide,
+	local leaves = script.Parent:FindFirstChild("SceneryLeaves")
+	local function put(p: any, template: Instance?): BasePart
+		return makePart(if p.group then models[p.group] else tree, p.size * s, base * scaled(p.cf, s), palette[p.colour], (Enum.Material :: any)[p.material], {
+			kind = p.kind, name = p.name, shadow = p.cast, collide = p.collide, template = template,
 		})
+	end
+	for _, p in v.pieces do
+		local template: any = p.leaf and leaves and leaves:FindFirstChild(M.leafName(mapId, p.leaf, p.colour))
+		-- A union whose geometry did not come with the file draws nothing: use the Part pieces.
+		if template and template.TriangleCount == 0 then
+			template = nil
+		end
+		if p.leaf and not template then
+			for i, stand in p.parts :: { any } do
+				local made = put(stand)
+				if i > 1 then
+					made:SetAttribute("Extra", true) -- WT1 counts the piece, not its stand-ins
+				end
+			end
+		else
+			put(p, template or nil)
+		end
 	end
 	tree.Parent = parent
 	for _, m in models do

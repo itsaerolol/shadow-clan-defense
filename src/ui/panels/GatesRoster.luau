@@ -76,21 +76,21 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 	-- ── Rack and posts ────────────────────────────────────────────────────────
 	local rack = frame("Rack", s.body)
 	local rackLabel = Ui.text(rack, { Name = "Label", Text = Strings["gates.rack"], Font = Ui.DISPLAY, TextSize = 15, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
+	local slotRow = Ui.strip(rack, 10, nil, { Name = "Slots" })
 	local slots = {}
 	for i = 1, Config.GATES.rackSlots do
-		local b = Ui.new("TextButton", { Name = `Slot{i}`, Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, Parent = rack })
+		local b = Ui.new("TextButton", { Name = `Slot{i}`, Text = "", AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = slotRow })
 		Ui.corner(b, 8)
 		Ui.motion.press(b)
 		local edge = Ui.stroke(b, T.LINE, 2, true)
 		local art = Ui.new("Frame", { Name = "Art", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = b })
 		slots[i] = { button = b, edge = edge, art = art, key = "?" }
 	end
-	local postText = Ui.text(rack, { Name = "Posts", Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left })
+	local postText = Ui.fitName(Ui.text(rack, { Name = "Posts", Font = Ui.DISPLAY, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left }))
 	local postBtn = button("PostBuy", rack, "")
 
 	-- ── Filter and grid ───────────────────────────────────────────────────────
-	local filterRow = Ui.new("Frame", { Name = "Filters", BackgroundTransparency = 1, Parent = s.body })
-	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = filterRow })
+	local filterRow = Ui.strip(s.body, 6, nil, { Name = "Filters" }) -- one per element, then it scrolls
 	local filters = {}
 	for i, id in FILTERS do
 		local b = Ui.new("TextButton", { Name = id, Text = if id == "ALL" then "ALL" else "", Font = Ui.DISPLAY, TextSize = 17, TextColor3 = T.STEEL, Size = UDim2.fromOffset(72, 56), AutoButtonColor = true, BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = filterRow })
@@ -115,7 +115,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		local edge = Ui.stroke(c, bright, 2, true)
 		local art = Ui.new("Frame", { Name = "Art", Size = UDim2.new(1, 0, 1, -44), Position = UDim2.fromOffset(0, 12), BackgroundTransparency = 1, Parent = c })
 		Ui.text(c, { Name = "Pips", Text = string.rep("◆", Rarity.rank[row.rarity]), TextSize = 13, TextColor3 = Ui.RARITY[row.rarity], Size = UDim2.new(1, -8, 0, 14), Position = UDim2.fromOffset(5, 2), TextXAlignment = Enum.TextXAlignment.Left })
-		local name = Ui.text(c, { Name = "Name", Text = row.name, TextScaled = true, Size = UDim2.new(1, -8, 0, 15), Position = UDim2.new(0, 4, 1, -32) })
+		local name = Ui.text(c, { Name = "Name", Text = row.name, TextScaled = true, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -8, 0, 15), Position = UDim2.new(0, 4, 1, -32) })
 		Ui.new("UITextSizeConstraint", { MaxTextSize = 14, MinTextSize = 11, Parent = name })
 		local info = Ui.text(c, { Name = "Info", TextSize = 13, TextColor3 = T.MUTE, Size = UDim2.new(1, -8, 0, 15), Position = UDim2.new(0, 4, 1, -17) })
 		Ui.motion.press(c)
@@ -141,6 +141,7 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 	end
 	local dName = line("Name", 2, 28, 22)
 	dName.Font = Ui.DISPLAY
+	Ui.fitName(dName, 13)
 	local dMeta = line("Meta", 3, 16, 14)
 	local dRole = line("Role", 4, 18, 14, T.MUTE)
 	local dGrade = line("Grade", 5, 18, 15, T.GOLD)
@@ -427,19 +428,23 @@ function GatesRoster.build(Ui: any, ProfileView: any, scene: string, go: any)
 		local rackH, slot = if compact then 62 else 92, if compact then 56 else 80
 		rack.Position, rack.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(w, rackH)
 		rackLabel.Position, rackLabel.Size = UDim2.fromOffset(12, 0), UDim2.fromOffset(100, rackH)
-		for i, x in slots do
-			x.button.Position = UDim2.fromOffset(112 + (i - 1) * (slot + 10), (rackH - slot) // 2)
+		for _, x in slots do
 			x.button.Size = UDim2.fromOffset(slot, slot)
 		end
-		local after = 112 + 3 * (slot + 10) + 16
+		-- The slots take what the post count and its button leave; more slots than that scroll.
+		local btnW = if compact then 190 else 230
+		local rackW = math.min(#slots * (slot + 10) - 10, w - 112 - 16 - 160 - btnW - 12)
+		Ui.fitStrip(slotRow, 112, (rackH - slot) // 2, rackW, slot)
+		local after = 112 + rackW + 26
 		postText.Position, postText.Size = UDim2.fromOffset(after, 0), UDim2.fromOffset(160, rackH)
-		postBtn.Size = UDim2.fromOffset(if compact then 190 else 230, 56)
+		postBtn.Size = UDim2.fromOffset(btnW, 56)
 		postBtn.AnchorPoint = Vector2.new(1, 0)
 		postBtn.Position = UDim2.new(1, -4, 0, (rackH - 56) // 2)
 		local left = if compact then 0 else 292
 		local top = rackH + 6
-		filterRow.Position, filterRow.Size = UDim2.fromOffset(left, top), UDim2.fromOffset(5 * 78, 56)
-		sortBtn.Position, sortBtn.Size = UDim2.fromOffset(left + 5 * 78 + 4, top), UDim2.fromOffset(110, 56)
+		local filterW = math.min(#FILTERS * 78 - 6, w - left - 110 - 4 - 94)
+		Ui.fitStrip(filterRow, left, top, filterW, 56)
+		sortBtn.Position, sortBtn.Size = UDim2.fromOffset(left + filterW + 10, top), UDim2.fromOffset(110, 56)
 		count.Position, count.Size = UDim2.fromOffset(w - 90, top), UDim2.fromOffset(86, 56)
 		grid.Position, grid.Size = UDim2.fromOffset(left, top + 62), UDim2.fromOffset(w - left, h - top - 62)
 		gridLayout.CellSize = if compact then UDim2.fromOffset(96, 112) else UDim2.fromOffset(112, 130)

@@ -154,6 +154,7 @@ h.LoadoutSet = require(script.Parent.Loadout).handler -- M5 (m5-spec 7.3)
 local RecruitServer = require(script.Parent.Recruit) -- M5 (m5-spec 6, 11)
 h.RecruitGet = RecruitServer.getHandler
 h.RecruitCall = RecruitServer.callHandler
+h.RecruitChoose = RecruitServer.chooseHandler
 local GateCalls = require(script.Parent.GateCalls) -- gate-system-spec 7.2
 h.GateCallGet = GateCalls.getHandler
 h.GateCall = GateCalls.callHandler
@@ -204,7 +205,7 @@ LobbyRemotes.handlers = h
 
 -- M5 to M7 remotes answer ok, code, text, data (m5-spec 11.1); the M4 ones keep ok, text.
 local FULL = {
-	LoadoutSet = true, RecruitGet = true, RecruitCall = true, ForgeGet = true, ForgeCraft = true,
+	LoadoutSet = true, RecruitGet = true, RecruitCall = true, RecruitChoose = true, ForgeGet = true, ForgeCraft = true,
 	ForgeTemper = true, GearEquip = true, ClanGet = true, ClanNameSet = true, TrainBuy = true, ArtBuy = true,
 	OathRenew = true, OrdersGet = true, GiftClaim = true, OrderClaim = true, OrderClaimAll = true,
 	OrderReroll = true, InboxClaim = true, RanksGet = true, LooksBuy = true, LooksEquip = true,

@@ -140,7 +140,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 	Ui.corner(inbox, 10)
 	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = inbox })
 	Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = inbox })
-	local stamps = Ui.new("Frame", { Name = "Stamps", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Parent = gift })
+	local stamps = Ui.strip(gift, 6, Enum.HorizontalAlignment.Center, { Name = "Stamps", AnchorPoint = Vector2.new(0.5, 0) }) -- one per gift day
 	local streak = Ui.text(gift, { Name = "Streak", TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left, Text = "" })
 	local giftBtn = Ui.button(gift, "CLAIM", B.gold[1], B.gold[2], { Name = "ClaimGift", Size = UDim2.fromOffset(240, 56), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), TextSize = 20 })
 
@@ -182,7 +182,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 		for i, item in items do
 			local card = Ui.new("Frame", { Name = `Item{i}`, Size = UDim2.fromOffset(330, 56), BackgroundColor3 = T.PANEL_HI, LayoutOrder = i, Parent = inbox })
 			Ui.corner(card, 8)
-			Ui.text(card, { Size = UDim2.new(0, 116, 1, 0), Position = UDim2.fromOffset(8, 0), Text = INBOX_NAME[item.kind] or "Kept for you", TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
+			Ui.fitName(Ui.text(card, { Size = UDim2.new(0, 116, 1, 0), Position = UDim2.fromOffset(8, 0), Text = INBOX_NAME[item.kind] or "Kept for you", TextSize = 14, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }))
 			local chips = Ui.new("Frame", { Size = UDim2.fromOffset(116, 44), Position = UDim2.fromOffset(122, 6), BackgroundTransparency = 1, ClipsDescendants = true, Parent = card })
 			Shell.chips(Ui, chips, item.bundle or {}, 38)
 			local b = Ui.button(card, "CLAIM", B.gold[1], B.gold[2], { Name = "Claim", Size = UDim2.fromOffset(84, 52), Position = UDim2.new(1, -86, 0, 2), TextSize = 16 })
@@ -200,31 +200,37 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 
 		local g = q.gift
 		local claimedToday = (g.claimedDay or 0) >= today()
-		-- Stamps already pressed in this strip. A strip just completed shows all seven.
+		-- Stamps already pressed in this strip. A strip just completed shows every day.
+		local days_ = #Orders.GIFT
 		local pressed = g.day or 0
 		if claimedToday and pressed == 0 then
-			pressed = 7
+			pressed = days_
 		end
 		local c = s.compact
 		local w, w7, gap = if c then 84 else 104, if c then 116 else 150, if c then 6 else 10
 		local tileH = math.clamp(bh - inboxH - 74, 92, 132)
-		stamps.Size = UDim2.fromOffset(6 * w + w7 + 6 * gap, tileH)
-		stamps.Position = UDim2.new(0.5, 0, 0, inboxH + 6)
-		stamps:ClearAllChildren()
-		for i = 1, 7 do
-			local tw = if i == 7 then w7 else w
+		local natural = (days_ - 1) * (w + gap) + w7
+		stamps.Size = UDim2.fromOffset(math.min(natural, bw) + 6, tileH + 6)
+		stamps.Position = UDim2.new(0.5, 0, 0, inboxH + 3)
+		;(stamps:FindFirstChildOfClass("UIListLayout") :: UIListLayout).Padding = UDim.new(0, gap)
+		for _, c in stamps:GetChildren() do
+			if c:IsA("Frame") then
+				c:Destroy()
+			end
+		end
+		for i = 1, days_ do
+			local last = i == days_
+			local tw = if last then w7 else w
 			local done = i <= pressed
 			local isToday = not claimedToday and i == pressed + 1
-			local t = Ui.new("Frame", { Name = `Day{i}`, Size = UDim2.fromOffset(tw, tileH), Position = UDim2.fromOffset((i - 1) * (w + gap), 0), BackgroundColor3 = if i == 7 then Color3.fromRGB(70, 48, 20) else T.PANEL_HI, Parent = stamps })
+			local t = Ui.new("Frame", { Name = `Day{i}`, Size = UDim2.fromOffset(tw, tileH), LayoutOrder = i, BackgroundColor3 = if last then Color3.fromRGB(70, 48, 20) else T.PANEL_HI, Parent = stamps })
 			Ui.corner(t, 10)
 			if isToday then
 				Ui.stroke(t, T.PAPER, 3, true)
 			end
 			Ui.text(t, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 4), Font = Ui.DISPLAY, TextSize = 15, Text = if isToday then "TODAY" else `DAY {i}` })
-			local chips = Ui.new("Frame", { Size = UDim2.new(1, -4, 0, 44), Position = UDim2.new(0, 2, 0, 24), BackgroundTransparency = 1, Parent = t })
-			Shell.chips(Ui, chips, giftReward(d, i), if i == 7 then 44 else 40)
-			local layout = chips:FindFirstChildOfClass("UIListLayout") :: UIListLayout
-			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			local chips = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 24), BackgroundTransparency = 1, Parent = t }) -- the full tile: two rewards just fit
+			Shell.chips(Ui, chips, giftReward(d, i), if last then 44 else 40, Enum.HorizontalAlignment.Center)
 			if done then
 				local mark = Ui.new("Frame", { Size = UDim2.fromOffset(26, 26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Rotation = 6, BackgroundColor3 = T.SEAL, Parent = t })
 				Ui.corner(mark, 6)
@@ -252,7 +258,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 			local now = today()
 			g.streak = if now - (g.claimedDay or 0) == 1 then (g.streak or 0) + 1 else 1
 			g.claimedDay = now
-			g.day = index % 7
+			g.day = index % #Orders.GIFT
 		end)
 	end)
 
@@ -276,7 +282,7 @@ function Panel.build(Ui: any, ProfileView: any, scene: string, go: (string) -> (
 		end
 		local chipsW = if c then 136 else 160
 		local textW = UDim.new(1, -(right + chipsW + 20))
-		Ui.text(row, { Name = "Task", Size = UDim2.new(textW.Scale, textW.Offset, 0, 34), Position = UDim2.fromOffset(10, 2), Text = entry.text, TextSize = 16, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if entry.claimed then T.GREY else T.WHITE })
+		Ui.fitName(Ui.text(row, { Name = "Task", Size = UDim2.new(textW.Scale, textW.Offset, 0, 34), Position = UDim2.fromOffset(10, 2), Text = entry.text, TextSize = 16, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if entry.claimed then T.GREY else T.WHITE }), 12)
 		local track = Ui.new("Frame", { Name = "Bar", Size = UDim2.fromOffset(120, 8), Position = UDim2.fromOffset(10, h - 18), BackgroundColor3 = T.PANEL_LO, Parent = row })
 		Ui.corner(track, 4)
 		local fill = Ui.new("Frame", { Size = UDim2.fromScale(math.clamp(entry.n / math.max(1, entry.need), 0, 1), 1), BackgroundColor3 = if done then T.LIME else JADE, Parent = track })

@@ -1,5 +1,5 @@
 -- A Clan Map node (clan-map-spec 3.3): name, plate with the arena's road, twist seal, element
--- discs, difficulty pips, reward tag, clan stamp, fog. Code drawn; map_* and head_* art replaces
+-- discs, difficulty pips, reward tag, clan stamp. Code drawn; map_* and head_* art replaces
 -- parts of it once uploaded. `build` makes the parts once; `apply` sets the state.
 --
 -- record = { cell (TextButton, the hit pad), body, plate, plateScale, name, glyph, lock, stamp,
@@ -174,6 +174,16 @@ function MapNode.build(Ui: any, parent: Instance, island: any, compact: boolean,
 		tag.AnchorPoint, tag.Position = Vector2.new(0.5, 0.5), UDim2.fromOffset(cw / 2 + plateSize / 2 + 2, plateY + plateSize / 2 - 4)
 	end
 
+	-- The oni this island sends, floating above its name (Bad North's heads).
+	local map = Maps.row(island.map) :: any
+	local types = map and map.types or {}
+	local hs = if compact then 14 else 22
+	local nh = math.min(#types, if compact then 3 else 4)
+	local heads = Ui.new("Frame", { Name = "Heads", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(cw / 2, -2), Size = UDim2.fromOffset(math.max(0, nh * (hs + 3) - 3), hs), Parent = cell })
+	for i = 1, nh do
+		MapNode.head(Ui, heads, types[i], false, hs).Position = UDim2.fromOffset((i - 1) * (hs + 3), 0)
+	end
+
 	local newTag = Ui.new("Frame", { Name = "New", Size = UDim2.fromOffset(if compact then 34 else 42, if compact then 14 else 18), BackgroundColor3 = T.SEAL, Visible = false, ZIndex = 5, Parent = body })
 	newTag.AnchorPoint, newTag.Position = Vector2.new(0.5, 0.5), UDim2.fromOffset(cw / 2, plateY + plateSize / 2)
 	Ui.corner(newTag, 6)
@@ -185,43 +195,25 @@ function MapNode.build(Ui: any, parent: Instance, island: any, compact: boolean,
 	round(Ui, chip)
 	Ui.stroke(chip, T.GOLD, 2, true)
 
-	-- Fog: three overlapping ink clouds over the whole node.
-	local fog = Ui.new("CanvasGroup", { Name = "Fog", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), GroupTransparency = 0.1, Visible = false, Parent = cell })
-	local clouds = {}
-	for i, at in { { -0.22, 0.04, 0.9 }, { 0.2, -0.02, 0.8 }, { 0, 0.16, 1 } } do
-		local d = math.floor(plateSize * at[3])
-		local puff = Ui.new("Frame", { Size = UDim2.fromOffset(d, d), BackgroundColor3 = T.MAP_FOG, ZIndex = i, Parent = fog })
-		puff.AnchorPoint, puff.Position = Vector2.new(0.5, 0.5), UDim2.fromOffset(cw / 2 + at[1] * plateSize, plateY + at[2] * plateSize)
-		round(Ui, puff)
-		table.insert(clouds, puff)
-	end
-	local fogArt = Ui.art(fog, "map_fog", { Size = UDim2.fromOffset(plateSize * 1.5, plateSize * 1.2), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cw / 2, plateY), ZIndex = 4 })
-	if fogArt then
-		Ui.swap(fogArt, function(loaded)
-			for _, puff in clouds do
-				puff.Visible = not loaded
-			end
-		end)
-	end
-
 	return {
 		island = island, compact = compact, final = isFinal == true, cell = cell, press = press, body = body, name = name,
 		plate = plate, plateScale = plateScale, glyph = glyph, lock = lock, stamp = stamp, stampScale = stampScale, pips = pips, pip = pip,
-		fog = fog, ring = ring, ringStroke = ringStroke, ringScale = ringScale, outer = outer, tag = tag, tagCheck = tagCheck,
-		newTag = newTag, chip = chip, art = art, darkArt = darkArt,
+		ring = ring, ringStroke = ringStroke, ringScale = ringScale, outer = outer, tag = tag, tagCheck = tagCheck,
+		newTag = newTag, chip = chip, art = art, darkArt = darkArt, heads = heads,
 	}
 end
 
 -- view = { state = "fog" | "near" | "open" | "won", picked, won = { normal, hard, nightfall } (the
--- viewer's own), claimed (the viewer has the first-win reward), isNew, leader (userId for the chip) }.
+-- viewer's own), claimed (the viewer has the first-win reward), isNew, leader (userId for the chip),
+-- heads (false hides the oni heads) }.
 -- "won" and "open" come from the leader's profile; stamp, pips and tag show the viewer's record.
 function MapNode.apply(Ui: any, n: any, view: any)
 	local T = Ui.T.color
 	local state = view.state
-	local fogged = state == "fog"
-	n.fog.Visible = fogged
-	n.body.Visible = not fogged
-	n.body.GroupTransparency = if state == "near" then 0.5 else 0
+	-- What is not open yet is not on the map at all: it lies under the fog.
+	local fogged = state == "fog" or state == "near"
+	n.cell.Visible = not fogged
+	n.body.GroupTransparency = 0
 	local light = state == "won"
 	local paper = TINT[n.island.theme] or T.MAP_PAPER
 	n.plate.BackgroundColor3 = if light then paper else T.MAP_SLATE
@@ -233,8 +225,6 @@ function MapNode.apply(Ui: any, n: any, view: any)
 		end
 	end
 	Glyph.tint(n.glyph, if light then T.MAP_INK else T.MAP_PAPER)
-	n.lock.Visible = state == "near"
-	n.glyph.Visible = state ~= "near"
 	local won = view.won or {}
 	n.stamp.Visible = won.normal == true or won.hard == true or won.nightfall == true
 	for id, f in n.pip do
@@ -244,7 +234,8 @@ function MapNode.apply(Ui: any, n: any, view: any)
 		n.tagCheck.Visible = view.claimed == true
 		n.tag.BackgroundTransparency = if view.claimed then 0.5 else 0
 	end
-	n.newTag.Visible = view.isNew == true and state ~= "near"
+	n.newTag.Visible = view.isNew == true
+	n.heads.Visible = not fogged and view.heads ~= false
 	local picked = view.picked == true and not fogged
 	n.ring.Visible = picked
 	n.plateScale.Scale = if picked then 1.12 else 1

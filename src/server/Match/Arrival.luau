@@ -19,6 +19,7 @@ local Remotes = require(Core.Remotes)
 local Save = require(Core.Save)
 local Scene = require(Core.Scene)
 local Travel = require(Core.Travel)
+local Rejoin = require(Core.Rejoin)
 local Roster = require(script.Parent.Roster)
 local Waves = require(script.Parent.Waves)
 
@@ -128,6 +129,19 @@ end
 function Arrival.occupied(): boolean
 	for _, e in Roster.list do
 		if e:GetAttribute("Scene") == "Match" then
+			return true
+		end
+	end
+	return false
+end
+
+-- The stale-ticket test in check: the arriving entry never counts against itself. Mock travel
+-- flips Scene to Match before the check runs, so the traveller is already rostered then.
+-- Counting him would keep the last match's ticket and refuse every fresh trip after a lobby
+-- return as "another ticket".
+local function occupiedPast(entry: Instance): boolean
+	for _, e in Roster.list do
+		if e ~= entry and e:GetAttribute("Scene") == "Match" then
 			return true
 		end
 	end
@@ -261,14 +275,19 @@ local function open(t: any)
 	gather(t)
 end
 
+-- Arrival narrows nothing for a returner; Match/Progression pays them the rest at the end.
+Arrival.onRejoin = function(_entry: Instance) end
+
 -- Every arriving player or travelling bot. false: refused and on the way back to the lobby.
 function Arrival.check(entry: Instance, data: any): boolean
 	local uid = Travel.userIdOf(entry)
 	entry:SetAttribute("Refused", nil)
-	if Arrival.ticket and not Arrival.occupied() then
+	local t, full = ticketOf(data)
+	-- QL-1: a returner only ever joins the match they left, never starts one.
+	local back = type(t) == "table" and t.rejoin == true
+	if Arrival.ticket and not occupiedPast(entry) and not (back and t.id == Arrival.ticket.id) then
 		Arrival.ticket = nil -- the last match emptied: this is a new server (9.5 "it closes on its own")
 	end
-	local t, full = ticketOf(data)
 	-- A1, published only: the same game, and a reserved server.
 	if not RunService:IsStudio() then
 		if full and full.SourceGameId ~= nil and full.SourceGameId ~= game.GameId then
@@ -296,6 +315,13 @@ function Arrival.check(entry: Instance, data: any): boolean
 	local ok, why = Arrival.valid(t)
 	if not ok then
 		return refuse(entry, `bad ticket: {why}`, true)
+	end
+	if back then
+		local st = workspace:GetAttribute("MatchState")
+		if not Arrival.ticket or Arrival.ticket.id ~= t.id or st == "Won" or st == "Lost" then
+			return refuse(entry, "mission over", false)
+		end
+		Arrival.onRejoin(entry)
 	end
 	-- A3: one ticket per server.
 	if Arrival.ticket and Arrival.ticket.id ~= t.id then
@@ -434,8 +460,29 @@ function Arrival.start()
 	local prev = Waves.onFinished
 	Waves.onFinished = function(result: string)
 		prev(result)
+		for _, e in Arrival.present() do
+			Rejoin.clear(e) -- nothing left to return to (QL-1)
+		end
 		Arrival.scheduleReturn()
 	end
+	Arrival.onRejoin = Progression.rejoined
+	-- QL-1: a disconnect mid-match starts the rejoin window, but only while somebody else keeps
+	-- this server up. An empty server closes and takes its match with it.
+	table.insert(Save.beforeRelease, function(profile: any, entry: Instance?)
+		if not entry or entry:GetAttribute("Scene") ~= "Match" then
+			return
+		end
+		local others = false
+		for _, e in Arrival.present() do
+			others = others or Travel.userIdOf(e) ~= profile.userId
+		end
+		local st = Waves.state()
+		if others and st ~= "Won" and st ~= "Lost" then
+			Rejoin.touch(profile)
+		else
+			Rejoin.clearProfile(profile)
+		end
+	end)
 	-- RETURN on results (or the close seal): that player, alone, at once.
 	-- L5: one return at a time per player; a second tap while the first is in flight is refused.
 	local returning: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any

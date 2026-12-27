@@ -8,6 +8,7 @@ local Maps = require(ReplicatedStorage.Shared.Maps)
 local Islands = require(ReplicatedStorage.Shared.Islands)
 local Units = require(ReplicatedStorage.Shared.Units)
 local Gear = require(ReplicatedStorage.Shared.Gear)
+local Squad = require(ReplicatedStorage.Shared.Squad)
 local Strings = require(ReplicatedStorage.Shared.Strings)
 local MapNode = require(script.Parent.Parent:WaitForChild("kit"):WaitForChild("MapNode"))
 
@@ -33,18 +34,13 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 	vignette(UDim2.fromScale(0.34, 1), 0)
 
 	local root = Ui.new("Frame", { Name = "Muster", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = Ui.layer("Panels", scene) })
-	local name = Ui.text(root, { Name = "Island", AnchorPoint = Vector2.new(0.5, 0), Font = Ui.DISPLAY, Text = "" })
-	local function row(rowName: string, parent: Instance, align: Enum.HorizontalAlignment): Frame
-		local f = Ui.new("Frame", { Name = rowName, BackgroundTransparency = 1, Parent = parent })
-		Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = align, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = f })
-		return f
-	end
-	local foes = row("Foes", root, Enum.HorizontalAlignment.Center)
-	foes.AnchorPoint = Vector2.new(0.5, 0)
-	local chips = row("Team", root, Enum.HorizontalAlignment.Right)
-	chips.AnchorPoint = Vector2.new(1, 0)
+	local name = Ui.fitName(Ui.text(root, { Name = "Island", AnchorPoint = Vector2.new(0.5, 0), Font = Ui.DISPLAY, TextSize = 44, Text = "" }), 16)
+	local foes = Ui.strip(root, 6, Enum.HorizontalAlignment.Center, { Name = "Foes", AnchorPoint = Vector2.new(0.5, 0) })
+	local chips = Ui.strip(root, 6, Enum.HorizontalAlignment.Right, { Name = "Team", AnchorPoint = Vector2.new(1, 0) })
 	local squadLabel = Ui.text(root, { Name = "SquadLabel", Text = Strings["muster.squad"], Font = Ui.DISPLAY, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left })
-	local squad = Ui.new("Frame", { Name = "Squad", BackgroundTransparency = 1, Parent = root })
+	-- One banner per squad slot; a bigger squad than the column holds scrolls.
+	local squad = Ui.new("ScrollingFrame", { Name = "Squad", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.Y, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = root })
+	Ui.new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), Parent = squad })
 	local status = Ui.text(root, { Name = "Status", AnchorPoint = Vector2.new(1, 1), TextXAlignment = Enum.TextXAlignment.Right, Text = "" })
 	local deploy = Ui.button(root, Strings["muster.deploy"], B.go[1], B.go[2], { Name = "Deploy", AnchorPoint = Vector2.new(1, 1), TextSize = 30 })
 	Ui.shine(deploy)
@@ -146,7 +142,7 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 	function m.renderSquad()
 		local compact = Ui.compact()
 		clear(squad)
-		for i = 1, 5 do
+		for i = 1, Squad.SIZE do
 			banner(i, compact)
 		end
 	end
@@ -156,7 +152,7 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 		clear(chips)
 		local n = 0
 		for _, p in Players:GetPlayers() do
-			if p:GetAttribute("Scene") ~= "Match" or n >= 4 then
+			if p:GetAttribute("Scene") ~= "Match" then
 				continue
 			end
 			n += 1
@@ -165,11 +161,21 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 			Ui.corner(chip, 8)
 			local head = Ui.new("ImageLabel", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = T.INK, Image = if p.UserId > 0 then `rbxthumb://type=AvatarHeadShot&id={p.UserId}&w=48&h=48` else "", Parent = chip })
 			Ui.corner(head, 8)
-			local dot = Ui.new("Frame", { Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(30, 30), BackgroundColor3 = if mustering then T.GOLD else T.NEXT, ZIndex = 3, Parent = chip })
-			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = dot })
+			-- A badge on the head, never a word under the name: three dots while they muster, a
+			-- check once they are in the field.
+			local badge = Ui.new("Frame", { Name = if mustering then "Mustering" else "InField", Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(25, 25), BackgroundColor3 = if mustering then T.GOLD else T.NEXT, ZIndex = 3, Parent = chip })
+			Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = badge })
+			Ui.stroke(badge, T.INK, 1.5, true)
+			if mustering then
+				for d = -1, 1 do
+					local dot = Ui.new("Frame", { Size = UDim2.fromOffset(3, 3), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, d * 5, 0.5, 0), BackgroundColor3 = T.INK, ZIndex = 4, Parent = badge })
+					Ui.new("UICorner", { CornerRadius = UDim.new(1, 0), Parent = dot })
+				end
+			else
+				Ui.mark(badge, "Check", 12, T.INK, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4 }, T.NEXT)
+			end
 			if not compact then
-				Ui.text(chip, { Position = UDim2.fromOffset(46, 4), Size = UDim2.fromOffset(100, 18), Text = p.DisplayName, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
-				Ui.text(chip, { Position = UDim2.fromOffset(46, 22), Size = UDim2.fromOffset(100, 18), Text = Strings[if mustering then "muster.mustering" else "muster.field"], TextSize = 12, TextColor3 = if mustering then T.GOLD else T.NEXT, TextXAlignment = Enum.TextXAlignment.Left })
+				Ui.text(chip, { Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -54, 1, 0), Text = p.DisplayName, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
 			end
 		end
 	end
@@ -187,11 +193,12 @@ function Muster.build(Ui: any, ProfileView: any, scene: string, on: any)
 		local c = Ui.compact()
 		local edge = if c then 8 else 16
 		name.Position, name.Size, name.TextSize = UDim2.new(0.5, 0, 0, if c then 4 else 24), UDim2.fromOffset(if c then 320 else 620, if c then 28 else 50), if c then 24 else 44
-		foes.Position, foes.Size = UDim2.new(0.5, 0, 0, if c then 32 else 76), UDim2.fromOffset(if c then 360 else 620, if c then 26 else 38)
-		chips.Position, chips.Size = UDim2.new(1, -edge, 0, edge), UDim2.fromOffset(if c then 200 else 620, 44)
+		-- Strips keep 3 du round their cells, so each is placed that much wider.
+		foes.Position, foes.Size = UDim2.new(0.5, 0, 0, if c then 29 else 73), UDim2.fromOffset(if c then 366 else 626, if c then 32 else 44)
+		chips.Position, chips.Size = UDim2.new(1, -edge + 3, 0, edge - 3), UDim2.fromOffset(if c then 206 else 626, 50)
 		squadLabel.Visible = not c
 		squadLabel.Position, squadLabel.Size = UDim2.fromOffset(24, 200), UDim2.fromOffset(200, 20)
-		squad.Position, squad.Size = UDim2.fromOffset(if c then 8 else 24, if c then 62 else 226), UDim2.fromOffset(if c then 170 else 300, if c then 266 else 352)
+		squad.Position, squad.Size = UDim2.fromOffset(if c then 5 else 21, if c then 59 else 223), UDim2.fromOffset(if c then 176 else 306, if c then 272 else 358)
 		deploy.Size, deploy.Position = UDim2.fromOffset(if c then 150 else 240, if c then 50 else 72), UDim2.new(1, -edge, 1, -edge)
 		exit.Size, exit.Position = UDim2.fromOffset(if c then 130 else 200, if c then 50 else 56), UDim2.new(1, -edge - (if c then 158 else 252), 1, -edge)
 		status.Position, status.Size, status.TextSize = UDim2.new(1, -edge, 1, -edge - (if c then 56 else 80)), UDim2.fromOffset(360, 20), if c then 13 else 15

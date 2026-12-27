@@ -172,6 +172,16 @@ local function watch(model: Instance)
 			makeNear(model, s) -- the sell puff fades the real rig
 		end
 	end)
+	-- A moving ninja throws with the real rig, and the anchored blocks of the old spot are no use.
+	model:GetAttributeChangedSignal("Moving"):Connect(function()
+		if s.far then
+			makeNear(model, s)
+		end
+		for _, b in s.blocks or {} do
+			b:Destroy()
+		end
+		s.blocks = nil
+	end)
 end
 
 local function bind(match: Instance)
@@ -218,7 +228,7 @@ local function step()
 			table.insert(items, {
 				dist = (at - cam.CFrame.Position).Magnitude,
 				far = s.far,
-				picked = model:GetAttribute("Picked") == true,
+				picked = model:GetAttribute("Picked") == true or model:GetAttribute("Moving") ~= nil,
 				seen = seen,
 			})
 		end
@@ -227,7 +237,8 @@ local function step()
 	script:SetAttribute("Watched", watched)
 	script:SetAttribute("Ready", #models)
 	script:SetAttribute("Seen", shown)
-	local far = if off then {} else FarBuild.choose(items, Prefs.get("lowDetail") == true)
+	local most = player:GetAttribute("DevFarFull") -- farSweep tries caps without a rebuild
+	local far = if off then {} else FarBuild.choose(items, Prefs.get("lowDetail") == true, most)
 	-- The swaps a check can afford go to ninjas on screen first.
 	local swaps, count = 0, 0
 	for _, pass in { true, false } do
@@ -255,6 +266,13 @@ local function step()
 	end
 	script:SetAttribute("Far", count)
 	script:SetAttribute("Full", #models - count)
+	local drawn = 0 -- full and on screen: the ones that cost
+	for i, model in models do
+		if items[i].seen and not units[model].far then
+			drawn += 1
+		end
+	end
+	script:SetAttribute("FullSeen", drawn)
 end
 
 -- An error must not end the loop for good: keep it where farPerf can read it, and go on.

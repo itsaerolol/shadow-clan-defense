@@ -17,6 +17,7 @@ export type Island = {
 	map: string, -- arena: the Maps id whose road, art and waves it plays
 	theme: string?, -- retheme id. nil: the arena's own look
 	twist: { string }, -- omen ids always on, every difficulty
+	diff: string?, -- side missions: the one difficulty they are played at
 	province: number,
 	at: { number }, -- x, y in 0..1 of the node field (3.2)
 	unlock: string?, -- island to win on Normal first (leader's profile). nil: open
@@ -33,12 +34,9 @@ I.provinces = { { id = 1, name = Strings["clanmap.province.1"] } }
 -- Rows that are not derived (1.3). `factor` nil: the arena's factor plus CLAN_MAP.sideFactor.
 -- `material` nil: the arena's.
 I.rows = {
-	{ id = "crow_mossback", name = "Mossback", kind = "side", map = "crow_pine_pass", twist = { "ironhide" }, unlock = "crow_pine_pass", at = { 0.30, 0.16 }, order = 11, reward = { mats = { horn_earth = 2 } } },
-	{ id = "crow_hollow", name = "Old Pine", kind = "side", map = "crow_pine_pass", twist = { "mending" }, unlock = "crow_pine_pass", at = { 0.34, 0.84 }, order = 12, reward = { rerolls = 2 } },
-	{ id = "marsh_ford", name = "Reedbreak", kind = "side", map = "bamboo_marsh", twist = { "siege" }, unlock = "bamboo_marsh", at = { 0.60, 0.12 }, order = 21, reward = { boosts = { drum = 1 } } },
-	{ id = "marsh_still", name = "Stillwater", kind = "side", map = "bamboo_marsh", twist = { "ironhide" }, unlock = "bamboo_marsh", at = { 0.62, 0.80 }, order = 22, reward = { mats = { horn_water = 2, reed = 8 } } },
-	{ id = "ember_run", name = "Cinder", kind = "side", map = "ember_pass", twist = { "swift" }, unlock = "ember_pass", at = { 0.90, 0.16 }, order = 31, reward = { koban = 1000 } },
-	{ id = "ember_ash", name = "Ashfall", kind = "side", map = "ember_pass", twist = { "mending" }, unlock = "ember_pass", at = { 0.88, 0.86 }, order = 32, reward = { mats = { horn_fire = 2, coal = 8 } } },
+	{ id = "crow_mossback", name = "Mossback", kind = "side", map = "crow_pine_pass", twist = { "ironhide" }, diff = "hard", unlock = "crow_pine_pass", at = { 690, -165 }, order = 11, reward = { koban = 500, mats = { cord = 8 } } },
+	{ id = "marsh_ford", name = "Reedbreak", kind = "side", map = "bamboo_marsh", twist = { "siege" }, diff = "hard", unlock = "bamboo_marsh", at = { 1110, 165 }, order = 21, reward = { koban = 750, mats = { reed = 8 } } },
+	{ id = "ember_run", name = "Cinder", kind = "side", map = "ember_pass", twist = { "swift", "mending" }, diff = "hard", unlock = "ember_pass", at = { 1530, -165 }, order = 31, reward = { koban = 1000, mats = { coal = 8 } } },
 } :: { any }
 
 I.list = {} :: { Island }
@@ -60,7 +58,7 @@ function I.rebuild()
 		local row = m :: any
 		add({
 			id = m.id, name = m.name, kind = "main", map = m.id, theme = nil, twist = {},
-			province = row.province or 1, at = row.at or { 0.5, 0.5 }, unlock = m.unlock,
+			province = row.province or 1, at = row.at or { 480, 0 }, unlock = m.unlock,
 			factor = m.factor, material = m.material, reward = nil, order = m.order * 10,
 		})
 	end
@@ -69,7 +67,7 @@ function I.rebuild()
 		if m then -- an island whose arena is not built is not listed
 			add({
 				id = r.id, name = r.name, kind = r.kind or "side", map = r.map, theme = r.theme,
-				twist = r.twist or {}, province = r.province or 1, at = r.at, unlock = r.unlock,
+				twist = r.twist or {}, diff = r.diff, province = r.province or 1, at = r.at, unlock = r.unlock,
 				factor = r.factor or (m.factor + Config.CLAN_MAP.sideFactor),
 				material = r.material or m.material, reward = r.reward, order = r.order or (m.order * 10 + 5),
 			})
@@ -114,7 +112,8 @@ function I.omens(id: string, diffId: string): { string }
 		return {}
 	end
 	local out, seen = {}, {}
-	for _, list in { x.twist, Maps.omens(x.map, diffId) } do
+	-- A side mission carries only its own twist, in place of the difficulty's omens.
+	for _, list in { x.twist, if x.diff then {} else Maps.omens(x.map, diffId) } do
 		for _, omen in list do
 			if not seen[omen] and Omens.get(omen) then
 				seen[omen] = true
@@ -183,11 +182,10 @@ function I.rewardText(bundle: any): string
 	return table.concat(out, ", ")
 end
 
--- The centre of a node cell in a field of fw x fh (3.2): at * size, kept whole inside the field.
-function I.cell(at: { number }, fw: number, fh: number, cw: number, ch: number): (number, number)
-	local x = math.clamp(at[1] * fw, cw / 2, fw - cw / 2)
-	local y = math.clamp(at[2] * fh, ch / 2, fh - ch / 2)
-	return x, y
+-- A node's place on the scrolling map: `at` is du from the map's left edge and du above or below
+-- the centre line. `k` shrinks the whole map on small screens.
+function I.cell(at: { number }, k: number, midY: number): (number, number)
+	return at[1] * k, midY + at[2] * k
 end
 
 return I

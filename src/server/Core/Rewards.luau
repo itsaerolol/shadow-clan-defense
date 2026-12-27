@@ -215,8 +215,10 @@ end
 -- Returns the MatchResult payload, or nil and "duplicate" / "nothing".
 function Rewards.grant(data: any, info: any): (any, string?)
 	local ledger = data.ledger
+	-- A match paid in two parts (QL-1 rejoin) has one ledger id for each part.
+	local ledgerId = info.ledgerId or info.matchId
 	for _, id in ledger.matches do
-		if id == info.matchId then
+		if id == ledgerId then
 			return nil, "duplicate"
 		end
 	end
@@ -257,6 +259,10 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		end
 		local row = maps[island.id][diff.id] or { wins = 0, losses = 0, bestWave = 0, bestTime = 0, firstWin = 0 }
 		maps[island.id][diff.id] = row
+		-- The first part booked a loss when they dropped. The match counts once (QL-1).
+		if info.resumed then
+			row.losses = math.max(0, (row.losses or 0) - 1)
+		end
 		if info.won and diff.id == "normal" and (row.wins or 0) == 0 then
 			for _, child in Islands.children(island.id) do
 				table.insert(opened, child.id)
@@ -275,7 +281,7 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		else
 			row.losses = (row.losses or 0) + 1
 		end
-		row.bestWave = math.max(row.bestWave or 0, info.wavesCleared)
+		row.bestWave = math.max(row.bestWave or 0, info.wavesCleared + (info.wavesBefore or 0))
 	end
 
 	local koban = r.koban + firstClear
@@ -309,7 +315,7 @@ function Rewards.grant(data: any, info: any): (any, string?)
 	end
 
 	local stats = data.progress.stats
-	stats.matches = (stats.matches or 0) + 1
+	stats.matches = (stats.matches or 0) + (if info.resumed then 0 else 1)
 	if info.won then
 		stats.wins = (stats.wins or 0) + 1
 	end
@@ -320,7 +326,7 @@ function Rewards.grant(data: any, info: any): (any, string?)
 		stats.bossKills = (stats.bossKills or 0) + info.bossKills
 	end
 
-	table.insert(ledger.matches, info.matchId)
+	table.insert(ledger.matches, ledgerId)
 	while #ledger.matches > Progress.LEDGER_CAP do
 		table.remove(ledger.matches, 1)
 	end

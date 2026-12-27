@@ -144,7 +144,8 @@ local function gain(def: any, n: number, ctx: any, element: string): number
 	local c = ctx or {}
 	local id = def.id
 	local won = c.won == true
-	local team = (c.teamSize or 1) >= 2 and c.placed == true
+	-- A rejoined match (QL-1) was already counted as a team match when they dropped.
+	local team = (c.teamSize or 1) >= 2 and c.placed == true and not c.resumed
 	if id == "d_win" or id == "w_wins" then
 		return if won then 1 else 0
 	elseif id == "d_waves" or id == "w_waves" then
@@ -320,6 +321,7 @@ function Quests.afterMatch(data: any, info: any, result: any)
 		lordsKilled = info.lordsKilled,
 		slainTeam = info.slainTeam,
 		fortifies = info.fortifies,
+		resumed = info.resumed,
 	}, info.now or Quests.now())
 end
 

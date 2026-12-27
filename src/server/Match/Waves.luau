@@ -1,7 +1,7 @@
 -- Wave director (m2-spec §7): Vote > Wave > Break > Wave ... > Won or Lost.
 -- Runs on match time: update(dt) gets the scaled frame time, so Studio speed-ups move everything.
 -- State the HUD reads lives in workspace attributes: MatchState, Wave, WaveMax, TimerEnds,
--- EnemiesLeft, BaseHP, BaseMax, TeamSize, Kills, Playtime, MapName.
+-- EnemiesLeft, BaseHP, BaseMax, TeamSize, Kills, Playtime, MapName, NextElements (break only).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -100,8 +100,22 @@ local function syncTimer()
 end
 Waves.sync = syncTimer -- the match speed changed: the clients' countdown follows at once
 
+-- The elements of the next wave, in spawn group order, for the break's preview: "Water,Wind".
+function Waves.nextElements(): string
+	local row = WaveData[wave + 1]
+	local seen, list = {}, {}
+	for _, g in (if row then row.groups else {}) do
+		if g.element and not seen[g.element] then
+			seen[g.element] = true
+			table.insert(list, g.element)
+		end
+	end
+	return table.concat(list, ",")
+end
+
 local function setState(s: string)
 	state = s
+	set("NextElements", if s == "Break" then Waves.nextElements() else "")
 	set("MatchState", s)
 	Waves.onStateChanged(s)
 end

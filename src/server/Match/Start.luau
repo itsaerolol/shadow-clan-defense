@@ -26,6 +26,7 @@ local Dev = require(script.Parent.Parent.Dev.Checks) -- Studio-only test API; in
 
 -- Remotes: events for effects and state, functions for requests that answer ok or a reason.
 local Remotes = require(script.Parent.Parent.Core.Remotes) -- shared with Core and Lobby (M4)
+local Settings = require(script.Parent.Parent.Core.Settings)
 local remotes = Remotes.folder()
 -- Reused by name: in a place with both halves the lobby already made Toast.
 local event, func = Remotes.event, Remotes.func
@@ -41,7 +42,7 @@ local Fortified = event("Fortified") -- (gateId, player?)
 local BossWarn = event("BossWarn") -- (bossId, element, spawnsAt, lane?) lane nil: the first lane
 local Toast = event("Toast") -- (kind, text)
 local Vote = event("Vote") -- (kind) Start, Skip or Replay
-for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "GateAction", "PlaceGate", "SpeedSet" } do
+for _, name in { "PlaceUnit", "UpgradeUnit", "SellUnit", "TargetUnit", "MoveUnit", "RallyUnits", "GateAction", "PlaceGate", "SpeedSet" } do
 	func(name)
 end
 
@@ -273,6 +274,7 @@ Waves.onReset = function()
 	Guard.reset()
 	for _, e in Roster.list do
 		e:SetAttribute("UnitCount", 0)
+		e:SetAttribute("FlagAt", nil)
 	end
 end
 
@@ -283,6 +285,9 @@ local handlers = {
 	UpgradeUnit = Guard.wrap("UpgradeUnit", { args = { "number" }, states = LIVE }, Towers.upgrade),
 	SellUnit = Guard.wrap("SellUnit", { args = { "number" }, states = LIVE }, Towers.sell),
 	TargetUnit = Guard.wrap("TargetUnit", { args = { "number" }, states = LIVE }, Towers.cycleTarget),
+	-- (towerId, groundPoint, facing) and ("All" or an element, roadPoint), MV-1
+	MoveUnit = Guard.wrap("MoveUnit", { args = { "number", "Vector3", "number" }, states = LIVE }, Towers.move),
+	RallyUnits = Guard.wrap("RallyUnits", { args = { "string", "Vector3" }, states = LIVE }, Towers.rally),
 	-- (gateId, "fortify" | "repair" | "rebuild"), world-pass 3.5.1
 	GateAction = Guard.wrap("GateAction", { args = { "string", "string" }, states = LIVE }, GateRequests.act),
 	-- (rackSlot, groundPoint), gate-system-spec 7.1
@@ -334,6 +339,11 @@ Waves.onSkipWindow = function(open)
 		end
 	else
 		Votes.close("Skip")
+	end
+end
+Settings.onSet = function(_entry, key)
+	if key == "autoSkip" then
+		Votes.standingChanged()
 	end
 end
 Votes.onPass = function(kind)

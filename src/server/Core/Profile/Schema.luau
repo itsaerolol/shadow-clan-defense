@@ -87,6 +87,17 @@ local function isMapOf(t: any, check: (any, any) -> boolean): boolean
 	return true
 end
 
+-- QL-1: empty, or a reserved server, its ticket and when the window started.
+local function rejoinOk(r: any): boolean
+	if type(r) ~= "table" then
+		return false
+	end
+	if next(r) == nil then
+		return true
+	end
+	return type(r.server) == "string" and type(r.ticket) == "table" and type(r.at) == "number" and r.at >= 0 and r.at < math.huge
+end
+
 -- Types and ranges of known fields (6.8). Unknown keys pass. Returns ok, reason.
 function Schema.validate(d: any): (boolean, string?)
 	if type(d) ~= "table" then
@@ -139,6 +150,8 @@ function Schema.validate(d: any): (boolean, string?)
 		end
 		need(type(d.progress) == "table" and type(d.progress.maps) == "table" and type(d.progress.stats) == "table", "progress")
 		need(type(d.settings) == "table" and type(d.flags) == "table", "settings/flags")
+		need(d.settings.autoSkip == nil or type(d.settings.autoSkip) == "boolean", "settings.autoSkip")
+		need(rejoinOk(d.rejoin), "rejoin")
 		need(type(d.ledger) == "table" and type(d.ledger.matches) == "table", "ledger")
 		for _, id in d.ledger.matches do
 			need(type(id) == "string", "ledger.matches entry")
@@ -269,6 +282,10 @@ function Schema.repairMeta(d: any, note: (string) -> ()): number
 		end
 	end
 	local fresh = Template.new()
+	if not rejoinOk(d.rejoin) then
+		d.rejoin = {}
+		fix("rejoin was not readable")
+	end
 	for _, k in { "clan", "upgrades", "quests", "shop", "social", "progress", "ledger", "inbox" } do
 		if type(d[k]) ~= "table" then
 			fix(`{k} was not a table`)
@@ -321,6 +338,10 @@ function Schema.repairMeta(d: any, note: (string) -> ()): number
 	tbl(look, "owned", "shop.cosmetics.owned")
 	tbl(look, "equipped", "shop.cosmetics.equipped")
 	int(d.social, "referrals", nil, "social.referrals")
+	if type(d.settings) == "table" and d.settings.autoSkip ~= nil and type(d.settings.autoSkip) ~= "boolean" then
+		d.settings.autoSkip = nil
+		fix("settings.autoSkip was not on or off")
+	end
 	local week = tbl(d.progress, "weekly", "progress.weekly")
 	int(week, "week", nil, "progress.weekly.week")
 	int(week, "honor", nil, "progress.weekly.honor")

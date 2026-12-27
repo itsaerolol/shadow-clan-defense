@@ -58,12 +58,31 @@ local PAL = {
 
 local stats = { parts = 0, shadows = 0, lights = 0 }
 
+-- The rock texture (shared/SceneryStone, maps painted by art/v1/scenery/make_stone.py). A
+-- MaterialVariant only works under MaterialService, so it is copied there once. Without it rocks
+-- stay smooth and one tone.
+local STONE_LIFT = 1.13 -- the colour map averages about 0.86: lift the tint so rocks keep their tone
+local function stoneVariant(): MaterialVariant?
+	local src = ReplicatedStorage.Shared:FindFirstChild("SceneryStone")
+	if not src then
+		return nil
+	end
+	local ms = game:GetService("MaterialService")
+	if not ms:FindFirstChild(src.Name) then
+		src:Clone().Parent = ms
+	end
+	return src :: MaterialVariant
+end
+
 -- One anchored Part. opts: shape ("Ball" | "Cylinder"), kind ("Part" | "Wedge" | "CornerWedge"),
--- collide (hero collision), shadow (force on or off), transparency, name.
+-- template (a part to copy instead), stone (rock texture), collide (hero collision), shadow
+-- (force on or off), transparency, name.
 local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?, opts: { [string]: any }?): BasePart
 	opts = opts or {}
 	local p: BasePart
-	if opts.kind == "Wedge" then
+	if opts.template then
+		p = opts.template:Clone()
+	elseif opts.kind == "Wedge" then
 		p = Instance.new("WedgePart")
 	elseif opts.kind == "CornerWedge" then
 		p = Instance.new("CornerWedgePart")
@@ -82,6 +101,12 @@ local function part(parent: Instance, size: Vector3, cf: CFrame, color: Color3, 
 	p.CFrame = cf
 	p.Color = color
 	p.Material = material or M.SmoothPlastic
+	local stone = opts.stone and stoneVariant()
+	if stone then
+		p.Material = stone.BaseMaterial
+		p.MaterialVariant = stone.Name
+		p.Color = Color3.new(math.min(1, color.R * STONE_LIFT), math.min(1, color.G * STONE_LIFT), math.min(1, color.B * STONE_LIFT))
+	end
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.CanCollide = opts.collide == true
@@ -217,20 +242,20 @@ local function cliffs(f: Instance, y: number, bounds: any?, tones: { Color3 }?)
 			local turn = if blocks % 2 == 0 then 1 else -1
 			local tilt = CFrame.Angles(rad(-rng:NextNumber(4, 12)), rad(turn * rng:NextNumber(12, 22)), rad(rng:NextNumber(-4, 4)))
 			local tone = if blocks % 2 == 0 then grey else blue
-			local core = part(f, V(w, h, depth), face * tilt, tone, M.SmoothPlastic, { name = "Cliff", collide = true })
+			local core = part(f, V(w, h, depth), face * tilt, tone, M.SmoothPlastic, { name = "Cliff", stone = true, collide = true })
 			keepOut(core, s.a, s.out)
 			-- A wedge on top breaks the skyline.
 			local ww = w * rng:NextNumber(0.5, 0.8)
-			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), top, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop" })
+			part(f, V(ww, h * rng:NextNumber(0.2, 0.35), depth * 0.8), core.CFrame * CFrame.new(rng:NextNumber(-w / 4, w / 4), h / 2 + h * 0.12, 0) * CFrame.Angles(0, rad(rng:NextNumber(-30, 30)), 0), top, M.SmoothPlastic, { kind = "Wedge", name = "CliffTop", stone = true })
 			-- Art-direction 2.4 asks 6 to 9 parts per 40 studs: a sloped foot and a buttress on the
 			-- inner face. Both stand on the untilted frame and only dress the core, which is what stops
 			-- the hero: no collision, so no ledge or notch to catch on. Local -Z is toward the play area.
 			local other = if tone == blue then grey else blue
 			local fw, fh, fd = w * rng:NextNumber(0.6, 0.9), h * rng:NextNumber(0.28, 0.5), rng:NextNumber(6, 8)
-			local foot = part(f, V(fw, fh, fd), face * CFrame.new(rng:NextNumber(-0.2, 0.2) * w, (fh - h) / 2 + 0.5, -depth / 2 - (fd / 2 - 2.5)) * CFrame.Angles(0, rad(rng:NextNumber(-28, 28)), 0), other, M.SmoothPlastic, { kind = "Wedge", name = "CliffFoot", shadow = false })
+			local foot = part(f, V(fw, fh, fd), face * CFrame.new(rng:NextNumber(-0.2, 0.2) * w, (fh - h) / 2 + 0.5, -depth / 2 - (fd / 2 - 2.5)) * CFrame.Angles(0, rad(rng:NextNumber(-28, 28)), 0), other, M.SmoothPlastic, { kind = "Wedge", name = "CliffFoot", stone = true, shadow = false })
 			keepOut(foot, s.a, s.out)
 			local bw, bh = w * rng:NextNumber(0.34, 0.5), h * rng:NextNumber(0.35, 0.62)
-			local facet = part(f, V(bw, bh, bw * 0.8), face * CFrame.new(turn * rng:NextNumber(0.3, 0.45) * w, (bh - h) / 2 - 1, -depth / 2 + 3) * CFrame.Angles(rad(rng:NextNumber(8, 18)), rad(turn * rng:NextNumber(30, 48)), rad(-turn * rng:NextNumber(6, 16))), if blocks % 3 == 0 then top else other, M.SmoothPlastic, { name = "CliffFacet", shadow = false })
+			local facet = part(f, V(bw, bh, bw * 0.8), face * CFrame.new(turn * rng:NextNumber(0.3, 0.45) * w, (bh - h) / 2 - 1, -depth / 2 + 3) * CFrame.Angles(rad(rng:NextNumber(8, 18)), rad(turn * rng:NextNumber(30, 48)), rad(-turn * rng:NextNumber(6, 16))), if blocks % 3 == 0 then top else other, M.SmoothPlastic, { name = "CliffFacet", stone = true, shadow = false })
 			keepOut(facet, s.a, s.out)
 			d += w * 0.75
 		end
@@ -253,7 +278,7 @@ local function boulder(f: Instance, it, y: number)
 	-- no flat cube face (art-direction 2.4, "faceted rock").
 	local cw, ch, cd = s * 0.52, s * 0.6, s * 0.46
 	local solid = s * 0.7 > 2
-	local core = part(f, V(cw, ch, cd), base * CFrame.Angles(rad(rng:NextNumber(8, 16)), rad(rng:NextNumber(-10, 10)), rad(rng:NextNumber(-14, 14))), tone, M.SmoothPlastic, { name = "Boulder", collide = solid })
+	local core = part(f, V(cw, ch, cd), base * CFrame.Angles(rad(rng:NextNumber(8, 16)), rad(rng:NextNumber(-10, 10)), rad(rng:NextNumber(-14, 14))), tone, M.SmoothPlastic, { name = "Boulder", stone = true, collide = solid })
 	local skip = rng:NextInteger(0, 3)
 	for k = 0, 3 do
 		if k == skip then
@@ -265,10 +290,10 @@ local function boulder(f: Instance, it, y: number)
 		local h = ch * rng:NextNumber(0.55, 0.95)
 		local d = s * rng:NextNumber(0.26, 0.4)
 		-- the wedge's tall back is against the core, its slope runs out to the ground
-		part(f, V(w, h, d), base * CFrame.Angles(0, rad(k * 90 + rng:NextNumber(-14, 14)), 0) * CFrame.new(rng:NextNumber(-0.06, 0.06) * s, h / 2 - s * 0.34, -(half + d * 0.32)), if k == (skip + 2) % 4 then other else tone, M.SmoothPlastic, { kind = "Wedge", name = "BoulderFacet", collide = solid })
+		part(f, V(w, h, d), base * CFrame.Angles(0, rad(k * 90 + rng:NextNumber(-14, 14)), 0) * CFrame.new(rng:NextNumber(-0.06, 0.06) * s, h / 2 - s * 0.34, -(half + d * 0.32)), if k == (skip + 2) % 4 then other else tone, M.SmoothPlastic, { kind = "Wedge", name = "BoulderFacet", stone = true, collide = solid })
 	end
 	local ph = s * rng:NextNumber(0.13, 0.2)
-	part(f, V(cw * 0.92, ph, cd * 0.92), core.CFrame * CFrame.new(rng:NextNumber(-0.06, 0.06) * s, ch / 2 + ph * 0.3, rng:NextNumber(-0.06, 0.06) * s) * CFrame.Angles(0, rad(rng:NextNumber(20, 50)), 0), if it.moss then other else tone, M.SmoothPlastic, { kind = "CornerWedge", name = "BoulderFacet" })
+	part(f, V(cw * 0.92, ph, cd * 0.92), core.CFrame * CFrame.new(rng:NextNumber(-0.06, 0.06) * s, ch / 2 + ph * 0.3, rng:NextNumber(-0.06, 0.06) * s) * CFrame.Angles(0, rad(rng:NextNumber(20, 50)), 0), if it.moss then other else tone, M.SmoothPlastic, { kind = "CornerWedge", name = "BoulderFacet", stone = true })
 	if it.moss then
 		part(f, V(cw * 0.8, 0.3, cd * 0.5), core.CFrame * CFrame.new(0, ch / 2 + 0.12, cd * 0.3) * CFrame.Angles(rad(8), 0, 0), PAL.grass, M.Grass, { name = "Moss", shadow = false })
 	end
@@ -276,9 +301,9 @@ end
 
 local function ledge(f: Instance, it, y: number)
 	local base = CFrame.new(it.x, y + 1.2, it.z) * CFrame.Angles(0, rad(it.rot), 0)
-	local slab = part(f, V(10, 3, 12), base * CFrame.Angles(rad(4), 0, rad(-3)), PAL.rock1, M.SmoothPlastic, { name = "Ledge", collide = true })
+	local slab = part(f, V(10, 3, 12), base * CFrame.Angles(rad(4), 0, rad(-3)), PAL.rock1, M.SmoothPlastic, { name = "Ledge", stone = true, collide = true })
 	part(f, V(9.4, 0.5, 11.2), slab.CFrame * CFrame.new(0, 1.6, 0), PAL.grass, M.Grass, { name = "LedgeGrass", shadow = false })
-	part(f, V(5, 2.4, 6), slab.CFrame * CFrame.new(3, -0.4, -3) * CFrame.Angles(0, rad(30), 0), PAL.rock2, M.SmoothPlastic, { kind = "Wedge", name = "LedgeFacet" })
+	part(f, V(5, 2.4, 6), slab.CFrame * CFrame.new(3, -0.4, -3) * CFrame.Angles(0, rad(30), 0), PAL.rock2, M.SmoothPlastic, { kind = "Wedge", name = "LedgeFacet", stone = true })
 end
 
 return {

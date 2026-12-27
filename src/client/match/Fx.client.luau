@@ -718,10 +718,70 @@ local function sellFx(model: Model)
 	end
 end
 
+---------------------------------------------------------------------------
+-- Moving (MV-2): the ninja vanishes in a smoke puff and appears in one at the new spot. Puffs
+-- start a few a frame, so a flag on a whole army costs no spike. Reduce motion: fades only.
+
+local puffs: { Vector3 } = {}
+RunService.Heartbeat:Connect(function()
+	for _ = 1, math.min(Config.MOVE.puffsPerFrame, #puffs) do
+		local at = table.remove(puffs, 1) :: Vector3
+		emit("smoke", CFrame.new(at + Vector3.new(0, 2.5, 0)), Config.MOVE.puffParticles, {
+			Color = cs(Color3.fromRGB(160, 160, 174), Color3.fromRGB(78, 78, 92)),
+			Size = ns(3, 5, 2),
+			Transparency = ns(0, 0.15, 1), -- dense enough to read on a phone
+			Speed = NumberRange.new(2, 5),
+			Lifetime = NumberRange.new(0.45, 0.7),
+		})
+	end
+end)
+
+local function setFade(model: Model, k: number)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = k
+		end
+	end
+end
+
+local function watchMove(model: Model)
+	local from: Vector3? = nil
+	local to: Vector3? = nil
+	model:GetAttributeChangedSignal("Moving"):Connect(function()
+		local going = model:GetAttribute("Moving")
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if going then
+			to = going
+			from = root and onGround(root.Position)
+			if FxPool.reduced() then
+				run(Config.MOVE.seconds, function(k)
+					if model:GetAttribute("Moving") and not model:GetAttribute("Sold") then
+						setFade(model, k)
+					end
+				end)
+			end
+		elseif from and to then
+			if not FxPool.reduced() then
+				table.insert(puffs, from)
+				table.insert(puffs, to)
+			end
+			-- It appears out of the smoke, or (Reduce motion) simply fades in.
+			setFade(model, 1)
+			run(0.2, function(k)
+				if not model:GetAttribute("Moving") and not model:GetAttribute("Sold") then
+					setFade(model, 1 - k)
+				end
+			end)
+			from, to = nil, nil
+		end
+	end)
+end
+
 local function watchUnit(model: Instance)
 	if not model:IsA("Model") then
 		return
 	end
+	watchMove(model)
 	task.defer(ringIn, model)
 	local level = model:GetAttribute("Level") or 1
 	model:GetAttributeChangedSignal("Level"):Connect(function()

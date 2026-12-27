@@ -28,6 +28,10 @@ Tokens.color = {
 	MAP_SLATE = C(74, 82, 96),
 	MAP_FOG = C(196, 190, 172),
 	MAP_INK = C(36, 34, 40),
+	MAP_BG = C(18, 18, 22),
+	MAP_MIST = C(108, 134, 138), -- the Clan Map fog: one flat cool mist
+	MAP_MIST_WISP = C(160, 184, 188), -- the faint texture drifting over the fog
+	MAP_COAST = C(186, 206, 208), -- the solid line along the fog's edge
 }
 
 -- Header plaque fills, top and bottom (ui-v2 section 9): one per panel family.

@@ -1,6 +1,6 @@
 # Shadow Clan Defense: Clan Map spec (level select and pre-battle)
 
-2026-12-13. Status: spec, ready to build. No code changed by this document.
+2026-12-13. Status: built, then corrected. Where this file disagrees with `docs/07-bad-north-map-teardown.md` section 10 or decisions CM-7 to CM-11 (the map's look, panning, fog, side islands, the strip), those win.
 
 Replaces the Mission screen's level list (`ui-system.md` 4.13, `src/ui/panels/Mission.luau`) with a full-screen Clan Map, and adds a pre-battle screen in the match. Reference: `docs/07-bad-north-map-teardown.md` and the frames in `docs/ref-sheets/badnorth/`.
 

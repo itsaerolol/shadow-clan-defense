@@ -178,6 +178,31 @@ workspace:GetAttributeChangedSignal("Boosts"):Connect(refreshOmens)
 workspace:GetAttributeChangedSignal("Omens"):Connect(refreshOmens)
 refreshOmens()
 local refreshTop -- forward: rewrites the wave text for the current set
+-- The next wave's element marks, during the break (QL-1). Beside the wave counter; on compact
+-- under the gate bar, since the omens hang below the counter there. The pill grows with its
+-- marks and wraps them onto more lines at its widest, so it holds any number.
+local nextRow = Ui.new("Frame", { Name = "NextWave", Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, BackgroundColor3 = Ui.INK, BackgroundTransparency = 0.35, Visible = false, ZIndex = 6, Parent = top })
+Ui.corner(nextRow, 12)
+local nextMax = Ui.new("UISizeConstraint", { Parent = nextRow })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Wraps = true, Padding = UDim.new(0, 2), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = nextRow })
+Ui.new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = nextRow })
+Ui.text(nextRow, { Name = "Label", Text = Strings["hud.next"], Font = Ui.DISPLAY, TextSize = 14, TextColor3 = Ui.GOLD, Size = UDim2.fromOffset(40, 20), LayoutOrder = 0 })
+local function refreshNext()
+	for _, c in nextRow:GetChildren() do
+		if c.Name == "ElementDisc" then
+			c:Destroy()
+		end
+	end
+	local list = attr("NextElements", "")
+	nextRow.Visible = list ~= ""
+	if list ~= "" then
+		for i, element in string.split(list, ",") do
+			Ui.elementDisc(nextRow, element, 20, { LayoutOrder = i, ZIndex = 6 })
+		end
+	end
+end
+workspace:GetAttributeChangedSignal("NextElements"):Connect(refreshNext)
+refreshNext()
 local function layoutTop()
 	local compact = Ui.compact()
 	local stripDu = Ui.screen("Topbar").AbsoluteSize.X / Ui.scale()
@@ -205,6 +230,8 @@ local function layoutTop()
 		timerText.TextXAlignment = Enum.TextXAlignment.Center
 		-- Under the wave pill, tap areas hanging below the strip.
 		omenRow.AnchorPoint, omenRow.Position = Vector2.new(0, 0), UDim2.fromOffset(-17, 12)
+		nextRow.AnchorPoint, nextRow.Position = Vector2.new(0.5, 0), UDim2.fromOffset(209, 26)
+		nextMax.MaxSize = Vector2.new(228, math.huge) * Ui.scale() -- clear of the omens on the left
 	else
 		top.Parent = Ui.layer("Hud", "Match")
 		top.Size, top.AnchorPoint, top.Position = UDim2.fromOffset(480, 60), Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6)
@@ -218,6 +245,8 @@ local function layoutTop()
 		timerText.TextXAlignment = Enum.TextXAlignment.Right
 		-- Left of the shrine bar and its seal, level with them.
 		omenRow.AnchorPoint, omenRow.Position = Vector2.new(1, 0), UDim2.fromOffset(-18, -15)
+		nextRow.AnchorPoint, nextRow.Position = Vector2.new(0, 0), UDim2.fromOffset(224, 28)
+		nextMax.MaxSize = Vector2.new(184, math.huge) * Ui.scale() -- short of the timer
 	end
 	if refreshTop then
 		refreshTop()
@@ -537,7 +566,7 @@ local mine = Ui.new("Frame", { Name = "MyLook", Size = UDim2.fromOffset(250, 40)
 local mineSeal = Ui.new("Frame", { Name = "Crest", Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Ui.INK, Parent = mine })
 Ui.corner(mineSeal, 18)
 local mineRing = Ui.stroke(mineSeal, Ui.LINE, 2, true)
-local mineTitle = Ui.text(mine, { Name = "Title", Text = "", TextSize = 16, TextColor3 = T.GOLD, Position = UDim2.fromOffset(44, 8), Size = UDim2.fromOffset(200, 20), TextXAlignment = Enum.TextXAlignment.Left })
+local mineTitle = Ui.fitName(Ui.text(mine, { Name = "Title", Text = "", TextSize = 16, TextColor3 = T.GOLD, Position = UDim2.fromOffset(44, 8), Size = UDim2.fromOffset(200, 20), TextXAlignment = Enum.TextXAlignment.Left }))
 local minePatron = Ui.hanko(mine, 18, "Star") -- Clan Patron (m7-spec 10.3)
 minePatron.Name, minePatron.Position = "Patron", UDim2.fromOffset(24, 22)
 local function refreshMine()
@@ -574,7 +603,7 @@ local stampText = Ui.text(stamp, { Size = UDim2.fromScale(1, 1), Text = "VICTORY
 
 -- Mission: map, difficulty, time, gate, waves.
 local mission = box("Mission")
-local mapText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(12, 32), TextSize = 22, TextColor3 = Color3.fromRGB(150, 255, 70), TextXAlignment = Enum.TextXAlignment.Left })
+local mapText = Ui.fitName(Ui.text(mission, { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(12, 32), TextSize = 22, TextColor3 = Color3.fromRGB(150, 255, 70), TextXAlignment = Enum.TextXAlignment.Left }), 13)
 local diffText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 58), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left })
 local playText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 92), TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left })
 local gateText = Ui.text(mission, { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.fromOffset(12, 114), TextSize = 16, TextColor3 = T.MUTE, TextXAlignment = Enum.TextXAlignment.Left })
@@ -584,7 +613,10 @@ local gatePaidText = Ui.text(mission, { Name = "GatePaid", Size = UDim2.new(1, -
 -- Spoils: koban and clan XP tiles that count up, bonus lines, a thin clan bar.
 local spoils = box("Spoils")
 local function tile(x: number, label: string, top: Color3, bottom: Color3)
-	local t = Ui.new("Frame", { Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(x, 34), BackgroundColor3 = Ui.WHITE, Parent = spoils })
+	-- The slot carries the phone size, so the tile's own scale stays free for its stamp.
+	local slot = Ui.new("Frame", { Name = label .. "Slot", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(x, 34), BackgroundTransparency = 1, Parent = spoils })
+	Ui.new("UIScale", { Name = "Fit", Parent = slot }) -- smaller on a phone, so three bonus lines fit
+	local t = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.WHITE, Parent = slot })
 	Ui.corner(t, 8)
 	Ui.gradient(t, top, bottom, 45)
 	Ui.stroke(t, Ui.INK, 2, true)
@@ -603,7 +635,7 @@ if scrollArt then
 	end)
 end
 xpCount.TextColor3 = Color3.fromRGB(140, 210, 255)
-local bonusText = Ui.text(spoils, { Name = "Bonus", Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 138), Text = "", TextSize = 14, TextColor3 = T.GOLD, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left })
+local bonusText = Ui.fitName(Ui.text(spoils, { Name = "Bonus", Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 138), Text = "", TextSize = 14, TextColor3 = T.GOLD, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left }), 9)
 local clanLine = Ui.text(spoils, { Name = "ClanLine", Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 1, -40), Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left })
 local clanTrack = Ui.new("Frame", { Name = "ClanBar", Size = UDim2.new(1, -24, 0, 8), Position = UDim2.new(0, 12, 1, -20), BackgroundColor3 = Color3.fromRGB(50, 50, 56), Parent = spoils })
 Ui.corner(clanTrack, 4)
@@ -637,9 +669,14 @@ local unitList = Ui.new("ScrollingFrame", {
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = unitList })
 
--- M6 materials (m6-spec 9.2): small tiles under Spoils, counting up. At most 6 in one match
--- (iron, the map's material, four horns).
-local matRow = Ui.new("Frame", { Name = "Materials", BackgroundTransparency = 1, Visible = false, Parent = content })
+-- M6 materials (m6-spec 9.2): small tiles under Spoils, counting up, one per material paid. More
+-- than the row holds scroll. The room above the tiles is for their bonus tags.
+local matRow = Ui.strip(content, 6, nil, { Name = "Materials", Visible = false })
+local matList = matRow:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+matList.VerticalAlignment = Enum.VerticalAlignment.Bottom
+local function placeMaterials(x: number, y: number, w: number)
+	matRow.Position, matRow.Size = UDim2.fromOffset(x - 3, y - 10), UDim2.fromOffset(w + 6, 62)
+end
 
 -- Buttons, bottom right: leaving is neutral steel, playing again is go (ui-system 4.4).
 local B = Ui.T.button
@@ -692,7 +729,7 @@ local function layoutResults()
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(150, 50), UDim2.fromOffset(534, 256), 24
 		closeX.Position = UDim2.new(1, -28, 0, 28)
 		inviteBtn.Size, inviteBtn.Position = UDim2.fromOffset(120, 44), UDim2.new(1, -64, 0, 8)
-		matRow.Position, matRow.Size = UDim2.fromOffset(12, 254), UDim2.fromOffset(348, 52)
+		placeMaterials(12, 254, 348)
 		rowH = 50
 	else
 		holder.Size, holder.Position = UDim2.fromOffset(W, H), UDim2.fromScale(0.5, 0.47)
@@ -705,15 +742,20 @@ local function layoutResults()
 		againBtn.Size, againBtn.Position, againBtn.TextSize = UDim2.fromOffset(200, 56), UDim2.fromOffset(536, 340), 28
 		closeX.Position = UDim2.new(1, -8, 0, 8)
 		inviteBtn.Size, inviteBtn.Position = UDim2.fromOffset(130, 48), UDim2.new(1, -64, 0, 16)
-		matRow.Position, matRow.Size = UDim2.fromOffset(24, 338), UDim2.fromOffset(330, 56)
+		placeMaterials(24, 338, 330)
 		rowH = 58
 	end
 	-- Compact boxes are 186 tall: the bonus line moves up under the counts.
 	local c = Ui.compact()
-	kobanCount.Position = UDim2.fromOffset(12, if c then 104 else 108)
-	xpCount.Position = UDim2.fromOffset(112, if c then 104 else 108)
-	bonusText.Position = UDim2.fromOffset(12, if c then 128 else 138)
-	bonusText.Size = UDim2.new(1, -24, 0, if c then 16 else 34)
+	for i, t in { kobanTile, xpTile } do
+		local slot = t.Parent :: Frame
+		slot.Position = UDim2.fromOffset((i - 1) * 100 + (if c then 32 else 24), if c then 30 else 34)
+		;(slot:FindFirstChild("Fit") :: UIScale).Scale = if c then 0.78 else 1
+	end
+	kobanCount.Position = UDim2.fromOffset(12, if c then 87 else 108)
+	xpCount.Position = UDim2.fromOffset(112, if c then 87 else 108)
+	bonusText.Position = UDim2.fromOffset(12, if c then 113 else 138)
+	bonusText.Size = UDim2.new(1, -24, 0, if c then 32 else 58)
 	refreshAgain() -- the text size follows the layout
 end
 closeX = Ui.seal(holder, {
@@ -870,12 +912,17 @@ local function fillMission(state: string)
 end
 
 local function fillMaterials(mats: any?, bonus: any, token: number)
-	matRow:ClearAllChildren()
+	for _, c in matRow:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	matList.Padding = UDim.new(0, if Ui.compact() then 6 else 3)
 	local i = 0
 	for _, m in Forge.MATERIALS do
 		local n = mats and mats[m.id]
 		if n and n > 0 then
-			local t = Items.material(Ui, matRow, m.id, 52, "+0", { Position = UDim2.fromOffset(i * (52 + (if Ui.compact() then 6 else 3)), 0) })
+			local t = Items.material(Ui, matRow, m.id, 52, "+0", { LayoutOrder = i })
 			countUp(t:FindFirstChild("Count") :: TextLabel, n, 0.8, token)
 			-- Iron Sand takes Tailwind and Tithe, the map's material Tailwind; horns take neither.
 			local share = if m.boss then 0 else (bonus.wind or 0) + (if m.id == "iron" then bonus.tithe or 0 else 0)

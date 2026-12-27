@@ -75,7 +75,8 @@ end
 -- them flicker. One within the distance but off screen is full and takes no place: the engine
 -- does not draw it, and it is already dressed when the camera turns. A picked ninja (its panel
 -- is open) is always full.
-function FarBuild.choose(items: { Item }, low: boolean): { boolean }
+-- `most` overrides the cap (the dev sweep, DevClient farSweep).
+function FarBuild.choose(items: { Item }, low: boolean, most: number?): { boolean }
 	local cfg = Config.FAR_UNITS
 	local limit = if low then cfg.distance.low else cfg.distance.full
 	local order, shown = {}, 0
@@ -85,7 +86,7 @@ function FarBuild.choose(items: { Item }, low: boolean): { boolean }
 			shown += 1
 		end
 	end
-	local maxFull = FarBuild.cap(shown, low)
+	local maxFull = most or FarBuild.cap(shown, low)
 	local function score(i: number): number
 		local it = items[i]
 		if it.picked then

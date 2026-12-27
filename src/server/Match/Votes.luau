@@ -1,10 +1,13 @@
 -- Votes (m2-spec §7.5). One vote open at a time: Start, Skip or Replay.
 -- Needed votes by players in the match: 1, 2, 2, 3. A vote cannot be taken back.
 -- A player who leaves loses their vote; the need is worked out again and may pass at once.
+-- Auto skip (QL-1): a player with the setting on is a standing yes in every Skip vote, never in
+-- Start or Replay.
 -- Attributes: workspace VoteKind ("" when none), VoteYes, VoteNeed, VotePlayers; each entry Voted.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Save = require(script.Parent.Parent.Core.Save)
 local Roster = require(script.Parent.Roster)
 
 local Votes = {}
@@ -47,13 +50,17 @@ function Votes.current(): string
 	return kind
 end
 
-function Votes.open(k: string)
-	if kind == k then
+-- Adds the standing yes of every auto skip player to an open Skip vote.
+local function stand()
+	if kind ~= "Skip" then
 		return
 	end
-	kind = k
-	table.clear(voters)
-	sync()
+	for _, e in Roster.list do
+		local profile = Save.of(e)
+		if profile and profile.data.settings.autoSkip == true then
+			voters[e] = true
+		end
+	end
 end
 
 function Votes.close(k: string?)
@@ -71,6 +78,25 @@ local function check()
 		Votes.close()
 		Votes.onPass(passed)
 	end
+end
+
+function Votes.open(k: string)
+	if kind == k then
+		return
+	end
+	kind = k
+	table.clear(voters)
+	stand()
+	sync()
+	-- Deferred: a vote may open in the middle of Waves' update, and passing it moves the wave on.
+	task.defer(check)
+end
+
+-- A player turned auto skip on while a vote was open.
+function Votes.standingChanged()
+	stand()
+	sync()
+	check()
 end
 
 -- Guarded handler for the Vote remote: (entry, kind) -> ok, code, detail.
@@ -100,6 +126,7 @@ function Votes.recount()
 			voters[e] = nil
 		end
 	end
+	stand()
 	sync()
 	check()
 end
